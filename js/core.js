@@ -18,6 +18,7 @@
   // 등급(2026-11-13 사용자): 일반(처음 모습)·고급(진화해서 나오는 모습, 자료의 evolved)·희귀·전설.
   // 나오는 비율은 일반 60 · 고급 35 · 희귀 4.95 · 전설 0.01. 한 등급을 다 모으면 그 등급은 빼고 남은 등급끼리 비율을 다시 나눈다.
   const GRADE_WEIGHTS = Object.freeze({ basic: 60, advanced: 35, rare: 4.95, legend: 0.01 });
+  const GRADE_LABELS = Object.freeze({ basic: '일반', advanced: '고급', rare: '희귀', legend: '전설' });
   function grade(pokemon) {
     if (pokemon.tier === 'legend') return 'legend';
     if (pokemon.tier === 'rare') return 'rare';
@@ -207,5 +208,5 @@
     if (difficulty < MAX_DIFFICULTY) patch.difficulty = difficulty + 1;
     return Object.keys(patch).length ? patch : null;
   }
-  root.GameRules = { companionCapacity, MOODS, LEVEL_UP_STREAK, MAX_DIFFICULTY, nextStreak, harderSettings, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  root.GameRules = { companionCapacity, MOODS, LEVEL_UP_STREAK, MAX_DIFFICULTY, nextStreak, harderSettings, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
 })(window);
