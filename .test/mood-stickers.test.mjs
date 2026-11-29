@@ -83,7 +83,7 @@ test('백업에 기분 스티커가 들어가고, 기분 기록이 없는 옛 �
   assert.deepEqual(JSON.parse(backup).state.moods,{'2026-11-25':'angry'});
   const old=JSON.parse(backup);delete old.state.moods;
   await h.storage.importBackup(JSON.stringify(old));
-  assert.equal(h.storage.state.moods,undefined);
+  assert.deepEqual(plain(h.storage.state.moods),{'2026-11-25':'angry'},'복원은 합치기라 기분 기록이 없는 백업도 지금 기분을 지우지 않음');
   await h.storage.importBackup(backup);
   assert.deepEqual(plain(h.storage.state.moods),{'2026-11-25':'angry'});
   const bad=JSON.parse(backup);bad.state.moods={'2026-11-25':'<img>'};

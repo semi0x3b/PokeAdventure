@@ -132,9 +132,10 @@ test('초기화는 PIN을 검증하고 성공 때만 기록을 비우며 학습�
   h.setBlocked(false);await h.storage.reset(PIN);assert.deepEqual(plain(h.storage.state.caught),[]);assert.deepEqual(plain(h.storage.state.yard),[]);assert.equal(h.storage.state.wordRewards,0);assert.equal(h.storage.state.settings.sound,false);assert.equal(h.storage.state.settings.trainerLook,undefined);
 });
 
-test('백업은 암호를 담지 않고 현재 부모 수첩에 진행만 복원하며 새 초기화 경계를 세운다',async()=>{
+test('백업은 암호를 담지 않고 현재 부모 수첩 기록과 합쳐 복원하며 초기화 신호를 내지 않는다',async()=>{
   const a=await registered();a.storage.update({caught:[7,25],companions:[25,7],companion:25,yard:[7],wordsWritten:10,wordRewards:2},true);const raw=await a.storage.exportBackup(),backup=JSON.parse(raw);assert.equal(backup.credential,undefined);assert.equal(backup.user,undefined);
-  const b=await registered();b.storage.update({caught:[1]});await b.storage.importBackup(raw);assert.deepEqual(plain(b.storage.state.caught),[7,25]);assert.equal(b.storage.user.name,NAME);assert.deepEqual(plain(b.storage.state.yard),[7]);assert.equal(b.storage.state.wordRewards,2);assert.equal(b.events.filter(e=>e.type==='progressreset').length,1);
+  const b=await registered();b.storage.update({caught:[1]});await b.storage.importBackup(raw);assert.deepEqual(plain(b.storage.state.caught),[1,7,25],'지금 잡은 포켓몬도 남음');assert.equal(b.storage.user.name,NAME);assert.deepEqual(plain(b.storage.state.yard),[7]);assert.equal(b.storage.state.wordRewards,2);assert.equal(b.events.filter(e=>e.type==='progressreset').length,0);
+  await b.storage.reset(PIN);await b.storage.importBackup(raw);assert.deepEqual(plain(b.storage.state.caught),[7,25],'처음부터 다시 한 뒤에도 예전 백업을 합쳐 되살릴 수 있음');
 });
 
 for(const [label,edit] of [

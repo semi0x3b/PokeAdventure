@@ -1694,7 +1694,7 @@
     const submitLabel = () => icon('play') + (register ? '내 수첩 만들기' : '모험 이어 하기');
     const padKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => `<button type="button" data-pin-key="${digit}">${digit}</button>`).join('')
       + `<button type="button" class="pin-erase" data-pin-key="erase" aria-label="한 글자 지우기">${icon('eraser')}</button><button type="button" class="pin-zero" data-pin-key="0">0</button>`;
-    showModal('<h2 id="modal-title">나의 모험 수첩</h2>', `<form id="auth-form" class="auth-form"><div class="toggle-group login-tabs"><button type="button" data-action="auth-login" class="${register ? '' : 'active'}" aria-pressed="${!register}">${icon('trainer')}로그인</button><button type="button" data-action="auth-register" class="${register ? 'active' : ''}" aria-pressed="${register}">${icon('star')}처음 왔어요</button></div><label class="form-field">이름<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="예: 별이탐험가"></label><label class="auth-remember"><input type="checkbox" name="rememberName" checked>이름 기억하기</label><div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${register ? 'new-password' : 'current-password'}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div><p class="form-help">부모님이 처음 한 번 비밀번호를 정해 주세요. 기록은 이 기기에만 저장되며 비밀번호는 아이에게 알려주지 마세요.</p><div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel()}</button></form>`, 'modal--form');
+    showModal('<h2 id="modal-title">나의 모험 수첩</h2>', `<form id="auth-form" class="auth-form"><div class="toggle-group login-tabs"><button type="button" data-action="auth-login" class="${register ? '' : 'active'}" aria-pressed="${!register}">${icon('trainer')}로그인</button><button type="button" data-action="auth-register" class="${register ? 'active' : ''}" aria-pressed="${register}">${icon('star')}처음 왔어요</button></div><label class="form-field">이름<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="예: 별이탐험가"></label><label class="auth-remember"><input type="checkbox" name="rememberName" checked>이름 기억하기</label><div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${register ? 'new-password' : 'current-password'}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div><p class="form-help">부모님이 처음 한 번 비밀번호를 정해 주세요. 기록은 이 기기에 저장되며(다른 기기와 같이 하기는 설정에서) 비밀번호는 아이에게 알려주지 마세요.</p><div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel()}</button></form>`, 'modal--form');
     window.VoiceGuide?.say('auth');
     modalRoot.authNext = next;
     const form = modalRoot.querySelector('#auth-form');
@@ -1772,7 +1772,8 @@
       // 「○○ 수첩 · 저장하고 있어요…」 같은 평소 저장 상태 글은 두지 않는다(2026-11-13 사용자). 다만 서버에 저장이 안 되는 동안
       // (오프라인·연결 오류·다시 로그인 필요)에는 부모님이 알 수 있게 그 한 줄만 보여 준다.
       // 「처음부터 다시 하기」는 로그인했을 때만 로그아웃 옆에(2026-11-14 사용자 「계정 초기화 기능」, 확인 창 resetModal).
-      ? saveWarning() + button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true)
+      // 「다른 기기와 같이 하기」(아이폰·아이패드 같은 기록)도 수첩을 연 부모만. 맞추기 실패 안내는 그 창 안에만 있다.
+      ? saveWarning() + button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true) + button(icon('partner') + '다른 기기와 같이 하기', 'sync-open', true, true)
       : button(icon('trainer') + '로그인', 'account', false, true);
     const previousScroll = modalRoot.querySelector?.('.modal')?.scrollTop || 0;
     // 캐릭터: 튜토리얼에서 고른 남자·여자를 작은 앞모습 그림 두 개로 바꾼다(필드 도트·전투 뒷모습이 함께 바뀜).
@@ -1795,6 +1796,75 @@
   function showCredits() {
     showModal('<h2 id="modal-title">그림·소리 출처</h2>', '<div class="asset-credits"><p>포켓몬 이름·타입·공식 그림·스프라이트·울음소리: <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokeAPI</a>.</p><p>숲·마을·사막 배틀 배경: Nidhoggn, <a href="https://opengameart.org/content/backgrounds-3" target="_blank" rel="noopener noreferrer">Backgrounds</a>, CC0.</p><p>바다 배틀 배경: CraftPix.net 2D Game Assets, <a href="https://opengameart.org/content/beach-2d-backgrounds" target="_blank" rel="noopener noreferrer">Beach 2D Backgrounds</a>, <a href="https://static.opengameart.org/OGA-BY-3.0.txt" target="_blank" rel="noopener noreferrer">OGA-BY 3.0</a>.</p><p>문제 그림: <a href="https://arasaac.org" target="_blank" rel="noopener noreferrer">ARASAAC 픽토그램</a> — 저작자 Sergio Palao, 소유 아라곤 자치정부(스페인), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>.</p><p>필드 도트 타일: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>, pixel-boy, CC0.</p><p>필드 동행 픽셀 포켓몬: <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener noreferrer">PMDCollab SpriteCollab</a>. <a href="https://github.com/semi0x3b/PokeAdventure/blob/main/docs/field-sprites/CREDITS.md" target="_blank" rel="noopener noreferrer">포켓몬별 작가·출처·사용 조건</a>을 확인해 주세요.</p><p>타이틀 로고·지역 그림·출석 도장·기분 스티커·트레이너: 이 게임을 위해 만든 그림.</p><p>아이콘: <a href="https://kenney.nl/assets/game-icons" target="_blank" rel="noopener noreferrer">Kenney</a>, CC0.</p><p>배경 음악·징글: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>(Pixel-boy·AAA), CC0.</p><p>효과음은 브라우저에서 합성합니다.</p><p>기존 포켓몬 게임 음악·주제가는 넣지 않았습니다.</p></div>');
   }
+  // 다른 기기와 같이 하기(부모 안내라 존댓말, js/device-sync.js). 안 묶였으면 「처음 쓰던 기기」·「새 기기」 두 덩어리,
+  // 묶였으면 맞춘 상태 한 줄·코드 더 만들기·연결 끊기. 코드는 10분짜리 8글자(4글자씩 끊어 보여 주고, 넣을 때는 하이픈·소문자도 받는다).
+  let syncCode = null;
+  function syncTime(time) { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }).format(time); }
+  function syncStatusLine() {
+    const status = window.DeviceSync.status;
+    if (['offline', 'error', 'off', 'unlinked'].includes(status.state)) return escape(status.message);
+    return status.at ? `다른 기기와 같이 하고 있어요 · ${syncTime(status.at)}에 맞췄어요` : '다른 기기와 같이 하고 있어요';
+  }
+  function syncModal() {
+    if (!S.user || !window.DeviceSync) return;
+    const sync = window.DeviceSync;
+    const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
+    const codeBox = syncCode && syncCode.expiresAt > Date.now()
+      ? `<p class="sync-code" aria-label="연결 코드 ${syncCode.code.split('').join(' ')}">${syncCode.code.slice(0, 4)}-${syncCode.code.slice(4)}</p><p class="sync-help">${syncTime(syncCode.expiresAt)}까지 새 기기에서 넣어 주세요. 한 번 쓰면 사라져요.</p>` : '';
+    // 코드가 떠 있으면 할 일은 끝났으므로 버튼은 보조 모양 「새 코드 만들기」(누르면 앞 코드는 못 쓴다).
+    const makeCode = label => codeBox
+      ? `<button class="button full secondary sync-button" data-action="sync-code">${icon('retry')}새 코드 만들기</button>`
+      : `<button class="button full sync-button" data-action="sync-code">${icon('star')}${label}</button>`;
+    const body = sync.linked
+      ? `<p class="sync-status" id="sync-status" role="status">${syncStatusLine()}</p>
+         <section class="sync-step"><h3>기기 더 연결하기</h3>${makeCode('연결 코드 만들기')}${codeBox}</section>
+         <div class="sync-actions"><button class="button secondary small sync-button" data-action="sync-unlink">${icon('back')}이 기기 연결 끊기</button><button class="button secondary small sync-button" data-action="sync-erase">${icon('close')}서버 기록 지우기</button></div>`
+      : `<p class="sync-note">아이폰·아이패드에서 같은 기록으로 이어서 해요. 두 기기에서 잡은 포켓몬·도장은 합쳐져요.</p>
+         <section class="sync-step"><h3>처음 쓰던 기기라면</h3>${makeCode('연결 코드 만들기')}${codeBox}</section>
+         <form class="sync-step" id="sync-join" novalidate><h3>새 기기라면</h3><label class="form-field">처음 기기에 보이는 코드 8글자<input name="code" class="sync-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="예: KX7P-M2QD"></label><button class="button full secondary sync-button" type="submit" disabled>${icon('partner')}연결하기</button></form>`;
+    showModal('<h2 id="modal-title">다른 기기와 같이 하기</h2>', `<div class="sync-form">${body}<p class="form-error" id="sync-error" role="alert"></p><p class="sync-privacy">게임 기록만 서버에 보관해요. 부모 이름·비밀번호는 보내지 않고 기기마다 따로예요. 12개월 동안 맞추지 않으면 서버 기록은 지워져요.</p></div>`, 'modal--form');
+    const form = modalRoot.querySelector('#sync-join');
+    if (!form) return;
+    const input = form.elements.code, submit = form.querySelector('[type=submit]');
+    input.addEventListener('input', () => { submit.disabled = input.value.replace(/[\s-]/g, '').length !== 8; });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      submit.disabled = true; input.disabled = true;
+      modalRoot.querySelector('#sync-error').textContent = '';
+      try {
+        await sync.join(input.value);
+        syncCode = null; closeModal(); field = null; battle = null; setScreen('title');
+        toast('다른 기기 기록과 합쳤어요. 이제 두 기기가 같은 기록이에요.');
+      } catch (error) {
+        if (!form.isConnected) return;
+        input.disabled = false; submit.disabled = false;
+        modalRoot.querySelector('#sync-error').textContent = error.message;
+      }
+    });
+  }
+  async function syncAction(action, control) {
+    const sync = window.DeviceSync;
+    const error = () => modalRoot.querySelector('#sync-error');
+    if (action === 'sync-erase' && !window.confirm('서버에 있는 기록을 지우고 모든 기기 연결을 끊을까요? 각 기기에 저장된 기록은 그대로 남아요.')) return;
+    if (action === 'sync-unlink' && !window.confirm('이 기기만 연결을 끊을까요? 이 기기 기록과 다른 기기 기록은 그대로 남아요.')) return;
+    const buttons = [...modalRoot.querySelectorAll('.sync-form button')];
+    for (const item of buttons) item.disabled = true;
+    if (error()) error().textContent = '';
+    try {
+      if (action === 'sync-code') syncCode = await sync.createCode();
+      if (action === 'sync-unlink') { await sync.unlinkDevice(); syncCode = null; toast('이 기기 연결을 끊었어요.'); }
+      if (action === 'sync-erase') { await sync.eraseServer(); syncCode = null; toast('서버 기록을 지웠어요. 기기 기록은 그대로예요.'); }
+      if (control.isConnected) syncModal();
+    } catch (failure) {
+      for (const item of buttons) item.disabled = false;
+      if (error()) error().textContent = failure.message;
+    }
+  }
+  window.addEventListener('syncchange', () => {
+    const line = modalRoot.querySelector?.('#sync-status');
+    if (line) line.innerHTML = syncStatusLine();
+  });
   // 처음부터 다시 하기 확인 창(부모 안내라 존댓말): 지워지는 것·남는 것·되돌릴 수 없음을 짧게 적고, 비밀번호 4자리(로그인 창 PIN 칸과 같은 꼴,
   // 숫자 키보드)를 다 넣어야 「지우고 처음부터」가 켜진다. 요청 중에는 닫기·그만두기·지우기를 모두 잠근다.
   // 성공하면 js/storage.js 가 'progressreset' 을 내고 startOver 가 기기 기록 정리·처음 화면·알림을 맡는다.
@@ -2320,15 +2390,17 @@
       case 'mood-month': moodMonth = monthShift(moodMonth, Number(actionElement.dataset.step)); redrawMoodBoard(); break;
       case 'gift-close': closeStampGift(); break;
       case 'credits': showCredits(); break;
-      case 'legal': showModal('<h2 id="modal-title">이용 안내</h2>', '<div class="parent-notes"><p>부모님과 함께 사용하는 비공식·비상업 개인 학습 게임입니다.</p><p>게임 기록·수첩 이름·비밀번호 확인값은 이 기기의 브라우저에 저장합니다. 게임 기록을 서버로 전송하지 않습니다.</p><p>브라우저 데이터를 지우거나 기기를 잃으면 기록을 복구하지 못할 수 있습니다. 설정에서 기록을 백업해 보관해 주세요.</p><p>포켓몬 그림·울음소리 등은 외부 자료원에서 불러오므로 해당 제공자와 호스팅 서비스에는 IP 주소 등 접속 정보가 전달될 수 있습니다.</p><p>부모 비밀번호는 어린이의 우발적 실행을 막는 앱 안 잠금입니다. 기기 자체의 잠금이나 사용 시간 제한을 대신하지 않습니다.</p><p>포켓몬 캐릭터·이름·이미지의 권리는 원 권리자에게 있으며 이 게임은 공식 제품이 아닙니다. 무료·API 사용은 별도의 이용 허가를 뜻하지 않습니다.</p><p><a href="privacy.html" target="_blank" rel="noopener noreferrer">개인정보·보관 안내</a> · <a href="terms.html" target="_blank" rel="noopener noreferrer">이용 조건</a></p></div>', 'modal--form'); break;
-      case 'install-help': showModal('<h2 id="modal-title">홈 화면에 추가</h2>', '<div class="parent-notes"><p>아이폰·아이패드: Safari에서 이 주소를 연 뒤 공유 메뉴 → 홈 화면에 추가를 눌러 주세요.</p><p>안드로이드·PC: 브라우저 메뉴의 앱 설치 또는 홈 화면에 추가를 눌러 주세요.</p><p>처음에는 인터넷이 필요하며 한 번 받은 화면·그림은 기기에 보관합니다. 아직 받지 않은 그림·소리는 연결이 필요합니다.</p><p>설치한 앱에서도 부모 비밀번호로 수첩을 엽니다. 기기에 따라 Safari와 설치한 앱의 저장 공간이 다를 수 있으니 기록 백업을 먼저 받아 주세요.</p></div>', 'modal--form'); break;
+      case 'legal': showModal('<h2 id="modal-title">이용 안내</h2>', '<div class="parent-notes"><p>부모님과 함께 사용하는 비공식·비상업 개인 학습 게임입니다.</p><p>게임 기록·수첩 이름·비밀번호 확인값은 이 기기의 브라우저에 저장합니다. 설정의 「다른 기기와 같이 하기」를 켠 경우에만 게임 기록을 서버에 보관해 묶은 기기와 합칩니다. 수첩 이름·비밀번호는 서버로 보내지 않습니다.</p><p>브라우저 데이터를 지우거나 기기를 잃으면 기록을 복구하지 못할 수 있습니다. 설정에서 기록을 백업해 보관해 주세요.</p><p>포켓몬 그림·울음소리 등은 외부 자료원에서 불러오므로 해당 제공자와 호스팅 서비스에는 IP 주소 등 접속 정보가 전달될 수 있습니다.</p><p>부모 비밀번호는 어린이의 우발적 실행을 막는 앱 안 잠금입니다. 기기 자체의 잠금이나 사용 시간 제한을 대신하지 않습니다.</p><p>포켓몬 캐릭터·이름·이미지의 권리는 원 권리자에게 있으며 이 게임은 공식 제품이 아닙니다. 무료·API 사용은 별도의 이용 허가를 뜻하지 않습니다.</p><p><a href="privacy.html" target="_blank" rel="noopener noreferrer">개인정보·보관 안내</a> · <a href="terms.html" target="_blank" rel="noopener noreferrer">이용 조건</a></p></div>', 'modal--form'); break;
+      case 'install-help': showModal('<h2 id="modal-title">홈 화면에 추가</h2>', '<div class="parent-notes"><p>아이폰·아이패드: Safari에서 이 주소를 연 뒤 공유 메뉴 → 홈 화면에 추가를 눌러 주세요.</p><p>안드로이드·PC: 브라우저 메뉴의 앱 설치 또는 홈 화면에 추가를 눌러 주세요.</p><p>처음에는 인터넷이 필요하며 한 번 받은 화면·그림은 기기에 보관합니다. 아직 받지 않은 그림·소리는 연결이 필요합니다.</p><p>설치한 앱에서도 부모 비밀번호로 수첩을 엽니다. 기기에 따라 Safari와 설치한 앱의 저장 공간이 다를 수 있으니 기록 백업을 먼저 받거나 설정의 「다른 기기와 같이 하기」로 묶어 주세요.</p></div>', 'modal--form'); break;
       case 'feedback': showModal('<h2 id="modal-title">부모님 제안·오류 제보</h2>', '<div class="parent-notes"><p>부모님이 GitHub 계정으로 작성하는 공개 게시판입니다. 글과 첨부는 누구나 볼 수 있어요.</p><p>아이 이름·얼굴·연락처·비밀번호·백업 파일은 올리지 마세요. 게임 기록은 자동으로 보내지 않습니다.</p><p><a class="button secondary small" href="https://github.com/semi0x3b/PokeAdventure/issues/new/choose" target="_blank" rel="noopener noreferrer">기능 제안·오류 제보 열기</a></p><p>잠금 우회·정보 노출 같은 보안 문제는 공개하지 말고 <a href="https://github.com/semi0x3b/PokeAdventure/security/advisories/new" target="_blank" rel="noopener noreferrer">비공개로 신고해 주세요</a>.</p><p><a href="privacy.html" target="_blank" rel="noopener noreferrer">개인정보·보관 안내</a></p></div>', 'modal--form'); break;
+      case 'sync-open': syncModal(); break;
+      case 'sync-code': case 'sync-unlink': case 'sync-erase': void syncAction(action, actionElement); break;
       case 'backup-export': {
         try { const raw=await S.exportBackup();const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='PokeAdventure-backup-'+todayKey()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('기록 백업을 저장했어요. 다른 사람에게 보내지 말아 주세요.'); } catch(error){toast(error.message);} break;
       }
       case 'backup-import': {
         const picker=document.createElement('input');picker.type='file';picker.accept='.json,application/json';
-        picker.addEventListener('change',async()=>{const file=picker.files?.[0];if(!file)return;if(file.size>1024*1024){toast('백업 파일이 너무 커요.');return;}if(!window.confirm('현재 기기의 기록을 백업 파일로 바꿀까요? 먼저 현재 기록을 백업해 주세요.'))return;try{await S.importBackup(await file.text());closeModal();field=null;battle=null;setScreen('title');toast('이 기기에 기록을 복원했어요.');}catch(error){toast(error.message);}});picker.click();break;
+        picker.addEventListener('change',async()=>{const file=picker.files?.[0];if(!file)return;if(file.size>1024*1024){toast('백업 파일이 너무 커요.');return;}if(!window.confirm('백업 파일의 기록을 지금 기록과 합칠까요? 잡은 포켓몬·도장은 더해지고 설정은 나중에 바꾼 쪽을 따라요.'))return;try{await S.importBackup(await file.text());closeModal();field=null;battle=null;setScreen('title');toast('백업 기록을 지금 기록과 합쳤어요.');}catch(error){toast(error.message);}});picker.click();break;
       }
       case 'feature-tour': closeModal(); window.FeatureTour?.start(); break;
       case 'eraser-trace': {

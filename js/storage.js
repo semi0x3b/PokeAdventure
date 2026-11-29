@@ -1,4 +1,5 @@
-// 개인 기기 수첩. 게임 기록과 부모 잠금은 localStorage 한 레코드에만 남긴다.
+// 개인 기기 수첩. 게임 기록과 부모 잠금은 localStorage 한 레코드에 남기고 이 기록이 정본이다.
+// 부모가 다른 기기와 묶으면(js/device-sync.js) 게임 기록만 서버를 거쳐 합친다. 이름·비밀번호 확인값은 이 기기에만 둔다.
 // 서버 인증이 아니므로 개발자 도구·기기 소유자를 막는 보안 경계로 쓰지 않는다.
 (function (root) {
   'use strict';
@@ -8,6 +9,8 @@
   const ITERATIONS = 600000;
   const MAX_BACKUP = 256 * 1024;
   const LOCK_MS = 15 * 60 * 1000;
+  // 다른 기기와 맞출 때 쓴 낱말 수를 기기별로 세는 이 기기의 id(js/device-sync.js 가 처음 묶을 때 만든다).
+  const DEVICE_KEY = 'poke-adventure:device-id:v1';
   const STATE_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
   const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel'];
   // js/yard.js THEMES 와 같은 id(풀밭 마당 meadow 는 옛 yard 칸). 열쇠로 여는 마을은 눈의 마을을 뺀 나머지.
@@ -150,6 +153,27 @@
     return next;
   }
   function nextRecord(base, changes) { return { ...base, ...changes, revision: base.revision + 1 }; }
+  function deviceId() {
+    try { const id = localStorage.getItem(DEVICE_KEY); return /^[a-z0-9]{8,32}$/.test(id || '') ? id : null; } catch { return null; }
+  }
+  function newDeviceId() {
+    const existing = deviceId();
+    if (existing) return existing;
+    const id = hex(root.crypto.getRandomValues(new Uint8Array(10)));
+    localStorage.setItem(DEVICE_KEY, id);
+    return id;
+  }
+  // 묶인 적 있는 기기에서 낱말 수가 늘면 그 기기 칸만 늘린다(js/core.js mergeState 가 칸마다 큰 값으로 합친다).
+  // 칸 합보다 큰 옛 수(칸을 모르는 창이 센 몫)는 이 기기 칸으로 옮겨 잃지 않는다.
+  function withDeviceWords(patch) {
+    const id = deviceId();
+    if (!id || !Object.hasOwn(patch, 'wordsWritten')) return patch;
+    const counts = { ...(state.wordsByDevice || {}) };
+    const sum = Object.values(counts).reduce((total, count) => total + count, 0);
+    if (patch.wordsWritten <= sum) return patch;
+    counts[id] = (counts[id] || 0) + patch.wordsWritten - sum;
+    return { ...patch, wordsByDevice: counts };
+  }
   function needLogin() { check(Boolean(user), '부모님이 수첩 잠금을 열고 로그인해 주세요.'); }
   function data() { return { user: user ? { ...user } : null, state: copy(state) }; }
   function locked() { user = null; state = emptyState(); pending = false; accountEpoch++; setStatus('부모님이 수첩 잠금을 열어 주세요'); }
@@ -263,6 +287,7 @@
     needLogin();
     check(object(patch), '저장할 기록을 확인해 주세요.');
     limitedKeys(patch, STATE_KEYS);
+    patch = withDeviceWords(patch);
     let latest, readFailure = null;
     try { latest = freshRecord(); }
     catch (error) { if (!user) throw error; latest = record; readFailure = error; }
@@ -318,10 +343,44 @@
     safeTree(backup); limitedKeys(backup, ['format', 'version', 'exportedAt', 'state']);
     check(backup.format === 'poke-adventure-device-backup' && backup.version === VERSION && time(backup.exportedAt), '백업 파일 버전과 날짜를 확인해 주세요.');
     check(object(backup.state) && STATE_KEYS.every(key=>key==='yards'||key==='yardsOpen'||key==='moods'||key==='wordsByDevice'||Object.hasOwn(backup.state,key)), '백업에 필요한 진행 기록이 빠져 있어요. 원래 백업 파일을 골라 주세요.');
-    const next = validatedState(backup.state), latest = freshRecord();
-    next.resetAt = Math.max(Date.now(), state.resetAt + 1, latest.state.resetAt + 1); next.updatedAt = next.resetAt; next.preferencesUpdatedAt = next.resetAt;
+    // 지금 기록과 합친다(2026-11-29 결정): 잡은 포켓몬·도장·기분은 더하고 설정·친구·마당은 나중에 바꾼 쪽.
+    // 백업이 예전 「처음부터 다시」 앞의 것이어도 버려지지 않게 초기화 경계를 지금 기록에 맞춘다.
+    const incoming = validatedState(backup.state), latest = freshRecord();
+    const current = mergeState(latest.state, state);
+    incoming.resetAt = current.resetAt;
+    const next = mergeState(current, incoming);
+    next.updatedAt = Math.max(Date.now(), current.updatedAt + 1);
     save(nextRecord(latest, { state: next }));
-    state = copy(next); pending = false; setStatus('백업 기록을 이 기기에 복원했어요'); resetEvent(user.name); return data();
+    state = copy(next); pending = false; setStatus('백업 기록을 이 기기 기록과 합쳤어요'); return data();
+  }
+  // 기기 맞추기(js/device-sync.js): 서버가 준 기록을 이 기기 기록과 합쳐 저장한다. 늦게 「처음부터 다시」한 쪽이 통째로 이긴다.
+  // 바뀌었으면 true. 저장 공간이 막히면 합친 기록은 메모리에 두고(pending) 기존 저장 실패 안내를 따른다.
+  function applyRemote(remote) {
+    needLogin();
+    const incoming = validatedState(remote, false), latest = freshRecord();
+    if (noticeReset(latest)) return true;
+    const before = JSON.stringify(state), resetting = incoming.resetAt > state.resetAt;
+    state = mergeState(mergeState(latest.state, state), incoming);
+    const changed = JSON.stringify(state) !== before;
+    try { save(nextRecord(latest, { state: copy(state) })); pending = false; }
+    catch (error) { pending = true; setStatus(error.message); }
+    if (resetting) { setStatus('다른 기기의 새 기록으로 바뀌었어요'); resetEvent(user.name); }
+    else if (changed) emit();
+    return changed;
+  }
+  // 서버로 보낼 기록: 다른 창이 막 저장한 것까지 합친 사본.
+  function syncState() {
+    needLogin();
+    const latest = freshRecord();
+    if (!noticeReset(latest)) state = mergeState(latest.state, state);
+    return validatedState(copy(state));
+  }
+  // 처음 묶을 때: 이 기기에서 지금까지 쓴 낱말 수를 이 기기 칸으로 옮긴다(다른 기기 수와 더해지게).
+  function adoptDevice() {
+    needLogin();
+    const id = newDeviceId();
+    if (!state.wordsByDevice) update({ wordsByDevice: { [id]: state.wordsWritten } });
+    return id;
   }
   root.addEventListener('storage', event => {
     if (event.key !== KEY) return;
@@ -341,6 +400,8 @@
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
   root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup,
+    // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
+    validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
     get loginName() { return record?.user.name || ''; },
     get user() { return user; }, get state() { return state; }, get status() { return status; }, get pending() { return pending; }, get needsLogin() { return !user; }, get hasAccount() { return Boolean(record) || damaged; } };

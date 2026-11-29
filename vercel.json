@@ -6,6 +6,10 @@
     {
       "source": "/api/game",
       "destination": "/api/game.mjs"
+    },
+    {
+      "source": "/api/sync",
+      "destination": "/api/sync.mjs"
     }
   ],
   "headers": [
@@ -47,6 +51,9 @@
   "functions": {
     "api/game.mjs": {
       "maxDuration": 60
+    },
+    "api/sync.mjs": {
+      "maxDuration": 15
     }
   },
   "regions": [
