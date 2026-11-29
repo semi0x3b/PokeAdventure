@@ -129,9 +129,11 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
   };
 }
 
+// 미리보기 배포는 시험 전용 Neon(SYNC_DATABASE_URL, Preview 환경에만 연결)을 쓰고, 운영은 기존 Neon(DATABASE_URL)에 새 표만 둔다.
 let store = null;
 export default createHandler(() => {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL missing');
-  store ||= neonStore(process.env.DATABASE_URL);
+  const url = process.env.SYNC_DATABASE_URL || process.env.DATABASE_URL;
+  if (!url) throw new Error('database url missing');
+  store ||= neonStore(url);
   return store;
 });
