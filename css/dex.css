@@ -14,16 +14,34 @@
   --cell-overlap: 3px;
   /* 잡은 포켓몬을 칸에서 오려 낸 스티커처럼: 흰 테두리 세 겹 + 살짝 뜬 그림자. */
   --sticker-cut: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 1px rgba(75, 58, 90, .35));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  /* 맨 위 「같이 다닐 친구」 한 줄 → 아래로 밀면 수첩으로 휙(2026-11-29 사용자, 1.3.2부터 아이패드·가로도 폰과 같다 「폰이랑 똑같이 맞춰」).
+     스크롤은 두 개(사용자 「바깥 스크롤 안 스크롤 두개로 해」): 바깥은 친구 줄·수첩 두 칸 세로 스냅, 안은 화면 높이에 맞춘 수첩의 목록만.
+     목록 맨 위에서 더 내리면 바깥으로 이어져 친구 줄로 돌아온다(overscroll 이음). 수첩 위 여백 = 화면 위 여백 + 제목 줄 + 수첩 위 틈. */
+  --book-top: calc(var(--safe-top) + var(--gap-s) + var(--touch) + var(--gap-s));
+  display: block;
   height: 100vh;
   height: 100dvh;
   max-width: none;
   padding-bottom: calc(var(--safe-bottom) + var(--gap-m));
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior-y: contain;
 }
 body[data-screen="dex"] { background: var(--c-sky); }
-.dex-book-title { display: flex; align-items: center; min-height: var(--touch); color: var(--c-gold); font-size: var(--fs-xl); font-weight: var(--fw-heavy); text-shadow: var(--text-outline); }
+/* 친구 줄과 수첩 사이에 「포켓몬 도감」 제목: 수첩으로 넘어가면 이 제목이 이전·☰ 사이 제목 자리에 오고 친구 줄은 화면 밖으로 다 올라간다. */
+.dex-book-title { display: flex; align-items: center; justify-content: center; min-height: var(--touch); margin-top: calc(var(--safe-top) + var(--gap-s)); color: var(--c-gold); font-size: var(--fs-xl); font-weight: var(--fw-heavy); text-shadow: var(--text-outline); }
+/* 같이 다닐 친구 세 칸(기존 companions 저장값·고르기 창). 아이패드·PC 는 칸이 넓어 그림을 키운다(폰 크기는 아래 폰 세로). */
+.dex-friends { width: min(1060px, 100%); margin: 0 auto; scroll-snap-align: start; scroll-margin-top: calc(var(--safe-top) + var(--gap-s)); }
+.dex-friends h3 { display: flex; align-items: center; justify-content: center; min-height: var(--touch); margin-bottom: var(--gap-s); color: var(--c-gold); font-size: var(--fs-xl); font-weight: var(--fw-heavy); text-shadow: var(--text-outline); }
+.dex-friends .party-panel { max-width: none; margin: 0; padding: 0; border: 0; background: none; }
+.dex-friends .party-slots, .dex-friends .party-slots:has([data-party-slot="2"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-m); }
+.dex-friends .party-slot { min-width: 0; min-height: 168px; flex-direction: column; justify-content: center; gap: 4px; padding: 22px 8px 10px; border-radius: var(--corner); text-align: center; }
+.dex-friends .party-slot img { width: 104px; height: 104px; max-width: 100%; }
+.dex-friends .party-slot strong { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-l); }
+.dex-friends .party-tag { top: -12px; left: 50%; right: auto; translate: -50% 0; padding: 0 8px; border-radius: 6px; white-space: nowrap; }
+.party-slot--locked { gap: 6px; background: var(--c-disabled); color: var(--c-disabled-ink); box-shadow: none; border-style: dashed; }
+.party-slot--locked .ui-icon { width: 44px; height: 44px; opacity: .6; }
+.party-slot--locked strong { font-size: var(--fs-m); }
 
 /* 수첩: 산호색 표지 안에 두 쪽, 가운데 스프링 */
 .dex-book {
@@ -31,15 +49,18 @@ body[data-screen="dex"] { background: var(--c-sky); }
   flex: 1 1 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr);
-  width: min(1060px, calc(100% - 150px));
-  max-height: 760px;
+  width: min(1060px, 100%);
+  height: calc(100vh - var(--book-top) - var(--safe-bottom) - var(--gap-m));
+  height: calc(100dvh - var(--book-top) - var(--safe-bottom) - var(--gap-m));
   min-height: 0;
-  margin-top: var(--gap-s);
+  margin: var(--gap-s) auto 0;
   padding: 62px 12px 12px;
   border: var(--border-strong);
   border-radius: 16px;
   background: var(--c-primary);
   box-shadow: inset 0 -6px 0 var(--c-primary-press), var(--press-strong);
+  scroll-snap-align: start;
+  scroll-margin-top: var(--book-top);
 }
 .dex-page {
   position: relative;
@@ -56,7 +77,7 @@ body[data-screen="dex"] { background: var(--c-sky); }
     var(--c-paper);
   color: var(--c-ink);
 }
-.dex-page--right { overflow-y: auto; overscroll-behavior: contain; }
+.dex-page--right { overflow-y: auto; }
 /* 스프링: 두 쪽을 꿰는 고리. 고리 하나 = 잉크 테두리의 은색 막대 */
 .dex-spine {
   margin: 10px -10px;
@@ -64,33 +85,8 @@ body[data-screen="dex"] { background: var(--c-sky); }
   z-index: 1;
 }
 
-/* 수첩 옆 색인 탭: 「도감」(상세)·「친구」(같이 다닐 친구). 고른 탭이 표지 밖으로 더 나온다. */
-.dex-ribbons { position: absolute; right: calc(100% + 4px); top: 40px; display: grid; gap: 10px; }
-.dex-ribbon {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 2px;
-  width: 76px;
-  min-height: 72px;
-  padding: 6px 4px;
-  border: var(--border);
-  border-right-width: 0;
-  border-radius: var(--corner) 0 0 var(--corner);
-  background: var(--c-surface);
-  color: var(--c-ink);
-  font-size: var(--fs-s);
-  font-weight: var(--fw-heavy);
-  transform: translateX(12px);
-  transition: transform .12s ease;
-}
-.dex-ribbon .ui-icon { width: 32px; height: 32px; }
-.dex-ribbon[aria-pressed="true"] { transform: translateX(0); background: var(--c-gold); }
-
-/* 닫기: 게임 창들의 닫기 단추(흰 동그라미·빨간 X)를 수첩 오른쪽 위 모서리에 */
-
 /* 세대 탭 = 다이어리 인덱스 탭: 왼쪽 쪽 위 가장자리에서 튀어나온 세대별 색 탭. 고른 탭은 더 길게 나와 종이색으로 종이와 이어지고,
-   잠긴 세대는 흐린 회색 탭에 자물쇠. 「도감·친구」 색인(수첩 옆·폰은 아래)과 자리를 나눈다. */
+   잠긴 세대는 흐린 회색 탭에 자물쇠. */
 .dex-tabs.generation-tabs { position: absolute; left: 10px; right: 10px; bottom: calc(100% + 3px); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 4px; }
 .generation-tabs button {
   --tab: var(--c-gold);
@@ -142,7 +138,6 @@ body[data-screen="dex"] { background: var(--c-sky); }
   align-content: start;
   padding: 4px calc(var(--cell-overlap) + 4px) 10px 2px;
   overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-color: var(--c-ink-soft) transparent;
 }
 .dex-entry {
@@ -208,27 +203,18 @@ body[data-screen="dex"] { background: var(--c-sky); }
 .dex-page--right .dex-description { font-size: var(--fs-m); }
 .dex-page--right .dex-facts div, .dex-page--right .evolution-preview { border: 2px solid var(--c-line); border-radius: var(--corner-s); background: var(--c-surface); }
 .dex-page--right .type-label { border-radius: 6px; }
-.dex-party { display: grid; gap: var(--gap-s); }
-.dex-party h3 { font-size: var(--fs-l); text-align: center; }
-.dex-party-hint { font-size: var(--fs-m); font-weight: var(--fw-bold); text-align: center; color: var(--c-ink-soft); }
-.dex-party .party-panel { margin: var(--gap-s) 0 0; padding: 0; border: 0; background: none; }
-.dex-party .party-slots, .dex-party .party-slots:has([data-party-slot="2"]) { grid-template-columns: minmax(0, 1fr); gap: var(--gap-l); padding-top: 6px; }
-.dex-party .party-slots .party-slot { min-height: 96px; padding-top: var(--gap-m); border-radius: var(--corner); }
-.dex-party .party-tag { border-radius: 6px; }
 .dex-page-back { display: none; }
-.dex-friends { display: none; }
 
-/* 좁은 가로(가로 폰 등): 색인 탭을 아이콘만 */
 @media (max-width: 900px) {
-  .dex-book { width: calc(100% - 100px); }
-  .dex-ribbon { width: 60px; min-height: 60px; }
-  .dex-ribbon span:last-child { display: none; }
   .dex-progress { margin-left: 0; }
 }
-/* 짧은 가로 폰(844×390 등): 제목을 없애고 수첩을 화면 높이에 맞춘다. */
+/* 짧은 가로 폰(844×390 등): 제목 자리를 줄이고 수첩을 화면 높이에 맞춘다. 친구 칸도 낮게. */
 @media (orientation: landscape) and (max-height: 520px) {
+  .dex-screen { --book-top: calc(var(--safe-top) + var(--gap-s) + var(--touch) - 8px); }
   .dex-book-title { visibility: hidden; min-height: calc(var(--touch) - 8px); }
   .dex-book { margin-top: 0; padding: 56px 8px 8px; }
+  .dex-friends .party-slot { min-height: 120px; padding-top: 18px; }
+  .dex-friends .party-slot img { width: 64px; height: 64px; }
   .dex-page { padding: 8px; }
   .dex-tools { margin: 6px 0; }
   .dex-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
@@ -240,10 +226,10 @@ body[data-screen="dex"] { background: var(--c-sky); }
    엄지 닿는 아래 「목록으로」로 돌아온다. 색인 탭은 표지 위로 꽂힌다. ---------- */
 @media (orientation: portrait) and (max-width: 720px) {
   .dex-screen { padding-left: calc(var(--safe-left) + 12px); padding-right: calc(var(--safe-right) + 12px); }
-  /* 폰: 세대 인덱스 탭은 위, 스프링은 왼쪽. 「도감·친구」 색인은 없다(친구는 맨 위 친구 줄, 잡은 것은 「친구들만」, 2026-11-29 사용자 「아래 탭 없애도될거같음」).
-     닫기(X)도 없다 — 왼쪽 위 「이전」과 같은 일(2026-11-29 사용자 「엑스는 왜 있어?」). */
-  .dex-screen { padding-bottom: calc(var(--safe-bottom) + var(--gap-m)); }
-  .dex-book { display: flex; flex-direction: column; width: 100%; max-height: none; margin-top: 46px; padding: 8px 8px 10px 14px; }
+  /* 폰: 세대 인덱스 탭은 위(수첩 밖), 스프링은 왼쪽. 「도감·친구」 색인은 없다(친구는 맨 위 친구 줄, 잡은 것은 「친구들만」, 2026-11-29 사용자 「아래 탭 없애도될거같음」).
+     닫기(X)도 없다 — 왼쪽 위 「이전」과 같은 일(2026-11-29 사용자 「엑스는 왜 있어?」). 수첩 위 여백에 탭 자리(46)를 더한다. */
+  .dex-screen { --book-top: calc(var(--safe-top) + var(--gap-s) + var(--touch) + 46px); }
+  .dex-book { display: flex; flex-direction: column; width: 100%; margin-top: 46px; padding: 8px 8px 10px 14px; }
   .dex-spine { position: absolute; left: -8px; top: 12px; bottom: 12px; width: 22px; margin: 0; }
   .dex-page { flex: 1 1 auto; padding: 12px 8px 8px; }
   /* 칸은 한 줄 3칸(393 폭에서 칸 약 105px). */
@@ -253,7 +239,6 @@ body[data-screen="dex"] { background: var(--c-sky); }
   .generation-tabs button { gap: 0; font-size: var(--fs-s); }
   .generation-tabs .ui-icon { width: 15px; height: 15px; }
   .dex-screen[data-page="list"] .dex-page--right, .dex-screen[data-page="right"] .dex-page--left { display: none; }
-  .dex-ribbons { display: none; }
   .dex-tools { gap: 4px 6px; }
   .dex-check { gap: 4px; padding: 0; font-size: var(--fs-s); }
   .dex-check-box { width: 26px; height: 26px; }
@@ -276,45 +261,22 @@ body[data-screen="dex"] { background: var(--c-sky); }
     text-shadow: 0 2px 0 var(--c-blue-press);
     box-shadow: var(--press);
   }
-  .dex-detail, .dex-party { margin-bottom: var(--gap-m); }
+  .dex-detail { margin-bottom: var(--gap-m); }
   .dex-portrait .dex-cry-button { right: 0; }
   .dex-art { max-height: 26vh; max-height: 26dvh; }
   /* 아래 알림 글(#toast)이 「목록으로」를 가리지 않게 그 위로 올린다(친구 쪽 안내 글은 제목 아래에 있어 겹치지 않는다). */
   body[data-screen="dex"] #toast { bottom: calc(var(--safe-bottom) + var(--gap-m) + var(--touch) + 44px); }
 
-  /* 맨 위 「같이 다닐 친구」 한 줄 → 아래로 밀면 수첩으로 휙(2026-11-29 사용자). 스크롤은 두 개(사용자 「바깥 스크롤 안 스크롤 두개로 해」):
-     바깥은 친구 줄·수첩 두 칸 세로 스냅, 안은 화면 높이에 맞춘 수첩의 목록만. 목록 맨 위에서 더 내리면 바깥으로 이어져 친구 줄로 돌아온다(overscroll 이음). */
-  .dex-screen {
-    /* 수첩 위 세대 탭이 위쪽 막대(이전·☰) 아래에 오게: 화면 위 여백 + 버튼 줄(52) + 탭 자리(46). */
-    --book-top: calc(var(--safe-top) + var(--gap-s) + var(--touch) + 46px);
-    display: block;
-    overflow-y: auto;
-    scroll-snap-type: y mandatory;
-    overscroll-behavior-y: contain;
-  }
-  /* 친구 줄과 수첩 사이에 「포켓몬 도감」 제목: 수첩으로 넘어가면 이 제목이 이전·☰ 사이 제목 자리에 오고 친구 줄은 화면 밖으로 다 올라간다. */
-  .dex-friends { display: block; scroll-snap-align: start; scroll-margin-top: calc(var(--safe-top) + var(--gap-s)); }
-  .dex-book-title { justify-content: center; margin-top: calc(var(--safe-top) + var(--gap-s)); }
-  .dex-friends h3 { display: flex; align-items: center; justify-content: center; min-height: var(--touch); margin-bottom: var(--gap-s); color: var(--c-gold); font-size: var(--fs-xl); font-weight: var(--fw-heavy); text-shadow: var(--text-outline); }
-  .dex-friends .party-panel { margin: 0; padding: 0; border: 0; background: none; }
-  .dex-friends .party-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-s); }
-  .dex-friends .party-slot { min-width: 0; min-height: 132px; flex-direction: column; justify-content: center; padding: 20px 4px 8px; border-radius: var(--corner); text-align: center; }
-  .dex-friends .party-slot img { width: 72px; height: 72px; max-width: 100%; }
-  .dex-friends .party-slot strong { max-width: 100%; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-m); }
-  .dex-friends .party-tag { top: -12px; left: 50%; right: auto; translate: -50% 0; padding: 0 8px; border-radius: 6px; white-space: nowrap; }
-  .party-slot--locked { gap: 6px; background: var(--c-disabled); color: var(--c-disabled-ink); box-shadow: none; border-style: dashed; }
-  .party-slot--locked .ui-icon { width: 36px; height: 36px; opacity: .6; }
+  /* 친구 칸은 폰 폭(393에서 칸 약 120px)에 맞게 작게. */
+  .dex-friends .party-slots, .dex-friends .party-slots:has([data-party-slot="2"]) { gap: var(--gap-s); }
+  .dex-friends .party-slot { min-height: 132px; padding: 20px 4px 8px; }
+  .dex-friends .party-slot img { width: 72px; height: 72px; }
+  .dex-friends .party-slot strong { font-size: var(--fs-m); }
+  .party-slot--locked .ui-icon { width: 36px; height: 36px; }
   .party-slot--locked strong { font-size: var(--fs-s); }
-  .dex-book {
-    height: calc(100vh - var(--book-top) - var(--safe-bottom) - var(--gap-m));
-    height: calc(100dvh - var(--book-top) - var(--safe-bottom) - var(--gap-m));
-    scroll-snap-align: start;
-    scroll-margin-top: var(--book-top);
-  }
-  .dex-grid, .dex-page--right { overscroll-behavior-y: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .is-entering .dex-entry, .dex-ribbon, .dex-new { animation: none; transition: none; }
+  .is-entering .dex-entry, .dex-new { animation: none; transition: none; }
   .party-slot.is-popped, .party-slot.is-guided, .generation-tabs button.is-shaking { animation: none; }
   .party-slot.is-guided { outline: 4px solid var(--c-gold); outline-offset: 3px; }
 }

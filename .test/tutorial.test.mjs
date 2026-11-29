@@ -485,10 +485,28 @@ test('폰 세로 도감: 같이 다닐 친구 안내는 맨 위 친구 줄 칸 �
   assert.deepEqual(dexTiles, ['home', 'yard', 'wordbook', 'settings'], '지도에서 온 도감: 이전(지도)과 같은 지도 칸·지금 도감 칸은 빼고, 가는 곳이 없는 설정은 남는다');
 });
 
-test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목록으로」·「친구」 색인, 「친구들만」은 켜고 끄기', async () => {
+test('아이패드·가로 도감도 폰과 같다: 같이 다닐 친구 안내는 맨 위 친구 줄 칸 하나만 반짝이고, 수첩 옆 「도감·친구」 색인·「친구」 쪽은 없다', async () => {
+  const h = await catchThird({ sound: true });
+  await h.click('[data-action]', { action: 'back-field' });
+  h.main.querySelector('[data-tutorial-next]').click();
+  await h.advance(3000);
+  assert.equal(h.game.screen, 'dex');
+  const html = h.main.innerHTML;
+  assert.deepEqual(guided(html), [1], '둘째(동행) 칸 하나만 반짝인다');
+  assert.match(html, /<section class="dex-friends"[^>]*>.*is-guided/, '반짝이는 칸은 맨 위 친구 줄');
+  assert.equal((html.match(/data-party-slot=/g) || []).length, 2, '친구 칸은 맨 위 줄 한 벌뿐(오른쪽 쪽에 또 두지 않는다)');
+  assert.doesNotMatch(html, /dex-ribbon|data-dex-view/, '수첩 옆 색인 없음');
+  assert.match(html, /data-page="list"/);
+  assert.match(html, /class="dex-page dex-page--right"[^>]*><article class="dex-detail"/, '오른쪽 쪽은 방금 잡은 포켓몬 상세');
+});
+
+test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목록으로」, 맨 위 친구 줄 한 벌, 「친구들만」은 켜고 끄기', async () => {
   const h = harness([25, 1, 4], { companions: [25] });
   h.game.setScreen('dex');
   const html = h.main.innerHTML;
+  assert.equal((html.match(/<section class="dex-friends"/g) || []).length, 1);
+  assert.equal((html.match(/data-party-slot=/g) || []).length, 2, '대표·동행 두 칸(셋째는 자물쇠)');
+  assert.doesNotMatch(html, /dex-ribbon|data-dex-view/);
   assert.match(html, /data-page="list"/, '폰 세로는 목록 쪽부터');
   assert.match(html, /class="dex-entry is-selected" [^>]*data-pokemon="25"/, '처음엔 대표 포켓몬 칸이 골라져 있다');
   assert.match(html, /data-pokemon="7"[^>]*>.*?<strong aria-hidden="true">\?\?\?<\/strong>/, '못 잡은 칸은 번호와 ???');
@@ -503,10 +521,6 @@ test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목�
 
   await h.click('[data-dex-page]', { dexPage: 'list' });
   assert.equal(screenNode.dataset.page, 'list', '「목록으로」');
-
-  await h.click('[data-dex-view]', { dexView: 'party' });
-  assert.equal(screenNode.dataset.page, 'right');
-  assert.match(right.innerHTML, /data-party-slot="0"/, '「친구」 색인은 같이 다닐 친구 칸');
 
   await h.click('[data-filter]', { filter: 'caught' });
   assert.doesNotMatch(h.main.innerHTML, /data-pokemon="7"/, '친구들만');

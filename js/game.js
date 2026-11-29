@@ -20,7 +20,6 @@
   // 스티커 수첩 도감(2026-11-29): 오른쪽 쪽에 펼친 포켓몬, 오른쪽 쪽 내용(상세 pokemon·친구 party),
   // 폰 세로에서 보이는 쪽(list 왼쪽·right 오른쪽), 세대 탭마다 목록 스크롤 위치.
   let dexSelected = null;
-  let dexView = 'pokemon';
   let dexPage = 'list';
   const dexScroll = {};
   let returnScreen = 'title';
@@ -55,13 +54,13 @@
   }
   // 1번 칸이 배틀에 나가는 대표. 50마리를 잡으면 세 번째 필드 동행 칸이 열린다.
   const PARTY_ROLES = ['대표', '동행', '동행'];
-  // strip: 도감 맨 위 친구 줄. 늘 세 칸으로 보여 주고 아직 안 열린 세 번째 칸은 자물쇠와 「50마리」(누르지 않는 칸).
-  // 같이 다닐 친구 안내(partyGuideSlot)의 반짝임은 한 칸만: 폰 세로는 맨 위 친구 줄, 아이패드·가로 펼친 책은 「친구」 쪽 칸.
-  function partyPanel(strip = false) {
+  // 도감 맨 위 친구 줄(폰·아이패드 같음). 늘 세 칸으로 보여 주고 아직 안 열린 세 번째 칸은 자물쇠와 「50마리」(누르지 않는 칸).
+  // 같이 다닐 친구 안내(partyGuideSlot)는 이 줄의 한 칸만 반짝인다.
+  function partyPanel() {
     if (!S.state.caught.length) return '<section class="party-panel"><p class="party-hint">포켓몬을 잡아 보자!</p></section>';
     const ids = partyIds();
     const capacity = R.companionCapacity(S.state.caught);
-    const locked = strip && capacity < PARTY_ROLES.length
+    const locked = capacity < PARTY_ROLES.length
       ? '<div class="party-slot party-slot--locked"><span class="ui-icon icon-lock" aria-hidden="true"></span><strong>50마리 잡으면 열려</strong></div>'
       : '';
     const slots = PARTY_ROLES.slice(0, capacity).map((role, slot) => {
@@ -70,7 +69,7 @@
         ? `<img src="${pokemonImage(pokemon, true)}" alt=""><strong>${escape(pokemon.name)}</strong>`
         : '<img class="party-empty" src="img/art/balls/ball-red-small.png" alt=""><strong>비어 있어</strong>';
       const label = `${role} ${pokemon ? escape(pokemon.name) : '비어 있음'}`;
-      return `<button class="party-slot${pokemon ? '' : ' empty'}${slot === partyGuideSlot && strip === phoneDex() ? ' is-guided' : ''}" data-party-slot="${slot}" aria-label="${label}"><span class="party-tag"><span class="ui-icon icon-partner" aria-hidden="true"></span>${role}</span>${body}</button>`;
+      return `<button class="party-slot${pokemon ? '' : ' empty'}${slot === partyGuideSlot ? ' is-guided' : ''}" data-party-slot="${slot}" aria-label="${label}"><span class="party-tag"><span class="ui-icon icon-partner" aria-hidden="true"></span>${role}</span>${body}</button>`;
     }).join('');
     return `<section class="party-panel" aria-label="모험 파트너"><div class="party-slots">${slots}${locked}</div></section>`;
   }
@@ -1541,18 +1540,15 @@
     if (unlockedCompanion) toast('50마리를 잡았어요! 이제 친구 세 마리와 같이 다닐 수 있어요!');
   }
   // 도감은 「트레이너 스티커 수첩」(2026-11-29 사용자 「인스타 릴스 도감처럼, 다만 우리 게임에 맞게」): 왼쪽 쪽은 세대 탭·「친구들만」(잡은 포켓몬만, 2026-11-29 사용자 「잡은 것만-> 친구들만」)·모은 수·6열 스티커 칸,
-  // 오른쪽 쪽은 고른 포켓몬 큰 스티커와 이름 카드. 수첩 옆 색인 탭으로 오른쪽 쪽을 「도감(상세)」·「친구(같이 다닐 친구 칸)」로 바꾼다. 폰 세로는 한 쪽씩 넘겨 본다(dexPage).
-  // 폰 세로 도감(css/dex.css 같은 조건): 맨 위 친구 줄과 바깥·안 두 스크롤, 아래 「도감·친구」 색인 없음.
-  function phoneDex() { return Boolean(window.matchMedia?.('(orientation: portrait) and (max-width: 720px)').matches); }
+  // 오른쪽 쪽은 고른 포켓몬 큰 스티커와 이름 카드. 폰 세로는 한 쪽씩 넘겨 본다(dexPage).
+  // 맨 위 친구 줄과 바깥·안 두 스크롤은 폰·아이패드·가로 모두 같다(2026-11-29 사용자 「폰이랑 똑같이 맞춰」). 수첩 옆 「도감·친구」 색인은 없다 — 친구는 맨 위 줄.
   function dexScreen(animate = true) {
     const oldGrid = main.querySelector?.('.dex-grid');
     if (oldGrid) dexScroll[oldGrid.dataset.scrollGen] = oldGrid.scrollTop;
     const normalGen = R.generation(POKEMON, S.state.caught, false);
     const legendGen = R.generation(POKEMON, S.state.caught, true);
     const caught = new Set(S.state.caught);
-    if (lastCaughtId) { newBadgeId = lastCaughtId; dexSelected = lastCaughtId; dexView = 'pokemon'; }
-    // 같이 다닐 친구 안내: 폰은 맨 위 친구 줄에서(목록 쪽 그대로), 펼친 책은 「친구」 쪽을 연다.
-    if (partyGuideSlot != null && !phoneDex()) { dexView = 'party'; dexPage = 'right'; }
+    if (lastCaughtId) { newBadgeId = lastCaughtId; dexSelected = lastCaughtId; }
     if (!caught.has(dexSelected)) dexSelected = partyIds()[0] ?? S.state.caught[0] ?? null;
     const entries = POKEMON.filter(p => p.gen === dexGen && (dexFilter !== 'caught' || caught.has(p.id)));
     const genAll = POKEMON.filter(p => p.gen === dexGen);
@@ -1568,27 +1564,26 @@
     const grid = entries.length ? entries.map((p, index) => {
       const found = caught.has(p.id);
       const badge = found && p.id === newBadgeId ? '<span class="dex-new">NEW</span>' : '';
-      const selected = found && dexView === 'pokemon' && p.id === dexSelected;
+      const selected = found && p.id === dexSelected;
       return `<button class="dex-entry${found ? '' : ' unknown'}${selected ? ' is-selected' : ''}" style="--i:${index}" data-grade="${R.grade(p)}" data-pokemon="${p.id}" aria-label="${found ? `${escape(p.name)} 자세히 보기` : `${p.id}번 아직 만나지 못한 포켓몬`}"${found ? ` aria-pressed="${selected}"` : ''}><span class="dex-number" aria-hidden="true">${String(p.id).padStart(3,'0')}</span><img class="${found ? '' : 'silhouette'}" src="${pokemonImage(p,true)}" srcset="${pokemonImage(p,true)} 128w, ${pokemonImage(p)} 360w" sizes="140px" alt="" loading="lazy" draggable="false"><strong aria-hidden="true">${found ? escape(p.name) : '???'}</strong>${badge}</button>`;
     }).join('') : `<div class="empty-state"><h3>아직 잡은 포켓몬이 없어!</h3>${button('모험하러 가기','regions')}</div>`;
-    const ribbons = [['pokemon', '도감', 'dex'], ['party', '친구', 'partner']].map(([view, label, icon]) => `<button class="dex-ribbon dex-ribbon--${view}" data-dex-view="${view}" aria-pressed="${dexView === view}"><span class="ui-icon icon-${icon}" aria-hidden="true"></span><span>${label}</span></button>`).join('');
     const entering = !main.querySelector?.('.dex-screen');
-    // 폰 세로: 맨 위 「같이 다닐 친구」 한 줄(세 칸), 아래로 밀면 수첩으로 휙 넘어가고 수첩 안 목록만 스크롤된다(css/dex.css scroll-snap,
+    // 맨 위 「같이 다닐 친구」 한 줄(세 칸), 아래로 밀면 수첩으로 휙 넘어가고 수첩 안 목록만 스크롤된다(css/dex.css scroll-snap,
     // 2026-11-29 사용자 「도감은 맨 위에 같이 다닐 친구 나오고 가로로 3마리」). 다시 그려도 보던 자리(친구 줄/수첩)를 지킨다.
     const oldScreen = main.querySelector?.('.dex-screen');
     const screenScroll = oldScreen ? oldScreen.scrollTop : 0;
-    const friends = `<section class="dex-friends" aria-label="같이 다닐 친구"><h3>같이 다닐 친구</h3>${partyPanel(true)}</section>`;
-    main.innerHTML = `<section class="dex-screen${animate ? ' is-entering' : ''}" data-page="${dexPage}">${friends}<h2 class="dex-book-title">포켓몬 도감</h2><div class="dex-book"><nav class="dex-ribbons" aria-label="도감 오른쪽 쪽">${ribbons}</nav><div class="dex-page dex-page--left"><div class="dex-tabs generation-tabs">${tabs}</div><div class="dex-tools">${caughtToggle}<p class="dex-progress" aria-label="${dexGen}세대 ${genAll.length}마리 중 ${genCaught}마리"><img src="img/art/balls/ball-red-small.png" alt=""><b>${genCaught}</b> / ${genAll.length}</p></div><div class="dex-grid" data-scroll-gen="${dexGen}">${grid}</div></div><div class="dex-spine" aria-hidden="true"></div><div class="dex-page dex-page--right" aria-live="polite">${dexRightContent()}</div></div></section>`;
+    const friends = `<section class="dex-friends" aria-label="같이 다닐 친구"><h3>같이 다닐 친구</h3>${partyPanel()}</section>`;
+    main.innerHTML = `<section class="dex-screen${animate ? ' is-entering' : ''}" data-page="${dexPage}">${friends}<h2 class="dex-book-title">포켓몬 도감</h2><div class="dex-book"><div class="dex-page dex-page--left"><div class="dex-tabs generation-tabs">${tabs}</div><div class="dex-tools">${caughtToggle}<p class="dex-progress" aria-label="${dexGen}세대 ${genAll.length}마리 중 ${genCaught}마리"><img src="img/art/balls/ball-red-small.png" alt=""><b>${genCaught}</b> / ${genAll.length}</p></div><div class="dex-grid" data-scroll-gen="${dexGen}">${grid}</div></div><div class="dex-spine" aria-hidden="true"></div><div class="dex-page dex-page--right" aria-live="polite">${dexRightContent()}</div></div></section>`;
     main.querySelector('.dex-grid').scrollTop = dexScroll[dexGen] || 0;
     if (screenScroll) main.querySelector('.dex-screen').scrollTop = screenScroll;
     watchDexPreview();
     if (entering) window.VoiceGuide?.say(partyGuideSlot == null ? 'dex' : 'partySlot');
   }
-  // 오른쪽 쪽 내용: 같이 다닐 친구 칸, 또는 고른 포켓몬 상세. 폰 세로에서는 아래 「목록으로」로 왼쪽 쪽에 돌아간다.
+  // 오른쪽 쪽 내용: 고른 포켓몬 상세(잡은 포켓몬이 없으면 안내 한 줄). 폰 세로에서는 아래 「목록으로」로 왼쪽 쪽에 돌아간다.
   function dexRightContent() {
     const back = '<button class="dex-page-back" data-dex-page="list"><span class="ui-icon icon-back" aria-hidden="true"></span>목록으로</button>';
     const pokemon = POKEMON.find(p => p.id === dexSelected);
-    if (dexView === 'party' || !pokemon) return `<div class="dex-party"><h3>같이 다닐 친구</h3><p class="dex-party-hint">칸을 누르면 친구를 바꿀 수 있어요</p>${partyPanel()}</div>${back}`;
+    if (!pokemon) return `<p class="party-hint">포켓몬을 잡으면 여기에 크게 붙어요</p>${back}`;
     return dexDetail(pokemon) + back;
   }
   // 3D 앞모습이 없거나 못 불러오면 예전 그림으로 대신한다.
@@ -1601,9 +1596,8 @@
     const page = main.querySelector('.dex-page--right');
     if (!page) return;
     main.querySelector('.dex-screen').dataset.page = dexPage;
-    main.querySelectorAll('[data-dex-view]').forEach(ribbon => ribbon.setAttribute('aria-pressed', String(dexView === ribbon.dataset.dexView)));
     main.querySelectorAll('.dex-entry.is-selected').forEach(entry => { entry.classList.remove('is-selected'); entry.setAttribute('aria-pressed', 'false'); });
-    const selected = dexView === 'pokemon' && main.querySelector(`.dex-entry[data-pokemon="${dexSelected}"]`);
+    const selected = main.querySelector(`.dex-entry[data-pokemon="${dexSelected}"]`);
     if (selected) { selected.classList.add('is-selected'); selected.setAttribute('aria-pressed', 'true'); }
     page.innerHTML = dexRightContent();
     watchDexPreview();
@@ -1641,7 +1635,7 @@
       return;
     }
     if (newBadgeId === id) { newBadgeId = null; main.querySelector('.dex-new')?.remove(); }
-    dexSelected = id; dexView = 'pokemon'; dexPage = 'right';
+    dexSelected = id; dexPage = 'right';
     renderDexRight();
   }
   function showModal(title, content, variant = '') {
@@ -1855,7 +1849,7 @@
     window.Wordbook?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = []; usedQuestions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
-    dexFilter = 'all'; dexGen = 1; dexSelected = null; dexView = 'pokemon'; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
+    dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
     closeModal();
@@ -2274,8 +2268,6 @@
       return;
     }
     if (pokemonElement) { showPokemon(Number(pokemonElement.dataset.pokemon)); return; }
-    const dexViewElement = event.target.closest('[data-dex-view]');
-    if (dexViewElement) { dexView = dexViewElement.dataset.dexView; dexPage = 'right'; renderDexRight(); return; }
     if (event.target.closest('[data-dex-page]')) { dexPage = 'list'; renderDexRight(); return; }
     if (soundElement) {
       // 「소리」 켜기·끄기: 넷을 같은 값으로 저장하고(soundSettings) 바로 맞춘다 — 끄면 음악·읽기·안내·효과음이 멈추고, 켜면 지금 화면 곡만 다시.
