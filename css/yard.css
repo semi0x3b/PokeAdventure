@@ -446,9 +446,8 @@
 }
 .yard-star.big { width: calc(var(--yard-scale) * 3px); height: calc(var(--yard-scale) * 3px); background: var(--c-surface); }
 @keyframes yard-twinkle { from { opacity: .15; } to { opacity: 1; } }
-.yard-screen--space .yard-ground, .yard-tile[data-yard-theme="space"] .yard-tile-art { filter: hue-rotate(210deg) brightness(.5) saturate(1.4); }
+/* 우주·보석 동굴은 판 그림(js/yard.js BOARDS)이 제 색이라 예전 바닥에 쓰던 어둡게 하기 필터를 뺐다. */
 .yard-screen--space .yard-clouds, .yard-screen--robot .yard-clouds, .yard-screen--gem .yard-clouds { display: none; }
-.yard-screen--gem .yard-ground, .yard-tile[data-yard-theme="gem"] .yard-tile-art { filter: brightness(.75) saturate(1.2); }
 @media (prefers-reduced-motion: reduce) { .yard-star { animation: none; } }
 
 /* ---------- 마을 고르기(3열, 셋째 줄 일부를 가려 아래 목록 안내) ---------- */

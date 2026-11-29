@@ -8,13 +8,14 @@ def is_bg(c):
     r, g, b = c[:3]
     return r > 170 and b > 170 and g < 110 and abs(r - b) < 90
 
-def cell_sprite(cell):
+def cell_sprite(cell, sizes=(14, 15, 16, 17, 18), keep_bg=False):
     w, h = cell.size
     px = cell.load()
     # 블록 크기 추정: 16 근처에서 경계 맞춤이 가장 좋은 값
     best = None
-    for size in [14, 15, 16, 17, 18]:
-        for off in range(0, size, 2):
+    step = 2 if min(sizes) > 10 else 1
+    for size in sizes:
+        for off in range(0, size, step):
             score = 0
             for y in range(off, h - 1, size):
                 for x in range(0, w, 8):
@@ -24,7 +25,7 @@ def cell_sprite(cell):
                 best = (score, size, off)
     _, size, offy = best
     bestx = None
-    for off in range(0, size, 2):
+    for off in range(0, size, step):
         score = 0
         for x in range(off, w - 1, size):
             for y in range(0, h, 8):
@@ -46,7 +47,7 @@ def cell_sprite(cell):
             # 그 묶음 안 실제 색 평균
             group = [s for s in samples if tuple(v // 8 * 8 for v in s) == q]
             c = tuple(sum(s[k] for s in group) // len(group) for k in range(3))
-            o[i, j] = (0, 0, 0, 0) if is_bg(c) else c + (255,)
+            o[i, j] = (0, 0, 0, 0) if is_bg(c) and not keep_bg else c + (255,)
     box = out.getbbox()
     return out.crop(box) if box else None
 
@@ -69,4 +70,5 @@ def main(src, theme, dest):
     sheet.save(dest)
     print(theme, [None if s is None else s.size for s in sprites])
 
-main(*sys.argv[1:4])
+if __name__ == '__main__':
+    main(*sys.argv[1:4])

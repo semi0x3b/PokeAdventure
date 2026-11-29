@@ -401,7 +401,7 @@
     leafOrange: ['nature', 192, 192, 16, 16], sprout: ['nature', 208, 192, 16, 16]
   };
   const pick = names => names.map(name => NATURE[name]);
-  // 마을마다 풀밭 마당(PIECES)에서 바꾸는 것만 적는다. patch: 웅덩이 9칸 위치(열, 줄), big: 웅덩이를 크게(바다·호수).
+  // 마을마다 풀밭 마당(PIECES)에서 바꾸는 것만 적는다. 판 그림(BOARDS)이 있는 마을은 이 모양을 그림을 못 받았을 때만 쓴다. patch: 웅덩이 9칸 위치(열, 줄), big: 웅덩이를 크게(바다·호수).
   const LOOKS = {
     snow: { floor: 'snow', patch: [0, 21], trees: ['snowPineGreen', 'snowPine', 'white'], big: ['bigWhite', 'bigWhite'], bushes: ['snowRock', 'snowBall', 'snowPile'], flowers: ['snowBall', 'snowBall2', 'snowTeal'], tufts: ['frost1', 'frost2'], particles: 'snow' },
     forest: { floor: 'darkGrass', patch: [11, 7], trees: ['pine', 'roots', 'green', 'pine'], big: ['bigGreen', 'bigGreen'], bushes: ['bush1', 'bush2', 'bush3'], flowers: ['clover', 'sprout', 'stump'], tufts: ['bush2'], particles: 'leaves' },
@@ -418,6 +418,52 @@
     autumn: { floor: 'grass', trees: ['dead', 'roots', 'stumpOrange'], big: ['bigOrange', 'bigOrange'], bushes: ['bush3', 'leafOrange'], flowers: ['leafOrange', 'redFlower', 'sprout'], tufts: ['leafOrange'], particles: 'leaves' },
     flower: { floor: 'grass', trees: ['green', 'pink', 'green3'], big: ['bigPink', 'bigGreen'], bushes: ['bush1', 'bush2'], flowers: ['sunflower', 'sunflower2', 'redFlower', 'whiteFlower'], tufts: ['clover'], flowerRate: .2, particles: 'petals' }
   };
+  // 마을 바닥 판 그림(img/yard/board-<id>.png, 세로 128x192 도트): 화면 전체 바닥·둘레를 마을 주제로 한 장에 그린 것.
+  // 2026-11-29 사용자 「각 마을 배경들도 마을에 맞게 맞춰. 예를 들면 자동차 마을은 서킷 트랙」→「화면 전체 바닥을 주제로 다시」
+  // ·「트랙 등이 세로로 길게 있어도」. 그림은 Codex 이미지 생성(docs/art/yard-boards-*) → tools/pixel-board.py 로 도트 격자에 되돌렸다.
+  // border: 늘리지 않는 둘레 두께(도트, 왼·위·오른·아래), period: 화면이 그림보다 크면 둘레 안쪽을 이어 붙일 주기(가로, 세로).
+  const BOARDS = {
+    snow: { border: [14, 8, 14, 10], period: [28, 37] },
+    forest: { border: [18, 20, 18, 10], period: [14, 9] },
+    sea: { border: [0, 80, 0, 10], period: [9, 11] },
+    doll: { border: [0, 34, 0, 10], period: [29, 8] },
+    robot: { border: [8, 30, 8, 10], period: [33, 10] },
+    car: { border: [48, 56, 48, 46], period: [48, 41] },
+    dino: { border: [16, 32, 16, 10], period: [8, 39] },
+    sweets: { border: [10, 30, 10, 10], period: [12, 34] },
+    cherry: { border: [18, 20, 18, 10], period: [11, 21] },
+    space: { border: [0, 30, 0, 10], period: [48, 12] },
+    gem: { border: [16, 22, 16, 10], period: [25, 16] },
+    desert: { border: [0, 30, 0, 10], period: [32, 11] },
+    autumn: { border: [18, 20, 18, 10], period: [8, 8] },
+    flower: { border: [22, 32, 22, 10], period: [32, 38] }
+  };
+  function boardSheet(themeId) { return BOARDS[theme(themeId).id] ? `img/yard/board-${theme(themeId).id}.png` : ''; }
+  // 한 축의 그리기 조각 [원본 시작, 길이, 화면 시작](도트). 둘레는 그대로 두 끝에, 안쪽은 원본을 가운데 두고
+  // 모자라면 가운데를 자르고, 남으면 안쪽 양 끝 주기만큼을 바깥으로 되풀이한다.
+  function boardSpans(sourceLength, screenLength, before, after, period) {
+    const inner = sourceLength - before - after;
+    const room = screenLength - before - after;
+    const spans = [[0, before, 0], [sourceLength - after, after, screenLength - after]];
+    if (room <= inner) {
+      spans.push([before + Math.floor((inner - room) / 2), Math.max(0, room), before]);
+      return spans.filter(span => span[1] > 0);
+    }
+    const leftExtra = Math.floor((room - inner) / 2);
+    const middleStart = before + leftExtra;
+    spans.push([before, inner, middleStart]);
+    for (let end = middleStart; end > before;) {
+      const length = Math.min(period, end - before);
+      spans.push([before + period - length, length, end - length]);
+      end -= length;
+    }
+    for (let start = middleStart + inner; start < screenLength - after;) {
+      const length = Math.min(period, screenLength - after - start);
+      spans.push([sourceLength - after - period, length, start]);
+      start += length;
+    }
+    return spans.filter(span => span[1] > 0);
+  }
   function particlesFor(themeId) { return LOOKS[theme(themeId).id]?.particles || 'meadow'; }
   // 소품(그림 문자) 자리: 걷는 칸 안에 화면 크기마다 같은 자리로 흩어 둔다. 포켓몬은 그 위를 지나다닌다.
   function propsFor(themeId, layout) {
@@ -497,6 +543,18 @@
     const random = seededRandom(Math.round(layout.width) * 7919 + Math.round(layout.height));
     const columns = Math.ceil(pixelWidth / deviceTile) + 1;
     const rows = Math.ceil(pixelHeight / deviceTile) + 1;
+
+    // 0) 판 그림이 있는 마을은 그 한 장이 바닥·둘레 전부다.
+    const board = BOARDS[theme(themeId).id];
+    if (board && images.board) {
+      const [left, top, right, bottom] = board.border;
+      const across = boardSpans(images.board.width, Math.ceil(pixelWidth / unit), left, right, board.period[0]);
+      const down = boardSpans(images.board.height, Math.ceil(pixelHeight / unit), top, bottom, board.period[1]);
+      for (const [sx, sw, dx] of across) {
+        for (const [sy, sh, dy] of down) context.drawImage(images.board, sx, sy, sw, sh, dx * unit, dy * unit, sw * unit, sh * unit);
+      }
+      return { unit, patch: null };
+    }
 
     // 1) 풀밭: 대부분 민 풀, 가끔 풀 무늬
     for (let row = 0; row < rows; row++) {
@@ -735,8 +793,10 @@
       }
       return true;
     }
+    // 바닥 시트 + 이 마을 바닥 그림. 바닥 그림을 못 받으면 흙밭으로 그린다(null).
+    const groundSources = boardSheet(themeId) ? { ...TILE_IMAGES, board: boardSheet(themeId) } : TILE_IMAGES;
     function paintGround() {
-      if (!layout || Object.keys(TILE_IMAGES).some(name => !groundImages[name])) return;
+      if (!layout || Object.keys(groundSources).some(name => groundImages[name] === undefined)) return;
       drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId);
     }
     // 바람에 흔들리는 데이지·풀, 날아가는 나뭇잎. 자리는 바닥과 같은 씨앗으로 정한다.
@@ -1252,13 +1312,15 @@
     // ---- 시작 ----
     relayout();
     let loaded = 0;
-    for (const [name, source] of Object.entries(TILE_IMAGES)) {
+    for (const [name, source] of Object.entries(groundSources)) {
       const image = new browser.Image();
-      image.onload = () => {
-        groundImages[name] = image;
+      const done = value => {
+        groundImages[name] = value;
         loaded++;
-        if (loaded === Object.keys(TILE_IMAGES).length && !destroyed) paintGround();
+        if (loaded === Object.keys(groundSources).length && !destroyed) paintGround();
       };
+      image.onload = () => done(image);
+      if (name === 'board') image.onerror = () => done(null);
       image.src = source;
     }
     reconcile(true);
@@ -1326,7 +1388,8 @@
         // 마당 한쪽을 2배 타일로 크게 그린 뒤 CSS 로 타일 칸에 맞춰 줄인다(울타리·숲·연못이 함께 보이게). 칸 비율은 그대로.
         const ratio = (tileCanvas.clientHeight || 160) / (tileCanvas.clientWidth || 120);
         const layout = yardLayout(240, Math.round(240 * ratio), { top: -TOUCH - 8 });
-        drawGround(tileCanvas, images, layout, 1, id);
+        const board = boardImages[id];
+        drawGround(tileCanvas, board?.complete && board.naturalWidth ? { ...images, board } : images, layout, 1, id);
         const sheet = propImages[id];
         if (sheet?.complete && sheet.naturalWidth) {
           const context = tileCanvas.getContext('2d');
@@ -1363,6 +1426,14 @@
       image.onload = () => { if (!destroyed && ready()) paint(); };
       image.src = propSheet(item.id);
       propImages[item.id] = image;
+    }
+    const boardImages = {};
+    for (const item of THEMES) {
+      if (!boardSheet(item.id)) continue;
+      const image = new browser.Image();
+      image.onload = () => { if (!destroyed && ready()) paint(); };
+      image.src = boardSheet(item.id);
+      boardImages[item.id] = image;
     }
     const onClick = event => {
       const tile = event.target.closest('[data-yard-theme]');
@@ -1403,6 +1474,6 @@
 
   global.YardScene = Object.freeze({
     LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
-    otherYardNames, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
+    otherYardNames, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);
