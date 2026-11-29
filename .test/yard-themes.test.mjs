@@ -61,3 +61,19 @@ test('기록을 합칠 때 yards 도 나중에 바꾼 쪽을 따른다', () => {
   assert.deepEqual(plain(R.mergeState(older, newer).yards), { snow: [4, 7] });
   assert.deepEqual(plain(R.mergeState(newer, older).yards), { snow: [4, 7] });
 });
+
+test('「열까?」 창 열쇠 수: 가진 수와 열면 남는 수, 모자라면 더 잡을 수', () => {
+  assert.deepEqual(plain(Y.keyStatus({ caught: range(40) })), { have: 3, canOpen: true, line: '열면 열쇠 2개가 남아요.' });
+  assert.deepEqual(plain(Y.keyStatus({ caught: range(20) })), { have: 1, canOpen: true, line: '이 열쇠가 마지막이에요.' });
+  assert.deepEqual(plain(Y.keyStatus({ caught: range(23), yardsOpen: ['robot'] })), { have: 0, canOpen: false, line: '포켓몬 7마리 더 잡으면 열쇠를 받아요.' });
+});
+
+test('마을 목록은 열린 마을이 위, 잠긴 마을이 아래(각 무리 안은 원래 순서)', () => {
+  const ids = state => plain(Y.sortedThemes(state)).map(item => item.id);
+  const all = plain(Y.THEMES).map(item => item.id);
+  assert.deepEqual(ids({ caught: range(5) }), all);
+  const later = Y.CHOOSABLE.at(-1);
+  const sorted = ids({ caught: range(30), yardsOpen: [later] });
+  assert.deepEqual(sorted.slice(0, 3), ['meadow', 'snow', later]);
+  assert.deepEqual(sorted.slice(3), all.filter(id => !['meadow', 'snow', later].includes(id)));
+});

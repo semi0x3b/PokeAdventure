@@ -492,6 +492,11 @@
 /* ---------- 마을 열기·열림 축하 카드 ---------- */
 .yard-confirm, .yard-unlock-card { display: grid; justify-items: center; gap: var(--gap-m); text-align: center; font-size: var(--fs-l); }
 .yard-confirm p, .yard-unlock-card p { margin: 0; }
+.yard-confirm-keys { display: inline-flex; align-items: center; gap: var(--gap-s); padding: var(--gap-s) var(--gap-l); border-radius: var(--r-pill); background: var(--c-surface); box-shadow: var(--shadow-1); font-size: var(--fs-l); font-weight: var(--fw-heavy); }
+.yard-confirm-keys .yard-key-art { width: 40px; height: 40px; }
+.yard-confirm-keys b { font-size: var(--fs-xl); line-height: 1; }
+.yard-confirm-keys.is-empty .yard-key-art { filter: grayscale(1); opacity: .6; }
+.yard-confirm-short { color: var(--c-primary-press); font-weight: var(--fw-heavy); }
 .yard-unlock-art { animation: yard-hop .8s ease-out 2; }
 .yard-confirm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap-m); }
 @media (prefers-reduced-motion: reduce) { .yard-unlock-art { animation: none; } }

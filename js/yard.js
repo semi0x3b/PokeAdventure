@@ -68,6 +68,17 @@
     for (let index = was; index < now; index++) events.push('key');
     return events;
   }
+  // 「열까?」 창에 보일 열쇠 수: 지금 가진 수, 열면 남는 수, 모자라면 몇 마리 더 잡아야 받는지.
+  function keyStatus(state) {
+    const have = keysLeft(state);
+    if (have < 1) return { have, canOpen: false, line: `포켓몬 ${nextUnlockIn(state)}마리 더 잡으면 열쇠를 받아요.` };
+    const line = have === 1 ? '이 열쇠가 마지막이에요.' : `열면 열쇠 ${have - 1}개가 남아요.`;
+    return { have, canOpen: true, line };
+  }
+  // 마을 목록 순서: 열린 마을을 위로, 잠긴 마을을 아래로(각 무리 안은 THEMES 순서 그대로).
+  function sortedThemes(state) {
+    return [...THEMES.filter(item => themeOpen(item.id, state)), ...THEMES.filter(item => !themeOpen(item.id, state))];
+  }
   // 열쇠로 마을 하나 열기. 열쇠가 없거나 고를 수 없는 마을이면 그대로.
   function openTheme(state, id) {
     if (!CHOOSABLE.includes(id) || themeOpen(id, state) || keysLeft(state) < 1) return null;
@@ -1293,7 +1304,7 @@
     function render(justOpened = '') {
       const state = storage?.state;
       const keys = keysLeft(state);
-      const tiles = THEMES.map((item, index) => {
+      const tiles = sortedThemes(state).map((item, index) => {
         const open = themeOpen(item.id, state);
         const count = yardIds(state, item.id).length;
         const canOpen = !open && keys > 0 && CHOOSABLE.includes(item.id);
@@ -1360,6 +1371,13 @@
       const item = theme(id);
       const state = storage?.state;
       if (themeOpen(id, state)) { options.onPick?.(id); return; }
+      // 열쇠가 모자라면 같은 「열까?」 창에 0개와 모자란 수를 보여 준다(창이 없으면 한 줄 안내).
+      if (id !== 'snow' && !keysLeft(state) && options.confirmOpen) {
+        options.sound?.('wrong');
+        shake(tile);
+        options.confirmOpen(id, null);
+        return;
+      }
       if (id === 'snow' || !keysLeft(state)) {
         options.sound?.('wrong');
         shake(tile);
@@ -1384,7 +1402,7 @@
   function themeName(id) { return theme(id).name; }
 
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
     otherYardNames, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);
