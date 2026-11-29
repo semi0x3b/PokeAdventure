@@ -1,0 +1,10 @@
+Use your built-in image generation tool (image_gen) to make ONE image, then copy the generated PNG file to <OUT>. Do not write code to draw it; it must come from image generation. Generate once only.
+
+Image spec:
+- Pixel-art full-screen ground background for a cute children's game on a phone held upright, matching EXACTLY the art style of the attached reference sheets (Ninja Adventure top-down RPG tileset): chunky pixels, soft flat shading with 2-3 tones per color, warm friendly palette, no gradients, no anti-aliasing.
+- No text, no letters, no numbers, no logos, no characters, no animals, no creatures, nothing scary. Do not copy any existing game's art.
+- Seen straight from above (top-down), except a thin distant backdrop strip at the top when the subject asks for one. Characters and buttons will be drawn on top, so keep everything calm: slightly muted, one tone softer than the reference, low contrast, no tall objects in the middle, details small and sparse.
+- Portrait canvas 1024x1536. The picture fills the whole canvas edge to edge (no empty background, no frame, no border lines, no shadows outside).
+- Drawn on a 128x192 pixel grid (each art pixel is an 8x8 block of identical color).
+- Anything that runs along an edge (bands, tracks, fences, walls) must look the same all along that edge, so the picture can be extended by repeating its middle part.
+- Subject: <SUBJECT>
