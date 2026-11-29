@@ -94,9 +94,8 @@
   // 포획 별: 볼에서 사방으로 흩어진다(각자 방향 --dx/--dy).
   const STAR_PATHS = [[-1, -.8], [1, -.9], [-1.3, .1], [1.3, 0], [-.6, -1.3], [.6, -1.35]];
   // 금색 볼 등장의 큰 반짝임 자리(장면 %, 시작 시각).
-  const GRADE_LABELS = { basic: '일반', advanced: '고급', rare: '희귀', legend: '전설' };
   function gradeLine(pokemon) {
-    const label = GRADE_LABELS[root.GameRules?.grade?.(pokemon)];
+    const label = root.GameRules?.GRADE_LABELS?.[root.GameRules?.grade?.(pokemon)];
     return label ? `<p class="gb-result-grade" data-grade="${root.GameRules.grade(pokemon)}">${label} 포켓몬</p>` : '';
   }
   function render(props) {

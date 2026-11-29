@@ -63,6 +63,7 @@ function harness(caught = [], { sound = false, extra = {}, companions = null, lo
     getComputedStyle: () => ({ display: 'block', opacity: '1', transform: 'none' }),
     // 처음 화면·도감 알림 문구는 이 시험의 관심 밖이라 빈 그림·빈 문장으로 둔다.
     TitlePoster: { render: () => '<section class="title-scene"></section>' }, DexHint: { say: () => '' },
+    TYPE_KO: { grass: '풀', fire: '불꽃', water: '물', bug: '벌레', electric: '전기' },
     QuestionBank: { pick: ({ count }) => quiz.slice(0, count), levels: { math: [10], korean: ['자음'], english: ['알파벳'] } },
     POKEMON: [
       { id: 1, gen: 1, tier: 'normal', name: '이상해씨', types: ['grass'] }, { id: 4, gen: 1, tier: 'normal', name: '파이리', types: ['fire'] },
@@ -455,4 +456,32 @@ test('포획 대사 중 설정을 열면 공 던지기를 멈추고 닫은 뒤 �
  const modal=h.node('#modal-root');Object.defineProperty(modal,'firstChild',{get(){return this.innerHTML?{}:null;}});
  h.click('[data-action]',{action:'settings'});h.speechWaits[2].resolve(false);await h.advance(10000);assert.equal(h.game.battle.phase,'capture');assert.deepEqual([...h.storage.state.caught],[]);
  h.click('[data-action]',{action:'close-modal'});await h.advance(250);assert.equal(h.speechWaits.length,4);assert.equal(h.speechWaits[3].text,h.speechWaits[2].text);h.speechWaits[3].resolve(true);await h.advance(9800);assert.equal(h.game.battle.phase,'caught');
+});
+
+test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목록으로」·「친구」 색인, 「잡은 것만」은 켜고 끄기', async () => {
+  const h = harness([25, 1, 4], { companions: [25] });
+  h.game.setScreen('dex');
+  const html = h.main.innerHTML;
+  assert.match(html, /data-page="list"/, '폰 세로는 목록 쪽부터');
+  assert.match(html, /class="dex-entry is-selected" [^>]*data-pokemon="25"/, '처음엔 대표 포켓몬 칸이 골라져 있다');
+  assert.match(html, /data-pokemon="7"[^>]*>.*?<strong aria-hidden="true">\?\?\?<\/strong>/, '못 잡은 칸은 번호와 ???');
+  assert.match(html, /data-filter="caught" aria-pressed="false"/);
+  const screenNode = h.main.querySelector('.dex-screen');
+  const right = h.main.querySelector('.dex-page--right');
+
+  await h.click('[data-pokemon]', { pokemon: '4' });
+  assert.equal(screenNode.dataset.page, 'right', '칸을 누르면 오른쪽 쪽으로 넘긴다');
+  assert.match(right.innerHTML, /파이리/);
+  assert.match(right.innerHTML, /일반 포켓몬/);
+
+  await h.click('[data-dex-page]', { dexPage: 'list' });
+  assert.equal(screenNode.dataset.page, 'list', '「목록으로」');
+
+  await h.click('[data-dex-view]', { dexView: 'party' });
+  assert.equal(screenNode.dataset.page, 'right');
+  assert.match(right.innerHTML, /data-party-slot="0"/, '「친구」 색인은 같이 다닐 친구 칸');
+
+  await h.click('[data-filter]', { filter: 'caught' });
+  assert.doesNotMatch(h.main.innerHTML, /data-pokemon="7"/, '잡은 것만');
+  assert.match(h.main.innerHTML, /data-filter="all" aria-pressed="true"/, '다시 누르면 끄기');
 });

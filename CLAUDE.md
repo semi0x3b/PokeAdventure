@@ -5,6 +5,7 @@
 - 부모 이름·숫자4자리 PIN, 기기당 수첩 하나. 새로고침·30분 미사용 때 잠금. 짧은 앱 전환은 유지. 이름 기억 기본 켜짐·이름 Enter 다음 PIN 초점. 로그인 전 게임 메뉴 우회 금지.
 - `js/storage.js`: localStorage 정본·PBKDF2·실패 제한·백업/복원. 서버 전송 없음. 기기 삭제에 대비한 백업 안내 유지.
 - `js/game.js`: 화면·배틀·잠금·부모 설정. `js/core.js`: 순수 규칙.
+- 도감은 스티커 수첩(css/dex.css): 왼쪽 세대 인덱스 탭·스티커 칸(테두리=등급, 폰3열), 오른쪽 큰 스티커·이름 카드, 「도감·친구」 색인, 폰은 한 쪽씩(lat.md/dex-sticker-notebook-2026-11-29.md).
 - `js/pokemon-assets.js`: 외부 자원 주소 검증. `js/pokemon-art.js`: 브라우저 메모리에서 원본 알파여백/피카츄 몸통 정렬.
 - `js/guided-tracing.js`, `js/data/strokes-font.js`: 실제 글꼴 윤곽·화살표·넉넉한 획끝 판정. 글자 쓰기와 배틀 공통.
 - `manifest.webmanifest`, `sw.js`: 홈 화면·자원 캐시. API·진행·비밀번호 캐시 금지. pending 진행이 있을 때 업데이트로 새로고침하지 않는다.
