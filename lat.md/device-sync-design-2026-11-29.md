@@ -6,7 +6,8 @@
 
 구현하면서 설계와 달라진 점:
 - **열쇠는 기기마다 따로 둔다**(설계는 열쇠 하나를 코드로 넘김). 새 기기는 코드를 넣을 때 서버에서 자기 열쇠를 새로 받는다. 그래서 서버에는 열쇠가 평문으로 한순간도 없고, 「이 기기 연결 끊기」는 그 열쇠만 지운다(잃어버린 기기를 뺄 수 있음). 표는 `sync_records`(기록), `sync_devices`(열쇠 해시→기록, 기록당 최대 8대), `sync_pairings`(코드 해시→기록, 기록당 살아 있는 코드 하나) 세 개다.
-- 서버 검사는 `lib/save-rules.mjs` 가 `js/storage.js` 의 검사를 vm 으로 그대로 불러 쓴다(검사 규칙을 둘로 나누지 않음).
+- 서버 검사는 `lib/save-rules.mjs` 가 `js/core.js`·`js/storage.js` 를 그대로 import 해 같은 검사를 쓴다(검사 규칙을 둘로 나누지 않음, 경로를 글자 그대로 써야 Vercel 함수 묶음에 들어간다).
+- 미리보기 배포는 시험 전용 Neon 무료 DB `pokemon-quiz-sync-preview`(Preview 환경에만, 변수 `SYNC_DATABASE_URL`)를 쓴다. 운영은 기존 `pokemon-quiz-db` 에 새 표만.
 - Neon 은 의존성 없이 HTTP SQL(`api.<지역 호스트>/sql`, 서버리스 드라이버와 같은 요청)을 fetch 로 부른다. 표는 첫 요청 때 `CREATE TABLE IF NOT EXISTS`.
 - 쓴 낱말 수 칸은 1.3.3(읽기·보존만)을 먼저 운영에 낸 뒤 1.4.0 에서 쓰기 시작했다. 칸은 묶인 적 있는 기기(`poke-adventure:device-id:v1` 이 있는 기기)만 만든다.
 - 맞추기 시점: 바뀐 뒤 20초 모아 올림, 화면이 숨을 때·페이지 닫을 때 바로 올림, 잠금 열 때·화면이 다시 보일 때·온라인이 될 때·보이는 동안 30초마다 받기.
