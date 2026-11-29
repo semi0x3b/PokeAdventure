@@ -11,7 +11,7 @@ const ROOT = process.env.GAME_ROOT || path.resolve(path.dirname(fileURLToPath(im
 
 // companions: 파트너 칸(없으면 옛 단일 companion 없음). local: 이 기기 localStorage 흉내(본 안내 기억).
 // sound: 소리 설정 하나(settings.sound, 2026-11-15 — 카드 읽기도 이 값만 본다). extra: 옛 계정에 남은 readAloud 등 다른 설정 값.
-function harness(caught = [], { sound = false, extra = {}, companions = null, local = new Map(), holdSpeech = false } = {}) {
+function harness(caught = [], { sound = false, extra = {}, companions = null, local = new Map(), holdSpeech = false, phone = false } = {}) {
   let time = 0, sequence = 0;
   const timers = new Map(), listeners = new Map(), nodes = new Map(), documentListeners = new Map();
   function schedule(callback, delay = 0) { const id = ++sequence; timers.set(id, { at: time + Math.max(0, delay), callback }); return id; }
@@ -50,7 +50,7 @@ function harness(caught = [], { sound = false, extra = {}, companions = null, lo
   ];
   const media = { matches: false, addEventListener() {}, removeEventListener() {} };
   const localStorage = { getItem: key => (local.has(key) ? local.get(key) : null), setItem: (key, value) => { local.set(key, String(value)); } };
-  const window = { document, localStorage, innerWidth: 390, innerHeight: 844, addEventListener(type, callback) { listeners.set(type, callback); }, removeEventListener() {}, dispatchEvent() {}, scrollTo() {}, matchMedia: () => media, setTimeout: schedule, clearTimeout: removeTimer };
+  const window = { document, localStorage, innerWidth: 390, innerHeight: 844, addEventListener(type, callback) { listeners.set(type, callback); }, removeEventListener() {}, dispatchEvent() {}, scrollTo() {}, matchMedia: query => (phone && query.includes('max-width: 720px') ? { ...media, matches: true } : media), setTimeout: schedule, clearTimeout: removeTimer };
   // 문제 읽기 기록: 읽을 문장·읽을 보기 차례와 설정에 따른 enabled 값을 남긴다.
   const reads = [], speechWaits = [];
   window.Narration = { read(question, options) { reads.push({ text: question.prompt, options: question.options, enabled: options.enabled }); return true; }, cancel() {} };
@@ -458,7 +458,34 @@ test('포획 대사 중 설정을 열면 공 던지기를 멈추고 닫은 뒤 �
  h.click('[data-action]',{action:'close-modal'});await h.advance(250);assert.equal(h.speechWaits.length,4);assert.equal(h.speechWaits[3].text,h.speechWaits[2].text);h.speechWaits[3].resolve(true);await h.advance(9800);assert.equal(h.game.battle.phase,'caught');
 });
 
-test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목록으로」·「친구」 색인, 「잡은 것만」은 켜고 끄기', async () => {
+test('폰 세로 도감: 같이 다닐 친구 안내는 맨 위 친구 줄 칸 하나만 반짝이고 목록 쪽 그대로, ☰ 에는 지금 화면·이전과 같은 곳 칸이 없다', async () => {
+  const h = await catchThird({ sound: true, phone: true });
+  await h.click('[data-action]', { action: 'back-field' });
+  h.main.querySelector('[data-tutorial-next]').click();
+  await h.advance(3000);
+  assert.equal(h.game.screen, 'dex');
+  const html = h.main.innerHTML;
+  assert.deepEqual(guided(html), [1], '둘째(동행) 칸 하나만 반짝인다');
+  assert.match(html, /<section class="dex-friends"[^>]*>.*is-guided/, '반짝이는 칸은 맨 위 친구 줄');
+  assert.match(html, /data-page="list"/, '「친구」 쪽으로 넘기지 않는다');
+  const modal = h.node('#modal-root');
+  h.click('[data-action]', { action: 'menu' });
+  const tiles = [...modal.innerHTML.matchAll(/class="menu-tile"[^>]*data-action="([a-z]+)"/g)].map(match => match[1]);
+  assert.ok(!tiles.includes('dex'), '지금 있는 도감 칸은 없다');
+  assert.ok(tiles.includes('settings') && tiles.includes('home'));
+  h.game.setScreen('regions');
+  h.click('[data-action]', { action: 'menu' });
+  const regionTiles = [...modal.innerHTML.matchAll(/class="menu-tile"[^>]*data-action="([a-z]+)"/g)].map(match => match[1]);
+  assert.deepEqual(regionTiles, ['yard', 'dex', 'wordbook', 'settings'], '지도: 지금 화면(지도)·이전과 같은 곳(처음 화면) 칸은 뺀다');
+  await h.click('[data-action]', { action: 'dex' });
+  await h.advance(3000);
+  assert.equal(h.game.screen, 'dex');
+  h.click('[data-action]', { action: 'menu' });
+  const dexTiles = [...modal.innerHTML.matchAll(/class="menu-tile"[^>]*data-action="([a-z]+)"/g)].map(match => match[1]);
+  assert.deepEqual(dexTiles, ['home', 'yard', 'wordbook', 'settings'], '지도에서 온 도감: 이전(지도)과 같은 지도 칸·지금 도감 칸은 빼고, 가는 곳이 없는 설정은 남는다');
+});
+
+test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목록으로」·「친구」 색인, 「친구들만」은 켜고 끄기', async () => {
   const h = harness([25, 1, 4], { companions: [25] });
   h.game.setScreen('dex');
   const html = h.main.innerHTML;
@@ -482,6 +509,6 @@ test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목�
   assert.match(right.innerHTML, /data-party-slot="0"/, '「친구」 색인은 같이 다닐 친구 칸');
 
   await h.click('[data-filter]', { filter: 'caught' });
-  assert.doesNotMatch(h.main.innerHTML, /data-pokemon="7"/, '잡은 것만');
+  assert.doesNotMatch(h.main.innerHTML, /data-pokemon="7"/, '친구들만');
   assert.match(h.main.innerHTML, /data-filter="all" aria-pressed="true"/, '다시 누르면 끄기');
 });

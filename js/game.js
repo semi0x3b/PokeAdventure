@@ -33,7 +33,6 @@
   let lastCaughtId = null;
   let partySlot = 0;
   // 필드 가방 창을 연 채 친구를 고르는 중인지(고른 뒤 가방 창으로 돌아온다).
-  let bagOpen = false;
   // 같이 다닐 친구 안내 중 도감에서 반짝이는 파트너 칸(없으면 null). 칸에서 포켓몬을 고르거나 도감을 떠나면 끝난다.
   let partyGuideSlot = null;
   let newBadgeId = null;
@@ -56,34 +55,44 @@
   }
   // 1번 칸이 배틀에 나가는 대표. 50마리를 잡으면 세 번째 필드 동행 칸이 열린다.
   const PARTY_ROLES = ['대표', '동행', '동행'];
-  function partyPanel() {
+  // strip: 도감 맨 위 친구 줄. 늘 세 칸으로 보여 주고 아직 안 열린 세 번째 칸은 자물쇠와 「50마리」(누르지 않는 칸).
+  // 같이 다닐 친구 안내(partyGuideSlot)의 반짝임은 한 칸만: 폰 세로는 맨 위 친구 줄, 아이패드·가로 펼친 책은 「친구」 쪽 칸.
+  function partyPanel(strip = false) {
     if (!S.state.caught.length) return '<section class="party-panel"><p class="party-hint">포켓몬을 잡아 보자!</p></section>';
     const ids = partyIds();
-    const slots = PARTY_ROLES.slice(0, R.companionCapacity(S.state.caught)).map((role, slot) => {
+    const capacity = R.companionCapacity(S.state.caught);
+    const locked = strip && capacity < PARTY_ROLES.length
+      ? '<div class="party-slot party-slot--locked"><span class="ui-icon icon-lock" aria-hidden="true"></span><strong>50마리 잡으면 열려</strong></div>'
+      : '';
+    const slots = PARTY_ROLES.slice(0, capacity).map((role, slot) => {
       const pokemon = POKEMON.find(p => p.id === ids[slot]);
       const body = pokemon
         ? `<img src="${pokemonImage(pokemon, true)}" alt=""><strong>${escape(pokemon.name)}</strong>`
         : '<img class="party-empty" src="img/art/balls/ball-red-small.png" alt=""><strong>비어 있어</strong>';
       const label = `${role} ${pokemon ? escape(pokemon.name) : '비어 있음'}`;
-      return `<button class="party-slot${pokemon ? '' : ' empty'}${slot === partyGuideSlot ? ' is-guided' : ''}" data-party-slot="${slot}" aria-label="${label}"><span class="party-tag"><span class="ui-icon icon-partner" aria-hidden="true"></span>${role}</span>${body}</button>`;
+      return `<button class="party-slot${pokemon ? '' : ' empty'}${slot === partyGuideSlot && strip === phoneDex() ? ' is-guided' : ''}" data-party-slot="${slot}" aria-label="${label}"><span class="party-tag"><span class="ui-icon icon-partner" aria-hidden="true"></span>${role}</span>${body}</button>`;
     }).join('');
-    return `<section class="party-panel" aria-label="모험 파트너"><div class="party-slots">${slots}</div></section>`;
+    return `<section class="party-panel" aria-label="모험 파트너"><div class="party-slots">${slots}${locked}</div></section>`;
   }
-  // 필드 「가방」: 열린 동행 칸을 보여 주고, 칸을 누르면 도감과 같은 고르기 창(partyPicker)으로 바꾼다.
-  // 여는 곳은 오른쪽 위 「가방」 버튼(index.html #bag-button, 2026-11-14 — 트레이너 누르기에서 다시 버튼으로).
-  function bagModal() {
-    if (!S.state.caught.length) return;
-    bagOpen = true;
-    const ids = partyIds();
-    const slots = PARTY_ROLES.slice(0, R.companionCapacity(S.state.caught)).map((role, slot) => {
-      const pokemon = POKEMON.find(p => p.id === ids[slot]);
-      const body = pokemon
-        ? `<img src="${modelImagePath(pokemon.id)}" alt=""><strong>${escape(pokemon.name)}</strong>`
-        : '<img class="party-empty" src="img/art/balls/ball-red-small.png" alt=""><strong>비어 있어</strong>';
-      return `<button class="party-slot${pokemon ? '' : ' empty'}" data-party-slot="${slot}" aria-label="${role} ${pokemon ? escape(pokemon.name) : '비어 있음'}"><span class="party-tag"><span class="ui-icon icon-partner" aria-hidden="true"></span>${role}</span>${body}</button>`;
-    }).join('');
-    showModal('<h2 id="modal-title">같이 다닐 친구</h2>', `<section class="party-panel bag-party"><div class="party-slots">${slots}</div></section>`, 'modal--pop');
-    window.VoiceGuide?.say('bagOpen');
+  // ☰ 창: 게임의 모든 기능으로 바로 간다. 지금 있는 화면 칸은 뺀다(2026-11-29 사용자 「현재 위치는 햄버거 메뉴에서 안보여줘도 돼」).
+  // 왼쪽 위 「이전」이 가는 곳과 같은 칸도 뺀다(한 화면에 같은 곳으로 가는 버튼 둘을 두지 않는다, 2026-11-29 사용자 「중복되는 기능 … 검수해 항상」).
+  // 칸의 화면 목록 첫째가 그 칸이 가는 곳이다.
+  // 출석 도장은 처음 화면 카드로, 같이 다닐 친구(예전 필드 「가방」 창)는 도감 맨 위 친구 줄로 연다(2026-11-29 사용자 「도감에서 애들 고를 수 있으니 도감이면 될거같은데」).
+  // 칸 수가 홀수면 마지막 칸이 한 줄을 다 쓴다(css).
+  const MENU_ITEMS = [
+    ['home', '처음 화면', 'home', '--c-blue', ['title']],
+    ['regions', '지도', 'map', '--c-green', ['regions']],
+    ['yard', '내 마당', 'yard', '--c-purple', ['yards', 'yard']],
+    ['dex', '도감', 'dex', '--c-primary', ['dex']],
+    ['wordbook', '글자 쓰기', 'pencil', '--c-gold', ['wordbook']],
+    ['settings', '설정', 'settings', '--c-purple', []]
+  ];
+  function menuModal() {
+    const tiles = MENU_ITEMS
+      .filter(([, , , , screens]) => !screens.includes(screen) && !(screens.length && screens[0] === backDestination()))
+      .map(([action, label, iconName, color]) => `<button class="menu-tile" type="button" data-action="${action}" style="--tile:color-mix(in srgb, var(${color}) 24%, white)"><span class="ui-icon icon-${iconName}" aria-hidden="true"></span><span>${label}</span></button>`)
+      .join('');
+    showModal('<h2 id="modal-title">어디로 갈까?</h2>', `<nav class="menu-grid" aria-label="메뉴">${tiles}</nav>`, 'modal--menu');
   }
   function partyPicker(slot) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= R.companionCapacity(S.state.caught)) return;
@@ -175,20 +184,17 @@
     syncAudio();
     Sfx.music(Sfx.trackFor ? Sfx.trackFor({ screen, region, phase: battle?.phase, gold: Boolean(battle?.gold) }) : null);
   }
-  // 상단에는 모서리 버튼만 있다: 왼쪽 몬스터볼(한 단계 뒤로, 지역 선택에서는 처음 화면), 오른쪽 「도감」(필드에서만)·「지도」(도감에서만)·설정,
-  // 그 아래 「가방」(필드에서만, css/app.css). 소리·음악·계정·저장 상태는 모두 설정 창 안에서 바꾸고 본다.
+  // 위쪽 막대는 모든 화면에서 같다(2026-11-29 사용자 「모든 메뉴에서 왼쪽은 이전, 오른쪽에는 햄버거로 각 기능으로」): 왼쪽 「이전」, 오른쪽 「☰」(menuModal).
+  // 처음 화면만 ☰ 대신 같은 자리에 「설정」(본문 카드가 지도·도감·글자 쓰기·내 마당이라 ☰ 에 남는 게 설정뿐, 사용자 「홈에서는 햄버거 아니고 설정 바로」, css/app.css).
+  // 소리·음악·계정·저장 상태는 모두 ☰ 안 설정 창에서 바꾸고 본다.
   function updateHeader() {
     const topbar = document.querySelector('.topbar');
     if (topbar) topbar.hidden = sessionLocked || !S.user;
     const skip = document.querySelector('#tutorial-skip');
     if (skip) skip.hidden = !canSkipTutorial();
-    // 「가방」은 같이 다닐 친구를 고르는 곳이라 잡은 포켓몬이 없으면 열 게 없어 숨긴다(눌러도 아무 일 없는 버튼을 두지 않는다).
-    // 로그인한 계정은 피카츄를 잡기 전에 튜토리얼로 가므로 필드에서는 늘 보인다. 저장이 바뀔 때(savechange)도 여기를 지난다.
-    const bag = document.querySelector('#bag-button');
-    if (bag) bag.hidden = !S.state.caught.length;
     // 왼쪽 위 버튼: 처음 화면으로 가면 집 아이콘, 한 단계 뒤로 가면 화살표(몬스터볼은 뒤로 가기로 알아보기 어려웠다, 2026-11-13 사용자).
     const back = document.querySelector('#home-button');
-    const toTitle = backTarget() === 'title' && !(screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]'));
+    const toTitle = backDestination() === 'title';
     if (back?.setAttribute) back.setAttribute('aria-label', toTitle ? '처음 화면' : '뒤로');
     back?.querySelector?.('.ui-icon')?.setAttribute?.('class', 'ui-icon ' + (toTitle ? 'icon-home' : 'icon-back'));
     syncAudio();
@@ -250,7 +256,6 @@
     // 로그인했는데 잡은 포켓몬이 없으면(가입·로그인 직후, 어느 화면으로 가려 해도) 튜토리얼(js/tutorial.js)로 간다.
     // 피카츄를 잡기 전에는 글자 쓰기·도감·마당으로 빠져 다른 포켓몬을 먼저 받는 일이 없게 한다(2026-11-13 사용자). 튜토리얼 배틀만 예외.
     if (tutorialFirst(next)) next = 'tutorial';
-    bagOpen = false;
     // 같이 다닐 친구 카드: 가려던 화면은 카드·도감의 몬스터볼(뒤로)이 돌아갈 곳으로 남긴다. 도감으로 가던 길이면 goDex 가 정한 곳 그대로.
     if (partyGuideFirst(next)) { if (next !== 'dex') returnScreen = next; next = 'partyGuide'; }
     if (levelGuideFirst(next)) { levelGuideReturn = next; levelGuideSlot = partyGuideSlot; next = 'levelGuide'; }
@@ -649,7 +654,7 @@
       player: { x: start.x, y: start.y, direction: gate?.arrival.direction || 'front' }, camera: { x: 0, y: 0 },
       target: null, chase: null, drag: null, marker: null, moving: false, stuck: 0, time: 0, cooldown: 0,
       history: [trail, { x: start.x, y: start.y }], followers: [], freshEntry: true, dust: [], dustTimer: 0,
-      hint: fieldHintShown ? 0 : 2, intro: true, greeted: false, bagGuided: false, say: null, lastLine: '', goldSaidAt: -99,
+      hint: fieldHintShown ? 0 : 2, intro: true, greeted: false, say: null, lastLine: '', goldSaidAt: -99,
       // 배(바다 지역): 부두 끝에 매여 있다가 닿으면 탄다. 탄 상태는 이 필드(지역)에서만이고 저장하지 않는다. boatCall: 배를 눌러 걸어가는 자리.
       boat: map.boat ? { x: map.boat.x, y: map.boat.y, direction: 'right' } : null, riding: false, boatReady: true, boatCall: null,
     };
@@ -1535,8 +1540,10 @@
     window.VoiceGuide?.say('caught', { text: battleCallout, guard: () => guard() && screen === 'battle' && battle.phase === 'caught' && !modalRoot.firstChild });
     if (unlockedCompanion) toast('50마리를 잡았어요! 이제 친구 세 마리와 같이 다닐 수 있어요!');
   }
-  // 도감은 「트레이너 스티커 수첩」(2026-11-29 사용자 「인스타 릴스 도감처럼, 다만 우리 게임에 맞게」): 왼쪽 쪽은 세대 탭·「잡은 것만」·모은 수·6열 스티커 칸,
+  // 도감은 「트레이너 스티커 수첩」(2026-11-29 사용자 「인스타 릴스 도감처럼, 다만 우리 게임에 맞게」): 왼쪽 쪽은 세대 탭·「친구들만」(잡은 포켓몬만, 2026-11-29 사용자 「잡은 것만-> 친구들만」)·모은 수·6열 스티커 칸,
   // 오른쪽 쪽은 고른 포켓몬 큰 스티커와 이름 카드. 수첩 옆 색인 탭으로 오른쪽 쪽을 「도감(상세)」·「친구(같이 다닐 친구 칸)」로 바꾼다. 폰 세로는 한 쪽씩 넘겨 본다(dexPage).
+  // 폰 세로 도감(css/dex.css 같은 조건): 맨 위 친구 줄과 바깥·안 두 스크롤, 아래 「도감·친구」 색인 없음.
+  function phoneDex() { return Boolean(window.matchMedia?.('(orientation: portrait) and (max-width: 720px)').matches); }
   function dexScreen(animate = true) {
     const oldGrid = main.querySelector?.('.dex-grid');
     if (oldGrid) dexScroll[oldGrid.dataset.scrollGen] = oldGrid.scrollTop;
@@ -1544,7 +1551,8 @@
     const legendGen = R.generation(POKEMON, S.state.caught, true);
     const caught = new Set(S.state.caught);
     if (lastCaughtId) { newBadgeId = lastCaughtId; dexSelected = lastCaughtId; dexView = 'pokemon'; }
-    if (partyGuideSlot != null) { dexView = 'party'; dexPage = 'right'; }
+    // 같이 다닐 친구 안내: 폰은 맨 위 친구 줄에서(목록 쪽 그대로), 펼친 책은 「친구」 쪽을 연다.
+    if (partyGuideSlot != null && !phoneDex()) { dexView = 'party'; dexPage = 'right'; }
     if (!caught.has(dexSelected)) dexSelected = partyIds()[0] ?? S.state.caught[0] ?? null;
     const entries = POKEMON.filter(p => p.gen === dexGen && (dexFilter !== 'caught' || caught.has(p.id)));
     const genAll = POKEMON.filter(p => p.gen === dexGen);
@@ -1555,8 +1563,8 @@
       return `<button data-gen="${gen}" class="${dexGen === gen ? 'active' : ''}" aria-pressed="${dexGen === gen}"${locked ? ` data-locked="true" aria-label="${gen}세대 잠김"` : ''}>${locked ? '<span class="ui-icon icon-lock" aria-hidden="true"></span>' : ''}${gen}세대</button>`;
     }).join('');
     const caughtOnly = dexFilter === 'caught';
-    // 「잡은 것만」은 누를 때마다 켜고 끈다. 눌렀을 때 바뀔 값을 data-filter 에 둔다(아래 [data-filter] 처리).
-    const caughtToggle = `<button class="dex-check" data-filter="${caughtOnly ? 'all' : 'caught'}" aria-pressed="${caughtOnly}"><span class="dex-check-box" aria-hidden="true">${caughtOnly ? '<span class="ui-icon icon-check"></span>' : ''}</span>잡은 것만</button>`;
+    // 「친구들만」은 누를 때마다 켜고 끈다. 눌렀을 때 바뀔 값을 data-filter 에 둔다(아래 [data-filter] 처리).
+    const caughtToggle = `<button class="dex-check" data-filter="${caughtOnly ? 'all' : 'caught'}" aria-pressed="${caughtOnly}"><span class="dex-check-box" aria-hidden="true">${caughtOnly ? '<span class="ui-icon icon-check"></span>' : ''}</span>친구들만</button>`;
     const grid = entries.length ? entries.map((p, index) => {
       const found = caught.has(p.id);
       const badge = found && p.id === newBadgeId ? '<span class="dex-new">NEW</span>' : '';
@@ -1565,8 +1573,14 @@
     }).join('') : `<div class="empty-state"><h3>아직 잡은 포켓몬이 없어!</h3>${button('모험하러 가기','regions')}</div>`;
     const ribbons = [['pokemon', '도감', 'dex'], ['party', '친구', 'partner']].map(([view, label, icon]) => `<button class="dex-ribbon dex-ribbon--${view}" data-dex-view="${view}" aria-pressed="${dexView === view}"><span class="ui-icon icon-${icon}" aria-hidden="true"></span><span>${label}</span></button>`).join('');
     const entering = !main.querySelector?.('.dex-screen');
-    main.innerHTML = `<section class="dex-screen${animate ? ' is-entering' : ''}" data-page="${dexPage}"><h2 class="dex-book-title">포켓몬 도감</h2><div class="dex-book"><nav class="dex-ribbons" aria-label="도감 오른쪽 쪽">${ribbons}</nav><div class="dex-page dex-page--left"><div class="dex-tabs generation-tabs">${tabs}</div><div class="dex-tools">${caughtToggle}<p class="dex-progress" aria-label="${dexGen}세대 ${genAll.length}마리 중 ${genCaught}마리"><img src="img/art/balls/ball-red-small.png" alt=""><b>${genCaught}</b> / ${genAll.length}</p></div><div class="dex-grid" data-scroll-gen="${dexGen}">${grid}</div></div><div class="dex-spine" aria-hidden="true"></div><div class="dex-page dex-page--right" aria-live="polite">${dexRightContent()}</div><button class="close-button dex-book-close" data-action="nav-back" aria-label="도감 닫기"><span class="ui-icon icon-close" aria-hidden="true"></span></button></div></section>`;
+    // 폰 세로: 맨 위 「같이 다닐 친구」 한 줄(세 칸), 아래로 밀면 수첩으로 휙 넘어가고 수첩 안 목록만 스크롤된다(css/dex.css scroll-snap,
+    // 2026-11-29 사용자 「도감은 맨 위에 같이 다닐 친구 나오고 가로로 3마리」). 다시 그려도 보던 자리(친구 줄/수첩)를 지킨다.
+    const oldScreen = main.querySelector?.('.dex-screen');
+    const screenScroll = oldScreen ? oldScreen.scrollTop : 0;
+    const friends = `<section class="dex-friends" aria-label="같이 다닐 친구"><h3>같이 다닐 친구</h3>${partyPanel(true)}</section>`;
+    main.innerHTML = `<section class="dex-screen${animate ? ' is-entering' : ''}" data-page="${dexPage}">${friends}<h2 class="dex-book-title">포켓몬 도감</h2><div class="dex-book"><nav class="dex-ribbons" aria-label="도감 오른쪽 쪽">${ribbons}</nav><div class="dex-page dex-page--left"><div class="dex-tabs generation-tabs">${tabs}</div><div class="dex-tools">${caughtToggle}<p class="dex-progress" aria-label="${dexGen}세대 ${genAll.length}마리 중 ${genCaught}마리"><img src="img/art/balls/ball-red-small.png" alt=""><b>${genCaught}</b> / ${genAll.length}</p></div><div class="dex-grid" data-scroll-gen="${dexGen}">${grid}</div></div><div class="dex-spine" aria-hidden="true"></div><div class="dex-page dex-page--right" aria-live="polite">${dexRightContent()}</div></div></section>`;
     main.querySelector('.dex-grid').scrollTop = dexScroll[dexGen] || 0;
+    if (screenScroll) main.querySelector('.dex-screen').scrollTop = screenScroll;
     watchDexPreview();
     if (entering) window.VoiceGuide?.say(partyGuideSlot == null ? 'dex' : 'partySlot');
   }
@@ -1840,7 +1854,7 @@
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = []; usedQuestions = [];
-    lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null; bagOpen = false;
+    lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     dexFilter = 'all'; dexGen = 1; dexSelected = null; dexView = 'pokemon'; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
@@ -2166,7 +2180,8 @@
   }
   function goDex(caughtOnly = false) {
     if (!S.user) { authModal(false, () => goDex(caughtOnly)); return; }
-    returnScreen = screen === 'field' || screen === 'battle' ? 'field' : 'title';
+    // 「이전」은 들어온 화면으로(☰ 에서 지도·마당 등 어디서든 들어온다). 배틀에서는 필드로.
+    if (screen !== 'dex') returnScreen = screen === 'battle' ? 'field' : RETURNABLE.includes(screen) ? screen : 'title';
     if (caughtOnly) { dexFilter = 'caught'; dexGen = battle?.pokemon.gen || 1; }
     void travelTo('dex','travel');
   }
@@ -2180,7 +2195,13 @@
     void travelTo('field', 'travel', line('depart', { place: R.REGIONS[region].name }));
   }
   // 왼쪽 위 몬스터볼: 한 단계 뒤로. 지역 선택에서는 처음 화면, 필드에서는 지역 선택으로 간다.
-  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, field: 'regions', dex: returnScreen, wordbook: 'title', yards: 'title', yard: 'yards' }[screen]; }
+  // 마당 목록의 「이전」은 들어온 화면(지도·필드·도감 등, ☰·지도의 「내 마당」)으로, 처음 화면에서 왔으면 처음 화면으로.
+  // 「이전」으로 되돌아갈 수 있는 화면(안내·배틀 화면은 다시 그리면 처음부터라 뺀다).
+  const RETURNABLE = ['title', 'regions', 'field', 'dex', 'wordbook', 'yards', 'yard'];
+  let yardsReturn = 'title';
+  // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
+  function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
+  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards' }[screen]; }
   function goBack() {
     if (screen === 'wordbook' && wordbookSession?.back()) return;
     const previous = backTarget();
@@ -2211,7 +2232,7 @@
       partyGuideSlot = null;
       setPartner(slot, id); closeModal();
       // 필드 가방에서 바꿨으면 필드에 그대로 남아 동행만 바뀐다. 도감에서 바꿨으면 도감을 다시 그린다.
-      if (screen === 'dex') { dexScreen(false); popPartySlot(partyIds().indexOf(id), id); } else { cry(id); if (bagOpen) bagModal(); }
+      if (screen === 'dex') { dexScreen(false); popPartySlot(partyIds().indexOf(id), id); } else cry(id);
       toast(DexHint.say('partnerSet', POKEMON.find(p => p.id === id).name));
       return;
     }
@@ -2274,7 +2295,10 @@
     }
     if (!actionElement) return;
     const action = actionElement.dataset.action;
+    if (actionElement.closest('.menu-grid')) closeModal();
     switch(action) {
+      case 'menu': menuModal(); break;
+      case 'home': void travelTo('title', 'return'); break;
       case 'skip-tutorial': skipTutorial(); break;
       case 'start': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'nav-back': goBack(); break;
@@ -2283,19 +2307,18 @@
         if (screen === 'battle') window.VoiceGuide?.cancel();
         settingsModal(); break;
       case 'wordbook': openWordbook(); break;
-      case 'yard': if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
+      case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
       case 'regions': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'dex': goDex(); break;
       case 'map': goMap(); break;
-      case 'bag': bagModal(); break;
       case 'caught-dex': goDex(true); break;
-      case 'party-clear': clearPartner(partySlot); closeModal(); if (screen === 'dex') dexScreen(false); else if (bagOpen) bagModal(); toast(DexHint.say('partnerClear')); break;
+      case 'party-clear': clearPartner(partySlot); closeModal(); if (screen === 'dex') dexScreen(false); toast(DexHint.say('partnerClear')); break;
       case 'back-field': backToField(); break;
       case 'run-away': void runAway(); break;
       case 'questions': R.startQuestions(battle); battleScreen(); break;
       case 'throw': void throwBall(); break;
       case 'hint-regions': closeModal();void travelTo('regions','travel','어디로 갈까?');break;
-      case 'close-modal': bagOpen = false; closeModal(); break;
+      case 'close-modal': closeModal(); break;
       case 'auth-login': authModal(false, modalRoot.authNext); break;
       case 'auth-register': authModal(true, modalRoot.authNext); break;
       case 'account': authModal(); break;
@@ -3343,14 +3366,6 @@
   }
   // 말풍선은 트레이너 머리 위에 붙어 다니다 2.4초 뒤 사라진다.
   // 만남 「!」: 트레이너 머리 위에 잠깐(field.alertUntil 까지). 말풍선은 그동안 숨긴다.
-  // 오른쪽 위 「가방」 버튼 음성 안내(voice-guide.js 'bag', 이 기기에서 계정마다 처음 한 번): 새로 들어온 필드에서 인사 말풍선(2.4초)이 지난
-  // 2.6초에 한 번(트레이너를 누르면 가방이던 때 머리 위 가방 그림이 뜨던 때). 그때 「!」(만남)가 떠 있거나 버튼이 없으면(잡은 포켓몬 0) 이 필드에서는 넘어간다.
-  const BAG_GUIDE_AT = 2.6;
-  function guideBag() {
-    if (field.bagGuided || field.time < BAG_GUIDE_AT) return;
-    field.bagGuided = true;
-    if (S.state.caught.length && !(field.alertUntil && field.time <= field.alertUntil)) window.VoiceGuide?.say('bag');
-  }
   function placeAlert(player, sizes) {
     const mark = document.querySelector('.field-alert');
     if (!mark) return;
@@ -3441,7 +3456,6 @@
       field.hint = Math.max(0, field.hint - dt);
       if (field.marker) field.marker.age += dt;
       if (!field.greeted) { field.greeted = true; fieldSay('enter'); }
-      guideBag();
       moved = moveTrainer(dt, view, margin);
       if (moved) { recordTrail(view); field.walked = true; }
       // 오래 가만히 있으면 음성 안내(걸어 보자·가까운 볼이 있는 쪽). 말한 뒤 30초 동안은 다시 하지 않는다.

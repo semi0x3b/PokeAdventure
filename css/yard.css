@@ -487,6 +487,19 @@
 .yard-tile.is-opened { animation: yard-opened .7s ease-out; }
 @keyframes yard-opened { 0% { transform: scale(.6) rotate(-6deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .yard-tile, .yard-tile-key, .yard-tile.is-opened { animation: none; } }
+/* 폰 세로: 한 줄 2칸, 한 화면에 4줄(8마을)이 보이게(2026-11-29 사용자 「2*4 배열이 나을듯 모바일은 모바일 최적화 해야지」).
+   줄 높이 = (화면 − 위 여백·제목 줄·열쇠 수 약 110px − 아래 여백 − 줄 사이) ÷ 4.25 — 다섯째 줄 윗부분이 조금 보여 아래에 더 있음을 알린다.
+   칸 안은 그림이 남는 높이를 채우고 이름·0/10(또는 「열쇠로 열어요」)이 아래. 모서리는 네모에 가깝게. 아이패드·PC 는 그대로 3열. */
+@media (orientation: portrait) and (max-width: 720px) {
+  .yard-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap-s);
+    grid-auto-rows: max(140px, calc((100vh - var(--safe-top) - var(--safe-bottom) - 110px - var(--gap-l) - 3 * var(--gap-s)) / 4.25));
+    grid-auto-rows: max(140px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 110px - var(--gap-l) - 3 * var(--gap-s)) / 4.25));
+  }
+  .yard-tile { gap: 4px; padding: 6px 6px 8px; border-radius: 10px; }
+  .yard-tile-art, .yard-tile-lock { border-radius: 6px; }
+}
 
 /* ---------- 마을 열기·열림 축하 카드 ---------- */
 .yard-confirm, .yard-unlock-card { display: grid; justify-items: center; gap: var(--gap-m); text-align: center; font-size: var(--fs-l); }

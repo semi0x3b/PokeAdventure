@@ -46,7 +46,7 @@ function gameHarness(count, companions = [1, 2]) {
   const gameSource = source('js/game.js');
   const startup = gameSource.lastIndexOf('  title();\n');
   assert.ok(startup > 0);
-  const exposed = `window.__party = { partyIds, chooseParty, partyPanel, bagModal, partyPicker, setPartner, clearPartner, updateCompanions, seatCompanions, createField, fieldScreen, battleScreen, throwBall,
+  const exposed = `window.__party = { partyIds, chooseParty, partyPanel, partyPicker, setPartner, clearPartner, updateCompanions, seatCompanions, createField, fieldScreen, battleScreen, throwBall,
     get field() { return field; }, set field(value) { field = value; }, get battle() { return battle; }, set battle(value) { battle = value; }, set screen(value) { screen = value; },
     set region(value) { region = value; } };})();`;
   vm.runInContext(gameSource.slice(0, startup) + exposed, context);
@@ -83,7 +83,7 @@ test('50마리 수첩은 세 동행 저장·다시 로그인·백업 복원하�
   }
 });
 
-test('가방과 도감은 열린 동행 칸을 표시하고 셋째와 대표를 서로 바꾸거나 비운다', () => {
+test('도감 친구 줄과 친구 쪽은 열린 동행 칸을 표시하고 셋째와 대표를 서로 바꾸거나 비운다', () => {
   const before = gameHarness(49);
   assert.equal((before.party.partyPanel().match(/data-party-slot=/g) || []).length, 2);
   before.party.setPartner(2, 3);
@@ -92,8 +92,11 @@ test('가방과 도감은 열린 동행 칸을 표시하고 셋째와 대표를 
   assert.deepEqual(plain(before.party.partyIds()), [1, 2]);
   const after = gameHarness(50);
   assert.equal((after.party.partyPanel().match(/data-party-slot=/g) || []).length, 3);
-  after.party.bagModal();
-  assert.equal((after.document.querySelector('#modal-root').innerHTML.match(/data-party-slot=/g) || []).length, 3);
+  // 도감 맨 위 친구 줄: 늘 세 칸, 50마리 전 셋째 칸은 자물쇠(누르는 칸 아님)
+  assert.equal((before.party.partyPanel(true).match(/data-party-slot=/g) || []).length, 2);
+  assert.equal((before.party.partyPanel(true).match(/party-slot--locked/g) || []).length, 1);
+  assert.equal((after.party.partyPanel(true).match(/data-party-slot=/g) || []).length, 3);
+  assert.equal((after.party.partyPanel(true).match(/party-slot--locked/g) || []).length, 0);
   after.party.setPartner(2, 3);
   assert.deepEqual(plain(after.party.partyIds()), [1, 2, 3]);
   after.party.setPartner(0, 3);

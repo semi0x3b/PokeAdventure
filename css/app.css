@@ -130,7 +130,7 @@ noscript { display: block; padding: var(--gap-l); font-size: var(--fs-l); }
 .toggle-group button:active { transform: translateY(3px); box-shadow: var(--press-down); }
 .toggle-group button.active { background: var(--c-blue); color: var(--c-on-primary); }
 
-/* ---------- 상단 모서리 버튼: 아이콘(필드 「도감」·「가방」·도감 「지도」만 아이콘 + 짧은 글자 알약) ---------- */
+/* ---------- 상단 모서리 버튼: 왼쪽 「이전」·오른쪽 「☰」 ---------- */
 .topbar {
   position: fixed;
   z-index: 60;
@@ -162,17 +162,29 @@ noscript { display: block; padding: var(--gap-l); font-size: var(--fs-l); }
 }
 .corner-button:active { transform: translateY(3px); box-shadow: var(--press-down); }
 .home-button .ui-icon { --icon-size: 34px; }
-/* 도감·지도·가방도 같은 크기의 원형 아이콘이다. 예약 폭은 제목·필드 이름의 여백 계산에 쓴다. */
+/* 위쪽 막대는 모든 화면에서 같다(2026-11-29 사용자 「왼쪽은 이전, 오른쪽에는 햄버거로 각 기능으로」): 왼쪽 「이전」, 오른쪽 「☰」 하나.
+   처음 화면은 이전이 없어 왼쪽 자리를 비운다(자리는 남겨 ☰ 가 움직이지 않게). 버튼은 네모에 가까운 둥근 사각(사용자 기준). */
 :root { --corner-pill: var(--touch); }
-.corner-pill { width: var(--corner-pill); padding: 0; }
-.corner-pill .ui-icon { --icon-size: 28px; }
+.topbar .corner-button { border-radius: var(--r-s); }
 body[data-screen="title"] .home-button { visibility: hidden; }
-body:not([data-screen="field"]) .dex-button { display: none; }
-body:not([data-screen="dex"]):not([data-screen="yard"]):not([data-screen="yards"]) .topbar .map-button { display: none; }
+/* 처음 화면 오른쪽 위는 ☰ 대신 「설정」 하나(같은 자리·크기). 다른 화면은 ☰. */
+body[data-screen="title"] .menu-button, body:not([data-screen="title"]) .settings-button { display: none; }
 body[data-screen="battle"] .topbar { display: none; }
-/* 필드도 도감·가방·설정을 한 줄에 둔다. 다른 화면처럼 설정은 맨 오른쪽이다. */
-body[data-screen="field"] .top-actions--end { display: flex; flex-wrap: nowrap; }
-body:not([data-screen="field"]) .bag-button, .bag-button[hidden] { display: none; }
+.menu-bars { display: grid; gap: 5px; width: 26px; }
+.menu-bars i { display: block; height: 4px; border-radius: 2px; background: var(--c-surface); box-shadow: 0 0 0 1.5px var(--c-ink); }
+
+/* ☰ 창: 게임의 모든 기능으로 바로 가는 큰 그림+글자 칸(2열, 한 칸 최소 높이 88px). 지금 있는 화면 칸은 빼고, 홀수면 마지막 칸이 한 줄을 다 쓴다. */
+.menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s); }
+.menu-tile {
+  --icon-size: 44px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 88px; padding: var(--gap-s);
+  border: var(--border); border-radius: var(--r-s); background: var(--tile, var(--c-surface)); box-shadow: var(--press);
+  color: var(--c-ink); font-size: var(--fs-l); font-weight: var(--fw-heavy);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.menu-tile:active { transform: translateY(3px); box-shadow: var(--press-down); }
+.menu-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* 화면 위쪽 가운데 제목: 양쪽 모서리 버튼 사이에 놓는다. */
 .screen-title, .dex-header, .wordbook-header {
@@ -1001,7 +1013,4 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 .corner-pill { padding: 0; gap: 0; }
 .corner-pill-label { display: none; }
 .home-button { background: var(--c-blue); }
-.corner-button:has(.icon-settings) { background: var(--c-purple); }
-.dex-button { background: var(--c-primary); }
-.map-button { background: var(--c-green); }
-.bag-button { background: var(--c-gold); }
+.menu-button, .settings-button { background: var(--c-purple); }
