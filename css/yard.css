@@ -327,6 +327,21 @@
 .yard-choice.active { background: var(--c-right-bg); }
 .yard-choice.locked { background: var(--c-disabled); box-shadow: none; }
 .yard-choice.locked img { opacity: .45; }
+/* 다른 마을에 풀어 둔 친구: 흐리게 + 아래에 그 마을 이름. 지금 마을에 넣으면 다시 또렷해진다. */
+.yard-choice.elsewhere { background: var(--c-disabled); }
+.yard-choice.elsewhere img { opacity: .4; filter: grayscale(1); }
+.yard-choice-where {
+  position: absolute;
+  inset: auto 2px 3px;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: var(--fw-bold);
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--c-ink);
+}
 .yard-choice-mark {
   position: absolute;
   top: -6px;
