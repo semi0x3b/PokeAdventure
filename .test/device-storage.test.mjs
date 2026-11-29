@@ -188,3 +188,21 @@ test('열쇠로 연 마을(yardsOpen)은 받은 열쇠 수까지만 저장되고
   assert.throws(()=>h.storage.update({yardsOpen:['snow']},true),/마을/);
   const backup=JSON.parse(await h.storage.exportBackup());backup.state.yardsOpen=['robot','doll'];await assert.rejects(h.storage.importBackup(JSON.stringify(backup)),/마을/);
 });
+
+test('쓴 낱말 수의 기기별 칸(wordsByDevice)은 저장·병합·백업에서 보존되고 합으로 센다',async()=>{
+  const h=await registered();
+  const record=h.disk();record.state.wordsByDevice={aaaaaaaa:3,bbbbbbbb:4};record.state.wordsWritten=4;h.values.set(KEY,JSON.stringify(record));
+  const reopened=harness(h.values);await reopened.storage.init();await reopened.storage.authenticate('login',NAME,PIN);
+  assert.deepEqual(plain(reopened.storage.state.wordsByDevice),{aaaaaaaa:3,bbbbbbbb:4});assert.equal(reopened.storage.state.wordsWritten,7,'두 기기가 따로 쓴 수를 더함');
+  reopened.storage.update({caught:[25]});assert.deepEqual(reopened.disk().state.wordsByDevice,{aaaaaaaa:3,bbbbbbbb:4},'모르는 화면 변경도 칸을 지우지 않음');
+  const rules=vmRules();
+  const merged=rules.mergeState({wordsWritten:15,wordsByDevice:{aaaaaaaa:15}},{wordsWritten:7,wordsByDevice:{bbbbbbbb:7}});
+  assert.equal(merged.wordsWritten,22);assert.deepEqual(plain(merged.wordsByDevice),{aaaaaaaa:15,bbbbbbbb:7});
+  const again=rules.mergeState(merged,{wordsWritten:8,wordsByDevice:{bbbbbbbb:8}});assert.equal(again.wordsWritten,23,'같은 기기 칸은 큰 값(중복으로 더하지 않음)');
+  assert.equal(rules.mergeState({wordsWritten:15},{wordsWritten:7}).wordsWritten,15,'칸이 없는 옛 기록끼리는 지금처럼 큰 값');
+  assert.equal(Object.hasOwn(rules.mergeState({wordsWritten:1},{wordsWritten:2}),'wordsByDevice'),false,'칸이 없으면 만들지 않음');
+  const raw=await reopened.storage.exportBackup();assert.deepEqual(JSON.parse(raw).state.wordsByDevice,{aaaaaaaa:3,bbbbbbbb:4});
+  const bad=JSON.parse(raw);bad.state.wordsByDevice={'짧':1};await assert.rejects(reopened.storage.importBackup(JSON.stringify(bad)),/글자 쓰기/);
+  const legacy=JSON.parse(raw);delete legacy.state.wordsByDevice;await reopened.storage.importBackup(JSON.stringify(legacy));
+});
+function vmRules(){const context=vm.createContext({window:{}});vm.runInContext(rules,context);return context.window.GameRules;}

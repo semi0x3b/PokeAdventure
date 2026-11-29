@@ -145,8 +145,22 @@
       ...(state.yards && typeof state.yards === 'object' ? { yards: copyYards(state.yards) } : {}),
       ...(Array.isArray(state.yardsOpen) ? { yardsOpen: [...state.yardsOpen] } : {}),
       ...(Array.isArray(state.seen) ? { seen: [...state.seen] } : {}),
-      ...(moodsOf(state) ? { moods: { ...state.moods } } : {})
+      ...(moodsOf(state) ? { moods: { ...state.moods } } : {}),
+      ...(wordsByDeviceOf(state) ? { wordsByDevice: { ...state.wordsByDevice } } : {})
     };
+  }
+  // 쓴 낱말 수를 기기별로 센 칸(기기 id → 그 기기에서 쓴 수). 두 기기가 따로 쓴 수를 더할 수 있게 한다.
+  // 칸은 기기마다 그 기기만 늘리므로 합칠 때는 칸마다 큰 값, 전체 수는 칸의 합과 옛 wordsWritten 중 큰 값.
+  function wordsByDeviceOf(state) { return state.wordsByDevice && typeof state.wordsByDevice === 'object' ? state.wordsByDevice : null; }
+  function wordsTotal(state) {
+    const counts = wordsByDeviceOf(state);
+    const sum = counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;
+    return Math.max(state.wordsWritten || 0, sum);
+  }
+  function mergeWordsByDevice(server, local) {
+    const merged = { ...wordsByDeviceOf(server) };
+    for (const [device, count] of Object.entries(wordsByDeviceOf(local) || {})) merged[device] = Math.max(merged[device] || 0, count);
+    return merged;
   }
   // 하루 기분 스티커(출석 도장 창). 날짜(한국시간) → 기분 id. 보상과는 상관없다.
   const MOODS = Object.freeze(['joy', 'sad', 'calm', 'angry']);
@@ -169,7 +183,7 @@
     return {
       ...server, ...local,
       stampRewards: Math.max(server.stampRewards || 0, local.stampRewards || 0),
-      wordsWritten: Math.max(server.wordsWritten || 0, local.wordsWritten || 0),
+      wordsWritten: Math.max(wordsTotal(server), wordsTotal(local), wordsTotal({ wordsByDevice: mergeWordsByDevice(server, local) })),
       wordRewards: Math.max(server.wordRewards || 0, local.wordRewards || 0),
       caught: [...new Set([...(server.caught || []), ...(local.caught || [])])].sort((a,b) => a-b),
       stamps: [...new Set([...(server.stamps || []), ...(local.stamps || [])])].sort(),
@@ -178,7 +192,8 @@
       ...(yards && typeof yards === 'object' ? { yards: copyYards(yards) } : {}),
       ...(opened.length ? { yardsOpen: [...new Set(opened.flat())] } : {}),
       ...(seenLists.length ? { seen: [...new Set(seenLists.flat())].sort() } : {}),
-      ...(moods ? { moods } : {})
+      ...(moods ? { moods } : {}),
+      ...(wordsByDeviceOf(server) || wordsByDeviceOf(local) ? { wordsByDevice: mergeWordsByDevice(server, local) } : {})
     };
   }
   function shuffle(items, random = Math.random) {
@@ -208,5 +223,5 @@
     if (difficulty < MAX_DIFFICULTY) patch.difficulty = difficulty + 1;
     return Object.keys(patch).length ? patch : null;
   }
-  root.GameRules = { companionCapacity, MOODS, LEVEL_UP_STREAK, MAX_DIFFICULTY, nextStreak, harderSettings, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  root.GameRules = { companionCapacity, MOODS, LEVEL_UP_STREAK, MAX_DIFFICULTY, nextStreak, harderSettings, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
 })(window);
