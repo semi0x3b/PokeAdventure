@@ -1996,15 +1996,27 @@
       storage: S, sound,
       read: text => readAloud('yard-list-' + text, text),
       onPick: id => { yardTheme = id; void travelTo('yard', 'travel', YardScene.themeName(id)); },
+      // open 이 null 이면 열쇠가 모자란 경우: 같은 창에 0개와 더 잡을 수를 보여 주고 닫기 버튼 하나만 둔다.
       confirmOpen: (id, open) => {
         const name = YardScene.themeName(id);
-        showModal(`<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${escape(name)}을 열까?</h2>`, `<div class="yard-confirm"><i class="yard-confirm-art" aria-hidden="true" style="background-image:url('${YardScene.propSheet(id)}')"></i><p>열쇠 하나로 열 수 있어요.</p><div class="yard-confirm-actions"><button class="button" type="button" data-yard-confirm="open">열기!</button><button class="button secondary" type="button" data-yard-confirm="back">다른 마을 볼래</button></div></div>`, 'yard-confirm-modal');
-        readAloud('yard-confirm-' + id, name + '을 열까?');
+        const keys = YardScene.keyStatus(S.state);
+        const canOpen = Boolean(open) && keys.canOpen;
+        const title = canOpen ? `${name}을 열까?` : `${name}은 잠겨 있어`;
+        const actions = canOpen
+          ? '<button class="button" type="button" data-yard-confirm="open">열기!</button><button class="button secondary" type="button" data-yard-confirm="back">다른 마을 볼래</button>'
+          : '<button class="button" type="button" data-yard-confirm="back">알겠어!</button>';
+        const short = canOpen ? '' : '<p class="yard-confirm-short">열쇠가 모자라요!</p>';
+        showModal(`<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${escape(title)}</h2>`, `<div class="yard-confirm"><i class="yard-confirm-art" aria-hidden="true" style="background-image:url('${YardScene.propSheet(id)}')"></i>${yardKeyBadge(keys.have)}${short}<p>${escape(keys.line)}</p><div class="yard-confirm-actions">${actions}</div></div>`, 'yard-confirm-modal');
+        readAloud('yard-confirm-' + id + '-' + keys.have, `${title}${canOpen ? '?' : '.'} 지금 열쇠 ${keys.have}개. ${canOpen ? '' : '열쇠가 모자라요. '}${keys.line}`);
         modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => { closeModal(); open(); });
         modalRoot.querySelector('[data-yard-confirm="back"]')?.addEventListener('click', () => closeModal());
       },
       celebrate: () => { jingle('gift'); }
     });
+  }
+  // 열쇠 수 표시(마을 열기 창·열쇠 받은 카드 공통): 아이가 한눈에 보도록 열쇠 그림과 큰 숫자.
+  function yardKeyBadge(keys) {
+    return `<p class="yard-confirm-keys${keys ? '' : ' is-empty'}"><i class="yard-key-art" aria-hidden="true"></i><span>지금 열쇠 <b>${keys}</b>개</span></p>`;
   }
   // 마을이 열렸다는 축하 카드(2026-11-19 「1번 축하카드 좋다」): 잡은 수가 눈의 마을(10마리)·열쇠(그 뒤 10마리마다)를 넘으면
   // 배틀·튜토리얼·친구 카드가 끝난 다음 화면에서 한 번 띄운다. 이번에 수첩을 연 뒤 늘어난 수만 본다(다시 열면 또 띄우지 않는다).
@@ -2028,7 +2040,7 @@
     const keyCount = events.filter(item => item === 'key').length;
     const title = snow ? '눈의 마을이 열렸어!' : keyCount > 1 ? `마당 열쇠 ${keyCount}개를 받았어!` : '마당 열쇠를 받았어!';
     const text = snow ? (keyCount ? '마당 열쇠도 받았어! 내 마당에 가 보자!' : '내 마당에서 눈의 마을에 가 보자!') : '내 마당에서 열고 싶은 마을을 골라 봐!';
-    showModal(`<h2 id="modal-title">${title}</h2>`, `<div class="yard-unlock-card"><i class="yard-unlock-art${snow ? '' : ' yard-key-art'}" aria-hidden="true"${snow ? ` style="background-image:url('${YardScene.propSheet('snow')}')"` : ''}></i><p>${text}</p><div class="yard-confirm-actions"><button class="button" type="button" data-yard-unlock="go">${snow ? '가 보기!' : '고르러 가기!'}</button><button class="button secondary" type="button" data-yard-unlock="later">나중에</button></div></div>`, 'modal--pop yard-unlock-modal');
+    showModal(`<h2 id="modal-title">${title}</h2>`, `<div class="yard-unlock-card"><i class="yard-unlock-art${snow ? '' : ' yard-key-art'}" aria-hidden="true"${snow ? ` style="background-image:url('${YardScene.propSheet('snow')}')"` : ''}></i>${keyCount ? yardKeyBadge(YardScene.keysLeft(S.state)) : ''}<p>${text}</p><div class="yard-confirm-actions"><button class="button" type="button" data-yard-unlock="go">${snow ? '가 보기!' : '고르러 가기!'}</button><button class="button secondary" type="button" data-yard-unlock="later">나중에</button></div></div>`, 'modal--pop yard-unlock-modal');
     jingle('gift');
     readAloud('yard-unlock-' + event, title + ' ' + text);
     modalRoot.querySelector('[data-yard-unlock="go"]')?.addEventListener('click', () => {
