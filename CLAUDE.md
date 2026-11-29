@@ -3,7 +3,8 @@
 기기 저장형 어린이 학습 게임. HTML·CSS·일반 JavaScript, 빌드 도구 의존성 없음. `npm start`, `npm test`, `npm run build`. 부모는 배포 주소만 사용한다.
 
 - 부모 이름·숫자4자리 PIN, 기기당 수첩 하나. 새로고침·30분 미사용 때 잠금. 짧은 앱 전환은 유지. 이름 기억 기본 켜짐·이름 Enter 다음 PIN 초점. 로그인 전 게임 메뉴 우회 금지.
-- `js/storage.js`: localStorage 정본·PBKDF2·실패 제한·백업/복원. 서버 전송 없음. 기기 삭제에 대비한 백업 안내 유지.
+- `js/storage.js`: localStorage 정본·PBKDF2·실패 제한·백업/복원(복원은 합치기). 기기 삭제에 대비한 백업 안내 유지.
+- 다른 기기와 같이 하기(1.4.0, lat.md/device-sync-design-2026-11-29.md): 부모 설정에서 8글자 10분·한 번용 코드로 기기를 묶으면 `js/device-sync.js` 가 `api/sync.mjs`(Neon 무료, `lib/sync-store.mjs`, `SYNC_ENABLED=1` 일 때만)와 게임 기록만 주고받고 `GameRules.mergeState` 로 합친다. 이름·PIN 은 서버로 보내지 않는다. 쓴 낱말 수는 기기별 칸(`wordsByDevice`) 합. 서버 검사는 `lib/save-rules.mjs` 가 storage.js 검사를 그대로 쓴다. 실패는 그 창에만, 아이 화면에는 띄우지 않는다. 12개월 안 쓴 서버 기록 삭제, 옛 `game_records` 표는 그대로.
 - `js/game.js`: 화면·배틀·잠금·부모 설정. `js/core.js`: 순수 규칙.
 - 도감은 스티커 수첩(css/dex.css): 왼쪽 세대 인덱스 탭·「친구들만」·스티커 칸(테두리=등급, 폰3열), 오른쪽 큰 스티커·이름 카드. 폰·아이패드·가로 모두 맨 위 같이 다닐 친구3칸 줄 → 바깥 스냅으로 수첩, 수첩 안 목록만 스크롤(스크롤 두 개), 「도감·친구」 색인·X 없음. 폰 세로만 한 쪽씩(lat.md/dex-sticker-notebook-2026-11-29.md, lat.md/menu-hamburger-2026-11-29.md).
 - 위쪽 막대: 왼쪽 「이전」, 오른쪽 ☰(처음 화면만 「설정」). ☰ 칸은 지금 화면·「이전」이 가는 곳과 같은 칸을 뺀다. 한 화면에 같은 곳·같은 일 버튼을 둘 두지 않는다(lat.md/menu-hamburger-2026-11-29.md).

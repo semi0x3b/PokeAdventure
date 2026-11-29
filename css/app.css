@@ -360,6 +360,16 @@ body[data-screen="battle"] .topbar { display: none; }
 .reset-note { font-size: var(--fs-m); font-weight: var(--fw-bold); line-height: 1.45; }
 .reset-warning { font-size: var(--fs-m); font-weight: var(--fw-heavy); color: var(--c-primary-press); }
 .reset-form .pin-field { cursor: pointer; }
+/* 다른 기기와 같이 하기(game.js syncModal): 「처음 쓰던 기기」·「새 기기」 두 덩어리를 각각 테두리 칸에. 버튼은 네모에 가깝게. */
+.sync-form { display: grid; gap: var(--gap-m); }
+.sync-note, .sync-status { font-size: var(--fs-m); font-weight: var(--fw-bold); line-height: 1.45; }
+.sync-step { display: grid; gap: var(--gap-s); padding: var(--gap-m); border: var(--border); border-radius: var(--r-m); background: var(--c-paper); }
+.sync-step h3 { font-size: var(--fs-m); font-weight: var(--fw-heavy); }
+.sync-form .sync-button { border-radius: var(--r-s); }
+.sync-code { padding: var(--gap-s); border: var(--border-strong); border-radius: var(--r-s); background: var(--c-surface); font-size: 34px; font-weight: var(--fw-heavy); letter-spacing: .12em; text-align: center; font-variant-numeric: tabular-nums; }
+.sync-input { text-transform: uppercase; letter-spacing: .08em; }
+.sync-help, .sync-privacy { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--c-ink-soft); line-height: 1.45; }
+.sync-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s); }
 .reset-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-s); margin-top: var(--gap-s); }
 @media (orientation: landscape) and (max-height: 520px) {
   .reset-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }

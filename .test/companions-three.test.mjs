@@ -71,8 +71,9 @@ test('50마리 수첩은 세 동행 저장·다시 로그인·백업 복원하�
   await reopened.storage.init();
   await reopened.storage.authenticate('login', '동행시험', '2468');
   assert.deepEqual(plain(reopened.storage.state.companions), [1, 2, 3]);
+  // 복원은 합치기라 예전 백업의 두 동행보다 나중에 고른 세 동행이 남는다.
   await reopened.storage.importBackup(oldBackup);
-  assert.deepEqual(plain(reopened.storage.state.companions), [1, 2]);
+  assert.deepEqual(plain(reopened.storage.state.companions), [1, 2, 3]);
   await reopened.storage.importBackup(backup);
   assert.deepEqual(plain(reopened.storage.state.companions), [1, 2, 3]);
   const original = plain(reopened.storage.state);
