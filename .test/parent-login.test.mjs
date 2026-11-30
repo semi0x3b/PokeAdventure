@@ -7,17 +7,20 @@ import {webcrypto} from 'node:crypto';
 const DEVICE_KEY='poke-adventure:device-save:v1';
 const REMEMBER_KEY='poke-adventure:remember-parent-name:v1';
 const read=file=>fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');
-const MINUTE=60*1000;
-async function realStorage(values=new Map()) {
+const MINUTE=60*1000,HOUR=60*MINUTE;
+const UNLOCK_KEY='poke-adventure:unlocked:v1';
+// clock 을 주면 storage 와 화면(gameHarness)이 같은 시계를 본다.
+async function realStorage(values=new Map(),clock=null) {
  const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
  const window={crypto:webcrypto,addEventListener(){},dispatchEvent(){}};
- const context=vm.createContext({window,localStorage,TextEncoder,Uint8Array,Date,Intl,CustomEvent:class{},setTimeout,clearTimeout});
+ class Clock extends Date{constructor(...args){super(...(args.length?args:[clock.now]));}static now(){return clock.now;}}
+ const context=vm.createContext({window,localStorage,TextEncoder,Uint8Array,Date:clock?Clock:Date,Intl,CustomEvent:class{},setTimeout,clearTimeout});
  vm.runInContext(read('js/core.js'),context);context.GameRules=window.GameRules;
  vm.runInContext(read('js/storage.js'),context);await window.GameStorage.init();
  return {storage:window.GameStorage,values};
 }
-function gameHarness(storage,values=new Map()) {
- let now=0, document;
+function gameHarness(storage,values=new Map(),clock={now:0}) {
+ let document;
  const listeners=new Map(),documentListeners=new Map(),nodes=new Map(),intervals=[];
  function listen(map,type,callback){if(!map.has(type))map.set(type,[]);map.get(type).push(callback);}
  function element(html='') {
@@ -51,19 +54,19 @@ function gameHarness(storage,values=new Map()) {
  document={body,documentElement:body,hidden:false,activeElement:element(),createElement:element,querySelector(selector){if(!nodes.has(selector))nodes.set(selector,element());return nodes.get(selector);},querySelectorAll(){return[];},addEventListener(type,callback){listen(documentListeners,type,callback);}};
  const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
  const window={document,localStorage,innerWidth:390,innerHeight:844,matchMedia:()=>({matches:false,addEventListener(){}}),scrollTo(){},addEventListener(type,callback){listen(listeners,type,callback);},setInterval(callback){intervals.push(callback);},dispatchEvent(){}};
- class Clock extends Date{static now(){return now;}}
- const context=vm.createContext({window,document,GameStorage:storage,Date:Clock,navigator:{},Image:class{},performance:{now:()=>now},requestAnimationFrame(){},cancelAnimationFrame(){},setTimeout(){return 1;},clearTimeout(){},AbortController,getComputedStyle:()=>({}),TitlePoster:{render:()=>''},DexHint:{say:()=>''},QuestionBank:{levels:{math:[10],korean:['자음'],english:['알파벳']}}});
+ class Clock extends Date{static now(){return clock.now;}}
+ const context=vm.createContext({window,document,GameStorage:storage,Date:Clock,navigator:{},Image:class{},performance:{now:()=>clock.now},requestAnimationFrame(){},cancelAnimationFrame(){},setTimeout(){return 1;},clearTimeout(){},AbortController,getComputedStyle:()=>({}),TitlePoster:{render:()=>''},DexHint:{say:()=>''},QuestionBank:{levels:{math:[10],korean:['자음'],english:['알파벳']}}});
  for(const file of ['js/core.js','js/data/pokemon.js','js/pokemon-assets.js','js/pokemon-text.js','js/battle-view.js','js/adventure-motion.js','js/tutorial.js']){
   vm.runInContext(read(file),context);for(const[name,value]of Object.entries(window))if(name!=='document')context[name]=value;
  }
  const source=read('js/game.js'),startup=source.lastIndexOf('  title();\n');
  assert.ok(startup>=0);
- vm.runInContext(source.slice(0,startup)+'window.__login={authModal,get locked(){return sessionLocked;}};})();',context);
+ vm.runInContext(source.slice(0,startup)+'window.__login={authModal,lockSession,unlock(){sessionLocked=false;},get locked(){return sessionLocked;}};})();',context);
  async function fire(map,type,event={}){for(const callback of map.get(type)||[])await callback(event);}
  return {storage,values,document,window,game:window.__login,
   form:()=>document.querySelector('#modal-root').querySelector('#auth-form'),
   open:()=>window.__login.authModal(false,()=>{}),
-  setTime:value=>{now=value;},tick:async()=>{for(const callback of intervals)await callback();await Promise.resolve();},
+  setTime:value=>{clock.now=value;},tick:async()=>{for(const callback of intervals)await callback();await Promise.resolve();},
   documentEvent:(type,event)=>fire(documentListeners,type,event),windowEvent:(type,event)=>fire(listeners,type,event)};
 }
 function unlockedStorage(){return {user:{name:'별수첩'},hasAccount:true,state:{caught:[25],stamps:[],companions:[25],companion:25,settings:{sound:false}},async logout(){this.user=null;}};}
@@ -120,46 +123,63 @@ test('체크 해제는 성공한 로그인 뒤에만 반영하고 다음 폼의 
  await data.storage.logout();h.open();assert.equal(h.form().elements.name.value,'별수첩');assert.equal(h.form().elements.rememberName.checked,true);
 });
 
-test('숫자판 입력·폼 제출을 유지하고 PIN·해제 세션은 추가 저장하지 않는다',async()=>{
+test('숫자판 입력·폼 제출을 유지하고 PIN 은 저장하지 않으며, 해제 상태는 이름·잠금 세대·시각만 남긴다',async()=>{
  const data=await realStorage();await data.storage.authenticate('register','별수첩','2468');await data.storage.logout();
  const h=gameHarness(data.storage,data.values);h.open();const form=h.form(),pad=form.querySelector('.pin-pad');
  for(const digit of ['2','4','6','8'])await pad.fire('click',{target:{closest:()=>({dataset:{pinKey:digit}})}});
  assert.equal(form.elements.pin.value,'2468');assert.equal(form.querySelector('[type=submit]').disabled,false);
  await submit(form);assert.equal(data.storage.user.name,'별수첩');assert.equal(form.elements.pin.value,'');
- assert.deepEqual([...data.values.keys()].filter(key=>key!==DEVICE_KEY),[],'기본 체크는 별도 이름·PIN·세션 값을 저장하지 않음');
- const fresh=await realStorage(data.values);assert.equal(fresh.storage.user,null);assert.equal(fresh.storage.loginName,'별수첩');
+ assert.deepEqual([...data.values.keys()].filter(key=>key!==DEVICE_KEY),[UNLOCK_KEY],'기본 체크는 별도 이름·PIN 값을 저장하지 않음');
+ const unlocked=data.values.get(UNLOCK_KEY);assert.doesNotMatch(unlocked,/2468|hash|salt|pin/i);
+ const fresh=await realStorage(data.values);assert.equal(fresh.storage.user?.name,'별수첩','1시간 안에 다시 불러오면 이어서');
  assert.equal(JSON.parse(data.values.get(DEVICE_KEY)).credential.pin,undefined);
 });
 
-test('30분 미만 무입력은 유지하고 30분부터 부모 잠금을 건다',async()=>{
- const h=gameHarness(unlockedStorage());h.setTime(30*MINUTE-1);await h.tick();assert.equal(h.game.locked,false);
- h.setTime(30*MINUTE);await h.tick();assert.equal(h.game.locked,true);assert.equal(h.storage.user,null);
+// 잠금 해제 유지(2026-11-30 「1시간 이상 되면 잠그게」): 실제 storage.js 와 같은 시계로 화면을 돌린다.
+async function unlockedGame(){
+ const clock={now:Date.parse('2026-11-30T03:00:00Z')},start=clock.now;
+ const data=await realStorage(new Map(),clock);await data.storage.authenticate('register','별수첩','2468');
+ const h=gameHarness(data.storage,data.values,clock);h.game.unlock();
+ return {h,data,clock,at:minutes=>h.setTime(start+minutes*MINUTE)};
+}
+
+test('1시간 미만 무입력은 유지하고 1시간부터 부모 잠금을 건다',async()=>{
+ const {h,at}=await unlockedGame();
+ at(59);await h.tick();assert.equal(h.game.locked,false);
+ at(60);await h.tick();assert.equal(h.game.locked,true);assert.equal(h.storage.user,null);
 });
 
 test('포인터·터치·휠·키보드 입력은 무입력 기준을 갱신한다',async()=>{
  for(const type of ['pointerdown','pointermove','touchstart','wheel','keydown']){
-  const h=gameHarness(unlockedStorage());h.setTime(25*MINUTE);
+  const {h,at}=await unlockedGame();at(50);
   if(type==='keydown')await h.windowEvent(type,{key:'x',target:{tagName:'INPUT'}});else await h.documentEvent(type,{});
-  h.setTime(45*MINUTE);await h.tick();assert.equal(h.game.locked,false,type);
-  h.setTime(55*MINUTE);await h.tick();assert.equal(h.game.locked,true,type);
+  at(100);await h.tick();assert.equal(h.game.locked,false,type);
+  at(111);await h.tick();assert.equal(h.game.locked,true,type);
  }
 });
 
-test('짧은 배경 전환은 유지하고 배경에서 30분 지난 뒤 복귀하면 잠근다',async()=>{
- const h=gameHarness(unlockedStorage());h.setTime(MINUTE);h.document.hidden=true;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,false);
- h.setTime(2*MINUTE);h.document.hidden=false;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,false);
- h.document.hidden=true;h.setTime(31*MINUTE);h.document.hidden=false;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,true);
+test('화면을 내렸다 59분 뒤 올리면 그대로, 61분 뒤 올리면 잠근다',async()=>{
+ const {h,at,data}=await unlockedGame();
+ at(1);h.document.hidden=true;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,false);
+ assert.equal(JSON.parse(data.values.get(UNLOCK_KEY)).lastActive,Date.parse('2026-11-30T03:01:00Z'),'내린 시각을 바로 남김');
+ at(60);h.document.hidden=false;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,false,'59분');
+ h.document.hidden=true;await h.documentEvent('visibilitychange');
+ at(121);h.document.hidden=false;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,true,'61분');
+ assert.equal(data.values.has(UNLOCK_KEY),false);
 });
 
-test('배경 복귀 직후 입력이 와도 이미 지난 30분 잠금을 건너뛰지 않는다',async()=>{
+test('배경 복귀 직후 입력이 와도 이미 지난 1시간 잠금을 건너뛰지 않는다',async()=>{
  for(const type of ['pointerdown','keydown']){
-  const h=gameHarness(unlockedStorage());h.setTime(31*MINUTE);
+  const {h,at}=await unlockedGame();at(61);
   if(type==='keydown')await h.windowEvent(type,{key:'x',target:{tagName:'INPUT'}});else await h.documentEvent(type,{});
   await h.tick();assert.equal(h.game.locked,true,type);
  }
 });
 
-test('뒤로 가기로 복원된 페이지는 PIN을 다시 받고 새 페이지도 잠금 해제를 복원하지 않는다',async()=>{
- const h=gameHarness(unlockedStorage());await h.windowEvent('pageshow',{persisted:false});assert.equal(h.game.locked,false);
- await h.windowEvent('pageshow',{persisted:true});assert.equal(h.game.locked,true);
+test('뒤로 가기로 복원된 페이지도 1시간 기준, 로그아웃은 바로 잠그고 다시 불러와도 잠겨 있다',async()=>{
+ const {h,at}=await unlockedGame();
+ at(30);await h.windowEvent('pageshow',{persisted:true});assert.equal(h.game.locked,false);
+ at(91);await h.windowEvent('pageshow',{persisted:true});assert.equal(h.game.locked,true);
+ const again=await unlockedGame();await again.h.game.lockSession();assert.equal(again.h.game.locked,true);assert.equal(again.data.storage.user,null);
+ const reloaded=await realStorage(again.data.values,again.clock);assert.equal(reloaded.storage.user,null,'로그아웃 뒤 새로 불러와도 잠김');
 });

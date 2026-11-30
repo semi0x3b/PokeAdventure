@@ -2,7 +2,7 @@
 
 기기 저장형 어린이 학습 게임. HTML·CSS·일반 JavaScript, 빌드 도구 의존성 없음. `npm start`, `npm test`, `npm run build`. 부모는 배포 주소만 사용한다.
 
-- 부모 이름·숫자4자리 PIN, 기기당 수첩 하나. 새로고침·30분 미사용 때 잠금. 짧은 앱 전환은 유지. 이름 기억 기본 켜짐(「이름」·칸·「저장」 체크 한 줄). Enter: 4자리 찼으면 만들기·열기(두 번 눌러도 한 번), 아니면 이름 칸에서 키보드 닫고 PIN 초점. 실물 키보드 숫자·백스페이스는 창 어디서나 숫자판처럼. 로그인 전 게임 메뉴 우회 금지.
+- 부모 이름·숫자4자리 PIN, 기기당 수첩 하나. 마지막으로 쓴 시각(조작·화면 내림)에서 1시간 지나면 잠금, 그 안이면 앱 전환·페이지 다시 불러오기에도 유지(`js/storage.js` `IDLE_LOCK_MS`, 기기엔 이름·잠금 세대·시각만, lat.md/lock-1h-2026-11-30.md). 로그아웃은 바로 잠금. 이름 기억 기본 켜짐(「이름」·칸·「저장」 체크 한 줄). Enter: 4자리 찼으면 만들기·열기(두 번 눌러도 한 번), 아니면 이름 칸에서 키보드 닫고 PIN 초점. 실물 키보드 숫자·백스페이스는 창 어디서나 숫자판처럼. 로그인 전 게임 메뉴 우회 금지.
 - `js/storage.js`: localStorage 정본·PBKDF2·실패 제한·백업/복원(복원은 합치기). 기기 삭제에 대비한 백업 안내 유지.
 - 다른 기기와 같이 하기(1.4.0, lat.md/device-sync-design-2026-11-29.md): 부모 설정에서 8글자 10분·한 번용 코드로 기기를 묶으면 `js/device-sync.js` 가 `api/sync.mjs`(Neon 무료, `lib/sync-store.mjs`, `SYNC_ENABLED=1` 일 때만)와 게임 기록만 주고받고 `GameRules.mergeState` 로 합친다. 이름·PIN 은 서버로 보내지 않는다. 쓴 낱말 수는 기기별 칸(`wordsByDevice`) 합. 서버 검사는 `lib/save-rules.mjs` 가 storage.js 검사를 그대로 쓴다. 실패는 그 창에만, 아이 화면에는 띄우지 않는다. 12개월 안 쓴 서버 기록 삭제, 옛 `game_records` 표는 그대로.
 - `js/game.js`: 화면·배틀·잠금·부모 설정. `js/core.js`: 순수 규칙.
@@ -12,7 +12,7 @@
 - `js/pokemon-assets.js`: 외부 자원 주소 검증. `js/pokemon-art.js`: 브라우저 메모리에서 원본 알파여백/피카츄 몸통 정렬.
 - `js/guided-tracing.js`, `js/data/strokes-font.js`: 실제 글꼴 윤곽·화살표·넉넉한 획끝 판정. 글자 쓰기와 배틀 공통. 파란 진행은 윤곽 안 칸마다 가장 가까운 획 자리로 칠한다(꼭짓점·끝이 글자 모양 그대로), 빠른 획은 getCoalescedEvents 자리를 모두 따라간다(판정 기준은 그대로). 획 순서대로 끝까지 쓰면 「다 썼어요」 없이 0.5초 뒤 배틀은 초록·공격, 글자 쓰기는 칭찬·도장·다음 낱말(버튼은 남김, lat.md/tracing-fill-2026-11-30.md).
 - `manifest.webmanifest`, `sw.js`: 홈 화면·자원 캐시. API·진행·비밀번호 캐시 금지. pending 진행이 있을 때 업데이트로 새로고침하지 않는다.
-- 문제(js/data/questions.js)는 새 문제를 맨 끝에만 덧붙여 id 를 고정한다. 최근 낸 문제 300개를 계정별 기기 localStorage 에 두고(새로고침 뒤에도) 안 본 문제부터, 다 봤으면 가장 오래전 것부터 낸다. 시계는 코드 SVG, 위치·돈 문제 그림은 img/art/position·money(WebP, 1.5.1 부터 `ART_READY` 켬, 파일과 어긋나면 테스트가 잡음, lat.md/question-bank-1.5.0-2026-11-30.md). 운영 배포는 자동이 아니라 Vercel CLI(lat.md/deploy-vercel-cli.md).
+- 문제(js/data/questions.js)는 새 문제를 맨 끝에만 덧붙여 id 를 고정한다. 최근 낸 문제 300개를 계정별 기기 localStorage 에 두고(새로고침 뒤에도) 안 본 문제부터, 다 봤으면 가장 오래전 것부터 낸다. 시계는 코드 SVG, 위치·돈 문제 그림은 img/art/position·money(WebP, 1.5.2 부터 `ART_READY` 켬, 파일과 어긋나면 테스트가 잡음, lat.md/question-bank-1.5.0-2026-11-30.md). 운영 배포는 자동이 아니라 Vercel CLI(lat.md/deploy-vercel-cli.md).
 - HP300, 같은 문제의 두 번째 오답에100 감소. 일반2문제·금색4문제. 동행2마리(50마리 수집 시3마리)·마당마다10마리. 한국시간 하루 한 번 출석·도장5번마다 선물. 출석 도장 창에서 하루 기분 스티커(기쁨 노랑·슬픔 파랑·편안함 초록·화남 빨강, state.moods 날짜별, 오늘만 바꿈·보상 없음).
 - 실제 브라우저 검증은 Aside를 사용한다. 테스트 계정/기록은 localhost에서만 만들고 배포 데이터에 손대지 않는다.
 - 개인정보·이용 안내와 실제 구현을 함께 갱신한다. 캐릭터 사용 허가를 받았다고 주장하지 않는다. 원작 이미지/음원 파일을 새로 커밋하거나 배포물에 넣지 않는다.
