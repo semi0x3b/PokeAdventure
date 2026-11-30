@@ -1813,7 +1813,7 @@
     if (dialog && previousScroll) dialog.scrollTop = previousScroll;
   }
   function showCredits() {
-    showModal('<h2 id="modal-title">그림·소리 출처</h2>', '<div class="asset-credits"><p>포켓몬 이름·타입·공식 그림·스프라이트·울음소리: <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokeAPI</a>.</p><p>숲·마을·사막 배틀 배경: Nidhoggn, <a href="https://opengameart.org/content/backgrounds-3" target="_blank" rel="noopener noreferrer">Backgrounds</a>, CC0.</p><p>바다 배틀 배경: CraftPix.net 2D Game Assets, <a href="https://opengameart.org/content/beach-2d-backgrounds" target="_blank" rel="noopener noreferrer">Beach 2D Backgrounds</a>, <a href="https://static.opengameart.org/OGA-BY-3.0.txt" target="_blank" rel="noopener noreferrer">OGA-BY 3.0</a>.</p><p>문제 그림: <a href="https://arasaac.org" target="_blank" rel="noopener noreferrer">ARASAAC 픽토그램</a> — 저작자 Sergio Palao, 소유 아라곤 자치정부(스페인), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>.</p><p>필드 도트 타일: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>, pixel-boy, CC0.</p><p>필드 동행 픽셀 포켓몬: <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener noreferrer">PMDCollab SpriteCollab</a>. <a href="https://github.com/semi0x3b/PokeAdventure/blob/main/docs/field-sprites/CREDITS.md" target="_blank" rel="noopener noreferrer">포켓몬별 작가·출처·사용 조건</a>을 확인해 주세요.</p><p>타이틀 로고·지역 그림·출석 도장·기분 스티커·트레이너: 이 게임을 위해 만든 그림.</p><p>아이콘: <a href="https://kenney.nl/assets/game-icons" target="_blank" rel="noopener noreferrer">Kenney</a>, CC0.</p><p>배경 음악·징글: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>(Pixel-boy·AAA), CC0.</p><p>효과음은 브라우저에서 합성합니다.</p><p>기존 포켓몬 게임 음악·주제가는 넣지 않았습니다.</p></div>');
+    showModal('<h2 id="modal-title">그림·소리 출처</h2>', '<div class="asset-credits"><p>포켓몬 이름·타입·공식 그림·스프라이트·울음소리: <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokeAPI</a>.</p><p>숲·마을·사막 배틀 배경: Nidhoggn, <a href="https://opengameart.org/content/backgrounds-3" target="_blank" rel="noopener noreferrer">Backgrounds</a>, CC0.</p><p>바다 배틀 배경: CraftPix.net 2D Game Assets, <a href="https://opengameart.org/content/beach-2d-backgrounds" target="_blank" rel="noopener noreferrer">Beach 2D Backgrounds</a>, <a href="https://static.opengameart.org/OGA-BY-3.0.txt" target="_blank" rel="noopener noreferrer">OGA-BY 3.0</a>.</p><p>문제 그림: <a href="https://arasaac.org" target="_blank" rel="noopener noreferrer">ARASAAC 픽토그램</a> — 저작자 Sergio Palao, 소유 아라곤 자치정부(스페인), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>.</p><p>필드 도트 타일: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>, pixel-boy, CC0.</p><p>필드 동행 픽셀 포켓몬: <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener noreferrer">PMDCollab SpriteCollab</a>. <a href="https://github.com/semi0x3b/PokeAdventure/blob/main/docs/field-sprites/CREDITS.md" target="_blank" rel="noopener noreferrer">포켓몬별 작가·출처·사용 조건</a>을 확인해 주세요.</p><p>타이틀 로고·지역 그림·출석 도장·기분 스티커·트레이너: 이 게임을 위해 만든 그림.</p><p>아이콘: <a href="https://kenney.nl/assets/game-icons" target="_blank" rel="noopener noreferrer">Kenney</a>, CC0.</p><p>배경 음악·징글: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>(Pixel-boy·AAA), CC0.</p><p>글씨: <a href="https://hangeul.naver.com/font/nanum" target="_blank" rel="noopener noreferrer">나눔스퀘어라운드</a>(NAVER)에서 쓰는 글자만 남겨 이름을 바꾼 Adventure Round, <a href="css/fonts/OFL.txt" target="_blank" rel="noopener noreferrer">SIL OFL 1.1</a>. 따라 쓰기 글자는 나눔고딕·Andika 윤곽, OFL.</p><p>효과음은 브라우저에서 합성합니다.</p><p>기존 포켓몬 게임 음악·주제가는 넣지 않았습니다.</p></div>');
   }
   // 다른 기기와 같이 하기(부모 안내라 존댓말, js/device-sync.js). 안 묶였으면 「처음 쓰던 기기」·「새 기기」 두 덩어리,
   // 묶였으면 맞춘 상태 한 줄·코드 더 만들기·연결 끊기. 코드는 10분짜리 8글자(4글자씩 끊어 보여 주고, 넣을 때는 하이픈·소문자도 받는다).
@@ -1862,11 +1862,49 @@
       }
     });
   }
-  async function syncAction(action, control) {
+  // 확인 창(브라우저 기본 확인 창 대신 게임 창 — 같은 글씨·버튼, 부모 안내라 존댓말): 할 일 버튼 하나와 「그만두기」 하나.
+  // 머리의 X 는 「그만두기」와 같은 일이라 뺀다(한 화면에 같은 일 버튼 둘 금지). Esc·창 바깥 누르기는 「그만두기」(data-action=close-modal)를 누른다.
+  // 「그만두기」는 창을 다 닫지 않고 onCancel(보던 창으로 돌아가기)을 한다. 할 일을 누르면 두 버튼을 잠그고 onConfirm 을 한 번만 부른다.
+  function confirmModal({ title, notes, confirmLabel, onConfirm, onCancel }) {
+    const paragraphs = notes.map(note => `<p class="reset-note">${escape(note)}</p>`).join('');
+    showModal(`<h2 id="modal-title">${escape(title)}</h2>`, `<div class="confirm-body">${paragraphs}<div class="reset-actions"><button type="button" class="button" data-confirm-ok>${confirmLabel}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></div>`, 'modal--form modal--confirm');
+    modalRoot.querySelector('.modal-header .close-button')?.remove();
+    const ok = modalRoot.querySelector('[data-confirm-ok]');
+    const cancel = modalRoot.querySelector('.confirm-body [data-action=close-modal]');
+    cancel.addEventListener('click', event => {
+      event.stopPropagation();
+      if (ok.disabled) return;
+      onCancel();
+    });
+    ok.addEventListener('click', () => {
+      if (ok.disabled) return;
+      ok.disabled = true;
+      cancel.disabled = true;
+      onConfirm();
+    });
+    ok.focus({ preventScroll: true });
+  }
+  const SYNC_CONFIRM = {
+    'sync-unlink': { title: '이 기기만 연결을 끊을까요?', notes: ['이 기기 기록과 다른 기기 기록은 그대로 남아요.'], label: '이 기기 연결 끊기', icon: 'back' },
+    'sync-erase': { title: '서버 기록을 지울까요?', notes: ['서버에 있는 기록을 지우고 모든 기기 연결을 끊어요.', '각 기기에 저장된 기록은 그대로 남아요.'], label: '서버 기록 지우기', icon: 'close' }
+  };
+  async function syncAction(action, control, confirmed = false) {
     const sync = window.DeviceSync;
     const error = () => modalRoot.querySelector('#sync-error');
-    if (action === 'sync-erase' && !window.confirm('서버에 있는 기록을 지우고 모든 기기 연결을 끊을까요? 각 기기에 저장된 기록은 그대로 남아요.')) return;
-    if (action === 'sync-unlink' && !window.confirm('이 기기만 연결을 끊을까요? 이 기기 기록과 다른 기기 기록은 그대로 남아요.')) return;
+    const ask = SYNC_CONFIRM[action];
+    if (ask && !confirmed) {
+      confirmModal({
+        title: ask.title, notes: ask.notes,
+        confirmLabel: `<span class="ui-icon icon-${ask.icon}" aria-hidden="true"></span>${ask.label}`,
+        onCancel: syncModal,
+        onConfirm: () => {
+          syncModal();
+          const again = modalRoot.querySelector(`[data-action="${action}"]`);
+          if (again) void syncAction(action, again, true);
+        }
+      });
+      return;
+    }
     const buttons = [...modalRoot.querySelectorAll('.sync-form button')];
     for (const item of buttons) item.disabled = true;
     if (error()) error().textContent = '';
@@ -1892,6 +1930,8 @@
     const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
     const submitLabel = text => icon('retry') + text;
     showModal('<h2 id="modal-title">처음부터 다시 할까요?</h2>', `<form id="reset-form" class="reset-form" novalidate><p class="reset-note">잡은 포켓몬 ${S.state.caught.length}마리, 출석 도장, 기분 스티커, 글자 쓰기 기록이 지워져요.</p><p class="reset-note">학습 단계와 소리 설정은 그대로 남아요.</p><p class="reset-warning">되돌릴 수 없어요.</p><label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="reset-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${submitLabel('지우고 처음부터')}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
+    // 머리의 X 는 「그만두기」와 같은 일이라 뺀다(Esc·창 바깥은 「그만두기」를 누른다).
+    modalRoot.querySelector('.modal-header .close-button')?.remove();
     const form = modalRoot.querySelector('#reset-form');
     const pin = form.elements.pin;
     const submit = form.querySelector('[type=submit]');
@@ -2422,7 +2462,18 @@
       }
       case 'backup-import': {
         const picker=document.createElement('input');picker.type='file';picker.accept='.json,application/json';
-        picker.addEventListener('change',async()=>{const file=picker.files?.[0];if(!file)return;if(file.size>1024*1024){toast('백업 파일이 너무 커요.');return;}if(!window.confirm('백업 파일의 기록을 지금 기록과 합칠까요? 잡은 포켓몬·도장은 더해지고 설정은 나중에 바꾼 쪽을 따라요.'))return;try{await S.importBackup(await file.text());closeModal();field=null;battle=null;setScreen('title');toast('백업 기록을 지금 기록과 합쳤어요.');}catch(error){toast(error.message);}});picker.click();break;
+        picker.addEventListener('change',async()=>{const file=picker.files?.[0];if(!file)return;if(file.size>1024*1024){toast('백업 파일이 너무 커요.');return;}const text=await file.text();
+          confirmModal({
+            title: '백업 기록을 합칠까요?',
+            notes: ['백업 파일의 기록을 지금 기록과 합쳐요.', '잡은 포켓몬·도장은 더해지고 설정은 나중에 바꾼 쪽을 따라요.'],
+            confirmLabel: '<span class="ui-icon icon-map" aria-hidden="true"></span>기록 합치기',
+            onCancel: settingsModal,
+            onConfirm: async () => {
+              try { await S.importBackup(text); closeModal(); field = null; battle = null; setScreen('title'); toast('백업 기록을 지금 기록과 합쳤어요.'); }
+              catch (error) { settingsModal(); toast(error.message); }
+            }
+          });
+        });picker.click();break;
       }
       case 'feature-tour': closeModal(); window.FeatureTour?.start(); break;
       case 'eraser-trace': {

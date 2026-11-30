@@ -361,6 +361,8 @@ body[data-screen="battle"] .topbar { display: none; }
 /* 처음부터 다시 하기 확인 창(game.js resetModal): 로그인 창과 같은 비밀번호 칸(숫자 키보드)·버튼. 지울 것·남는 것 한 줄과 「되돌릴 수 없어요」.
    버튼은 위아래로 쌓고(주 버튼이 위), 키 낮은 가로 폰에서만 나란히. */
 .reset-form { display: grid; gap: var(--gap-s); }
+/* 확인 창(game.js confirmModal — 연결 끊기·서버 기록 지우기·백업 합치기): 처음부터 다시 하기 창과 같은 글씨·버튼, 비밀번호 칸만 없다. */
+.confirm-body { display: grid; gap: var(--gap-s); }
 .reset-note { font-size: var(--fs-m); font-weight: var(--fw-bold); line-height: 1.45; }
 .reset-warning { font-size: var(--fs-m); font-weight: var(--fw-heavy); color: var(--c-primary-press); }
 .reset-form .pin-field { cursor: pointer; }

@@ -37,6 +37,8 @@ for (const file of ['index.html', 'css', 'js', 'img', 'sounds', 'manifest.webman
 }
 const shell = ['index.html', 'manifest.webmanifest', 'privacy.html', 'terms.html'];
 for (const folder of ['css', 'js']) for (const file of await fs.readdir(path.join(output, folder), { recursive:true })) if (/\.(css|js)$/.test(file)) shell.push(folder+'/'+file);
+// 화면 글씨체(css/fonts)도 처음 설치 때 받아 두어 오프라인·다음 방문에 바로 쓴다.
+for (const file of await fs.readdir(path.join(output, 'css', 'fonts'))) if (file.endsWith('.woff2')) shell.push('css/fonts/' + file);
 shell.push('img/ui-art/adventure-logo.webp','img/ui-art/app-icon-192.png','img/ui-art/app-icon-512.png');
 const hash=createHash('sha256');for(const file of shell)hash.update(await fs.readFile(path.join(output,file)));
 await fs.writeFile(path.join(output,'precache-manifest.js'),'self.APP_REVISION='+JSON.stringify(hash.digest('hex').slice(0,12))+';\nself.APP_SHELL='+JSON.stringify(shell.map(file=>'/'+file))+';\n');

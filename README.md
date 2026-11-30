@@ -146,6 +146,7 @@ npm start
 | 학습 그림 | Sergio Palao / Gobierno de Aragón, [ARASAAC](https://arasaac.org/), CC BY-NC-SA 4.0 |
 | 사막 선인장 타일 | [Kenney Roguelike/RPG pack](https://kenney.nl/assets/roguelike-rpg-pack), CC0 |
 | 필드·마당 타일과 음악 | Pixel-boy / AAA, [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack), CC0 |
+| 화면 글씨 | 나눔스퀘어라운드(NAVER)에서 쓰는 글자만 남겨 이름을 바꾼 Adventure Round, SIL OFL 1.1. [라이선스](css/fonts/OFL.txt) |
 | 따라 쓰기 글꼴 | Nanum Gothic·Andika, SIL OFL 1.1. [글꼴 문서](img/fonts/README.md) |
 | 동행 도트 | [개별 작가·출처·조건](docs/field-sprites/CREDITS.md). 라이선스 미지정 자료를 자유 사용으로 바꾸어 설명하지 않습니다. |
 
