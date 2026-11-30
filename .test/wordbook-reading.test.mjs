@@ -160,3 +160,24 @@ test('설정·숨김 동안 미룬 읽기는 다시 보일 때 읽고 화면을 
     assert.equal(env.reads.length, 1, blockedBy + ' 떠난 뒤 예약 취소');
   }
 });
+
+test('획 순서대로 끝까지 쓰면 「다 썼어요」 없이 0.5초 뒤 한 번만 통과하고, 그사이 지우면 넘기지 않는다', () => {
+  let passed = 0;
+  const env = harness({ onPass: () => { passed++; return { counted: true }; } });
+  env.advance(2200);
+  const pad = env.pads.at(-1);
+  const done = { glyphIndex: 1, strokeIndex: 4, progress: 1, complete: true };
+  pad.progress = done; pad.options.onProgress(done);
+  env.advance(499); assert.equal(passed, 0, '초록·완성 표시를 볼 틈');
+  env.advance(1); assert.equal(passed, 1);
+  env.click('complete'); pad.options.onProgress(done); env.advance(1000);
+  assert.equal(passed, 1, '버튼·늦은 알림이 겹쳐도 한 번');
+
+  const erased = harness({ onPass: () => { passed++; return { counted: true }; } });
+  erased.advance(2200);
+  const next = erased.pads.at(-1);
+  next.progress = done; next.options.onProgress(done);
+  next.progress = { glyphIndex: 1, strokeIndex: 3, progress: .5, complete: false };
+  erased.advance(600);
+  assert.equal(passed, 1, '지우개로 완성 상태가 풀리면 넘기지 않는다');
+});
