@@ -9,7 +9,7 @@ import { memoryStore } from '../lib/sync-store.mjs';
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = process.env.SERVE_DIST === '1' ? path.join(projectRoot, 'dist') : projectRoot;
 const port = Number(process.env.PORT || 4173);
-const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.webmanifest':'application/manifest+json', '.woff':'font/woff', '.woff2':'font/woff2' };
+const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.webmanifest':'application/manifest+json', '.woff':'font/woff', '.woff2':'font/woff2', '.txt':'text/plain; charset=utf-8' };
 const allowedExtensions = new Set(Object.keys(mimeTypes).filter(ext=>ext!=='.mjs'));
 // 로컬 기기 맞추기는 메모리 저장소(서버를 끄면 사라짐). 시험 기록이 Neon 에 가지 않는다. SYNC_ENABLED=0 이면 410.
 const syncStore = memoryStore();

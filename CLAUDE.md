@@ -8,6 +8,7 @@
 - `js/game.js`: 화면·배틀·잠금·부모 설정. `js/core.js`: 순수 규칙.
 - 도감은 스티커 수첩(css/dex.css): 왼쪽 세대 인덱스 탭·「친구들만」·스티커 칸(테두리=등급, 폰3열), 오른쪽 큰 스티커·이름 카드. 폰·아이패드·가로 모두 맨 위 같이 다닐 친구3칸 줄 → 바깥 스냅으로 수첩, 수첩 안 목록만 스크롤(스크롤 두 개), 「도감·친구」 색인·X 없음. 폰 세로만 한 쪽씩(lat.md/dex-sticker-notebook-2026-11-29.md, lat.md/menu-hamburger-2026-11-29.md).
 - 위쪽 막대: 왼쪽 「이전」, 오른쪽 ☰(처음 화면만 「설정」). ☰ 칸은 지금 화면·「이전」이 가는 곳과 같은 칸을 뺀다. 한 화면에 같은 곳·같은 일 버튼을 둘 두지 않는다(lat.md/menu-hamburger-2026-11-29.md).
+- 화면 글씨는 `Adventure Round` 하나(css/tokens.css `--font`, css/fonts — 나눔스퀘어라운드 OFL 수정본, 예약 이름이라 이름 바꿈). 글자를 더하면 `npm test` 의 글자 대조가 잡고 `tools/build-ui-font.py` 로 다시 만든다. 브라우저 기본 확인 창 대신 game.js `confirmModal`.
 - `js/pokemon-assets.js`: 외부 자원 주소 검증. `js/pokemon-art.js`: 브라우저 메모리에서 원본 알파여백/피카츄 몸통 정렬.
 - `js/guided-tracing.js`, `js/data/strokes-font.js`: 실제 글꼴 윤곽·화살표·넉넉한 획끝 판정. 글자 쓰기와 배틀 공통. 파란 진행은 윤곽 안 칸마다 가장 가까운 획 자리로 칠한다(꼭짓점·끝이 글자 모양 그대로), 빠른 획은 getCoalescedEvents 자리를 모두 따라간다(판정 기준은 그대로). 획 순서대로 끝까지 쓰면 「다 썼어요」 없이 0.5초 뒤 배틀은 초록·공격, 글자 쓰기는 칭찬·도장·다음 낱말(버튼은 남김, lat.md/tracing-fill-2026-11-30.md).
 - `manifest.webmanifest`, `sw.js`: 홈 화면·자원 캐시. API·진행·비밀번호 캐시 금지. pending 진행이 있을 때 업데이트로 새로고침하지 않는다.
