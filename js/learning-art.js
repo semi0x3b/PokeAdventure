@@ -50,6 +50,116 @@
   const MONEY_FILES = { '10원': 'coin-10', '50원': 'coin-50', '100원': 'coin-100', '500원': 'coin-500', '1000원': 'bill-1000' };
   const isWide = word => word === '1000원';
   function moneyPicture(word) { return own(MONEY_FILES, word) ? `img/art/money/${MONEY_FILES[word]}.webp` : null; }
+  // 사고력 그림(‘fig:’ 뒤 JSON). 그림 파일 없이 SVG 로 그린다. 그림 모양(k):
+  //  shape {s,c,r,z} 도형 하나 · scene {items:[{s,c,x,y,z,r}]} 도형 여럿(0~100 좌표) · dots {n,c} 점 n개 · arrow {r,c} 화살표
+  //  (규칙 줄은 이 그림들을 ‘, ’ 로 늘어놓고 끝에 ‘?’) · cells {cells:[[x,y,색]], w,h, u?, grid?, fold?, blank?} 칸 모양(반쪽·조각 판) · blocks {h:[[높이…]…]} 쌓기나무(뒤 줄부터) · pair {a:칸,b:칸,u} 떨어진 두 조각.
+  const FIG_COLORS = { red: '#e5534b', blue: '#3b82d6', yellow: '#f2c230', green: '#3aa757', purple: '#9b5de5', orange: '#f08a24', gray: '#b9bcc4' };
+  const figColor = name => FIG_COLORS[name] || FIG_COLORS.gray;
+  const round2 = value => Number(value.toFixed(2));
+  // 단위 도형(가운데 0,0, 반지름 1 안). 다각형 꼭짓점 목록, 동그라미·하트는 null(따로 그린다).
+  function unitPolygon(shape) {
+    const regular = (count, start = -Math.PI / 2) => Array.from({ length: count }, (_, index) => {
+      const angle = start + index * 2 * Math.PI / count;
+      return [Math.cos(angle), Math.sin(angle)];
+    });
+    if (shape === 'tri') return regular(3).map(([x, y]) => [x, y + 0.2]);
+    if (shape === 'square') return [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]];
+    if (shape === 'rect') return [[-1, -0.6], [1, -0.6], [1, 0.6], [-1, 0.6]];
+    if (shape === 'pent') return regular(5);
+    if (shape === 'hex') return regular(6, 0);
+    if (shape === 'right') return [[-0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]];
+    if (shape === 'star') return Array.from({ length: 10 }, (_, index) => {
+      const angle = -Math.PI / 2 + index * Math.PI / 5, radius = index % 2 ? 0.42 : 1;
+      return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+    });
+    return null;
+  }
+  function shapeSvg({ s, c, x = 50, y = 50, z = 1, r = 0 }, size = 34) {
+    const scale = size * z;
+    const fill = figColor(c);
+    const transform = `translate(${round2(x)} ${round2(y)}) rotate(${r})`;
+    if (s === 'circle') return `<circle cx="${round2(x)}" cy="${round2(y)}" r="${round2(scale * 0.85)}" fill="${fill}" stroke="#222" stroke-width="3"/>`;
+    if (s === 'heart') {
+      const k = scale / 40;
+      return `<path transform="${transform} scale(${round2(k)})" d="M0 32 C-46 2 -34 -34 0 -14 C34 -34 46 2 0 32 Z" fill="${fill}" stroke="#222" stroke-width="${round2(3 / k)}"/>`;
+    }
+    const points = unitPolygon(s);
+    if (!points) return '';
+    return `<polygon transform="${transform}" points="${points.map(([px, py]) => `${round2(px * scale)},${round2(py * scale)}`).join(' ')}" fill="${fill}" stroke="#222" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  // 칸 모양: 칸 하나 크기는 u(한 변 칸 수, 보기끼리 같은 크기로 맞출 때) 또는 w·h 로 정한다. grid 면 빈 칸에 옅은 선,
+  // fold 면 가운데 빨간 점선(접는 선), blank 칸은 점선 빈칸(조각이 들어갈 자리).
+  function cellsSvg({ cells = [], w, h, u, grid = false, fold = false, blank = [] }) {
+    const size = u ? 88 / u : Math.min(88 / w, 88 / h);
+    const left = (100 - size * w) / 2, top = (100 - size * h) / 2;
+    const square = (col, row, style) => `<rect x="${round2(left + col * size)}" y="${round2(top + row * size)}" width="${round2(size)}" height="${round2(size)}" ${style}/>`;
+    const lines = [];
+    if (grid) for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) lines.push(square(col, row, 'fill="none" stroke="#d6d8de" stroke-width="1"'));
+    const holes = blank.map(([col, row]) => square(col, row, 'fill="#fff" stroke="#888" stroke-width="2" stroke-dasharray="4 3"'));
+    const filled = cells.map(([col, row, color]) => square(col, row, `fill="${figColor(color)}" stroke="#222" stroke-width="2.5"`));
+    const line = fold ? `<line x1="50" y1="${round2(top - 4)}" x2="50" y2="${round2(top + size * h + 4)}" stroke="#e5534b" stroke-width="2.5" stroke-dasharray="5 4"/>` : '';
+    return lines.join('') + holes.join('') + filled.join('') + line;
+  }
+  // 쌓기나무: h[줄][칸] 높이, 0번 줄이 가장 뒤. 앞면 정사각형에 윗면·옆면을 비스듬히 붙여 뒤 줄부터 그린다.
+  function blocksSvg({ h }) {
+    const rows = h.length, cols = Math.max(...h.map(row => row.length));
+    const tallest = Math.max(1, ...h.flat());
+    const unit = Math.min(70 / (cols + rows * 0.5), 70 / (tallest + rows * 0.5));
+    const depth = unit * 0.5;
+    const width = cols * unit + rows * depth, height = tallest * unit + rows * depth;
+    const left = (100 - width) / 2, bottom = (100 + height) / 2;
+    const parts = [];
+    for (let row = 0; row < rows; row++) {
+      const shift = (rows - 1 - row) * depth; // 뒤 줄일수록 오른쪽 위로
+      for (let col = 0; col < cols; col++) {
+        for (let level = 0; level < (h[row][col] || 0); level++) {
+          const x = left + col * unit + shift, y = bottom - (level + 1) * unit - shift;
+          const top = `${round2(x)},${round2(y)} ${round2(x + depth)},${round2(y - depth)} ${round2(x + unit + depth)},${round2(y - depth)} ${round2(x + unit)},${round2(y)}`;
+          const side = `${round2(x + unit)},${round2(y)} ${round2(x + unit + depth)},${round2(y - depth)} ${round2(x + unit + depth)},${round2(y + unit - depth)} ${round2(x + unit)},${round2(y + unit)}`;
+          parts.push(`<polygon points="${top}" fill="#f6d58e" stroke="#222" stroke-width="2" stroke-linejoin="round"/><polygon points="${side}" fill="#d9a441" stroke="#222" stroke-width="2" stroke-linejoin="round"/><rect x="${round2(x)}" y="${round2(y)}" width="${round2(unit)}" height="${round2(unit)}" fill="#efb954" stroke="#222" stroke-width="2"/>`);
+        }
+      }
+    }
+    return parts.join('');
+  }
+  // 점 n개(3개씩 줄)와 화살표(r 도 돌림). 규칙 줄의 한 칸으로 쓴다.
+  function dotsSvg({ n, c = 'red' }) {
+    const perLine = Math.min(n, 3), lines = Math.ceil(n / 3), gap = 30;
+    return Array.from({ length: n }, (_, index) => {
+      const col = index % 3, line = Math.floor(index / 3);
+      const lineCount = line === lines - 1 ? n - line * 3 : perLine;
+      const cx = 50 + (col - (lineCount - 1) / 2) * gap, cy = 50 + (line - (lines - 1) / 2) * gap;
+      return `<circle cx="${round2(cx)}" cy="${round2(cy)}" r="12.5" fill="${figColor(c)}" stroke="#222" stroke-width="2.5"/>`;
+    }).join('');
+  }
+  const arrowSvg = ({ r = 0, c = 'blue' }) => `<path transform="translate(50 50) rotate(${r}) scale(2)" d="M0 -18 L14 0 L5 0 L5 18 L-5 18 L-5 0 L-14 0 Z" fill="${figColor(c)}" stroke="#222" stroke-width="1.5" stroke-linejoin="round"/>`;
+  // 두 조각 a + b 를 한 줄에(가운데 한 칸은 +). u 는 보기끼리 칸 크기를 맞추는 가로 칸 수(a 폭 + 1 + b 폭 가운데 가장 큰 것).
+  function pairSvg({ a, b, u }) {
+    const span = Math.max(u || 0, a.w + 1 + b.w, a.h, b.h);
+    const size = 92 / span;
+    const left = (100 - size * (a.w + 1 + b.w)) / 2;
+    const piece = (cells, start, height) => cells.map(([col, row, color]) => `<rect x="${round2(start + col * size)}" y="${round2(50 - size * height / 2 + row * size)}" width="${round2(size)}" height="${round2(size)}" fill="${figColor(color)}" stroke="#222" stroke-width="2"/>`).join('');
+    const plusX = left + size * (a.w + 0.5);
+    return piece(a.cells, left, a.h) + `<text x="${round2(plusX)}" y="${round2(50 + size * 0.35)}" font-size="${round2(size)}" font-weight="700" text-anchor="middle" fill="#222">+</text>` + piece(b.cells, left + size * (a.w + 1), b.h);
+  }
+  function figureSvg(spec) {
+    if (spec.k === 'shape') return shapeSvg({ ...spec, x: 50, y: 52 });
+    if (spec.k === 'scene') return spec.items.map(item => shapeSvg(item, 12)).join('');
+    if (spec.k === 'cells') return cellsSvg(spec);
+    if (spec.k === 'blocks') return blocksSvg(spec);
+    if (spec.k === 'dots') return dotsSvg(spec);
+    if (spec.k === 'arrow') return arrowSvg(spec);
+    if (spec.k === 'pair') return pairSvg(spec);
+    return '';
+  }
+  function figurePicture(key) {
+    let spec;
+    try { spec = JSON.parse(key); } catch { return null; }
+    if (!spec || typeof spec !== 'object') return null;
+    const body = figureSvg(spec);
+    if (!body) return null;
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`)}`;
+  }
   // 시계(‘3:30’ = 3시 30분): 바늘 두 개짜리 둥근 시계를 SVG 로 그린다(그림 파일 없음). 짧은 바늘은 분만큼 다음 수 쪽으로 간다.
   function clockPicture(key) {
     const match = /^(\d{1,2}):(\d{2})$/.exec(key);
@@ -75,13 +185,15 @@
   // 그림만 보이는 값(수학 같다·다르다): ‘pokemon:25’(PokeAPI 3D 앞모습)·‘learn:사과’(ARASAAC)·‘shape:빨간 세모’(도형).
   // 같은 그림 여러 장은 ‘#1’·‘#2’ 로만 구별한다(같은 파일·같은 크기). 그림 값이 아니거나 그림이 없으면 null.
   // ‘clock:3:30’ 은 코드로 그린 시계, ‘position:table-on-cat’ 은 위치 문제 그림(img/art/position).
-  const PICTURE_TOKEN = /^(pokemon|learn|shape|clock|position):([^#]+)(?:#\d+)?$/;
+  // ‘fig:{…}’ 는 사고력 문제 그림(도형·규칙 줄·칸 모양·반쪽·쌓기나무·조각), figurePicture 가 SVG 로 그린다.
+  const PICTURE_TOKEN = /^(pokemon|learn|shape|clock|position|fig):([^#]+)(?:#\d+)?$/;
   function tokenPicture(value) {
     const match = PICTURE_TOKEN.exec(String(value == null ? '' : value));
     if (!match) return null;
     const [, kind, key] = match;
     if (kind === 'pokemon') return /^\d+$/.test(key) && Number(key) >= 1 && Number(key) <= 493 ? global.PokemonAssets.image(Number(key)) : null;
     if (kind === 'clock') return clockPicture(key);
+    if (kind === 'fig') return figurePicture(key);
     if (kind === 'position') return /^[a-z]+-[a-z]+-[a-z]+$/.test(key) ? `img/art/position/${key}.webp` : null;
     return kind === 'shape' ? shapePicture(key) : picture(key);
   }
@@ -101,6 +213,9 @@
   const escapeText = text => String(text).replace(/[&<>"']/g, character => escapedCharacters[character]);
   // 그림 줄의 한 칸: 도형은 이름을 숨기고, 낱말 그림은 낱말을 alt 로. ‘작은 ’ 낱말은 작게.
   function itemImage(item) {
+    // 그림 값(‘fig:…’ 사고력 그림 등)은 이름 없이 그림만.
+    const token = tokenPicture(item);
+    if (token) return `<img class="learning-picture" src="${token}" alt="그림" draggable="false">`;
     const shape = shapePicture(item);
     if (shape) return shapeImage(shape);
     return `<img class="learning-picture${isSmall(item) ? ' learning-small' : ''}${isWide(item) ? ' learning-wide' : ''}" src="${picture(item)}" alt="${escapeText(item)}" draggable="false">`;
@@ -110,7 +225,7 @@
   function sequenceHtml(value) {
     const items = String(value).split(', ');
     if (items.length === 1) return shapePicture(items[0]) ? shapeImage(shapePicture(items[0])) : null;
-    if (!items.every(item => item === '?' || picture(item)) || !items.some(item => item !== '?')) return null;
+    if (!items.every(item => item === '?' || picture(item) || tokenPicture(item)) || !items.some(item => item !== '?')) return null;
     const cells = items.map(item => item === '?' ? '<span class="learning-blank" aria-label="빈칸">?</span>' : itemImage(item));
     // 지폐처럼 가로로 긴 그림은 두 칸을 차지한다.
     const width = items.reduce((sum, item) => sum + (isWide(item) ? 2 : 1), 0);
@@ -199,5 +314,5 @@
     return `<div class="gb-count gb-count--large${art ? ' ' + art.className : ''}"${art ? ` style="${art.style}"` : ''} aria-hidden="true"><span class="gb-count-part">${block(left)}</span><span class="gb-count-part is-unknown"><b class="gb-count-mark">?</b>${block(right)}</span></div>`;
   }
 
-  global.LearningArt = Object.freeze({ html, picture, optionPictures, shapePicture, isSmall, countingArt, tokenPicture, splittingHtml });
+  global.LearningArt = Object.freeze({ html, picture, optionPictures, shapePicture, isSmall, countingArt, tokenPicture, splittingHtml, figurePicture });
 })(typeof window === 'undefined' ? globalThis : window);

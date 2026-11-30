@@ -583,8 +583,9 @@
   ];
   // 그림 줄은 다시 읽을 글이 짧으니 힌트도 그림을 보게 한다(기본 힌트는 ‘문제를 한 번 더 천천히 읽어 보자!’).
   const rowHint = '그림이 어떤 차례로 놓였는지 하나씩 짚어 보자!';
+  // 그림 줄 규칙은 사고력 수학 ‘규칙 찾기’(kind pattern, 1.5.4)와 같은 유형으로 묶어 한 판에 규칙 문제가 겹쳐 나오지 않게 한다.
   sequences.forEach(([prompt, answer, first, second, third, visual], index) => {
-    add('creative', index < 8 ? 1 : 2, prompt, answer, [first, second, third], visual ? { visual, hint: rowHint } : {});
+    add('creative', index < 8 ? 1 : 2, prompt, answer, [first, second, third], visual ? { kind: 'pattern', visual, hint: rowHint } : {});
   });
 
   // 2026-11-14 문제 넓히기(Codex 작성·자체 검사 통과, 원본 .data/question-bank/new-questions.json): 한글 단계마다 30, 영어 단계마다 30, 창의력 쉬움·도전 각 40.
@@ -1421,6 +1422,365 @@
     });
   });
 
+  // 사고력 수학(1.5.4, 창의력 안 6가지 유형, 설정 선택지는 그대로). 그림은 모두 코드로 그린 SVG(‘fig:{…}’, js/learning-art.js figurePicture).
+  // 쉬움(5·6세)·도전(7세)·도전+(8세·초1)마다 한 단계씩 어렵게: 도형 알기(figure)·규칙 찾기(pattern)·다른 하나(odd)·반쪽 맞추기(symmetry)·
+  // 쌓기나무 세기(blocks)·조각 맞추기(pieces). 검사: .test/thinking-math.test.mjs(그림에서 답을 다시 계산한다).
+  const fig = spec => `fig:${JSON.stringify(spec)}`;
+  // 늘 같은 문제가 나오도록 고정 씨앗 난수(mulberry32).
+  function seededRandom(seed) {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6D2B79F5) >>> 0;
+      let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+      mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+      return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const pickFrom = (random, list) => list[Math.floor(random() * list.length)];
+  // 세기 보기: 정답 앞뒤 수(1 이상) 셋, 정답이 몇 번째로 큰지는 turn 으로 돌린다.
+  function countOptions(answer, turn) {
+    const around = [answer - 2, answer - 1, answer + 1, answer + 2, answer + 3].filter(value => value >= 1);
+    const start = turn % (around.length - 2);
+    return around.slice(start, start + 3);
+  }
+
+  // 칸 조각(폴리오미노): [[x, y], …]. 돌리기·뒤집기·모양 비교.
+  const PIECES = {
+    D2: [[0, 0], [1, 0]], I3: [[0, 0], [1, 0], [2, 0]], L3: [[0, 0], [0, 1], [1, 1]],
+    I4: [[0, 0], [1, 0], [2, 0], [3, 0]], O4: [[0, 0], [1, 0], [0, 1], [1, 1]], T4: [[0, 0], [1, 0], [2, 0], [1, 1]],
+    L4: [[0, 0], [0, 1], [0, 2], [1, 2]], S4: [[1, 0], [2, 0], [0, 1], [1, 1]],
+    F5: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]], L5: [[0, 0], [0, 1], [0, 2], [0, 3], [1, 3]], N5: [[1, 0], [1, 1], [0, 2], [1, 2], [0, 3]],
+    P5: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], T5: [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2]], U5: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+    V5: [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], W5: [[0, 0], [0, 1], [1, 1], [1, 2], [2, 2]], Y5: [[1, 0], [0, 1], [1, 1], [1, 2], [1, 3]]
+  };
+  function normalizeCells(cells) {
+    const minX = Math.min(...cells.map(([x]) => x)), minY = Math.min(...cells.map(([, y]) => y));
+    return cells.map(([x, y]) => [x - minX, y - minY]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  }
+  const turnCells = (cells, quarter) => {
+    let result = cells;
+    for (let step = 0; step < quarter % 4; step++) result = result.map(([x, y]) => [-y, x]);
+    return normalizeCells(result);
+  };
+  const flipCells = cells => normalizeCells(cells.map(([x, y]) => [-x, y]));
+  const cellsKey = cells => normalizeCells(cells).map(point => point.join(',')).join(' ');
+  const allTurns = cells => [0, 1, 2, 3].map(quarter => cellsKey(turnCells(cells, quarter)));
+  const congruent = (first, second) => [...allTurns(first), ...allTurns(flipCells(first))].includes(cellsKey(second));
+  const sizeOf = cells => [Math.max(...cells.map(([x]) => x)) + 1, Math.max(...cells.map(([, y]) => y)) + 1];
+  function cellsFigure(cells, color, unit) {
+    const normal = normalizeCells(cells);
+    const [w, h] = sizeOf(normal);
+    return { k: 'cells', cells: normal.map(([x, y]) => [x, y, color]), w, h, u: unit };
+  }
+  const FIG_COLOR_NAMES = ['red', 'blue', 'yellow', 'green', 'purple', 'orange'];
+
+  // 1) 도형 알기: 여러 도형 가운데 하나를 세기. 쉬움은 바로 선 세모·동그라미·네모, 도전은 돌아간 세모·직각 세모·긴 네모가 섞이고,
+  //    도전+는 뾰족한 곳 수나 색과 모양을 함께 따진다. 네모와 긴 네모는 아이에게 같은 ‘네모’(수학 도형 문제와 같다). 마름모처럼 보이는 45도 네모는 쓰지 않는다.
+  const FIGURE_NAMES = { tri: '세모', right: '세모', circle: '동그라미', square: '네모', rect: '네모', pent: '오각형', hex: '육각형' };
+  const FIGURE_CORNERS = { tri: 3, right: 3, circle: 0, square: 4, rect: 4, pent: 5, hex: 6 };
+  const SCENE_SLOTS = [];
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) SCENE_SLOTS.push([18 + col * 32, 18 + row * 32]);
+  function sceneOf(shapes, random) {
+    const slots = SCENE_SLOTS.slice().sort(() => random() - 0.5).slice(0, shapes.length);
+    return fig({ k: 'scene', items: shapes.map((shape, index) => ({ ...shape, x: slots[index][0], y: slots[index][1] })) });
+  }
+  for (let index = 0; index < 16; index++) {
+    const random = seededRandom(100 + index);
+    const target = ['tri', 'circle', 'square'][index % 3];
+    const count = 2 + index % 4;
+    const others = ['tri', 'circle', 'square'].filter(shape => shape !== target);
+    const shapes = [
+      ...Array.from({ length: count }, () => ({ s: target, c: pickFrom(random, FIG_COLOR_NAMES.slice(0, 4)) })),
+      ...Array.from({ length: 2 + index % 3 }, (_, other) => ({ s: others[other % 2], c: pickFrom(random, FIG_COLOR_NAMES.slice(0, 4)) }))
+    ];
+    add('creative', 1, `${FIGURE_NAMES[target]}는 몇 개일까요?`, count, countOptions(count, index), { kind: 'figure', visual: sceneOf(shapes, random), hint: '하나씩 손가락으로 짚으며 세어 보자!' });
+  }
+  for (let index = 0; index < 16; index++) {
+    const random = seededRandom(200 + index);
+    const triangles = index % 2 === 0;
+    const count = 3 + index % 4;
+    const targetKinds = triangles ? ['tri', 'right'] : ['square', 'rect'];
+    const otherKinds = triangles ? ['square', 'rect', 'circle', 'pent'] : ['tri', 'right', 'circle', 'pent'];
+    const turn = kind => kind === 'square' || kind === 'rect' ? pickFrom(random, [0, 90]) : pickFrom(random, [0, 90, 180, 270]);
+    const shapes = [
+      ...Array.from({ length: count }, (_, at) => { const s = targetKinds[at % 2]; return { s, c: pickFrom(random, FIG_COLOR_NAMES), r: turn(s) }; }),
+      ...Array.from({ length: 8 - count }, (_, at) => { const s = otherKinds[(at + index) % 4]; return { s, c: pickFrom(random, FIG_COLOR_NAMES), r: turn(s) }; })
+    ];
+    add('creative', 2, `${triangles ? '세모' : '네모'}는 모두 몇 개일까요?`, count, countOptions(count, index), {
+      kind: 'figure', visual: sceneOf(shapes, random), hint: triangles ? '돌아가 있어도, 길쭉해도 곧은 선이 셋이면 세모야!' : '길쭉해도, 누워 있어도 곧은 선이 넷이면 네모야!'
+    });
+  }
+  for (let index = 0; index < 16; index++) {
+    const random = seededRandom(300 + index);
+    const kinds = ['tri', 'right', 'square', 'rect', 'pent', 'hex', 'circle'];
+    const shapes = Array.from({ length: 9 }, () => ({ s: pickFrom(random, kinds), c: pickFrom(random, FIG_COLOR_NAMES.slice(0, 4)) }))
+      .map(shape => ({ ...shape, r: shape.s === 'square' || shape.s === 'rect' ? pickFrom(random, [0, 90]) : pickFrom(random, [0, 90, 180]) }));
+    if (index % 2 === 0) {
+      const corners = [3, 4][index / 2 % 2];
+      const count = shapes.filter(shape => FIGURE_CORNERS[shape.s] === corners).length;
+      if (count < 2) { shapes[0].s = corners === 3 ? 'right' : 'rect'; shapes[1].s = corners === 3 ? 'tri' : 'square'; }
+      const answer = shapes.filter(shape => FIGURE_CORNERS[shape.s] === corners).length;
+      add('creative', 3, `뾰족한 곳이 ${corners}개인 모양은 모두 몇 개일까요?`, answer, countOptions(answer, index), { kind: 'figure', visual: sceneOf(shapes, random), hint: '모양마다 뾰족한 곳을 하나씩 세어 보자!' });
+    } else {
+      const color = ['red', 'blue', 'yellow', 'green'][(index - 1) / 2 % 4];
+      const family = ['tri', 'square'][(index - 1) / 2 % 2];
+      const members = family === 'tri' ? ['tri', 'right'] : ['square', 'rect'];
+      // 같은 색 다른 모양·같은 모양 다른 색이 꼭 섞이게 앞 세 칸을 정한다.
+      shapes[0] = { ...shapes[0], s: members[0], c: color };
+      shapes[1] = { ...shapes[1], s: 'circle', c: color };
+      shapes[2] = { ...shapes[2], s: members[1], c: color === 'red' ? 'blue' : 'red' };
+      const answer = shapes.filter(shape => members.includes(shape.s) && shape.c === color).length;
+      const colorName = { red: '빨간', blue: '파란', yellow: '노란', green: '초록' }[color];
+      add('creative', 3, `${colorName} ${FIGURE_NAMES[family]}는 모두 몇 개일까요?`, answer, countOptions(answer, index), { kind: 'figure', visual: sceneOf(shapes, random), hint: '색과 모양을 둘 다 맞는지 하나씩 살펴보자!' });
+    }
+  }
+
+  // 2) 규칙 찾기: 그림 줄(‘, ’ 로 늘어놓고 끝에 ?)에서 다음 그림. 쉬움은 두 개 되풀이(모양·색·크기·방향 가운데 하나만 바뀜),
+  //    도전은 세 개 되풀이에 색과 모양이 함께 바뀜, 도전+는 늘어나거나 줄어드는 점·빙글 도는 화살표.
+  const rowOf = (items, shown) => [...Array.from({ length: shown }, (_, at) => fig(items[at % items.length])), '?'].join(', ');
+  const PATTERN_SHAPES = ['circle', 'tri', 'square', 'star', 'heart', 'hex'];
+  for (let index = 0; index < 16; index++) {
+    const random = seededRandom(400 + index);
+    const style = index % 4;
+    // 같은 꼴(style)끼리 모양·색이 겹치지 않게 넷마다 한 칸씩 민다.
+    const base = index + Math.floor(index / 4);
+    const shapeA = PATTERN_SHAPES[base % 6], shapeB = PATTERN_SHAPES[(base + 2) % 6];
+    const colorA = FIG_COLOR_NAMES[base % 4], colorB = FIG_COLOR_NAMES[(base + 1) % 4];
+    let pair, lures;
+    if (style === 0) {
+      pair = [{ k: 'shape', s: shapeA, c: colorA }, { k: 'shape', s: shapeB, c: colorA }];
+      lures = [{ k: 'shape', s: PATTERN_SHAPES[(base + 4) % 6], c: colorA }, { k: 'shape', s: PATTERN_SHAPES[(base + 1) % 6], c: colorA }];
+    } else if (style === 1) {
+      pair = [{ k: 'shape', s: shapeA, c: colorA }, { k: 'shape', s: shapeA, c: colorB }];
+      lures = [{ k: 'shape', s: shapeA, c: FIG_COLOR_NAMES[(base + 2) % 4] }, { k: 'shape', s: shapeA, c: 'purple' }];
+    } else if (style === 2) {
+      pair = [{ k: 'shape', s: shapeA, c: colorA }, { k: 'shape', s: shapeA, c: colorA, z: 0.55 }];
+      lures = [{ k: 'shape', s: shapeB, c: colorA }, { k: 'shape', s: shapeB, c: colorA, z: 0.55 }];
+    } else {
+      const start = pickFrom(random, [0, 90]);
+      pair = [{ k: 'arrow', r: start, c: colorA }, { k: 'arrow', r: start + 180, c: colorA }];
+      lures = [{ k: 'arrow', r: start + 90, c: colorA }, { k: 'arrow', r: start + 270, c: colorA }];
+    }
+    const shown = 4 + index % 2;
+    const answer = pair[shown % 2], other = pair[(shown + 1) % 2];
+    add('creative', 1, '다음에 올 그림은?', fig(answer), [other, ...lures].map(fig), { kind: 'pattern', visual: rowOf(pair, shown), hint: '두 그림이 번갈아 나와. 어떤 차례인지 짚어 보자!', silentOptions: true });
+  }
+  for (let index = 0; index < 16; index++) {
+    const shapes = [0, 2, 4].map(step => PATTERN_SHAPES[(index + step) % 6]);
+    const colors = [0, 1, 2].map(step => FIG_COLOR_NAMES[(index + Math.floor(index / 6) + step * 2) % 6]);
+    const triple = shapes.map((s, at) => ({ k: 'shape', s, c: colors[at] }));
+    const shown = 4 + index % 2;
+    const answerAt = shown % 3;
+    const answer = triple[answerAt];
+    // 오답: 모양은 맞고 색이 틀린 것, 색은 맞고 모양이 틀린 것, 줄에 있는 다른 그림.
+    const wrongColor = { ...answer, c: colors[(answerAt + 1) % 3] };
+    const wrongShape = { ...answer, s: shapes[(answerAt + 1) % 3] };
+    const neighbor = triple[(answerAt + 2) % 3];
+    add('creative', 2, '다음에 올 그림은?', fig(answer), [wrongColor, wrongShape, neighbor].map(fig), { kind: 'pattern', visual: rowOf(triple, shown), hint: '세 그림이 차례로 되풀이돼. 색과 모양을 함께 보자!', silentOptions: true });
+  }
+  // 도전+: 점 수가 늘거나 줄고(1~9개), 화살표가 같은 만큼씩 돈다(시계 방향).
+  const GROWING = [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [9, -1], [7, -1], [8, -2]];
+  GROWING.forEach(([start, step], index) => {
+    const color = FIG_COLOR_NAMES[index % 6];
+    // 점 그림이 작아지지 않게 세 칸만 보이고 넷째를 묻는다.
+    const shown = [0, 1, 2].map(at => start + at * step);
+    const answer = start + shown.length * step;
+    const others = [answer - step, answer + step, answer + 2 * step].filter(value => value >= 1 && value <= 9 && value !== answer);
+    const spare = [answer + 1, answer - 1, answer + 2, answer - 2].filter(value => value >= 1 && value <= 9 && !others.includes(value) && value !== answer);
+    const distractors = [...others, ...spare].slice(0, 3);
+    add('creative', 3, '다음에 올 그림은?', fig({ k: 'dots', n: answer, c: color }), distractors.map(n => fig({ k: 'dots', n, c: color })), {
+      kind: 'pattern', visual: [...shown.map(n => fig({ k: 'dots', n, c: color })), '?'].join(', '), hint: '점이 몇 개씩 늘거나 줄어드는지 세어 보자!', silentOptions: true
+    });
+  });
+  [[0, 90], [90, 90], [180, 90], [270, 90], [0, 45], [90, 45], [180, 45], [270, 45]].forEach(([start, step], index) => {
+    const color = FIG_COLOR_NAMES[(index + 2) % 6];
+    const arrow = turn => fig({ k: 'arrow', r: (start + turn) % 360, c: color });
+    const answer = 3 * step;
+    const distractors = step === 90 ? [2 * step, step, 0] : [4 * step, 2 * step, 5 * step];
+    add('creative', 3, '다음에 올 그림은?', arrow(answer), distractors.map(arrow), {
+      kind: 'pattern', visual: [0, step, 2 * step].map(arrow).concat('?').join(', '), hint: '화살표가 한 번에 얼마만큼 도는지 살펴보자!', silentOptions: true
+    });
+  });
+
+  // 3) 다른 하나: 보기 넷 가운데 셋은 같은 모양(돌린 것), 하나만 다르다. 쉬움은 돌린 도형 셋 + 아주 다른 도형, 도전은 돌린 칸 조각 셋 +
+  //    칸 수가 같은 다른 조각, 도전+는 돌린 조각 셋 + 뒤집은 조각(돌려서는 같아지지 않는다). 모두 같은 색이라 색으로는 못 고른다.
+  [['tri', 'circle'], ['square', 'star'], ['heart', 'tri'], ['star', 'square'], ['hex', 'heart'], ['pent', 'circle'], ['right', 'square'], ['rect', 'tri'],
+    ['tri', 'heart'], ['heart', 'square'], ['star', 'circle'], ['right', 'hex'], ['pent', 'star'], ['rect', 'heart'], ['hex', 'tri'], ['square', 'right']]
+    .forEach(([same, odd], index) => {
+      const color = FIG_COLOR_NAMES[index % 6];
+      // 45도쯤 돌린 네모는 마름모처럼 보여(수학 도형 문제에서는 다른 이름) 직각으로만 돌린다.
+      const turns = [0, 90, 180];
+      add('creative', 1, '모양이 다른 하나는 어느 것일까요?', fig({ k: 'shape', s: odd, c: color, r: 90 * (index % 2) }), turns.map(r => fig({ k: 'shape', s: same, c: color, r })), {
+        kind: 'odd', hint: '돌아가 있어도 모양은 그대로야!', silentOptions: true
+      });
+    });
+  const CHIRAL = ['L4', 'L5', 'P5', 'N5', 'Y5', 'F5'];
+  [['T4', 'L4'], ['L4', 'T4'], ['L4', 'S4'], ['T4', 'S4'], ['L5', 'Y5'], ['P5', 'U5'], ['T5', 'Y5'], ['F5', 'T5'],
+    ['N5', 'L5'], ['Y5', 'N5'], ['U5', 'P5'], ['V5', 'L5'], ['W5', 'F5'], ['P5', 'F5'], ['T5', 'V5'], ['L4', 'I4']]
+    .forEach(([same, odd], index) => {
+      const color = FIG_COLOR_NAMES[index % 6];
+      const start = index % 4;
+      const unit = PIECES[same].length;
+      add('creative', 2, '돌려 보면 모양이 다른 하나는 어느 것일까요?', fig(cellsFigure(turnCells(PIECES[odd], start + 3), color, unit)),
+        [0, 1, 2].map(step => fig(cellsFigure(turnCells(PIECES[same], start + step), color, unit))), { kind: 'odd', hint: '머릿속으로 빙글 돌려 보자!', silentOptions: true });
+    });
+  for (let index = 0; index < 16; index++) {
+    const piece = CHIRAL[index % CHIRAL.length];
+    const color = FIG_COLOR_NAMES[(index + 3) % 6];
+    const start = Math.floor(index / CHIRAL.length) + index % 2;
+    const unit = PIECES[piece].length;
+    add('creative', 3, '돌려서는 똑같아지지 않는 하나는 어느 것일까요?', fig(cellsFigure(turnCells(flipCells(PIECES[piece]), start + 1), color, unit)),
+      [0, 1, 2].map(step => fig(cellsFigure(turnCells(PIECES[piece], start + step * 2 + (step === 2 ? 1 : 0)), color, unit))), { kind: 'odd', hint: '뒤집어야만 같아지는 하나를 찾아보자!', silentOptions: true });
+  }
+
+  // 4) 반쪽 맞추기: 빨간 점선으로 접으면 꼭 겹치는 오른쪽 반쪽(왼쪽을 거울에 비춘 것). 오답은 안 뒤집고 옮긴 것, 위아래로 뒤집은 것,
+  //    한 칸이 다른 것. 쉬움 2×3 반쪽 한 색, 도전 3×3 두 색, 도전+ 3×4 세 색.
+  const SYMMETRY_LEVELS = [[1, 2, 3, [3, 4], 1], [2, 3, 3, [4, 5], 2], [3, 3, 4, [5, 7], 3]];
+  SYMMETRY_LEVELS.forEach(([difficulty, half, height, [fewest, most], colorCount]) => {
+    const random = seededRandom(700 + difficulty);
+    const seen = new Set();
+    let made = 0;
+    for (let attempt = 0; made < 16 && attempt < 5000; attempt++) {
+      const palette = FIG_COLOR_NAMES.slice(difficulty, difficulty + colorCount);
+      const count = fewest + Math.floor(random() * (most - fewest + 1));
+      const spots = [];
+      while (spots.length < count) {
+        const spot = [Math.floor(random() * half), Math.floor(random() * height)];
+        if (!spots.some(([x, y]) => x === spot[0] && y === spot[1])) spots.push(spot);
+      }
+      // 접는 선에 닿아야 펼친 모양이 한 덩어리가 된다.
+      if (!spots.some(([x]) => x === half - 1)) continue;
+      const left = spots.map(([x, y]) => [x, y, pickFrom(random, palette)]);
+      const mirrored = left.map(([x, y, c]) => [half - 1 - x, y, c]);
+      const upsideDown = mirrored.map(([x, y, c]) => [x, height - 1 - y, c]);
+      const moved = mirrored.slice();
+      const [mx, my, mc] = moved[0];
+      const free = [[mx + 1, my], [mx - 1, my], [mx, my + 1], [mx, my - 1]].find(([x, y]) => x >= 0 && x < half && y >= 0 && y < height && !mirrored.some(([ox, oy]) => ox === x && oy === y));
+      if (!free) continue;
+      moved[0] = [free[0], free[1], mc];
+      const half_ = cells => fig({ k: 'cells', cells: cells.slice().sort((a, b) => a[1] - b[1] || a[0] - b[0]), w: half, h: height, grid: true });
+      const options = [mirrored, left, upsideDown, moved].map(half_);
+      if (new Set(options).size !== 4 || seen.has(options[0])) continue;
+      seen.add(options[0]);
+      made++;
+      add('creative', difficulty, '빨간 점선으로 접으면 꼭 겹쳐요. 오른쪽에 올 반쪽은?', options[0], options.slice(1), {
+        kind: 'symmetry', visual: fig({ k: 'cells', cells: left, w: half * 2, h: height, grid: true, fold: true }), hint: '접는 선에 거울을 댄 것처럼, 가까운 칸은 가깝게!', silentOptions: true
+      });
+    }
+  });
+
+  // 5) 쌓기나무 세기: 쉬움은 한 줄(2~3칸, 6개까지), 도전은 한 줄(4칸, 6~9개), 도전+는 두 줄로 뒤 줄 아래가 앞 줄에 가려진다
+  //    (뒤 줄은 앞 줄보다 늘 높아 맨 위가 보이고, 받치는 쌓기나무가 있어야 하니 모두 셀 수 있다).
+  const blockQuestion = (difficulty, heights, index, hint) => {
+    const total = heights.flat().reduce((sum, value) => sum + value, 0);
+    add('creative', difficulty, '쌓기나무는 모두 몇 개일까요?', total, countOptions(total, index), { kind: 'blocks', visual: fig({ k: 'blocks', h: heights }), hint });
+  };
+  [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [1, 3], [1, 1, 1], [2, 1, 1], [1, 2, 1], [1, 1, 2], [3, 2], [2, 3], [2, 2, 1], [1, 2, 2], [3, 1, 1], [1, 3, 2]]
+    .forEach((row, index) => blockQuestion(1, [row], index, '한 층씩 세어 보자!'));
+  [[2, 1, 2, 1], [1, 2, 3, 1], [3, 2, 1, 1], [1, 1, 2, 3], [2, 2, 2, 1], [3, 1, 1, 2], [1, 3, 1, 2], [2, 3, 2, 1],
+    [3, 3, 1, 1], [1, 2, 2, 3], [2, 1, 3, 2], [3, 2, 2, 1], [2, 2, 3, 2], [1, 3, 3, 1], [3, 1, 2, 3], [2, 3, 1, 3]]
+    .forEach((row, index) => blockQuestion(2, [row], index, '줄마다 몇 층인지 세어 더해 보자!'));
+  [[[2, 2, 1], [1, 1, 0]], [[3, 2, 2], [1, 1, 1]], [[2, 3, 2], [1, 2, 1]], [[3, 2], [2, 1]], [[2, 2, 2], [1, 0, 1]], [[3, 3, 2], [2, 1, 1]],
+    [[2, 3, 3], [0, 1, 2]], [[3, 2, 3], [1, 1, 2]], [[2, 2], [1, 1]], [[3, 3], [1, 2]], [[2, 3, 2], [1, 1, 0]], [[3, 2, 2], [2, 0, 1]],
+    [[2, 2, 3], [1, 1, 1]], [[3, 3, 3], [2, 1, 2]], [[2, 3], [1, 2]], [[3, 2, 2], [1, 1, 0]]]
+    .forEach((heights, index) => blockQuestion(3, heights, index, '위에 있는 쌓기나무 밑에는 받치는 쌓기나무가 있어!'));
+
+  // 6) 조각 맞추기: 쉬움은 3×3 판의 빈 곳(2~3칸)에 꼭 맞는 조각(같은 방향), 도전은 4×4 판의 빈 곳(4칸)에 돌려서 맞는 조각,
+  //    도전+는 두 조각을 붙여 만들 수 있는 모양. 오답 조각은 돌리고 뒤집어도 빈 곳과 다른 모양이다.
+  function boardWithHole(size, hole) {
+    const filled = [];
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!hole.some(([hx, hy]) => hx === x && hy === y)) filled.push([x, y, 'gray']);
+    return fig({ k: 'cells', cells: filled, w: size, h: size, blank: hole });
+  }
+  const placed = (cells, dx, dy) => cells.map(([x, y]) => [x + dx, y + dy]);
+  const EASY_HOLES = [['D2', 0, 0, 0], ['D2', 1, 1, 1], ['I3', 0, 0, 1], ['I3', 1, 1, 0], ['L3', 0, 0, 0], ['L3', 1, 1, 1], ['L3', 2, 0, 1], ['L3', 3, 1, 0],
+    ['D2', 0, 1, 2], ['D2', 1, 2, 0], ['I3', 0, 0, 2], ['I3', 1, 2, 0], ['L3', 0, 1, 1], ['L3', 1, 0, 0], ['L3', 2, 1, 0], ['L3', 3, 0, 1]];
+  EASY_HOLES.forEach(([name, quarter, dx, dy], index) => {
+    const shape = turnCells(PIECES[name], quarter);
+    const color = FIG_COLOR_NAMES[index % 6];
+    const others = ['D2', 'I3', 'L3', 'O4', 'T4'].filter(other => other !== name).slice(index % 2, index % 2 + 3);
+    add('creative', 1, '빈 곳에 꼭 맞는 조각은 어느 것일까요?', fig(cellsFigure(shape, color, 3)), others.map(other => fig(cellsFigure(turnCells(PIECES[other], index), color, 3))), {
+      kind: 'pieces', visual: boardWithHole(3, placed(shape, dx, dy)), hint: '빈 곳의 칸 수와 모양을 살펴보자!', silentOptions: true
+    });
+  });
+  const TETROMINOES = ['T4', 'L4', 'S4', 'I4', 'O4'];
+  const usedBoards = new Set();
+  for (let index = 0; index < 16; index++) {
+    const name = ['T4', 'L4', 'S4', 'L4', 'T4', 'S4', 'I4', 'L4'][index % 8];
+    const flip = index % 3 === 1 && name !== 'T4' && name !== 'I4';
+    const shape = turnCells(flip ? flipCells(PIECES[name]) : PIECES[name], index + Math.floor(index / 8));
+    const [w, h] = sizeOf(shape);
+    // 판 안 자리 가운데 아직 안 쓴 곳(같은 판이 두 번 나오지 않게).
+    const spots = [];
+    for (let y = 0; y <= 4 - h; y++) for (let x = 0; x <= 4 - w; x++) spots.push([x, y]);
+    const [dx, dy] = spots.map((_, at) => spots[(index * 3 + at) % spots.length]).find(([x, y]) => !usedBoards.has(boardWithHole(4, placed(shape, x, y))));
+    usedBoards.add(boardWithHole(4, placed(shape, dx, dy)));
+    const color = FIG_COLOR_NAMES[index % 6];
+    const others = TETROMINOES.filter(other => other !== name);
+    const distractors = [0, 1, 2].map(step => others[(index + step) % others.length]);
+    add('creative', 2, '돌려서 넣어도 돼요. 빈 곳에 꼭 맞는 조각은 어느 것일까요?', fig(cellsFigure(turnCells(shape, 1 + index % 2), color, 4)),
+      distractors.map((other, step) => fig(cellsFigure(turnCells(PIECES[other], index + step), color, 4))), {
+        kind: 'pieces', visual: boardWithHole(4, placed(shape, dx, dy)), hint: '조각을 머릿속으로 돌려서 넣어 보자!', silentOptions: true
+      });
+  }
+  // 도전+: 두 조각(돌리고 뒤집어 붙여도 됨)으로 정확히 덮이는지 하나하나 놓아 보며 확인한다.
+  function canMake(target, first, second) {
+    const targetKeys = new Set(target.map(point => point.join(',')));
+    const [width, height] = sizeOf(target);
+    const shapes = cells => [...new Set([...allTurns(cells), ...allTurns(flipCells(cells))])].map(key => key.split(' ').map(point => point.split(',').map(Number)));
+    for (const shape of shapes(first)) {
+      for (let dx = 0; dx < width; dx++) for (let dy = 0; dy < height; dy++) {
+        const moved = placed(shape, dx, dy);
+        if (!moved.every(point => targetKeys.has(point.join(',')))) continue;
+        const rest = target.filter(([x, y]) => !moved.some(([mx, my]) => mx === x && my === y));
+        if (rest.length === second.length && congruent(rest, second)) return true;
+      }
+    }
+    return false;
+  }
+  const PAIR_PIECES = ['D2', 'I3', 'L3', 'O4', 'T4', 'L4', 'I4', 'S4'];
+  {
+    const random = seededRandom(900);
+    const seen = new Set();
+    let made = 0;
+    for (let attempt = 0; made < 16 && attempt < 5000; attempt++) {
+      const firstName = pickFrom(random, PAIR_PIECES), secondName = pickFrom(random, PAIR_PIECES);
+      const total = PIECES[firstName].length + PIECES[secondName].length;
+      if (total < 5 || total > 7) continue;
+      const first = turnCells(PIECES[firstName], Math.floor(random() * 4));
+      const second = turnCells(PIECES[secondName], Math.floor(random() * 4));
+      const [dx, dy] = [Math.floor(random() * 4) - 1, Math.floor(random() * 4) - 1];
+      const moved = placed(second, dx, dy);
+      if (moved.some(([x, y]) => first.some(([fx, fy]) => fx === x && fy === y))) continue;
+      const touching = moved.some(([x, y]) => first.some(([fx, fy]) => Math.abs(fx - x) + Math.abs(fy - y) === 1));
+      if (!touching) continue;
+      const target = normalizeCells([...first, ...moved]);
+      const [width, height] = sizeOf(target);
+      if (width > 4 || height > 4 || seen.has(cellsKey(target))) continue;
+      // 오답 짝: 칸 수 합은 같지만 이 모양을 만들 수 없는 두 조각.
+      const wrongPairs = [];
+      for (const one of PAIR_PIECES) for (const two of PAIR_PIECES) {
+        if (one > two || PIECES[one].length + PIECES[two].length !== total) continue;
+        if ([firstName, secondName].sort().join() === [one, two].sort().join()) continue;
+        if (!canMake(target, PIECES[one], PIECES[two])) wrongPairs.push([one, two]);
+      }
+      if (wrongPairs.length < 3) continue;
+      seen.add(cellsKey(target));
+      const color = FIG_COLOR_NAMES[made % 6];
+      const unit = 4;
+      const start = Math.floor(random() * wrongPairs.length);
+      const pairs = [[firstName, secondName], ...[0, 1, 2].map(step => wrongPairs[(start + step) % wrongPairs.length])];
+      const pieceFigures = pairs.map(([one, two], step) => [cellsFigure(turnCells(PIECES[one], made + step), color), cellsFigure(turnCells(PIECES[two], made + step + 1), color)]);
+      // 네 보기의 칸 크기를 같게: 가장 넓은 짝(왼 조각 폭 + 1 + 오른 조각 폭)에 맞춘다.
+      const span = Math.max(...pieceFigures.map(([a, b]) => Math.max(a.w + 1 + b.w, a.h, b.h)));
+      const [answer, ...distractors] = pieceFigures.map(([a, b]) => fig({ k: 'pair', a, b, u: span }));
+      add('creative', 3, '돌리거나 뒤집어도 돼요. 두 조각을 붙여 이 모양을 만들 수 있는 것은?', answer, distractors, {
+        kind: 'pieces', visual: fig(cellsFigure(target, 'gray', unit)), hint: '큰 조각을 먼저 놓을 자리를 찾아보자!', silentOptions: true
+      });
+      made++;
+    }
+  }
+
 
   function shuffle(items, random = Math.random) {
     const shuffled = items.slice();
@@ -1443,7 +1803,9 @@
     const wanted = difficulty === 3 && question.area !== 'creative' ? 2 : difficulty;
     return !wanted || question.difficulty === wanted;
   }
+  // 절반을 고르는 바탕 유형: 수학은 셈(덧셈·뺄셈), 창의력은 유형 없는 기존 문제(수수께끼·분류 등). 나머지 절반은 다른 유형에서 고르게.
   const CALCULATION_KINDS = ['add', 'subtract'];
+  const isBaseKind = kind => kind === undefined || CALCULATION_KINDS.includes(kind);
   // exclude: 최근에 낸 문제 id(오래된 것부터). 안 본 문제가 먼저이고, 그 유형을 다 봤으면 가장 오래전에 본 문제를 낸다.
   function pick({ area, difficulty, levels = {}, count = 2, exclude = [], random = Math.random } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
@@ -1459,23 +1821,29 @@
     for (let slot = 0; picked.length < wanted && slot < wanted * pools.length; slot++) {
       const pool = pools[slot % pools.length].filter(question => !picked.includes(question));
       if (!pool.length) continue;
-      // 유형(kind)이 있는 영역(수학)은 유형부터 고르게 고른다. 덧셈·뺄셈이 수천 개여도 다른 유형이 묻히지 않고,
+      // 유형(kind)이 있는 영역(수학·창의력)은 유형부터 고르게 고른다. 덧셈·뺄셈이 수천 개여도 다른 유형이 묻히지 않고,
       // 한 판 안에서는 아직 안 나온 유형이 먼저다.
       const usedKinds = new Set(picked.map(question => question.kind));
       const kinds = [...new Set(pool.map(question => question.kind))];
       // 수학은 절반을 셈(덧셈·뺄셈), 나머지 절반을 다른 유형에서 고른다(2026-11-13 사용자: 계산 문제가 잘 안 나온다).
-      const sums = kinds.filter(kind => CALCULATION_KINDS.includes(kind)), others = kinds.filter(kind => !CALCULATION_KINDS.includes(kind));
-      const group = sums.length && others.length ? (random() < .5 ? sums : others) : kinds;
+      // 창의력도 절반은 기존 문제, 절반은 사고력 여섯 유형(유형 여섯이 기존 문제 수백 개를 밀어내지 않게).
+      const bases = kinds.filter(isBaseKind), others = kinds.filter(kind => !isBaseKind(kind));
+      const group = bases.length && others.length ? (random() < .5 ? bases : others) : kinds;
       // 고른 쪽 유형을 이 판에서 다 썼으면 아직 안 나온 다른 유형으로(한 판 안에서 유형은 겹치지 않는다).
       let freshKinds = group.filter(kind => !usedKinds.has(kind));
       if (!freshKinds.length) freshKinds = kinds.filter(kind => !usedKinds.has(kind));
       const candidates = freshKinds.length ? freshKinds : kinds;
       // 안 본 문제가 남은 유형을 먼저 고른다(작은 유형을 다 봤다고 같은 문제를 되풀이하지 않게).
       const unseenKinds = candidates.filter(kind => pool.some(question => question.kind === kind && !excluded.has(question.id)));
-      const kind = choose(unseenKinds.length ? unseenKinds : candidates);
+      // 고를 유형을 다 봤으면 그 유형들 가운데 가장 오래전에 본 문제.
+      if (!unseenKinds.length) {
+        picked.push(oldest(pool.filter(question => candidates.includes(question.kind))));
+        continue;
+      }
+      const kind = choose(unseenKinds);
       const sameKind = pool.filter(question => question.kind === kind);
       const fresh = sameKind.filter(question => !excluded.has(question.id));
-      picked.push(fresh.length ? choose(fresh) : oldest(sameKind));
+      picked.push(choose(fresh));
     }
     return picked.map(question => ({ ...question, options: shuffle(question.options, random) }));
   }
