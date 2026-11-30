@@ -223,5 +223,31 @@
     if (difficulty < MAX_DIFFICULTY) patch.difficulty = difficulty + 1;
     return Object.keys(patch).length ? patch : null;
   }
-  root.GameRules = { companionCapacity, MOODS, LEVEL_UP_STREAK, MAX_DIFFICULTY, nextStreak, harderSettings, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  // 나이를 고르면 정해지는 학습 단계(2026-11-30 세미 님 설정 단순화 시안 A). 나이는 저장하지 않는다 — 지금 저장된 네 값이
+  // 어느 줄과 같으면 그 나이 칩이 켜지고, 자세히에서 바꿨거나 난이도 올리기로 올라갔으면 아무 칩도 안 켜진다.
+  // 나이 칩을 더하거나 값을 바꿀 때는 이 표만 고친다. 값은 QuestionBank.levels 와 storage.js 허용값 안에서.
+  // 한글: 1 자음·2 모음·3 글자·4 받침·5 통글자·6 낱말·7 문장 / 영어: 1 알파벳·2 파닉스·3 단어·4 문장 / 난이도: 1 쉬움·2 도전·3 도전+
+  const AGE_LEVELS = [
+    { age: 5, mathMax: 10, koreanLevel: 1, englishLevel: 1, difficulty: 1 },
+    { age: 6, mathMax: 20, koreanLevel: 3, englishLevel: 2, difficulty: 1 },
+    { age: 7, mathMax: 20, koreanLevel: 4, englishLevel: 3, difficulty: 2 },
+    // 8세 = 초등 1학년(2026-11-30 세미 님 확정). 100까지 셈에는 받아올림 두 자리 셈(초2 1학기 [2수01-06])도 섞여 있다.
+    { age: 8, mathMax: 100, koreanLevel: 7, englishLevel: 3, difficulty: 3 }
+  ];
+  // 저장값이 없으면 기본(10까지·자음·알파벳·쉬움)으로 읽는다(game.js learningLevels 와 같은 기본).
+  function ageOf(settings) {
+    const current = settings || {};
+    const matched = AGE_LEVELS.find(row =>
+      row.mathMax === (current.mathMax || 10) &&
+      row.koreanLevel === (current.koreanLevel || 1) &&
+      row.englishLevel === (current.englishLevel || 1) &&
+      row.difficulty === (current.difficulty || 1));
+    return matched ? matched.age : null;
+  }
+  function ageSettings(age) {
+    const row = AGE_LEVELS.find(candidate => candidate.age === age);
+    if (!row) return null;
+    return { mathMax: row.mathMax, koreanLevel: row.koreanLevel, englishLevel: row.englishLevel, difficulty: row.difficulty };
+  }
+  root.GameRules = { companionCapacity, MOODS, LEVEL_UP_STREAK, MAX_DIFFICULTY, nextStreak, harderSettings, AGE_LEVELS, ageOf, ageSettings, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
 })(window);

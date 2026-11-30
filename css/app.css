@@ -388,6 +388,18 @@ body[data-screen="battle"] .topbar { display: none; }
 .setting-note { font-size: var(--fs-s); color: var(--c-ink-soft); }
 .setting-footer { grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .setting-footer .button { --icon-size: 24px; min-width: 50%; }
+.setting-footer > h3 { flex-basis: 100%; }
+.setting-pair { display: flex; flex-wrap: wrap; gap: var(--gap-s); }
+/* 접는 묶음(학습 단계 자세히·수첩·안내): 제목 한 줄 + 지금 값 한 줄 요약. 펼치면 안의 줄이 보통 설정 줄처럼 이어진다. */
+.setting-more { grid-column: 1 / -1; border-top: 2px solid var(--c-line); }
+.setting-more > summary { list-style: none; display: grid; gap: 2px; min-height: var(--touch); padding: var(--gap-s) 0; cursor: pointer; }
+.setting-more > summary::-webkit-details-marker { display: none; }
+.setting-more-title { --icon-size: 24px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-m); font-weight: var(--fw-heavy); }
+/* 펼침 표시: 글자(▾) 대신 테두리 두 변으로 그린 꺾쇠(화면 글씨체에 없는 글자라). 펼치면 위로 돌린다. */
+.setting-more-title::after { content: ''; width: 10px; height: 10px; margin: 0 6px 4px auto; border-right: 3px solid var(--c-ink-soft); border-bottom: 3px solid var(--c-ink-soft); transform: rotate(45deg); }
+.setting-more[open] .setting-more-title::after { margin-bottom: -4px; transform: rotate(-135deg); }
+.setting-more-note { font-size: var(--fs-s); color: var(--c-ink-soft); }
+.setting-more-body > .setting-row:first-child { border-top: 2px solid var(--c-line); padding-top: var(--gap-m); }
 /* 가로 화면: 설정 창을 넓히고 항목을 두 열로 놓아 덜 내려도 되게 한다. 제목과 계정·출처 줄은 두 열을 가로지른다. */
 @media (orientation: landscape) {
   .modal--settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap-l); align-items: start; width: min(100%, 760px); }
@@ -397,6 +409,11 @@ body[data-screen="battle"] .topbar { display: none; }
   .modal--settings > .setting-footer > .setting-warning { flex-basis: 100%; }
   .modal--settings > .setting-footer > :is([data-action=logout], [data-action=account], [data-action=reset-open]) + .button:not([data-action=reset-open]) { margin-left: auto; }
   .modal--settings > .setting-footer .button { min-width: 0; }
+  /* 학습 단계 자세히: 펼친 줄도 두 열로. */
+  .modal--settings .setting-more-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap-l); align-items: start; }
+  .modal--settings .setting-more-body > .setting-row:nth-child(2) { border-top: 2px solid var(--c-line); padding-top: var(--gap-m); }
+  .modal--settings .setting-more-body > .setting-footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--gap-s); }
+  .modal--settings .setting-more-body > .setting-footer .button { min-width: 0; }
 }
 .asset-credits { display: grid; gap: var(--gap-s); font-size: var(--fs-s); color: var(--c-ink-soft); line-height: 1.6; }
 .asset-credits a { color: var(--c-blue-press); }
@@ -896,7 +913,9 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .modal--settings .toggle-group button { padding: 0 var(--gap-s); }
   .modal--settings > .setting-footer { display: flex; flex-wrap: wrap; gap: var(--gap-s); }
   .modal--settings > .setting-footer > .setting-warning { flex-basis: 100%; }
-  .modal--settings > .setting-footer .button { flex: 1 0 auto; min-width: 0; padding: 0 var(--gap-m); }
+  .modal--settings :is(.setting-footer, .setting-pair) .button { flex: 1 0 auto; min-width: 0; padding: 0 var(--gap-m); }
+  .modal--settings .setting-more-body > .setting-footer { display: flex; flex-wrap: wrap; gap: var(--gap-s); }
+  .modal--settings .setting-pair { flex: 1 0 100%; }
   /* 선물 장면: 포켓몬을 화면 폭 가득 크게(세로는 vmin 이 폭이라 작아 보였다). */
   .gift-scene.revealed .gift-pokemon { width: min(80vw, 42vh, 340px); width: min(80vw, 42dvh, 340px); }
 }
@@ -936,8 +955,8 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .modal--settings .setting-row { padding: var(--gap-s) 0; }
   .modal--settings .setting-row:has(> .toggle-group > :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--gap-m); }
   .modal--settings .setting-row:has(> .toggle-group > :nth-child(2):last-child) > .setting-note { grid-column: 1 / -1; }
-  .modal--settings > .setting-row:has([data-area], [data-setting]) { order: 1; }
-  .modal--settings > .setting-footer { order: 2; }
+  .modal--settings > .setting-row:has([data-area], [data-age]) { order: 1; }
+  .modal--settings > :is(.setting-footer, .setting-more) { order: 2; }
   .modal--settings .toggle-group button { padding: 0 var(--gap-s); }
 
   /* 선물 장면: 위아래가 낮아 포켓몬이 작았다 → 왼쪽 반에 크게, 오른쪽에 한 줄과 버튼. 열린 상자·빛 고리도 포켓몬 쪽으로. */
