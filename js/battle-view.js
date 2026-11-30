@@ -81,13 +81,20 @@
   const BERRY = root.PokemonAssets.berry();
   const HIT = 'img/battle/fx-hit-correct.webp';
   const METHODS = [['attack', '공격하기', HIT, 'is-hit'], ['feed', '먹이 주기', BERRY, 'is-berry']];
-  function methodPopup(stay) {
+  // 도망가기(2026-11-30 세미 님 「배틀 화면에서 뒤로가기랑 설정 버튼 둘 다 없애고 … 도망가기는 문제 창 … 위치를 바꿔줘」):
+  // 장면 모서리 대신 문제 창·「어떻게 잡을까?」 창 맨 위 줄 왼쪽. 보기·연습장(창 아래·가로는 오른쪽)과 가장 먼 자리라 답을 고르다 잘못 누르지 않는다.
+  // 창 맨 위 줄은 [도망가기 | 가운데 영역 표시(다시 듣기·볼) | 빈칸]. 튜토리얼 첫 배틀에는 없다(game.js runAway 도 막음).
+  function askHead(center, tutorial) {
+    const run = tutorial ? '' : '<button class="gb-run-away" type="button" data-action="run-away"><span class="ui-icon icon-back" aria-hidden="true"></span><span>도망가기</span></button>';
+    return `<div class="gb-ask-head">${run}${center}</div>`;
+  }
+  function methodPopup(stay, tutorial) {
     const buttons = METHODS.map(([value, label, picture, kind], index) => `<button class="gb-method-button" type="button" data-method="${value}" aria-keyshortcuts="${index + 1}">` +
       `<span class="gb-method-no" aria-hidden="true">${index + 1}</span>` +
       `<img class="gb-method-picture ${kind}" src="${picture}" alt="" draggable="false">` +
       `<span class="gb-method-label">${label}</span></button>`).join('');
     return `<div class="gb-popup gb-method${stay ? ' is-static' : ''}" role="dialog" aria-modal="true" aria-labelledby="gb-method-title">` +
-      `<div class="gb-card gb-method-card"><div class="gb-ask"><span class="gb-area"><span class="gb-tag-ball" aria-hidden="true"></span></span>` +
+      `<div class="gb-card gb-method-card"><div class="gb-ask">${askHead('<span class="gb-area"><span class="gb-tag-ball" aria-hidden="true"></span></span>', tutorial)}` +
       `<h1 id="gb-method-title" class="gb-method-title">어떻게 잡을까?</h1></div>` +
       `<div class="gb-choices"><div class="gb-methods">${buttons}</div></div></div></div>`;
   }
@@ -143,7 +150,7 @@
     const longAsk = String(input.heading || '').replace(/<br\s*\/?>/gi, '').length > 30;
     const popup = asking ? `<div class="gb-popup${input.stay ? ' is-static' : ''}" role="dialog" aria-modal="true" aria-labelledby="gb-question">` +
       `<div class="gb-card${artwork ? ' has-art' : ''}${input.trace ? ' is-trace' : ''}"><div class="gb-ask">` +
-      `<button class="gb-area gb-read-question" type="button" data-action="read-question" aria-label="문제 다시 듣기"${input.soundEnabled === false ? ' disabled' : ''}><span class="ui-icon icon-sound-on" aria-hidden="true"></span></button>` +
+      askHead(`<button class="gb-area gb-read-question" type="button" data-action="read-question" aria-label="문제 다시 듣기"${input.soundEnabled === false ? ' disabled' : ''}><span class="ui-icon icon-sound-on" aria-hidden="true"></span></button>`, battle.tutorial) +
       `<h1 id="gb-question" class="gb-question${longAsk ? ' is-long' : ''}"${input.questionId == null ? '' : ` data-question-id="${escape(input.questionId)}"`}>${text(input.heading)}</h1>` +
       `${artwork ? `<div class="gb-art">${artwork}</div>` : ''}${input.hint ? `<p class="gb-hint" role="status"><span class="ui-icon icon-hint" aria-hidden="true"></span><span>${escape(input.hint)}</span></p>` : ''}</div>` +
       `<div class="gb-choices">${controls}</div></div></div>` : '';
@@ -155,15 +162,7 @@
       `<p id="gb-result-title" class="gb-result-title" role="status">${text(input.heading)}</p>` +
       `<div class="gb-result-art"><span class="gb-ground" aria-hidden="true"></span><img class="gb-result-pokemon" src="${root.PokemonAssets.image(id)}" alt="${escape(pokemon.name || '잡은 포켓몬')}" draggable="false"></div>` +
       `<div class="gb-result-actions">${controls}</div></div></div>` : '';
-    // 도망치자: 잡고 싶지 않을 때 나가는 길. 던지기 전(그림자·공개·문제)에만, 튜토리얼 첫 배틀에는 없다.
-    const runAway = ['silhouette', 'reveal', 'question'].includes(phase) && !battle.tutorial
-      ? '<button class="gb-run-away" type="button" data-action="run-away" aria-label="도망치자"><span class="ui-icon icon-back" aria-hidden="true"></span></button>' : '';
-    // 설정(2026-11-14 사용자 「배틀에서도 옵션 바꾸게 해줘」): 배틀은 위쪽 막대(설정 버튼)가 숨으므로 장면 안 오른쪽 위에 같은 모서리 버튼을 둔다.
-    // 설정은 항상 오른쪽 위, 도망 아이콘은 왼쪽 위다. 누르면 지금 설정 창(game.js settingsModal)을 연다.
-    // 던지기 연출(capture·throwing) 동안은 숨긴다: 도망치자·HP 칸도 숨는 몇 초짜리 절정 장면이라 창이 덮지 않게.
-    const settings = ['silhouette', 'reveal', 'question', 'caught', 'fled'].includes(phase)
-      ? '<button class="corner-button gb-settings" type="button" data-action="settings" aria-label="설정"><span class="ui-icon icon-settings" aria-hidden="true"></span></button>' : '';
-    const corner = settings || runAway ? `<div class="gb-corner">${runAway}${settings}</div>` : '';
+    // 장면 모서리 버튼은 없다(2026-11-30 세미 님): 도망가기는 문제 창 안(askHead), 설정은 배틀 밖(처음 화면·☰)에서만.
     const dock = ending && phase === 'fled' ? `<div class="gb-dock">${controls}</div>` : '';
     // 키에 따른 그림 크기(core.js bodySize, 0.5~1). 상대·우리 편 칸 크기에 곱한다(css/battle-view.css). 트레이너는 1.
     const bodySize = value => Number((root.GameRules?.bodySize?.(value) ?? 1).toFixed(3));
@@ -173,7 +172,7 @@
       `<img class="gb-pokemon${silhouette ? ' silhouette' : ''}" src="${root.PokemonAssets.image(id)}" alt="${hidden ? '이름을 맞혀 볼 포켓몬 그림자' : escape(pokemon.name || '야생 포켓몬')}" draggable="false"></div>` +
       `<div class="gb-own"><span class="gb-ground" aria-hidden="true"></span>${ownArt}</div>${ball}${flee}</div>` +
       (feeding ? heartStatus(wildName, heartPoints) : status('enemy', wildName, enemyPoints, '야생 포켓몬의 남은 HP')) + status('own', escape(ownName), ownPoints, '우리 편의 남은 HP') +
-      tag + callout + popup + (choosing ? methodPopup(input.stay === true) : '') + result + dock + corner + '</section>';
+      tag + callout + popup + (choosing ? methodPopup(input.stay === true, battle.tutorial) : '') + result + dock + '</section>';
   }
   root.BattleView = Object.freeze({ render, line, LINES, HP_MAX });
 })(window);

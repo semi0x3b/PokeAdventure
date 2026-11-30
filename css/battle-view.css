@@ -911,26 +911,27 @@ body[data-screen=battle] .page-footer { display: none; }
   .go-battle { --gb-picture: 72px; }
   .gb-card { max-width: 1040px; max-height: min(760px, 68vh); max-height: min(760px, 68dvh); }
 }
-/* 공통 메뉴와 같은 자리: 뒤로는 왼쪽 위, 설정은 오른쪽 위. */
-.gb-corner { position: absolute; inset: 0; z-index: 25; pointer-events: none; }
-.gb-corner > button { position: absolute; top: calc(var(--safe-top) + var(--gap-s)); pointer-events: auto; }
+/* 도망가기: 문제 창·「어떻게 잡을까?」 창 맨 위 줄 왼쪽(js/battle-view.js askHead). 가운데는 다시 듣기·볼 표시, 오른쪽은 빈칸이라
+   가운데 표시는 예전처럼 창 가운데에 남는다. 보기(창 아래·가로 화면은 오른쪽 칸)와 가장 먼 자리. 모양은 보기 버튼처럼 덜 둥근 네모(--r-s),
+   흰 바탕에 작은 글씨로 보기·다시 듣기보다 눈에 덜 띄게. */
+.gb-ask-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; align-self: stretch; gap: var(--gap-s); }
+.gb-ask-head > .gb-area { grid-column: 2; }
 .gb-run-away {
-  left: calc(var(--safe-left) + var(--gap-s));
-  display: inline-flex; align-items: center; justify-content: center;
-  width: var(--touch); height: var(--touch); padding: 0; margin: 0;
-  border: var(--border); border-radius: var(--r-pill); background: var(--c-blue);
-  box-shadow: var(--press); color: var(--c-ink); cursor: pointer; touch-action: manipulation;
+  grid-column: 1; grid-row: 1; justify-self: start;
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: calc(var(--touch) - var(--gap-s)); margin: 0; padding: 0 var(--gap-s) 0 6px;
+  border: var(--border); border-radius: var(--r-s); background: var(--c-surface);
+  box-shadow: var(--press); color: var(--c-ink); font-family: var(--font); font-size: var(--fs-s); font-weight: var(--fw-heavy);
+  white-space: nowrap; cursor: pointer; touch-action: manipulation;
 }
-.gb-run-away .ui-icon { width: 30px; height: 30px; }
+.gb-run-away .ui-icon { width: 22px; height: 22px; }
 .gb-run-away:active { transform: translateY(3px); box-shadow: var(--press-down); }
-.gb-run-away:focus-visible, .gb-settings:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 3px; }
-.go-battle, .gb-speech { --gb-settings-size: var(--touch); }
-.gb-settings { right: calc(var(--safe-right) + var(--gap-s)); width: var(--touch); height: var(--touch); margin: 0; background: var(--c-purple); cursor: pointer; touch-action: manipulation; }
-.go-battle:has(.gb-run-away) .gb-status--enemy { top: calc(var(--safe-top) + var(--gap-s) * 2 + var(--touch) + 4px); }
-/* 가로 폰(키 520 이하)은 위아래가 모자라 HP 칸을 내리면 아래에 붙은 문제 창과 겹쳤다(734×343 54px, mobile-battle-browser).
-   HP 칸은 왼쪽 위 뒤로 화살표 오른쪽 같은 줄에 두고, 창이 떠 있을 때의 말풍선은 HP 칸 오른쪽(설정 왼쪽까지)에 띄운다. */
-@media (orientation: landscape) and (max-height: 520px) {
-  .go-battle:has(.gb-run-away) .gb-status--enemy { top: calc(var(--safe-top) + var(--gap-s)); left: calc(var(--safe-left) + var(--gap-s) * 2 + var(--touch)); }
+.gb-run-away:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 3px; }
+/* 가로 화면은 문제 칸(왼쪽)이 가운데 정렬이라 맨 위 줄이 창 가운데쯤 떠 있었다(1024×700 「어떻게 잡을까?」 y 325) → 맨 위 줄은 창 위에 붙이고,
+   남는 높이는 그 아래와 마지막 줄 아래가 반씩 나눠 문제·그림은 남은 칸 가운데에 둔다. 넘치면 자동 여백이 0 이 되어 위에서부터 스크롤된다. */
+@media (orientation: landscape) {
+  .gb-card .gb-ask > .gb-ask-head { margin-top: 0; margin-bottom: auto; }
+  .gb-ask > .gb-ask-head ~ :last-child { margin-bottom: auto; }
 }
 
 /* ── 말풍선(정답·오답·공격 같은 짧은 한마디). 장면 위에 잠깐 떴다 사라진다. 팝업 안에는 넣지 않는다. ── */
@@ -1158,7 +1159,7 @@ body[data-screen=battle] .page-footer { display: none; }
   }
 }
 @media (orientation: landscape) and (max-height: 360px) {
-  .gb-ask:has(> .gb-question.is-long) > .gb-area:not(.gb-read-question) { display: none; }
+  .gb-ask:has(> .gb-question.is-long) .gb-ask-head > .gb-area:not(.gb-read-question) { display: none; }
 }
 /* 잡았다 카드(가로 폰): 오른쪽 칸(등급·이름·축하 줄·버튼 둘)이 키 343 화면(사파리 가로, 아래 안전 영역 21px)에서 카드를 넘어
    「다른 마을 가기」가 아래 빨강 띠에 걸렸다(734×343 도 2px). 줄 사이 14px 칸(위아래 빈 줄 포함 넷)을 축하 줄 위아래 6px 로, 카드 위아래 안쪽 여백을
@@ -1171,26 +1172,8 @@ body[data-screen=battle] .page-footer { display: none; }
   .gb-caught-star--left { top: calc(min(22px, var(--safe-top) + var(--gap-s)) * -1); right: calc(min(22px, var(--safe-right) + var(--gap-s)) * -1); }
   .gb-caught-star--right { right: calc(min(22px, var(--safe-right) + var(--gap-s)) * -1); bottom: calc(min(22px, var(--safe-bottom) + var(--gap-m)) * -1); }
 }
-/* 가로 화면 말풍선은 양쪽 모서리 아이콘을 비켜 간다. */
-@media (orientation: landscape) {
-  body:has(.go-battle .gb-settings) .gb-speech:not(.gb-speech--scene) { right: calc(var(--safe-right) + var(--gap-s) * 2 + var(--gb-settings-size)); }
-  body:has(.go-battle .gb-settings):has(.go-battle .gb-run-away) .gb-speech:not(.gb-speech--scene) { left: calc(var(--safe-left) + var(--gap-s) * 2 + var(--touch)); right: calc(var(--safe-right) + var(--gap-s) * 2 + var(--gb-settings-size)); }
-}
-@media (orientation: landscape) and (max-height: 520px) {
-  /* 가로 폰은 HP 칸이 뒤로 화살표 오른쪽 같은 줄이라(위 .gb-status--enemy), 말풍선은 그 HP 칸 오른쪽부터. */
-  body:has(.go-battle .gb-settings):has(.go-battle .gb-run-away) .gb-speech:not(.gb-speech--scene) { left: calc(var(--safe-left) + var(--gap-s) * 3 + var(--touch) + min(300px, 46%)); }
-}
 @media (orientation: landscape) and (max-height: 520px) {
   .gb-speech:not(.gb-speech--scene) { font-size: var(--fs-l); }
 }
-/* 잡았다 카드(폰): 카드가 화면을 거의 다 써서 오른쪽 위 설정 버튼과 겹쳤다(393×659 카드 위 끝 14px, 가로 폰은 화면 가득).
-   세로 폰은 카드 위에 설정 한 줄만큼, 가로 폰은 카드 오른쪽에 설정 한 칸만큼 비운다. 태블릿·PC 는 카드 둘레가 넉넉해 그대로. */
-@media (orientation: portrait) and (max-width: 720px) {
-  .go-battle:has(> .gb-corner .gb-settings) .gb-result { padding-top: calc(var(--safe-top) + var(--gap-s) * 2 + var(--gb-settings-size)); }
-}
-@media (orientation: landscape) and (max-height: 520px) {
-  .go-battle:has(> .gb-corner .gb-settings) .gb-result { padding-right: calc(var(--safe-right) + var(--gap-s) * 2 + var(--gb-settings-size)); }
-}
-
 /* 긴 글자 목록도 답을 가운데에 놓는다. */
 .gb-answers--list .gb-answer:not(.has-picture) { justify-content: center; padding: var(--gap-s) var(--gap-m); text-align: center; }
