@@ -747,7 +747,9 @@ body[data-screen=battle] .page-footer { display: none; }
   transform: translate(calc(-50% + var(--dx) * var(--gb-ball) * 1.3), calc(-50% + var(--dy) * var(--gb-ball) * 1.3)) scale(1);
 }
 /* 날아갈 때는 볼 가운데를 축으로 돈다(2026-11-30 사용자 「몬스터볼 출발 위치가 피카츄 자리와 어긋나」). 기본 축(바닥 가운데)은 흔들림용이라,
-   그대로 두면 두 바퀴 도는 동안 볼이 바닥 점을 중심으로 원을 그려 상대 가운데에서 좌우로 30~100px 벗어났다. 이제 상대 가로 가운데 아래에서 곧게 올라온다. */
+   그대로 두면 두 바퀴 도는 동안 볼이 바닥 점을 중심으로 원을 그려 30~100px 벗어났다.
+   출발은 내 캐릭터 자리(2026-11-30 사용자 「내 캐릭터 쪽에서 날아가게」): 던지는 장면엔 내 쪽을 숨기므로(.gb-own display:none),
+   직전 장면에서 내 쪽이 보이던 가운데(--gb-own-x, --gb-own-cy)에서 출발해 포물선으로 상대 가운데에 들어간다. */
 .go-battle[data-capture-beat=throw] .gb-throw-ball { transform-origin: 50% 50%; animation: gb-ball-fly 1.3s cubic-bezier(.3, .55, .4, 1) both; }
 .go-battle[data-capture-beat=absorb] .gb-throw-ball { top: var(--gb-enemy-cy); background-image: var(--gb-ball-open-img); filter: drop-shadow(0 0 22px var(--c-gold)); transform: translate(-50%, -50%) scale(1.08); }
 .go-battle[data-capture-beat=absorb] .gb-pokemon { animation: gb-absorb .8s ease-in forwards; }
@@ -986,9 +988,9 @@ body[data-screen=battle] .page-footer { display: none; }
 @keyframes gb-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 @keyframes gb-speech { 0% { opacity: 0; transform: translateY(-8px) scale(.8); } 14% { opacity: 1; transform: translateY(0) scale(1.06); } 22%, 82% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-4px); } }
 @keyframes gb-ball-fly {
-  0% { top: 112%; transform: translate(-50%, -50%) scale(1.7) rotate(0deg); }
-  55% { top: calc(var(--gb-enemy-cy) - 16%); }
-  100% { top: var(--gb-enemy-cy); transform: translate(-50%, -50%) scale(1) rotate(-720deg); }
+  0% { left: var(--gb-own-x); top: var(--gb-own-cy); transform: translate(-50%, -50%) scale(1.4) rotate(0deg); }
+  55% { left: calc(var(--gb-own-x) + (var(--gb-enemy-x) - var(--gb-own-x)) * .7); top: calc(var(--gb-enemy-cy) - 16%); }
+  100% { left: var(--gb-enemy-x); top: var(--gb-enemy-cy); transform: translate(-50%, -50%) scale(1) rotate(-720deg); }
 }
 @keyframes gb-absorb { 0% { filter: brightness(1); } 40% { opacity: 1; filter: brightness(4); transform: scale(1); } 100% { opacity: 0; filter: brightness(5); transform: scale(.05); } }
 @keyframes gb-ball-drop {
