@@ -130,6 +130,88 @@
     ctx.stroke();
   }
 
+  // 진행 칠하기 지도(2026-11-30 「그려진 모양 좀 이상하네」): 굵기를 정한 둥근 선을 획 중심선 위에 그으면
+  // 꼭짓점(V 아래)이 둥글게 뭉개지고, 중심선 끝의 꺾임(V 오른쪽 위)이 갈고리로 보이고, 글꼴 굵기와 달라 회색이 삐져나왔다.
+  // 대신 글자 윤곽 안 칸마다 가장 가까운 중심선 자리(몇 번째 획·획 시작에서 얼마)를 한 번 구해 두고,
+  // 지나온 자리에 속한 칸만 칠한다. 그러면 칠해진 모양이 회색 글자 모양과 꼭 같다.
+  // 글꼴 골격 끝의 짧은 꺾임(V 오른쪽 위 갈고리, ㅓ 가로획 끝이 세로획을 따라 내려간 꼬리)을 칠하기 지도에서만 뺀다.
+  // 끝에서 hook 길이 안에서 앞쪽 방향과 40도 넘게 꺾이는 곳부터 끝까지가 꼬리다. 진행기(판정) 경로는 그대로 둔다.
+  function hookless(path, hook) {
+    const points = path.points, lengths = path.lengths, total = path.length;
+    const turn = (a, b, c) => {
+      const first = Math.atan2(b.y - a.y, b.x - a.x), second = Math.atan2(c.y - b.y, c.x - b.x);
+      const difference = Math.abs(first - second) % (Math.PI * 2);
+      return Math.min(difference, Math.PI * 2 - difference) > Math.PI * 40 / 180;
+    };
+    const behind = (index, reach) => { let j = index; while (j > 0 && lengths[index] - lengths[j] < reach) j--; return j; };
+    const ahead = (index, reach) => { let j = index; while (j < points.length - 1 && lengths[j] - lengths[index] < reach) j++; return j; };
+    let to = points.length - 1, from = 0;
+    // 끝 쪽: 끝에서 가장 먼 꺾임부터 자른다. 짧은 획(꼬리 길이의 두 배도 안 되는 획)은 자르지 않는다.
+    for (let k = 1; k < points.length - 1; k++) {
+      if (total - lengths[k] > hook || lengths[k] < hook * 2) continue;
+      if (turn(points[behind(k, hook)], points[k], points.at(-1))) { to = k; break; }
+    }
+    for (let k = points.length - 2; k > 0; k--) {
+      if (lengths[k] > hook || total - lengths[k] < hook * 2) continue;
+      if (turn(points[0], points[k], points[ahead(k, hook)])) { from = k; break; }
+    }
+    return { from, to };
+  }
+
+  function fillMap(paths, outline, width, height, scaleUnit) {
+    const probe = layer(width, height);
+    probe.ctx.fill(outline);
+    const rgba = probe.ctx.getImageData(0, 0, width, height).data;
+    const segments = [];
+    paths.forEach((path, owner) => {
+      const { from, to } = hookless(path, scaleUnit * 8);
+      for (let i = from + 1; i <= to; i++) segments.push({ owner, a: path.points[i - 1], b: path.points[i], start: path.lengths[i - 1], length: path.lengths[i] - path.lengths[i - 1], first: i === from + 1, last: i === to });
+    });
+    // 칸마다 모든 선분을 보지 않도록 격자에 나눠 담고 주변 3×3 칸만 본다. 글자 안 칸은 거의 다 중심선에서 글꼴 8단위 안이고,
+    // 그보다 멀면(뾰족한 꼭짓점 끝 등, 드묾) 전부 본다.
+    const cell = Math.max(8, scaleUnit * 8);
+    const columns = Math.ceil(width / cell) + 1, buckets = new Map();
+    for (const segment of segments) {
+      const [x0, x1] = [segment.a.x, segment.b.x].sort((p, q) => p - q), [y0, y1] = [segment.a.y, segment.b.y].sort((p, q) => p - q);
+      for (let cy = Math.floor(y0 / cell); cy <= Math.floor(y1 / cell); cy++) for (let cx = Math.floor(x0 / cell); cx <= Math.floor(x1 / cell); cx++) {
+        const key = cy * columns + cx;
+        if (!buckets.has(key)) buckets.set(key, []);
+        buckets.get(key).push(segment);
+      }
+    }
+    // 획마다 가장 가까운 거리. 두 획이 만나는 곳(ㅊ 가로획 가운데서 내려오는 ㅅ 등)은 먼저 쓰는 획이 거의 같은 거리면 먼저 쓰는 획에 준다.
+    // 그래야 방금 다 쓴 획 가운데가 다음 획 몫으로 비어 보이지 않는다. 차이는 글꼴 1단위 안이라 다른 획을 눈에 띄게 먹지 않는다.
+    // 획 끝을 지나간 칸(ㅓ 가로획 끝 너머의 세로획 몸통)은 2단위 멀게 쳐서, 끝이 다른 획 몸통을 화살촉처럼 뚫고 나가지 않게 한다.
+    const tie = scaleUnit, beyondEnd = scaleUnit * 2;
+    const offsets = new Float64Array(paths.length), amounts0 = new Float64Array(paths.length);
+    let best = Infinity;
+    const nearest = (x, y, list) => {
+      for (const segment of list) {
+        const { a, b, length, owner } = segment;
+        const raw = length ? ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (length * length) : 0;
+        const t = clamp(raw, 0, 1);
+        const beyond = (segment.first && raw < 0) || (segment.last && raw > 1);
+        const offset = Math.hypot(x - a.x - (b.x - a.x) * t, y - a.y - (b.y - a.y) * t) + (beyond ? beyondEnd : 0);
+        if (offset < offsets[owner]) { offsets[owner] = offset; amounts0[owner] = segment.start + length * t; if (offset < best) best = offset; }
+      }
+    };
+    const pixels = [], owners = [], amounts = [];
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      if (!rgba[(y * width + x) * 4 + 3]) continue;
+      const cx = Math.floor((x + .5) / cell), cy = Math.floor((y + .5) / cell);
+      offsets.fill(Infinity);
+      best = Infinity;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) nearest(x + .5, y + .5, buckets.get((cy + dy) * columns + cx + dx) || []);
+      if (best > cell) nearest(x + .5, y + .5, segments);
+      let owner = 0;
+      while (offsets[owner] > best + tie) owner++;
+      pixels.push(y * width + x);
+      owners.push(owner);
+      amounts.push(amounts0[owner]);
+    }
+    return { pixels, owners: Int16Array.from(owners), amounts: Float32Array.from(amounts), image: layer(width, height), key: null };
+  }
+
   let carried = null;
   function create(canvas, options = {}) {
     const text = String(options.text || '');
@@ -145,7 +227,7 @@
     const ratio = Math.min(root.devicePixelRatio || 1, 2);
     const originalTouchAction = canvas.style.touchAction;
     let width = 1, height = 1, scale = 1, origin = { x: 0, y: 0 }, guideWidth = 12, area, paths = [], tracker;
-    let ink, wide, guide, fontOutline, strokeList = [], checkpoints = [], judged = false, eraser = false;
+    let ink, wide, guide, fontOutline, fill = null, strokeList = [], checkpoints = [], judged = false, eraser = false;
     let drawing = false, pointerId = null, last = null, destroyed = false;
     let frame = null, replayStarted = null, replayState = null;
     let initialProgress = null;
@@ -209,6 +291,7 @@
         maxStep: Math.max(12, scale * (latin ? 13 : 6)) * 3
       });
       if (saved) tracker.restore(saved);
+      fill = fontOutline ? fillMap(paths, fontOutline, width, height, scale) : null;
       guide = layer(width, height);
       ink = layer(width, height);
       wide = layer(width, height);
@@ -292,13 +375,19 @@
       else for (const path of paths) polyline(ctx, path);
       // 채워진 부분은 실제 획 진행만 반영한다. 낙서·채점 통과와 독립적이다.
       ctx.save();
-      if (fontOutline) ctx.clip(fontOutline);
-      ctx.lineWidth = guideWidth * .8;
-      ctx.strokeStyle = colors.blue;
-      paths.forEach((path, index) => {
-        if (index < progress.strokeIndex) polyline(ctx, path);
-        else if (index === progress.strokeIndex && progress.progress > 0) polyline(ctx, path, path.length * progress.progress);
-      });
+      if (fill) {
+        paintFill(progress);
+        ctx.clip(fontOutline);
+        ctx.drawImage(fill.image.canvas, 0, 0, width, height);
+      } else {
+        // 글꼴 윤곽이 없는 글자(획 틀만 있는 글자)는 예전처럼 중심선을 굵게 긋는다.
+        ctx.lineWidth = guideWidth * .8;
+        ctx.strokeStyle = colors.blue;
+        paths.forEach((path, index) => {
+          if (index < progress.strokeIndex) polyline(ctx, path);
+          else if (index === progress.strokeIndex && progress.progress > 0) polyline(ctx, path, path.length * progress.progress);
+        });
+      }
       ctx.restore();
       ctx.strokeStyle = colors.line;
       ctx.globalAlpha = .48;
@@ -342,6 +431,27 @@
         ctx.stroke();
         arrow(ctx, marker);
       }
+    }
+
+    // 진행이 바뀔 때만 칠할 칸을 다시 고른다. 칸은 CSS 픽셀 크기라 화면에 그릴 때 부드럽게 늘어나고, 바깥 가장자리는 윤곽으로 자른다.
+    function paintFill(progress) {
+      const key = progress.complete ? 'done' : progress.strokeIndex + ':' + progress.progress;
+      if (fill.key === key) return;
+      fill.key = key;
+      const walked = progress.complete ? Infinity : (paths[progress.strokeIndex]?.length || 0) * progress.progress;
+      const target = fill.image.ctx;
+      const image = fill.data ||= target.createImageData(width, height);
+      image.data.fill(0);
+      for (let k = 0; k < fill.pixels.length; k++) {
+        const owner = fill.owners[k];
+        if (progress.complete || owner < progress.strokeIndex || (owner === progress.strokeIndex && progress.progress > 0 && fill.amounts[k] <= walked)) image.data[fill.pixels[k] * 4 + 3] = 255;
+      }
+      target.globalCompositeOperation = 'source-over';
+      target.putImageData(image, 0, 0);
+      target.globalCompositeOperation = 'source-in';
+      target.fillStyle = colors.blue;
+      target.fillRect(0, 0, width, height);
+      target.globalCompositeOperation = 'source-over';
     }
 
     function cancelReplay() {
@@ -394,9 +504,17 @@
       drawSegment(last, last, eraser);
       paint();
     }
+    // 빨리 쓸 때(2026-11-30 「빨리 쓸때 반응이 안좋다」): 브라우저는 한 화면(1/60초)에 한 번만 pointermove 를 주고
+    // 그사이 손가락 자리는 getCoalescedEvents 에 모아 둔다. 그것을 버리면 빠른 획의 점 사이가 진행기의 한 번 이동 한도(maxStep)를 넘어
+    // 획이 통째로 떨어졌다. 모인 자리(실제 손가락 자리)를 하나씩 진행기에 넣는다. 판정 기준은 그대로라,
+    // 모으기를 지원하지 않는 브라우저(iOS 18.2 전 Safari)에서는 예전처럼 한 번에 maxStep 넘게 뛴 이동을 세지 않는다.
     function move(event) {
       if (!drawing || event.pointerId !== pointerId) return;
-      const next = point(event);
+      const samples = event.getCoalescedEvents?.() || [];
+      for (const sample of samples.length ? samples : [event]) follow(point(sample));
+      paint();
+    }
+    function follow(next) {
       drawSegment(last, next, eraser);
       remember(next);
       if (!eraser) {
@@ -416,7 +534,6 @@
         }
       }
       last = next;
-      paint();
     }
     function rewindErased() {
       const alpha = alphaOf(ink.ctx, width, height);

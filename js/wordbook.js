@@ -16,6 +16,8 @@
   const STAMP_FLY_AT = 1300;
   const STAMP_FLY_MS = 700;
   const RETRY_DELAY = 900;
+  // 획 순서대로 끝까지 쓰면 「다 썼어요」 없이 이만큼 뒤 칭찬·도장·다음 낱말(2026-11-30 배틀 「초록 되면 바로 공격」과 같은 규칙, 세미 님 승인).
+  const AUTO_FINISH_MS = 500;
   const SPARK_COUNT = 14;
   // 말풍선 문구: 상황마다 여러 개 중 하나를 무작위로 고르고, 직전과 같은 문장은 피한다.
   const MESSAGES = {
@@ -408,7 +410,13 @@
         if (progressText.textContent !== label) progressText.textContent = label;
         stage.dataset.strokeIndex = String(progress.strokeIndex);
         stage.dataset.strokeProgress = String(progress.progress);
+        if (progress.complete && pad && !autoFinish) {
+          autoFinish = true;
+          // 그사이 지우개로 지워 끝까지 쓴 상태가 아니면 넘기지 않는다(그때는 다시 다 쓰면 또 예약).
+          later(() => { autoFinish = false; if (pad.progress.complete) finish(); }, AUTO_FINISH_MS);
+        }
       }
+      let autoFinish = false;
       const factory = guided ? global.GuidedTracingPad : global.TracingPad;
       const pad = factory ? factory.create(canvas, { text: entry.word, owner, onProgress: showProgress }) : null;
       showProgress(pad?.progress);
@@ -430,8 +438,10 @@
         clear.setAttribute('aria-pressed', String(pad.eraser));
         say('');
       });
-      listen(complete, 'click', () => {
-        if (!pad) return;
+      listen(complete, 'click', () => finish());
+      // 「다 썼어요」와 자동 진행이 함께 쓴다. 통과하면 버튼을 잠그므로 둘이 겹쳐도 한 번만 처리한다.
+      function finish() {
+        if (!pad || complete.disabled) return;
         if (!pad.strokes) { say(pickMessage('empty'), 'hint'); return; }
         if (pad.score().pass) {
           if (!done.has(entry.id)) { done.add(entry.id); saveDone(browser, done, owner); }
@@ -457,7 +467,7 @@
         shake();
         if (typeof onFeedback === 'function') onFeedback('wrong');
         later(() => pad.clear(), RETRY_DELAY / 2);
-      });
+      }
       // 화면 크기가 바뀌면 연습장을 새 크기로 다시 그린다(쓰던 획은 상대 위치로 옮겨 그대로 둔다).
       if (pad && typeof browser.ResizeObserver === 'function') {
         const first = canvas.getBoundingClientRect();

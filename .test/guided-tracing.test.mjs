@@ -294,3 +294,22 @@ test('어린이가 안내 옆 24px에서 시작해도 이어 쓰되 큰 점프�
   assert.equal(pad.progress.progress, 0, '판정 폭을 넓혀도 70px 순간이동은 거절');
   pad.destroy();
 });
+
+test('빨리 쓸 때 한 화면에 모인 손가락 자리(getCoalescedEvents)를 모두 따라간다', () => {
+  const { env, canvas } = environment();
+  const pad = env.GuidedTracingPad.create(canvas, { text: 'a' });
+  const start = pad.progress.marker;
+  const at = dx => ({ clientX: start.x + dx, clientY: start.y, pointerId: 1, preventDefault() {} });
+  // 화면 한 번(1/60초)에 70px: 그사이 실제 손가락 자리 10개가 모여 온다. 예전에는 마지막 자리 하나만 봐서 순간이동으로 버렸다.
+  const samples = Array.from({ length: 10 }, (_, i) => at((i + 1) * 7));
+  canvas.emit('pointerdown', start);
+  canvas.listeners.get('pointermove')({ ...samples.at(-1), getCoalescedEvents: () => samples });
+  assert.ok(Math.abs(pad.progress.marker.x - (start.x + 70)) < 1, JSON.stringify(pad.progress.marker));
+  canvas.emit('pointerup', start);
+  pad.clear();
+  // 모인 자리가 없는(지원하지 않는) 브라우저에서는 판정을 넓히지 않는다: 같은 70px 한 번 이동은 그대로 거절.
+  canvas.emit('pointerdown', start);
+  canvas.listeners.get('pointermove')({ ...samples.at(-1), getCoalescedEvents: () => [] });
+  assert.equal(pad.progress.progress, 0);
+  pad.destroy();
+});
