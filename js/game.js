@@ -13,7 +13,6 @@
   let battle = null;
   let questions = [];
   let nameOptions = [];
-  let usedQuestions = [];
   let busy = false;
   let dexFilter = 'all';
   let dexGen = 1;
@@ -237,6 +236,19 @@
   // 난이도 올리기 제안(2026-11-14 사용자 「정답률 100% 가 10번 넘으면 난이도 조절 안내」): 배틀마다 틀림 없이 끝내면 연속 +1, 학습 문제를 하나라도 틀리면 0
   // (튜토리얼 배틀·그림자 이름 맞히기는 세지 않는다). 계정별로 이 기기 localStorage 에만 둔다(서버 저장 필드 없음, 새로고침해도 유지).
   // 잡았다 카드를 떠날 때(같이 다닐 친구 카드가 먼저, 그 뒤에) 카드 한 장. 올릴 단계가 없으면 묻지 않는다.
+  // 최근에 낸 문제(오래된 것부터, 최근 RECENT_QUESTIONS 개). 계정별로 이 기기 localStorage 에만 둔다(서버 저장 필드 없음).
+  // 새로고침·앱 다시 열기 뒤에도 남아 어제 본 문제를 먼저 피하고, 다 봤으면 가장 오래전에 본 문제부터 낸다(QuestionBank.pick).
+  const RECENT_QUESTIONS = 300;
+  function recentQuestionsKey() { return 'pokemon-adventure:recent-questions:' + S.user.name; }
+  function recentQuestions() {
+    if (!S.user) return [];
+    try { const ids = JSON.parse(readLocal(recentQuestionsKey()) || '[]'); return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : []; } catch { return []; }
+  }
+  function rememberQuestions(ids) {
+    if (!S.user) return;
+    const recent = recentQuestions().filter(id => !ids.includes(id));
+    writeLocal(recentQuestionsKey(), JSON.stringify([...recent, ...ids].slice(-RECENT_QUESTIONS)));
+  }
   function streakKey() { return 'pokemon-adventure:perfect-streak:' + S.user.name; }
   function perfectStreak() { return S.user ? Number(readLocal(streakKey())) || 0 : 0; }
   function setPerfectStreak(value) { if (S.user) writeLocal(streakKey(), String(value)); }
@@ -989,9 +1001,9 @@
     const decoys = R.shuffle(POKEMON.filter(p => p.id !== selected.id && p.gen <= Math.max(1, selected.gen))).slice(0, 3);
     nameOptions = R.shuffle([selected.name, ...decoys.map(p => p.name)]);
     for(const pokemon of [selected,...decoys])spriteImage(modelImagePath(pokemon.id));
-    // 금색 볼도 부모가 고른 단계의 문제를 낸다(개수만 4개). 최근에 푼 문제 30개는 되도록 다시 내지 않는다.
-    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: S.state.settings.difficulty, levels: learningLevels(), count: battle.total, exclude: usedQuestions });
-    usedQuestions = [...usedQuestions, ...questions.map(q => q.id)].slice(-30);
+    // 금색 볼도 부모가 고른 단계의 문제를 낸다(개수만 4개). 최근에 낸 문제(recentQuestions)는 되도록 다시 내지 않는다.
+    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: S.state.settings.difficulty, levels: learningLevels(), count: battle.total, exclude: recentQuestions() });
+    rememberQuestions(questions.map(q => q.id));
     sound('encounter');
     // 잡은 순간의 징글 Success3 를 미리 받아 둔다(2026-11-15, 잡았다 카드 동안은 음악 없이 이 징글 한 번).
     window.Sfx?.prepare?.('caught');
@@ -1757,7 +1769,7 @@
         lastTouch = Date.now();
         pin.value = '';
         closeModal();
-        if(previousAccount && previousAccount !== S.user?.name) { battle=null; field=null; usedQuestions=[]; setScreen('regions'); return; }
+        if(previousAccount && previousAccount !== S.user?.name) { battle=null; field=null; setScreen('regions'); return; }
         toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
         if (next) next(); else render();
       } catch (error) {
@@ -1994,11 +2006,11 @@
   // 지우고, 하던 배틀·필드·최근 문제를 버린 뒤 처음 화면으로. 필드 확대 배율(field-zoom)은 기기 화면 설정이라 남긴다.
   // 처음 화면은 한 번 그대로 보여 주고(resetTitleFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
   function startOver(name) {
-    for (const key of [partyGuideKey(), streakKey(), stampBoardKey(name)]) removeLocal(key);
+    for (const key of [partyGuideKey(), streakKey(), recentQuestionsKey(), stampBoardKey(name)]) removeLocal(key);
     window.FeatureTour?.forget?.(name);
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
-    battle = null; field = null; questions = []; nameOptions = []; usedQuestions = [];
+    battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     returnScreen = 'title'; fieldHintShown = false;

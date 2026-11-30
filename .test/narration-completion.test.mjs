@@ -17,3 +17,5 @@ test('소리 끔·읽기 미지원은 기다리지 않고, 취소·고장난 음
  const timed=h.n.readAndWait({prompt:'가랏!',options:[]});await h.advance(13000);assert.equal(await timed,false);
 });
 test('발로 차는 화면 원문을 바꾸지 않고 구별하기 쉬운 동사형으로 읽는다',()=>{const h=harness();assert.equal(h.n.clean('발로 차'),'발로 찬다');assert.equal(h.n.clean('발로 차기'),'발로 차기');});
+
+test('빈칸 표시 □ 는 「빈칸」으로 읽는다',()=>{const h=harness();assert.equal(h.n.clean('3 + □ = 5','math'),'3 더하기 빈칸 은 5');assert.equal(h.n.clean('A, □, C, D 빈칸에 들어갈 글자는?','english'),'에이, 빈칸 , 씨, 디 빈칸에 들어갈 글자는?');});

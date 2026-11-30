@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { validateQuestions } from '../tools/validate-questions.mjs';
+
+const root = new URL('..', import.meta.url);
+const scope = { window: {} };
+vm.createContext(scope);
+for (const file of ['learn-pictures', 'words', 'questions']) vm.runInContext(fs.readFileSync(new URL(`js/data/${file}.js`, root), 'utf8'), scope);
+scope.window.PokemonAssets = { image: id => `pokemon/${id}.png` };
+vm.runInContext(fs.readFileSync(new URL('js/learning-art.js', root), 'utf8'), scope);
+const { QUESTIONS, QuestionBank, LearningArt, LEARN_PICTURES, WORDBOOK_WORDS } = scope.window;
+
+// 늘 같은 결과가 나오는 난수(시뮬레이션 기준치가 흔들리지 않게).
+function seeded(seed) {
+  let value = seed;
+  return () => (value = (value * 1103515245 + 12345) % 2147483648) / 2147483648;
+}
+
+test('문제 데이터 검사(보기 4개·중복 없음·정답 1개·난이도 범위)를 통과한다', () => {
+  const { errors } = validateQuestions(QUESTIONS);
+  assert.deepEqual(errors, []);
+});
+
+test('셈 빈칸 문제의 정답은 문제 식을 채운다', () => {
+  const blanks = QUESTIONS.filter(question => question.prompt.includes('□') && question.area === 'math');
+  assert.equal(blanks.length, 90);
+  for (const question of blanks) {
+    const [left, sign, , , total] = question.prompt.split(' ');
+    const answer = Number(question.answer);
+    if (sign === '+') assert.equal(Number(left) + answer, Number(total), question.prompt);
+    else assert.equal(Number(left) - answer, Number(total), question.prompt);
+    assert.ok(question.level === 5 || question.level === 10, question.prompt);
+  }
+});
+
+test('알파벳 빈칸 문제의 정답은 줄의 차례와 맞고 보기에 줄 안 글자가 없다', () => {
+  const gaps = QUESTIONS.filter(question => question.area === 'english' && question.prompt.includes('빈칸에 들어갈 글자'));
+  assert.equal(gaps.length, 38);
+  for (const question of gaps) {
+    const row = question.prompt.split(' 빈칸')[0].split(', ');
+    const blank = row.indexOf('□');
+    const neighbor = blank > 0 ? row[blank - 1] : row[blank + 1];
+    const expected = String.fromCharCode(neighbor.charCodeAt(0) + (blank > 0 ? 1 : -1));
+    assert.equal(question.answer, expected, question.prompt);
+    for (const option of question.options) if (option !== question.answer) assert.ok(!row.includes(option), question.prompt);
+  }
+});
+
+// 시계 그림(SVG)에서 바늘 끝 좌표로 각도를 읽어 정답 시각과 맞춰 본다.
+function readClock(source) {
+  const svg = decodeURIComponent(source.replace('data:image/svg+xml,', ''));
+  const hands = [...svg.matchAll(/<line x1="50" y1="50" x2="([\d.-]+)" y2="([\d.-]+)"/g)].map(([, x, y]) => {
+    const turn = (Math.atan2(Number(x) - 50, 50 - Number(y)) / (2 * Math.PI) + 1) % 1;
+    return turn;
+  });
+  assert.equal(hands.length, 2);
+  const [hourTurn, minuteTurn] = hands;
+  const minute = Math.round(minuteTurn * 60) % 60;
+  const hour = Math.floor(hourTurn * 12 + 0.02) % 12 || 12;
+  return { hour, minute };
+}
+const clockText = ({ hour, minute }) => minute ? `${hour}시 ${minute}분` : `${hour}시`;
+
+test('시계 문제: 그린 바늘이 정답 시각을 가리키고, 보기 시계는 모두 다른 시각이다', () => {
+  const clocks = QUESTIONS.filter(question => question.kind === 'clock');
+  assert.equal(clocks.length, 48);
+  for (const question of clocks) {
+    assert.equal(question.difficulty, 2, '시계는 초1 내용이라 도전에서만');
+    if (question.visual) {
+      assert.equal(clockText(readClock(LearningArt.tokenPicture(question.visual))), question.answer, question.visual);
+      continue;
+    }
+    const target = question.prompt.split('를 가리키는')[0].split('을 가리키는')[0];
+    const readings = question.options.map(option => clockText(readClock(LearningArt.tokenPicture(option))));
+    assert.equal(new Set(readings).size, 4, question.prompt);
+    assert.equal(clockText(readClock(LearningArt.tokenPicture(question.answer))), target, question.prompt);
+  }
+});
+
+test('크기·무게 비교: 정답이 보기 중 실제로 가장 크거나 작은 무리이고 모든 보기에 그림이 있다', () => {
+  const tiers = [['개미', '무당벌레', '벌', '씨앗', '동전'], ['사과', '컵', '병아리', '달팽이', '연필'], ['고양이', '강아지', '토끼', '의자', '가방'],
+    ['소', '말', '냉장고', '자동차', '침대'], ['코끼리', '기린', '고래', '비행기', '기차']];
+  const tierOf = word => tiers.findIndex(tier => tier.includes(word));
+  const measures = QUESTIONS.filter(question => question.kind === 'measure');
+  assert.equal(measures.length, 60);
+  for (const question of measures) {
+    const biggest = /큰|무거운/.test(question.prompt);
+    const answerTier = tierOf(question.answer);
+    for (const option of question.options) {
+      assert.ok(LEARN_PICTURES[option], option);
+      if (option === question.answer) continue;
+      assert.ok(biggest ? tierOf(option) < answerTier : tierOf(option) > answerTier, `${question.prompt} ${question.options}`);
+    }
+    // 쉬움은 무리 둘 이상 떨어진 보기가 있고, 도전은 바로 옆 무리 보기가 있다.
+    const gaps = question.options.filter(option => option !== question.answer).map(option => Math.abs(tierOf(option) - answerTier));
+    if (question.difficulty === 2) assert.ok(gaps.includes(1), question.options.join());
+  }
+});
+
+test('위치·돈 문제: 그림이 다 있어야 켜지고(ART_READY), 꺼져 있으면 배틀에 나오지 않는다', () => {
+  const files = { position: new Set(), money: new Set() };
+  for (const question of QUESTIONS.filter(question => question.art)) {
+    const sources = [LearningArt.tokenPicture(question.visual), ...String(question.visual).split(', ').map(item => LearningArt.picture(item))].filter(Boolean);
+    assert.ok(sources.length, question.visual);
+    sources.forEach(source => files[question.art].add(source));
+  }
+  assert.equal(files.position.size, 36);
+  assert.equal(files.money.size, 5);
+  for (const [art, sources] of Object.entries(files)) {
+    const present = [...sources].every(source => fs.existsSync(new URL(source, root)));
+    assert.equal(QuestionBank.artReady[art], present, `${art}: 그림 파일이 ${present ? '다 있으니 켜야' : '없으니 꺼야'} 한다`);
+  }
+  const random = seeded(7);
+  for (let round = 0; round < 300; round++) {
+    for (const picked of QuestionBank.pick({ area: 'math', difficulty: 1 + round % 2, levels: { math: 10 }, count: 4, random })) {
+      if (picked.art) assert.ok(QuestionBank.artReady[picked.art], picked.id);
+    }
+  }
+});
+
+test('다 본 유형이면 가장 오래전에 본 문제를 낸다', () => {
+  const pool = QUESTIONS.filter(question => question.area === 'creative' && question.difficulty === 3);
+  const order = [...pool].reverse().map(question => question.id);
+  const [picked] = QuestionBank.pick({ area: 'creative', difficulty: 3, count: 1, exclude: order, random: seeded(3) });
+  assert.equal(picked.id, order[0]);
+});
+
+test('최근 문제를 기억하면 기본 설정 일주일(하루 배틀 10번) 동안 본 문제가 다시 나오지 않는다', () => {
+  const random = seeded(11);
+  let recent = [], served = 0, again = 0;
+  const seen = new Set();
+  for (let battle = 0; battle < 70; battle++) {
+    const picked = QuestionBank.pick({ area: 'mixed', difficulty: 1, levels: { math: 10, korean: 1, english: 1 }, count: battle % 5 ? 2 : 4, exclude: recent, random });
+    recent = [...recent.filter(id => !picked.some(question => question.id === id)), ...picked.map(question => question.id)].slice(-300);
+    for (const question of picked) { served++; if (seen.has(question.id)) again++; seen.add(question.id); }
+  }
+  assert.ok(again / served < 0.05, `다시 나온 비율 ${again}/${served}`);
+});
+
+test('낱말 쓰기 낱말은 한글 48·영어 36개이고 모두 그림이 있다', () => {
+  const korean = WORDBOOK_WORDS.filter(entry => entry.language === 'ko' && [...entry.word].length <= 2);
+  const english = WORDBOOK_WORDS.filter(entry => entry.language === 'en' && entry.word.length <= 4);
+  assert.equal(korean.length, 48);
+  assert.equal(english.length, 36);
+  for (const entry of WORDBOOK_WORDS) assert.ok(LEARN_PICTURES[entry.language === 'ko' ? entry.word : entry.translation], entry.id);
+});
