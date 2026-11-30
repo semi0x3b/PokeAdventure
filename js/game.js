@@ -933,6 +933,9 @@
   // 기다리는 시간은 아이가 지루하지 않게 약 3.7초(표시 0.9 + 닫힘 0.5 + 공격 2.3)로 둔다.
   // 짝: css/battle-view.css 팝업 닫힘 .5s·카메라 1.3s, js/adventure-motion.js feedback 타격 0.76초.
   const ANSWER_MARK_MS = 900;
+  // 따라 쓰기를 끝까지 맞게 써서 초록이 되면 「다 썼어요」 없이 바로 공격(2026-11-30 「다썼어요 안눌러도 초록 되면 바로 공격」).
+  // 아이가 초록을 볼 틈: 초록 칸이 톡 튀는 gb-pop(.5s)이 끝나는 만큼.
+  const TRACE_DONE_MARK_MS = 500;
   const POPUP_CLOSE_MS = 500;
   const CAMERA_MS = 1400;
   const HP_IMPACT_MS = 800;
@@ -1280,7 +1283,7 @@
     judgeAnswer(selected, correct, index);
   }
   // index: 누른 보기 위치(따라 쓰기는 없음). 고른 칸에 정답(톡)·오답(흔들림) 표시를 먼저 보인다.
-  function judgeAnswer(selected, correct, index = null) {
+  function judgeAnswer(selected, correct, index = null, markMs = ANSWER_MARK_MS) {
     // 보기를 누르는(따라 쓰기는 「다 썼어요」) 순간 문제·보기 읽기를 멈춘다. 오답 힌트·다음 문제 읽기는 이 뒤에 새로 시작한다.
     window.Narration?.cancel();
     const asked = battle.phase === 'question' ? currentQuestion() : null;
@@ -1308,13 +1311,13 @@
     if (fled && asked) battle.missedAnswer = asked.answer;
     // 표시 → 팝업 닫힘 → 장면 연출 동안은 입력을 잠근다. 늦은 단계는 guard 가 막는다.
     busy = true;
-    void playAnswer(right, fled, guard, index);
+    void playAnswer(right, fled, guard, index, markMs);
   }
-  async function playAnswer(right, fled, guard, index) {
+  async function playAnswer(right, fled, guard, index, markMs) {
     const chosen = index === null ? document.querySelector('.go-battle .gb-trace-box') : document.querySelector(`.go-battle .gb-answer[data-answer="${index}"]`);
     if (chosen?.classList) {
       chosen.classList.add(right ? 'is-right' : 'is-wrong');
-      if (!await pause(ANSWER_MARK_MS, guard, true) || !guard()) return;
+      if (!await pause(markMs, guard, true) || !guard()) return;
     }
     if (!await closeBattlePopup(guard) || !guard()) return;
     const name = battle.pokemon.name;
@@ -2057,19 +2060,22 @@
     const guided = guidedTrace(letter);
     const factory = guided ? window.GuidedTracingPad : window.TracingPad;
     if (!canvas || !factory) return;
-    const pad = tracingPad = factory.create(canvas, { text: letter, owner: S.user?.name || null });
+    // 획 순서대로 끝까지 따라 쓰면(진행기 complete) 그 자리에서 채점한다. complete 면 채점은 늘 통과라 초록이 되고 바로 공격한다.
+    // 한 번만: 첫 판정에서 busy 가 서서 뒤따르는 알림·「다 썼어요」는 checkTrace 가 막는다.
+    const onProgress = progress => { if (progress?.complete && tracingPad === pad) checkTrace(TRACE_DONE_MARK_MS); };
+    const pad = tracingPad = factory.create(canvas, { text: letter, owner: S.user?.name || null, onProgress });
     if (!demo || !guided || motionPreference?.matches) return;
     const play = () => { if (tracingPad === pad) pad.replay(); };
     if (!deferBattleStep(play)) play();
   }
   // 다 썼어요: 쓴 획의 절반 이상이 글자 안에 들어오면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
-  function checkTrace() {
+  function checkTrace(markMs = ANSWER_MARK_MS) {
     if (busy || !battle || battle.phase !== 'question' || !currentQuestion().trace || !tracingPad) return;
     if (!tracingPad.strokes) { battleSpeech('글자를 따라 먼저 써 보자!', 'info'); return; }
     const question = currentQuestion();
     const result = tracingPad.score();
     // 오답 기록은 보기 이름으로 겹침을 막으므로, 따라 쓰기 오답은 시도마다 다른 이름을 준다.
-    judgeAnswer(result.pass ? question.answer : `따라쓰기-${battle.wrong.length + 1}`, question.answer);
+    judgeAnswer(result.pass ? question.answer : `따라쓰기-${battle.wrong.length + 1}`, question.answer, null, markMs);
   }
   // 글자 쓰기 선물(2026-11-13 사용자): 로그인한 계정은 통과할 때마다 wordsWritten 을 하나 올리고, WORDS_PER_GIFT 번마다 포켓몬 하나(wordGift 등급 비율).
   // 게스트는 세지 않는다. 선물은 연출 전에 기록해 중복 수령을 막고(출석 선물과 같은 방식), 연출은 글자 쓰기가 별 도장 뒤에 부른다.
