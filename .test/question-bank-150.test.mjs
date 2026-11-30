@@ -102,7 +102,8 @@ test('크기·무게 비교: 정답이 보기 중 실제로 가장 크거나 작
 test('위치·돈 문제: 그림이 다 있어야 켜지고(ART_READY), 꺼져 있으면 배틀에 나오지 않는다', () => {
   const files = { position: new Set(), money: new Set() };
   for (const question of QUESTIONS.filter(question => question.art)) {
-    const sources = [LearningArt.tokenPicture(question.visual), ...String(question.visual).split(', ').map(item => LearningArt.picture(item))].filter(Boolean);
+    // 영어 문장 듣기(1.6.0)는 위치 그림이 보기에 있다.
+    const sources = [LearningArt.tokenPicture(question.visual), ...String(question.visual).split(', ').map(item => LearningArt.picture(item)), ...question.options.map(option => LearningArt.tokenPicture(option))].filter(Boolean);
     assert.ok(sources.length, question.visual);
     sources.forEach(source => files[question.art].add(source));
   }

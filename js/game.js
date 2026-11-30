@@ -1037,6 +1037,7 @@
     if (alertMs) setTimeout(enterBattle, alertMs); else enterBattle();
   }
   function currentQuestion() { return questions[battle.index]; }
+  function canListen() { return soundOn() && Boolean(window.Narration?.englishVoice?.()); }
   function readBattle(repeat = false) {
     if (!window.Narration || !battle) return false;
     const question = battle.phase === 'silhouette'
@@ -1097,6 +1098,8 @@
       questionId = question.id;
       area = question.area;
       heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
+      // 영어 듣기 문제(question.listen): 들려줄 수 없으면(소리 꺼짐·영어 음성 없음) 들을 말을 글자로 덧붙여 그대로 풀 수 있게 한다.
+      if (question.listen && !canListen()) heading += ` ‘${question.listen}’`;
       artwork = question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
       trace = Boolean(question.trace);
       controls = trace
