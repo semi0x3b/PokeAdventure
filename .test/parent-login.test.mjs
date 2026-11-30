@@ -41,7 +41,7 @@ function gameHarness(storage,values=new Map()) {
    },
    querySelectorAll(selector){return selector==='.pin-dots i'?[element(),element(),element(),element()]:[];},
    addEventListener(type,callback){listen(handlers,type,callback);},removeEventListener(){},
-   focus(){document.activeElement=this;},getBoundingClientRect(){return {width:390,height:844};},
+   focus(){document.activeElement=this;},blur(){if(document.activeElement===this)document.activeElement=document.body;},requestSubmit(){this.fire('submit',{preventDefault(){}});},getBoundingClientRect(){return {width:390,height:844};},
    fire(type,event={}){return Promise.all((handlers.get(type)||[]).map(callback=>callback(event)));}
   };
   Object.defineProperty(node,'innerHTML',{get:()=>html,set:value=>{html=String(value);for(const child of children.values())child.isConnected=false;children.clear();}});
@@ -69,13 +69,41 @@ function gameHarness(storage,values=new Map()) {
 function unlockedStorage(){return {user:{name:'별수첩'},hasAccount:true,state:{caught:[25],stamps:[],companions:[25],companion:25,settings:{sound:false}},async logout(){this.user=null;}};}
 const submit=async form=>form.fire('submit',{preventDefault(){}});
 
-test('로그인 이름은 기본 체크로 미리 채우고 Enter는 제출 대신 PIN으로 초점을 옮긴다',async()=>{
+const dialogOf=h=>h.document.querySelector('#modal-root').querySelector('.modal');
+const key=(h,k,target)=>{let prevented=false;dialogOf(h).fire('keydown',{key:k,target,isComposing:false,preventDefault(){prevented=true;}});return prevented;};
+async function registeredHarness(){
  const data=await realStorage();await data.storage.authenticate('register','별수첩','2468');await data.storage.logout();
- const h=gameHarness(data.storage,data.values);h.open();const form=h.form();
+ let calls=0,pending=Promise.resolve();const authenticate=data.storage.authenticate.bind(data.storage);data.storage.authenticate=(...args)=>{calls++;pending=authenticate(...args);return pending;};
+ const h=gameHarness(data.storage,data.values);h.open();return {data,h,form:h.form(),calls:()=>calls,settled:()=>pending};
+}
+
+test('로그인 이름은 기본 체크로 미리 채우고, 비밀번호가 비었을 때 이름 Enter는 제출 대신 키보드를 닫고 PIN으로 초점을 옮긴다',async()=>{
+ const {data,h,form,calls}=await registeredHarness();
  assert.equal(form.elements.name.value,'별수첩');assert.equal(form.elements.rememberName.checked,true);
- let prevented=false;
- await form.elements.name.fire('keydown',{key:'Enter',isComposing:false,preventDefault(){prevented=true;}});
- assert.equal(prevented,true);assert.equal(h.document.activeElement,form.elements.pin);assert.equal(data.storage.user,null);
+ h.document.activeElement=form.elements.name;
+ assert.equal(key(h,'Enter',form.elements.name),true);
+ assert.equal(h.document.activeElement,form.elements.pin);assert.equal(calls(),0);assert.equal(data.storage.user,null);
+});
+
+test('4자리가 찼으면 이름 칸·비밀번호 칸 어디서 Enter를 눌러도 바로 열고, 두 번 눌러도 한 번만 처리한다',async()=>{
+ for(const where of ['name','pin']){
+  const {data,form,h,calls,settled}=await registeredHarness();
+  form.elements.pin.value='2468';await form.fire('input');
+  assert.equal(key(h,'Enter',form.elements[where]),true,where);
+  key(h,'Enter',form.elements[where]);
+  await settled();
+  assert.equal(calls(),1,where+' 두 번 Enter');assert.equal(data.storage.user?.name,'별수첩',where);
+ }
+});
+
+test('실물 키보드 숫자·백스페이스는 비밀번호 칸 밖에서도 숫자판처럼 받고, 이름 칸 글자는 건드리지 않는다',async()=>{
+ const {form,h}=await registeredHarness();
+ const padButton={tagName:'BUTTON',closest:()=>null};
+ for(const digit of ['1','3','5'])assert.equal(key(h,digit,padButton),true);
+ assert.equal(form.elements.pin.value,'135');
+ key(h,'Backspace',padButton);assert.equal(form.elements.pin.value,'13');
+ assert.equal(key(h,'7',form.elements.name),false);assert.equal(form.elements.pin.value,'13');
+ assert.equal(key(h,'Enter',padButton),true,'4자리 전 Enter 는 숫자판 버튼 숫자를 또 넣지 않음');assert.equal(form.elements.pin.value,'13');
 });
 
 test('체크 해제는 성공한 로그인 뒤에만 반영하고 다음 폼의 이름·선택을 비운다',async()=>{

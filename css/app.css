@@ -325,6 +325,10 @@ body[data-screen="battle"] .topbar { display: none; }
 }
 .form-field input:focus { outline: none; border-color: var(--c-blue); }
 .form-field input::placeholder { color: var(--c-disabled-ink); }
+/* 이름 줄(2026-11-30 사용자 「이름 옆에 입력창, 그 옆에 저장 체크」): 「이름」·입력 칸·「저장」 체크를 한 줄에 — 아이패드 미니 세로·가로에서 창이 스크롤 없이 다 보이게. */
+.auth-name-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--gap-s); }
+.auth-name-row .auth-remember { font-size: var(--fs-m); }
+.auth-name-row .auth-remember input { width: 22px; min-height: 0; height: 22px; padding: 0; border: 0; }
 .pin-field { position: relative; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 /* 실제 비밀번호 칸: 보이지 않지만 키보드·화면 읽기·자동 입력은 그대로 쓴다. 휴대폰 키보드는 띄우지 않는다(inputmode="none"). */
 .pin-field .pin-input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; }
@@ -958,7 +962,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 /* 키 360px 이하(사파리 가로 734×343·작은 폰 사파리 가로 약 320px): 위 배치에서 한 번 더 줄인다. 누르는 곳은 44px 아래로 내리지 않는다.
    - 처음 화면: 로그인하면 로고 21%·이름 두 줄을 촘촘히, 메뉴 칸 아이콘 24px — 「모험 시작」·출석 칸이 홈 막대 위에 다 보인다(전에는 42px 넘쳐 출석 칸이 홈 막대 밑).
    - 창: 안쪽 위 여백을 --gap-s 로(붙는 제목 줄 음수 여백도 같은 값).
-   - 가입·로그인: 탭·이름 칸 44px, 「이름」은 칸 왼쪽 같은 줄, 숫자판 칸 46px — 「내 수첩 만들기」가 스크롤 없이 보인다(전에는 창을 내려야 보였다).
+   - 가입·로그인: 탭·이름 칸 44px, 숫자판 칸 46px(「이름」·칸·「저장」 한 줄은 모든 크기 공통) — 「내 수첩 만들기」가 스크롤 없이 보인다(전에는 창을 내려야 보였다).
    - 처음부터 다시 하기 확인 창: 줄 사이 6px(13px 스크롤되던 것). */
 @media (orientation: landscape) and (max-height: 360px) {
   .title-layout { padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
@@ -974,7 +978,6 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .modal { padding-top: var(--gap-s); }
   .modal-header { top: calc(var(--gap-s) * -1); margin-top: calc(var(--gap-s) * -1); padding-top: var(--gap-s); padding-bottom: 4px; }
   .login-tabs button { min-height: 44px; }
-  .auth-form > .form-field:not(.pin-field) { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--gap-s); }
   .auth-form .form-field input { min-height: 44px; }
   .pin-pad { gap: 6px; }
   .pin-pad button { min-height: 46px; }

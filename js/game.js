@@ -1686,7 +1686,7 @@
     for (const step of afterModal.splice(0)) step();
     if (screen === 'battle' && battle && battlePopup && !battleChoosing && !busy && ['silhouette', 'question'].includes(battle.phase) && document.querySelector('.go-battle .gb-popup:not(.is-closing)')) readBattle();
   }
-  // 로그인·가입: 이름은 키보드로, 숫자 4자리 비밀번호는 화면 숫자판으로 누른다. 4자리가 차면 확인 버튼이 켜진다.
+  // 로그인·가입: 이름은 키보드로, 숫자 4자리 비밀번호는 화면 숫자판(또는 실물 키보드 숫자)으로 누른다. 4자리가 차면 확인 버튼이 켜지고 Enter 로도 연다.
   // 비밀번호 칸 자체는 보이지 않게 남겨 두어 키보드·화면 읽기·비밀번호 자동 입력도 그대로 된다(휴대폰 키보드는 띄우지 않음).
   function authModal(register = false, next = null) {
     register = !S.hasAccount;
@@ -1694,7 +1694,7 @@
     const submitLabel = () => icon('play') + (register ? '내 수첩 만들기' : '모험 이어 하기');
     const padKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => `<button type="button" data-pin-key="${digit}">${digit}</button>`).join('')
       + `<button type="button" class="pin-erase" data-pin-key="erase" aria-label="한 글자 지우기">${icon('eraser')}</button><button type="button" class="pin-zero" data-pin-key="0">0</button>`;
-    showModal('<h2 id="modal-title">나의 모험 수첩</h2>', `<form id="auth-form" class="auth-form"><div class="toggle-group login-tabs"><button type="button" data-action="auth-login" class="${register ? '' : 'active'}" aria-pressed="${!register}">${icon('trainer')}로그인</button><button type="button" data-action="auth-register" class="${register ? 'active' : ''}" aria-pressed="${register}">${icon('star')}처음 왔어요</button></div><label class="form-field">이름<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="예: 별이탐험가"></label><label class="auth-remember"><input type="checkbox" name="rememberName" checked>이름 기억하기</label><div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${register ? 'new-password' : 'current-password'}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div><p class="form-help">부모님이 처음 한 번 비밀번호를 정해 주세요. 기록은 이 기기에 저장되며(다른 기기와 같이 하기는 설정에서) 비밀번호는 아이에게 알려주지 마세요.</p><div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel()}</button></form>`, 'modal--form');
+    showModal('<h2 id="modal-title">나의 모험 수첩</h2>', `<form id="auth-form" class="auth-form"><div class="toggle-group login-tabs"><button type="button" data-action="auth-login" class="${register ? '' : 'active'}" aria-pressed="${!register}">${icon('trainer')}로그인</button><button type="button" data-action="auth-register" class="${register ? 'active' : ''}" aria-pressed="${register}">${icon('star')}처음 왔어요</button></div><div class="form-field auth-name-row"><label for="auth-name">이름</label><input id="auth-name" name="name" required minlength="2" maxlength="16" autocomplete="username" enterkeyhint="done" placeholder="예: 별이탐험가"><label class="auth-remember"><input type="checkbox" name="rememberName" aria-label="이름 저장" checked>저장</label></div><div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${register ? 'new-password' : 'current-password'}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div><p class="form-help">비밀번호는 부모님만 알아 두세요. 기록은 이 기기에 저장되고, 다른 기기와 같이 하기는 설정에서 해요.</p><div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel()}</button></form>`, 'modal--form');
     window.VoiceGuide?.say('auth');
     modalRoot.authNext = next;
     const form = modalRoot.querySelector('#auth-form');
@@ -1704,12 +1704,8 @@
     const rememberName = form.elements.rememberName;
     rememberName.checked = readLocal(rememberKey) !== 'false';
     form.elements.name.value = !register && rememberName.checked ? (S.loginName || '') : '';
-    form.elements.name.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || event.isComposing) return;
-      event.preventDefault();
-      pin.focus();
-    });
     const submit = form.querySelector('[type=submit]');
+    const nameInput = form.elements.name;
     const refresh = () => {
       pin.value = pin.value.replace(/\D/g, '').slice(0, 4);
       form.querySelectorAll('.pin-dots i').forEach((dot, index) => dot.classList.toggle('on', index < pin.value.length));
@@ -1717,11 +1713,31 @@
     };
     refresh();
     form.addEventListener('input', refresh);
-    form.querySelector('.pin-pad').addEventListener('click', event => {
-      const key = event.target.closest('[data-pin-key]')?.dataset.pinKey;
-      if (!key) return;
+    const pressPin = key => {
       pin.value = key === 'erase' ? pin.value.slice(0, -1) : (pin.value + key).slice(0, 4);
       refresh();
+    };
+    form.querySelector('.pin-pad').addEventListener('click', event => {
+      const key = event.target.closest('[data-pin-key]')?.dataset.pinKey;
+      if (key) pressPin(key);
+    });
+    // 엔터(2026-11-30 사용자 「엔터로도 로그인」): 4자리가 차 있으면 어디서 눌러도 만들기·열기(두 번 눌러도 submit 이 한 번만 처리),
+    // 아니면 이름 칸에서는 키보드를 닫고 비밀번호 칸으로(inputmode="none" 이라 화면 키보드 없이 숫자판이 보인다).
+    // 실물 키보드: 비밀번호 칸 밖(닫기·숫자판 버튼 등)에서도 숫자·백스페이스를 숫자판처럼 받는다. 이름 칸 글자는 그대로 둔다.
+    modalRoot.querySelector('.modal').addEventListener('keydown', event => {
+      if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (event.key === 'Enter') {
+        if (target === submit || target?.closest?.('[data-action=close-modal]')) return;
+        // 숫자판 버튼에 초점이 있어도 Enter 로 그 숫자를 또 넣지 않는다(마우스로 누른 뒤 Enter 를 치면 마지막 숫자가 한 번 더 들어가던 것).
+        event.preventDefault();
+        if (pin.value.length === 4) { form.requestSubmit(); return; }
+        if (target === nameInput) { nameInput.blur(); pin.focus({ preventScroll: true }); }
+        return;
+      }
+      if (target === nameInput || target === pin) return;
+      if (/^[0-9]$/.test(event.key)) { event.preventDefault(); pressPin(event.key); }
+      else if (event.key === 'Backspace') { event.preventDefault(); pressPin('erase'); }
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();

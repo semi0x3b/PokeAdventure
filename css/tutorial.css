@@ -196,8 +196,10 @@
   background: none;
 }
 .tutorial-look img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: 100%;
+  aspect-ratio: 720 / 1536;
   min-height: 0;
   object-fit: contain;
   object-position: 50% 100%;
@@ -206,6 +208,11 @@
   user-select: none;
 }
 .tutorial-look:active img { transform: scale(.96); }
+/* 버튼(「남자」「여자」)을 그림 박스가 아니라 보이는 몸 가운데에 맞춘다(2026-11-30 사용자 「버튼이 캐릭터 가운데보다 왼쪽」).
+   흔드는 손이 왼쪽으로 뻗어 몸 가운데가 그림 폭의 남자 55.2%·여자 57.6%(머리·다리·발 띠의 좌우 끝 가운데) — 그만큼 그림을 왼쪽으로 옮긴다.
+   그림 칸은 aspect-ratio·max-width 로 실제 그려진 그림 폭과 같아서 % 가 그림 폭 기준이다. 그림을 바꾸면 이 값도 다시 잰다. */
+.tutorial-look[data-tutorial-look="boy"] img { translate: -5.2% 0; }
+.tutorial-look[data-tutorial-look="girl"] img { translate: -7.6% 0; }
 .tutorial-look span {
   display: inline-flex;
   align-items: center;
