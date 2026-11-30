@@ -1,6 +1,6 @@
 # 위치·돈 세기 문제 그림 명세 (Codex 그림 몫)
 
-배틀 수학 문제 두 종류에 쓸 그림이다. 그림이 모두 들어오면 `js/data/questions.js` 의 `ART_READY` 를 켠다(파일과 값이 어긋나면 `npm test` 가 잡는다).
+배틀 수학 문제 두 종류에 쓸 그림이다. 그림이 모두 들어오면 `js/data/questions.js` 의 `ART_READY` 를 켠다(파일과 값이 어긋나면 `npm test` 가 잡는다). 받은 PNG 는 1.5.2 에서 WebP(품질 90, 크기 그대로)로 바꿔 넣었다(41장 1,134KB → 417KB). 대조표 두 장만 docs/art/quiz-position-money/ 에 두고, 생성 시트 원본·PNG 원본은 브랜치 `art/quiz-position-money`(9bae33b)에 남겼다.
 
 ## 공통
 

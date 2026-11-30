@@ -146,3 +146,15 @@ test('낱말 쓰기 낱말은 한글 48·영어 36개이고 모두 그림이 있
   assert.equal(english.length, 36);
   for (const entry of WORDBOOK_WORDS) assert.ok(LEARN_PICTURES[entry.language === 'ko' ? entry.word : entry.translation], entry.id);
 });
+
+test('위치 문제: 짝 말(위↔아래 등)은 늘 보기에 있고, 그림에서 함께 맞다고 볼 말은 빠진다', () => {
+  const pairs = { 위: '아래', 아래: '위', 안: '밖', 밖: '안', 앞: '뒤', 뒤: '앞' };
+  // 의자 뒤는 머리만 등받이 위로(위), 나무 뒤는 옆으로(밖), 의자·나무 앞은 다리 옆 바닥(아래·밖), 탁자·침대 아래는 다리 사이(앞·밖), 상자·바구니 안은 머리가 테두리 위로(위).
+  const confusing = { 뒤: ['위', '밖'], 앞: ['아래', '밖'], 아래: ['앞', '밖'], 안: ['위'] };
+  const positions = QUESTIONS.filter(question => question.kind === 'position');
+  assert.equal(positions.length, 36);
+  for (const question of positions) {
+    assert.ok(question.options.includes(pairs[question.answer]), question.prompt);
+    for (const word of confusing[question.answer] || []) assert.ok(!question.options.includes(word), `${question.visual}: ${word}`);
+  }
+});

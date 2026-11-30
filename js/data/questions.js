@@ -1178,10 +1178,9 @@
   });
 
   // 그림이 들어와야 켜는 유형(docs/art/quiz-position-money-spec.md). 문제는 늘 만들어 id 를 고정하고, pick 이 ART_READY 로 거른다.
-  const ART_READY = Object.freeze({ position: false, money: false });
+  const ART_READY = Object.freeze({ position: true, money: true });
   // 위치(누리과정 공간): 그림 ‘position:<기준>-<위치>-<주인공>’ → img/art/position/….png.
   const POSITION_WORDS = { on: '위', under: '아래', in: '안', out: '밖', front: '앞', behind: '뒤' };
-  const POSITION_PAIRS = { on: 'under', under: 'on', in: 'out', out: 'in', front: 'behind', behind: 'front' };
   const POSITION_THINGS = { table: '탁자', bed: '침대', box: '상자', basket: '바구니', chair: '의자', tree: '나무' };
   const POSITION_MOVERS = { cat: '고양이는', dog: '강아지는', ball: '공은', teddy: '곰 인형은' };
   const POSITION_SCENES = [
@@ -1189,14 +1188,17 @@
     ['box', ['in', 'out'], ['cat', 'dog', 'ball', 'teddy']], ['basket', ['in', 'out'], ['ball', 'cat']],
     ['chair', ['front', 'behind'], ['cat', 'dog', 'ball', 'teddy']], ['tree', ['front', 'behind'], ['dog', 'ball']]
   ];
-  const POSITION_ORDER = Object.keys(POSITION_WORDS);
-  let positionTurn = 0;
+  // 오답은 짝(위↔아래 등)과, 그 그림에서 함께 맞다고 볼 수 있는 말을 뺀 둘(그림 대조: docs/art/quiz-position-money/position-contact-sheet-v2.png).
+  // 의자 뒤는 등받이 위로 머리만 보여 「위」, 나무 뒤는 옆으로 빼꼼해 「밖」, 의자 앞은 다리 옆 바닥이라 「아래」·「밖」, 탁자·침대 아래는 다리 사이라 「앞」·「밖」, 상자 안은 머리가 테두리 위로 나와 「위」를 뺀다.
+  const POSITION_LURES = {
+    on: ['under', 'in', 'behind'], under: ['on', 'in', 'behind'], in: ['out', 'under', 'front'],
+    out: ['in', 'on', 'under'], front: ['behind', 'on', 'in'], behind: ['front', 'under', 'in']
+  };
   for (const [thing, places, movers] of POSITION_SCENES) {
     for (const place of places) {
       for (const mover of movers) {
         const answer = POSITION_WORDS[place];
-        const rest = POSITION_ORDER.filter(other => other !== place && other !== POSITION_PAIRS[place]);
-        const others = [POSITION_WORDS[POSITION_PAIRS[place]], ...neighbors(rest, positionTurn++, [0, 2]).map(other => POSITION_WORDS[other])];
+        const others = POSITION_LURES[place].map(other => POSITION_WORDS[other]);
         add('math', ['front', 'behind'].includes(place) ? 2 : 1, `${POSITION_MOVERS[mover]} ${POSITION_THINGS[thing]}의 어디에 있을까요?`, answer, others, {
           kind: 'position', art: 'position', visual: `position:${thing}-${place}-${mover}`, hint: `${POSITION_THINGS[thing]}를 기준으로 살펴보자!`
         });
