@@ -19,6 +19,13 @@
   // 눈의 마을(10마리) 뒤 10마리마다 마당 열쇠 하나(js/yard.js SNOW_AT·KEY_EVERY 와 같은 값).
   function yardKeys(caughtCount) { return Math.max(0, Math.floor((caughtCount - 10) / 10)); }
   const SEEN = ['toured', 'stamps', 'wordbook', 'yard', 'settings'];
+  // 잠금 해제 유지(2026-11-30 사용자 「화면 내렸다 올리면 잠겨져, 1시간 이상 되면 잠그게」): 마지막으로 쓴 시각(조작·화면 내림)에서
+  // 1시간이 지나야 잠근다. iOS 가 내려 둔 탭을 다시 불러와도 이어지게 이 기기에 「누구·잠금 세대·마지막 시각·만료 시각」만 둔다.
+  // 비밀번호·해시는 넣지 않는다. 값이 없거나 깨졌거나 시계가 마지막 시각보다 뒤로 가면 잠근다. 로그아웃(lockVersion+1)은 이 값을 무효로 한다.
+  const IDLE_LOCK_MS = 60 * 60 * 1000;
+  const UNLOCK_KEY = 'poke-adventure:unlocked:v1';
+  // ponytail: 조작마다 쓰지 않고 30초에 한 번. 그 사이에 앱이 죽으면 최대 30초 일찍 잠긴다(보수적인 쪽).
+  const UNLOCK_WRITE_MS = 30 * 1000;
   let user = null;
   let state = emptyState();
   let record = null;
@@ -28,6 +35,8 @@
   let authQueue = Promise.resolve();
   let damaged = false;
   let status = '부모님이 수첩 잠금을 열어 주세요';
+  let lastActive = 0;
+  let unlockWrittenAt = -Infinity;
 
   function emptyState() {
     return { caught: [], stamps: [], companion: null, companions: [], yard: [], seen: [], stampRewards: 0, wordsWritten: 0, wordRewards: 0, settings: { sound: true, area: 'mixed', difficulty: 1 }, updatedAt: 0, preferencesUpdatedAt: 0, resetAt: 0 };
@@ -176,7 +185,38 @@
   }
   function needLogin() { check(Boolean(user), '부모님이 수첩 잠금을 열고 로그인해 주세요.'); }
   function data() { return { user: user ? { ...user } : null, state: copy(state) }; }
-  function locked() { user = null; state = emptyState(); pending = false; accountEpoch++; setStatus('부모님이 수첩 잠금을 열어 주세요'); }
+  function locked() { forgetUnlock(); user = null; state = emptyState(); pending = false; accountEpoch++; setStatus('부모님이 수첩 잠금을 열어 주세요'); }
+  function activeWithin(at, expiresAt, now) { return Number.isFinite(at) && Number.isFinite(expiresAt) && at <= now && now < Math.min(expiresAt, at + IDLE_LOCK_MS); }
+  function writeUnlock() {
+    try {
+      localStorage.setItem(UNLOCK_KEY, JSON.stringify({ name: user.name, lockVersion: sessionLockVersion, lastActive, expiresAt: lastActive + IDLE_LOCK_MS }));
+      unlockWrittenAt = lastActive;
+    } catch { /* 못 남기면 다시 불러올 때 부모님이 다시 연다 */ }
+  }
+  function forgetUnlock() {
+    lastActive = 0; unlockWrittenAt = -Infinity;
+    try { localStorage.removeItem(UNLOCK_KEY); } catch { /* 저장소가 막혀 있으면 남은 값도 못 읽는다 */ }
+  }
+  function opened() { lastActive = Date.now(); writeUnlock(); return data(); }
+  // 화면을 만지거나 내릴 때(game.js). flush 는 화면을 내릴 때 바로 남긴다. 시계가 뒤로 가도 마지막 시각을 당기지 않는다(idle 이 잠근다).
+  function touch(flush = false) {
+    if (!user) return;
+    const now = Date.now();
+    lastActive = Math.max(lastActive, now);
+    if (flush || now - unlockWrittenAt >= UNLOCK_WRITE_MS) writeUnlock();
+  }
+  function idle(now = Date.now()) { return Boolean(user) && !activeWithin(lastActive, lastActive + IDLE_LOCK_MS, now); }
+  // 새로 불러온 페이지: 같은 수첩·같은 잠금 세대·1시간 안에 쓴 기록이 있을 때만 이어서 연다.
+  function resumeUnlock() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(UNLOCK_KEY)); } catch { /* 깨진 값은 잠금 */ }
+    const valid = record && !damaged && object(saved) && typeof saved.name === 'string' && sameName(saved.name, record.user.name) &&
+      saved.lockVersion === record.lockVersion && activeWithin(saved.lastActive, saved.expiresAt, Date.now());
+    if (!valid) { forgetUnlock(); return false; }
+    user = { ...record.user }; state = copy(record.state); sessionLockVersion = record.lockVersion; pending = false;
+    lastActive = saved.lastActive; unlockWrittenAt = saved.lastActive;
+    return true;
+  }
   function freshRecord() {
     let latest;
     try { latest = stored(); } catch { throw new Error('기기 저장 기록을 읽지 못했어요. 기록을 백업하고 저장 공간을 확인해 주세요.'); }
@@ -241,8 +281,14 @@
   }
   async function init() {
     user = null; state = emptyState(); pending = false; accountEpoch++;
-    try { record = stored(); damaged = false; setStatus('부모님이 수첩 잠금을 열어 주세요'); }
+    try { record = stored(); damaged = false; }
     catch { damaged = true; setStatus('기기 저장 기록을 읽지 못했어요. 저장 공간을 확인해 주세요.'); }
+    if (resumeUnlock()) {
+      setStatus('이 기기에 저장되어 있어요');
+      // 로그인할 때처럼 오늘 도장을 찍고 다른 창 기록과 맞춘다.
+      try { await refresh(); } catch (error) { setStatus(error.message); }
+    }
+    else if (!damaged) setStatus('부모님이 수첩 잠금을 열어 주세요');
     emit();
   }
   async function authenticateNow(action, name, pin, epoch) {
@@ -272,10 +318,10 @@
         record = latest; user = { ...latest.user }; state = copy(nextState);
         sessionLockVersion = latest.lockVersion; pending = true;
         setStatus(error.message);
-        return data();
+        return opened();
       }
     }
-    user = { ...record.user }; state = copy(record.state); sessionLockVersion = record.lockVersion; pending = false; setStatus('이 기기에 저장되어 있어요'); return data();
+    user = { ...record.user }; state = copy(record.state); sessionLockVersion = record.lockVersion; pending = false; setStatus('이 기기에 저장되어 있어요'); return opened();
   }
   function authenticate(action, name, pin) {
     const epoch = accountEpoch;
@@ -399,7 +445,7 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup,
+  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
