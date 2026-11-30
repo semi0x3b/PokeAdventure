@@ -2,7 +2,7 @@
 
 기기 저장형 어린이 학습 게임. HTML·CSS·일반 JavaScript, 빌드 도구 의존성 없음. `npm start`, `npm test`, `npm run build`. 부모는 배포 주소만 사용한다.
 
-- 부모 이름·숫자4자리 PIN, 기기당 수첩 하나. 새로고침·30분 미사용 때 잠금. 짧은 앱 전환은 유지. 이름 기억 기본 켜짐·이름 Enter 다음 PIN 초점. 로그인 전 게임 메뉴 우회 금지.
+- 부모 이름·숫자4자리 PIN, 기기당 수첩 하나. 새로고침·30분 미사용 때 잠금. 짧은 앱 전환은 유지. 이름 기억 기본 켜짐(「이름」·칸·「저장」 체크 한 줄). Enter: 4자리 찼으면 만들기·열기(두 번 눌러도 한 번), 아니면 이름 칸에서 키보드 닫고 PIN 초점. 실물 키보드 숫자·백스페이스는 창 어디서나 숫자판처럼. 로그인 전 게임 메뉴 우회 금지.
 - `js/storage.js`: localStorage 정본·PBKDF2·실패 제한·백업/복원(복원은 합치기). 기기 삭제에 대비한 백업 안내 유지.
 - 다른 기기와 같이 하기(1.4.0, lat.md/device-sync-design-2026-11-29.md): 부모 설정에서 8글자 10분·한 번용 코드로 기기를 묶으면 `js/device-sync.js` 가 `api/sync.mjs`(Neon 무료, `lib/sync-store.mjs`, `SYNC_ENABLED=1` 일 때만)와 게임 기록만 주고받고 `GameRules.mergeState` 로 합친다. 이름·PIN 은 서버로 보내지 않는다. 쓴 낱말 수는 기기별 칸(`wordsByDevice`) 합. 서버 검사는 `lib/save-rules.mjs` 가 storage.js 검사를 그대로 쓴다. 실패는 그 창에만, 아이 화면에는 띄우지 않는다. 12개월 안 쓴 서버 기록 삭제, 옛 `game_records` 표는 그대로.
 - `js/game.js`: 화면·배틀·잠금·부모 설정. `js/core.js`: 순수 규칙.
