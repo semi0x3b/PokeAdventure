@@ -32,6 +32,10 @@ img.learning-picture {
   height: min(calc((100cqw - (var(--cells, 6) - 1) * var(--gap-s)) / var(--cells, 6)), 90cqh, 96px);
   flex: 0 0 auto;
 }
+/* 지폐(1000원)처럼 가로로 긴 그림: 두 칸 폭(js/learning-art.js 가 칸 수에도 2로 센다). */
+.learning-sequence > img.learning-picture.learning-wide {
+  width: min(calc(2 * (100cqw - (var(--cells, 6) - 1) * var(--gap-s)) / var(--cells, 6) + var(--gap-s)), 180cqh, 192px);
+}
 /* 크기 규칙의 ‘작은 ’ 그림: 칸은 그대로, 그림만 작게(줄 그림·보기 그림 같은 비율). */
 .learning-small { scale: .6; }
 .learning-blank {

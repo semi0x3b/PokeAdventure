@@ -48,7 +48,8 @@
   }
   // 돈 세기(‘100원’): 동전 10·50·100·500원과 1000원 지폐(docs/art/quiz-position-money-spec.md, 그림이 들어와야 문제가 켜진다).
   const MONEY_FILES = { '10원': 'coin-10', '50원': 'coin-50', '100원': 'coin-100', '500원': 'coin-500', '1000원': 'bill-1000' };
-  function moneyPicture(word) { return own(MONEY_FILES, word) ? `img/art/money/${MONEY_FILES[word]}.png` : null; }
+  const isWide = word => word === '1000원';
+  function moneyPicture(word) { return own(MONEY_FILES, word) ? `img/art/money/${MONEY_FILES[word]}.webp` : null; }
   // 시계(‘3:30’ = 3시 30분): 바늘 두 개짜리 둥근 시계를 SVG 로 그린다(그림 파일 없음). 짧은 바늘은 분만큼 다음 수 쪽으로 간다.
   function clockPicture(key) {
     const match = /^(\d{1,2}):(\d{2})$/.exec(key);
@@ -81,7 +82,7 @@
     const [, kind, key] = match;
     if (kind === 'pokemon') return /^\d+$/.test(key) && Number(key) >= 1 && Number(key) <= 493 ? global.PokemonAssets.image(Number(key)) : null;
     if (kind === 'clock') return clockPicture(key);
-    if (kind === 'position') return /^[a-z]+-[a-z]+-[a-z]+$/.test(key) ? `img/art/position/${key}.png` : null;
+    if (kind === 'position') return /^[a-z]+-[a-z]+-[a-z]+$/.test(key) ? `img/art/position/${key}.webp` : null;
     return kind === 'shape' ? shapePicture(key) : picture(key);
   }
   // 보기 네 개의 그림. 하나라도 없으면 null(그림과 글자만인 보기가 섞이면 어색하므로 모두 글자로 둔다).
@@ -102,7 +103,7 @@
   function itemImage(item) {
     const shape = shapePicture(item);
     if (shape) return shapeImage(shape);
-    return `<img class="learning-picture${isSmall(item) ? ' learning-small' : ''}" src="${picture(item)}" alt="${escapeText(item)}" draggable="false">`;
+    return `<img class="learning-picture${isSmall(item) ? ' learning-small' : ''}${isWide(item) ? ' learning-wide' : ''}" src="${picture(item)}" alt="${escapeText(item)}" draggable="false">`;
   }
   // ‘빨간 세모’ 하나, 또는 쉼표로 늘어놓은 그림 줄(‘빨간 세모, 파란 네모, ?’·‘사과, 바나나, ?’·‘작은 공, 큰 공, ?’, ?는 빈칸).
   // 낱말 하나(‘수박’ 등 받침 문제)는 글자로 보여 주는 문제라 그림으로 바꾸지 않는다.
@@ -111,7 +112,9 @@
     if (items.length === 1) return shapePicture(items[0]) ? shapeImage(shapePicture(items[0])) : null;
     if (!items.every(item => item === '?' || picture(item)) || !items.some(item => item !== '?')) return null;
     const cells = items.map(item => item === '?' ? '<span class="learning-blank" aria-label="빈칸">?</span>' : itemImage(item));
-    return `<span class="learning-sequence" style="--cells:${items.length}">${cells.join('')}</span>`;
+    // 지폐처럼 가로로 긴 그림은 두 칸을 차지한다.
+    const width = items.reduce((sum, item) => sum + (isWide(item) ? 2 : 1), 0);
+    return `<span class="learning-sequence" style="--cells:${width}">${cells.join('')}</span>`;
   }
 
   function html(value) {
