@@ -1786,28 +1786,50 @@
     const onOff = (attribute, enabled, onIcon, offIcon) => choice(`data-${attribute}="true"`, '켜기', enabled, onIcon) + choice(`data-${attribute}="false"`, '끄기', !enabled, offIcon);
     const areaIcons = { mixed: 'star', math: 'math', korean: 'korean', english: 'english', creative: 'creative' };
     const row = (heading, controls, note = '') => `<div class="setting-row"><h3>${heading}</h3><div class="toggle-group">${controls}</div>${note ? `<p class="setting-note">${note}</p>` : ''}</div>`;
+    // 접는 묶음(2026-11-30 세미 님 시안 A): 첫 화면엔 캐릭터·소리·나이·문제 종류·기록 지키기만, 세부 단계와 수첩·안내 버튼은 접어 둔다.
+    // 고를 때마다 창을 다시 그리므로 열려 있던 묶음은 다시 그린 뒤에도 연다.
+    const openGroups = new Set([...(modalRoot.querySelectorAll?.('.modal--settings details[data-group][open]') || [])].map(group => group.dataset.group));
+    const group = (id, iconName, title, note, body) => `<details class="setting-more" data-group="${id}"${openGroups.has(id) ? ' open' : ''}><summary><span class="setting-more-title">${icon(iconName)}${title}</span><span class="setting-more-note">${note}</span></summary><div class="setting-more-body">${body}</div></details>`;
     const signedIn = S.user && !S.needsLogin;
-    const account = signedIn
-      // 「○○ 수첩 · 저장하고 있어요…」 같은 평소 저장 상태 글은 두지 않는다(2026-11-13 사용자). 다만 서버에 저장이 안 되는 동안
-      // (오프라인·연결 오류·다시 로그인 필요)에는 부모님이 알 수 있게 그 한 줄만 보여 준다.
-      // 「처음부터 다시 하기」는 로그인했을 때만 로그아웃 옆에(2026-11-14 사용자 「계정 초기화 기능」, 확인 창 resetModal).
-      // 「다른 기기와 같이 하기」(아이폰·아이패드 같은 기록)도 수첩을 연 부모만. 맞추기 실패 안내는 그 창 안에만 있다.
-      ? saveWarning() + button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true) + button(icon('partner') + '다른 기기와 같이 하기', 'sync-open', true, true)
-      : button(icon('trainer') + '로그인', 'account', false, true);
     const previousScroll = modalRoot.querySelector?.('.modal')?.scrollTop || 0;
     // 캐릭터: 튜토리얼에서 고른 남자·여자를 작은 앞모습 그림 두 개로 바꾼다(필드 도트·전투 뒷모습이 함께 바뀜).
     const look = trainerLook();
     const lookChoice = ({ id, name }) => `<button data-trainer-look="${id}" class="setting-look${look === id ? ' active' : ''}" aria-pressed="${look === id}"><img src="img/art/trainer-front-${id}.webp" alt="" draggable="false">${name}</button>`;
+    // 나이 하나가 수학 수 범위·한글·영어 단계·난이도를 같이 정한다(GameRules.AGE_LEVELS). 세부 단계는 「학습 단계 자세히」 안에서만 바꾼다.
+    const age = R.ageOf(settings);
+    const koreanName = QuestionBank.levels.korean[levels.korean - 1];
+    const englishName = QuestionBank.levels.english[levels.english - 1];
+    const difficultyNames = { 1: '쉬움', 2: '도전', 3: '도전+' };
+    const levelSummary = `수학 ${levels.math}까지 · 한글 ${koreanName} · 영어 ${englishName} · ${difficultyNames[settings.difficulty] || '쉬움'}`;
+    const levelRows = [
+      row('수학 수 범위', QuestionBank.levels.math.map(limit => choice(`data-setting="mathMax" data-value="${limit}"`, `${limit}까지`, levels.math === limit)).join(''), '50·100까지는 8세(초등 1학년) 단계예요. 받아올림이 있는 두 자리 셈은 2학년 내용이에요.'),
+      row('한글 단계', QuestionBank.levels.korean.map((name, index) => choice(`data-setting="koreanLevel" data-value="${index + 1}"`, name, levels.korean === index + 1)).join('')),
+      row('영어 단계', QuestionBank.levels.english.map((name, index) => choice(`data-setting="englishLevel" data-value="${index + 1}"`, name, levels.english === index + 1)).join('')),
+      row('난이도', choice('data-difficulty="1"', '쉬움', settings.difficulty === 1) + choice('data-difficulty="2"', '도전', settings.difficulty === 2) + choice('data-difficulty="3"', '도전+', settings.difficulty === 3), '도전은 금색 볼과 전설 포켓몬이 더 자주 나와요. 도전\u2060+는 창의력 문제가 더 어려워요.')
+    ].join('');
+    // 기록 지키기: 다른 기기와 같이 하기(수첩을 연 부모만)·백업·복원. 서버에 저장이 안 되는 동안에만 경고 한 줄(saveWarning).
+    // 수첩을 안 열었으면 「로그인」이 여기 맨 앞이다.
+    const records = signedIn
+      ? saveWarning() + button(icon('partner') + '다른 기기와 같이 하기', 'sync-open', true, true)
+      : button(icon('trainer') + '로그인', 'account', false, true);
+    // 수첩·안내(접힘): 로그아웃·처음부터 다시 하기(로그인했을 때만, 확인 창 resetModal)·소개 다시 보기(처음 화면 버튼을 가리키므로 처음 화면에서만)·안내.
+    // 같은 아이콘이던 두 쌍(처음부터 다시 하기·소개 다시 보기, 이용 안내·출처)은 아이콘을 나눈다.
+    const notebook = [
+      signedIn ? button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true) : '',
+      screen === 'title' ? button(icon('play') + '소개 다시 보기', 'feature-tour', true, true) : '',
+      button(icon('hint') + '이용 안내', 'legal', true, true),
+      button(icon('music-on') + '그림·소리 출처', 'credits', true, true),
+      button(icon('pencil') + '부모님 제안·오류 제보', 'feedback', true, true)
+    ].join('');
+    const notebookNote = [signedIn ? '로그아웃 · 처음부터 다시 하기' : '', '이용 안내 · 출처 · 제보'].filter(Boolean).join(' · ');
     showModal('<h2 id="modal-title">설정</h2>', [
       row('캐릭터', Tutorial.LOOKS.map(lookChoice).join('')),
       row('소리', onOff('sound', soundOn(), 'sound-on', 'sound-off')),
+      row('나이', R.AGE_LEVELS.map(({ age: rowAge }) => choice(`data-age="${rowAge}"`, `${rowAge}세`, age === rowAge)).join(''), '고르면 수학·한글·영어 단계와 난이도가 맞춰져요. 8세는 초등 1학년이에요.'),
       row('문제 종류', Object.entries(areas).map(([id, name]) => choice(`data-area="${id}"`, name, settings.area === id, areaIcons[id])).join('')),
-      row('수학 수 범위', QuestionBank.levels.math.map(limit => choice(`data-setting="mathMax" data-value="${limit}"`, `${limit}까지`, levels.math === limit)).join('')),
-      row('한글 단계', QuestionBank.levels.korean.map((name, index) => choice(`data-setting="koreanLevel" data-value="${index + 1}"`, name, levels.korean === index + 1)).join('')),
-      row('영어 단계', QuestionBank.levels.english.map((name, index) => choice(`data-setting="englishLevel" data-value="${index + 1}"`, name, levels.english === index + 1)).join('')),
-      row('난이도', choice('data-difficulty="1"', '쉬움', settings.difficulty === 1) + choice('data-difficulty="2"', '도전', settings.difficulty === 2) + choice('data-difficulty="3"', '도전+', settings.difficulty === 3), '도전은 금색 볼과 전설 포켓몬이 더 자주 나와요. 도전\u2060+는 창의력 문제가 더 어려워요.'),
-      // 기능 소개는 처음 화면 버튼을 가리키므로 처음 화면에서 연 설정에만 둔다.
-      `<div class="setting-row setting-footer">${account}${screen === 'title' ? button(icon('retry') + '소개 다시 보기', 'feature-tour', true, true) : ''}${button(icon('gift') + '기록 백업', 'backup-export', true, true)}${button(icon('map') + '기록 복원', 'backup-import', true, true)}${button(icon('hint') + '이용 안내', 'legal', true, true)}${button(icon('hint') + '그림·소리 출처', 'credits', true, true)}${button(icon('pencil') + '부모님 제안·오류 제보', 'feedback', true, true)}</div>`
+      group('levels', 'hint', '학습 단계 자세히', age ? levelSummary : `직접 고름 · ${levelSummary}`, levelRows),
+      `<div class="setting-row setting-footer"><h3>기록 지키기</h3>${records}<span class="setting-pair">${button(icon('gift') + '기록 백업', 'backup-export', true, true)}${button(icon('map') + '기록 복원', 'backup-import', true, true)}</span></div>`,
+      group('notebook', 'pencil', '수첩·안내', notebookNote, `<div class="setting-row setting-footer">${notebook}</div>`)
     ].join(''), 'modal--settings');
     const dialog = modalRoot.querySelector?.('.modal');
     if (dialog && previousScroll) dialog.scrollTop = previousScroll;
@@ -2408,6 +2430,12 @@
       return;
     }
     if (lookElement) { setTrainerLook(lookElement.dataset.trainerLook); settingsModal(); return; }
+    const ageElement = event.target.closest('button[data-age]');
+    if (ageElement) {
+      const patch = R.ageSettings(Number(ageElement.dataset.age));
+      if (patch) S.update({ settings: patch }, true);
+      settingsModal(); return;
+    }
     const levelElement = event.target.closest('[data-setting]');
     if (levelElement && ['mathMax', 'koreanLevel', 'englishLevel'].includes(levelElement.dataset.setting)) {
       S.update({ settings: { [levelElement.dataset.setting]: Number(levelElement.dataset.value) } }, true);
