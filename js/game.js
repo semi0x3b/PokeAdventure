@@ -1228,7 +1228,7 @@
     return AdventureMotion.sequence([], { duration: milliseconds, guard, keepTime });
   }
   function openBattlePopup() {
-    // 설정 창(배틀 안 설정 버튼)이 떠 있으면 창을 닫은 뒤에 띄운다(창 뒤에서 팝업이 뜨고 문제를 읽어 아이가 못 듣지 않게).
+    // 배틀 중 창이 떠 있으면 창을 닫은 뒤에 띄운다(창 뒤에서 팝업이 뜨고 문제를 읽어 아이가 못 듣지 않게).
     if (deferBattleStep(openBattlePopup)) return;
     battlePopup = true;
     battleScreen();
@@ -1680,7 +1680,7 @@
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && modalRoot.firstChild) modalRoot.querySelector('[data-action=close-modal]')?.click();
   });
-  // 배틀 중 연 창(배틀 안 설정 버튼, 2026-11-14 사용자 「배틀에서도 옵션 바꾸게 해줘」): 창이 떠 있는 동안 배틀의 다음 단계(문제·「어떻게 잡을까?」 팝업,
+  // 배틀 중 뜬 창(배틀 안 설정 버튼은 2026-11-30 세미 님 지시로 뺐다): 창이 떠 있는 동안 배틀의 다음 단계(문제·「어떻게 잡을까?」 팝업,
   // 잡았다 카드 읽기)는 창을 닫을 때까지 미룬다. 창 뒤에서 팝업이 뜨고 문제를 읽어 아이가 못 듣고 지나가지 않게. 닫힌 뒤 같은 배틀·같은 계정일 때만 잇는다.
   // 창 뒤의 보기·버튼은 창 바깥 어두운 곳(modal-backdrop)이 덮고, 키보드 1~4 는 창이 있으면 무시한다(아래 keydown).
   const afterModal = [];
@@ -2465,10 +2465,7 @@
       case 'skip-tutorial': skipTutorial(); break;
       case 'start': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'nav-back': goBack(); break;
-      case 'settings':
-        // 배틀 안 설정 버튼: 창을 열면 하던 안내·기다리던 안내도 멈춘다(문제 읽기는 showModal 이 멈춘다). 닫으면 resumeBattle 이 잇는다.
-        if (screen === 'battle') window.VoiceGuide?.cancel();
-        settingsModal(); break;
+      case 'settings': settingsModal(); break;
       case 'wordbook': openWordbook(); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
       case 'regions': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;

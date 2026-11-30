@@ -1,0 +1,18 @@
+const p=p0;
+const traceId=await p.evaluate(()=>QUESTIONS.find(q=>q.trace&&q.area==='korean'&&[...q.trace].length===1)?.id);
+await p.evaluate(id=>{__picks.push([id,'math-3703']);},traceId);
+await p.locator('.field-ball-target[data-gold=false]:not([hidden])').first().waitFor({state:'attached',timeout:30000});await p.locator('.field-ball-target[data-gold=false]:not([hidden])').first().click({force:true});
+await p.locator('.go-battle[data-phase=silhouette] .gb-popup .gb-answer').first().waitFor({state:'visible',timeout:30000});await settle(p);
+const wild2=await p.evaluate(()=>{const img=document.querySelector('.gb-pokemon');const src=img.dataset.assetSource||img.src;const id=Number(src.match(/\/(\d+)\.(?:webp|png)/)?.[1]);return POKEMON.find(v=>v.id===id).name;});
+await p.locator('.gb-answer').filter({hasText:wild2}).first().click();
+await p.locator('[data-method=attack]').waitFor({state:'visible',timeout:25000});await p.locator('[data-method=attack]').click({force:true});
+await p.locator('.go-battle .gb-card.is-trace').waitFor({state:'visible',timeout:20000});await settle(p);
+await shot(p,'5-trace');await measure(p,'5-trace');
+const before=await p.evaluate(()=>({caught:GameStorage.state.caught.length,seen:JSON.stringify(GameStorage.state.seen||null).length}));
+await p.locator('.gb-run-away').click();
+await p.waitForFunction(()=>document.querySelector('#battle-speech'),null,{timeout:5000});const line=await p.evaluate(()=>document.querySelector('#battle-speech').textContent);await sleep(300);await shot(p,'7-runaway');
+await p.waitForFunction(()=>document.body.dataset.screen==='field'&&GameField.snapshot()?.ready,null,{timeout:20000});
+const after=await p.evaluate(()=>({caught:GameStorage.state.caught.length,seen:JSON.stringify(GameStorage.state.seen||null).length}));
+if(before.caught!==after.caught)throw Error('도망 뒤 포획 변경');
+console.log('QA_FLEE '+CFG.tag+' '+JSON.stringify({traceId,line,before,after,screen:'field'}));
+await closeTab(p);
