@@ -43,6 +43,7 @@ function harness(caught = [], { sound = false, extra = {}, companions = null, lo
   const storage = {
     user: { name: '새친구' }, state: { caught: [...caught], stamps: [], companion: null, ...(companions ? { companions: [...companions], companion: companions[0] ?? null } : {}), settings: { sound, area: 'mixed', difficulty: 1, ...extra } },
     update(patch, preferences) { writes.push({ patch, preferences }); this.state = { ...this.state, ...patch, settings: { ...this.state.settings, ...(patch.settings || {}) } }; },
+    touch() {}, idle() { return false; },
   };
   const quiz = [
     { id: 't1', area: 'math', prompt: '1 + 1 = ?', options: ['2', '3', '4', '5'], answer: '2' },

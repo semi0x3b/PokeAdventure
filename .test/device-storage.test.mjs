@@ -11,6 +11,8 @@ const LEGACY='pokemon-journey-v1:';
 const START=Date.parse('2026-11-17T14:59:00Z');
 const NAME='부모수첩',PIN='2468';
 const plain=value=>JSON.parse(JSON.stringify(value));
+const UNLOCK_KEY='poke-adventure:unlocked:v1';
+const MINUTE=60*1000,HOUR=60*MINUTE;
 
 function harness(values=new Map(),options={}){
   let now=START,blocked=Boolean(options.blocked),readBlocked=Boolean(options.blockRead),writes=0,requests=0;
@@ -25,10 +27,10 @@ function harness(values=new Map(),options={}){
 async function registered(values=new Map()) {const h=harness(values);await h.storage.init();await h.storage.authenticate('register',NAME,PIN);return h;}
 
 // 암호 계산은 실제 WebCrypto를 사용한다. 테스트용 빠른 해시로 교체하지 않는다.
-test('매번 부모 잠금으로 시작하고 이름·PIN 인증 뒤 오늘 도장과 기기 기록을 쓴다',async()=>{
+test('1시간 넘게 안 쓴 뒤 새로 열면 부모 잠금으로 시작하고 이름·PIN 인증 뒤 오늘 도장과 기기 기록을 쓴다',async()=>{
   const first=await registered();assert.equal(first.storage.user.name,NAME);assert.deepEqual(plain(first.storage.state.stamps),['2026-11-17']);
   first.storage.update({caught:[25],companions:[25],companion:25},true);
-  const second=harness(first.values);await second.storage.init();assert.equal(second.storage.user,null);assert.deepEqual(plain(second.storage.state.caught),[]);assert.equal(second.storage.hasAccount,true);
+  const second=harness(first.values);second.setTime(START+HOUR);await second.storage.init();assert.equal(second.storage.user,null);assert.deepEqual(plain(second.storage.state.caught),[]);assert.equal(second.storage.hasAccount,true);
   await assert.rejects(second.storage.exportBackup(),/잠금|로그인/);
   await second.storage.authenticate('login',NAME,PIN);assert.deepEqual(plain(second.storage.state.caught),[25]);assert.equal(second.storage.state.companion,25);
   await second.storage.refresh();await second.storage.sync();second.fire('online');second.fire('pagehide');
@@ -207,3 +209,53 @@ test('쓴 낱말 수의 기기별 칸(wordsByDevice)은 저장·병합·백업�
   const legacy=JSON.parse(raw);delete legacy.state.wordsByDevice;await reopened.storage.importBackup(JSON.stringify(legacy));
 });
 function vmRules(){const context=vm.createContext({window:{}});vm.runInContext(rules,context);return context.window.GameRules;}
+
+// 잠금 해제 유지(2026-11-30): iOS 가 내려 둔 탭을 다시 불러와도 마지막으로 쓴 시각에서 1시간 안이면 이어서 연다.
+test('다시 불러온 페이지는 마지막으로 쓴 시각에서 1시간 안이면 이어서 열고, 1시간이 지나면 잠근다',async()=>{
+  const first=await registered();first.storage.update({caught:[25]});
+  assert.equal(first.storage.IDLE_LOCK_MS,HOUR,'1시간 값은 storage.js 한 곳');
+  const saved=JSON.parse(first.values.get(UNLOCK_KEY));
+  assert.deepEqual(Object.keys(saved).sort(),['expiresAt','lastActive','lockVersion','name'],'비밀번호·해시는 남기지 않음');
+  assert.equal(saved.expiresAt,START+HOUR);
+  for(const [after,open] of [[30*MINUTE,true],[59*MINUTE,true],[HOUR,false],[61*MINUTE,false]]){
+    const page=harness(new Map(first.values));page.setTime(START+after);await page.storage.init();
+    assert.equal(page.storage.user?.name??null,open?NAME:null,after/MINUTE+'분');
+    if(open)assert.deepEqual(plain(page.storage.state.caught),[25]);
+    else assert.equal(page.values.has(UNLOCK_KEY),false,'지난 값은 지운다');
+  }
+});
+
+test('화면을 만지거나 내리면 그 시각부터 다시 1시간이고, 내릴 때는 바로 남긴다',async()=>{
+  const h=await registered();
+  h.setTime(START+50*MINUTE);h.storage.touch(true);
+  assert.equal(JSON.parse(h.values.get(UNLOCK_KEY)).lastActive,START+50*MINUTE);
+  h.setTime(START+50*MINUTE+10*1000);h.storage.touch();
+  assert.equal(JSON.parse(h.values.get(UNLOCK_KEY)).lastActive,START+50*MINUTE,'조작마다 쓰지 않음(30초 간격)');
+  h.setTime(START+109*MINUTE);assert.equal(h.storage.idle(),false);
+  const page=harness(new Map(h.values));page.setTime(START+109*MINUTE);await page.storage.init();assert.equal(page.storage.user?.name,NAME);
+  h.setTime(START+110*MINUTE+10*1000);assert.equal(h.storage.idle(),true);
+});
+
+test('로그아웃하면 1시간 안에 다시 불러와도 잠기고, 저장값이 깨지거나 시계가 뒤로 가면 잠근다',async()=>{
+  const out=await registered();await out.storage.logout();assert.equal(out.values.has(UNLOCK_KEY),false);
+  const afterLogout=harness(out.values);await afterLogout.storage.init();assert.equal(afterLogout.storage.user,null);
+  const base=await registered();
+  const cases={
+    '깨진 값':values=>values.set(UNLOCK_KEY,'{깨짐'),
+    '지운 값':values=>values.delete(UNLOCK_KEY),
+    '다른 잠금 세대(다른 창에서 로그아웃)':values=>{const v=JSON.parse(values.get(UNLOCK_KEY));values.set(UNLOCK_KEY,JSON.stringify({...v,lockVersion:v.lockVersion+1}));},
+    '다른 이름':values=>{const v=JSON.parse(values.get(UNLOCK_KEY));values.set(UNLOCK_KEY,JSON.stringify({...v,name:'남의수첩'}));},
+    '만료 시각을 늘린 값':values=>{const v=JSON.parse(values.get(UNLOCK_KEY));values.set(UNLOCK_KEY,JSON.stringify({...v,lastActive:v.lastActive-2*HOUR,expiresAt:v.expiresAt+24*HOUR}));},
+  };
+  for(const [label,spoil] of Object.entries(cases)){
+    const values=new Map(base.values);spoil(values);const page=harness(values);page.setTime(START+MINUTE);await page.storage.init();
+    assert.equal(page.storage.user,null,label);
+  }
+  const rewound=harness(new Map(base.values));rewound.setTime(START-MINUTE);await rewound.storage.init();assert.equal(rewound.storage.user,null,'시계를 뒤로 돌림');
+  base.setTime(START-MINUTE);assert.equal(base.storage.idle(),true,'열린 채로 시계를 뒤로 돌려도 잠금');
+});
+
+test('다른 창에서 로그아웃하면 이 창도 잠기고 남은 해제 값을 지운다',async()=>{
+  const a=await registered(),b=harness(a.values);await b.storage.init();assert.equal(b.storage.user?.name,NAME);
+  await a.storage.logout();b.fire('storage',{key:KEY});assert.equal(b.storage.user,null);assert.equal(a.values.has(UNLOCK_KEY),false);
+});
