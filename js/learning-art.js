@@ -44,18 +44,44 @@
     const key = String(word == null ? '' : word).trim();
     const tableId = name => table && name && own(table, name) ? table[name] : null;
     const id = tableId(key) || tableId(key.replace(SIZE_PREFIX, ''));
-    return Number.isInteger(id) && id > 0 ? `img/learn/${id}.webp` : shapePicture(key);
+    return Number.isInteger(id) && id > 0 ? `img/learn/${id}.webp` : shapePicture(key) || moneyPicture(key);
+  }
+  // 돈 세기(‘100원’): 동전 10·50·100·500원과 1000원 지폐(docs/art/quiz-position-money-spec.md, 그림이 들어와야 문제가 켜진다).
+  const MONEY_FILES = { '10원': 'coin-10', '50원': 'coin-50', '100원': 'coin-100', '500원': 'coin-500', '1000원': 'bill-1000' };
+  function moneyPicture(word) { return own(MONEY_FILES, word) ? `img/art/money/${MONEY_FILES[word]}.png` : null; }
+  // 시계(‘3:30’ = 3시 30분): 바늘 두 개짜리 둥근 시계를 SVG 로 그린다(그림 파일 없음). 짧은 바늘은 분만큼 다음 수 쪽으로 간다.
+  function clockPicture(key) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(key);
+    if (!match) return null;
+    const hour = Number(match[1]), minute = Number(match[2]);
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    const hand = (turn, length, width, color) => {
+      const angle = turn * 2 * Math.PI;
+      const x = (50 + Math.sin(angle) * length).toFixed(2), y = (50 - Math.cos(angle) * length).toFixed(2);
+      return `<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+    };
+    const numbers = Array.from({ length: 12 }, (_, index) => {
+      const angle = (index + 1) / 12 * 2 * Math.PI;
+      return `<text x="${(50 + Math.sin(angle) * 36).toFixed(2)}" y="${(50 - Math.cos(angle) * 36 + 4).toFixed(2)}">${index + 1}</text>`;
+    }).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#222" stroke-width="4"/>` +
+      `<g font-family="sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="#222">${numbers}</g>` +
+      hand(((hour % 12) + minute / 60) / 12, 18, 6, '#222') + hand(minute / 60, 27, 3.5, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
   // ‘작은 ’으로 시작하고 그림이 있는 낱말. 그림을 작게 그린다(큰 것은 보통 크기).
   const isSmall = word => /^작은 /.test(String(word == null ? '' : word).trim()) && Boolean(picture(word));
   // 그림만 보이는 값(수학 같다·다르다): ‘pokemon:25’(PokeAPI 3D 앞모습)·‘learn:사과’(ARASAAC)·‘shape:빨간 세모’(도형).
   // 같은 그림 여러 장은 ‘#1’·‘#2’ 로만 구별한다(같은 파일·같은 크기). 그림 값이 아니거나 그림이 없으면 null.
-  const PICTURE_TOKEN = /^(pokemon|learn|shape):([^#]+)(?:#\d+)?$/;
+  // ‘clock:3:30’ 은 코드로 그린 시계, ‘position:table-on-cat’ 은 위치 문제 그림(img/art/position).
+  const PICTURE_TOKEN = /^(pokemon|learn|shape|clock|position):([^#]+)(?:#\d+)?$/;
   function tokenPicture(value) {
     const match = PICTURE_TOKEN.exec(String(value == null ? '' : value));
     if (!match) return null;
     const [, kind, key] = match;
     if (kind === 'pokemon') return /^\d+$/.test(key) && Number(key) >= 1 && Number(key) <= 493 ? global.PokemonAssets.image(Number(key)) : null;
+    if (kind === 'clock') return clockPicture(key);
+    if (kind === 'position') return /^[a-z]+-[a-z]+-[a-z]+$/.test(key) ? `img/art/position/${key}.png` : null;
     return kind === 'shape' ? shapePicture(key) : picture(key);
   }
   // 보기 네 개의 그림. 하나라도 없으면 null(그림과 글자만인 보기가 섞이면 어색하므로 모두 글자로 둔다).

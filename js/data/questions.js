@@ -1060,6 +1060,366 @@
     for (const part of new Set(parts)) addSplitting(total, part);
   }
 
+  // ── 2026-11-30 문제 늘리기(1.5.0). 기존 문제 id 가 바뀌지 않도록 모두 여기(맨 끝)에 덧붙인다. ──
+
+  // 셈 빈칸(5·10까지): 「2 + □ = 5」·「5 − □ = 2」. 덧셈·뺄셈 유형이라 셈 절반에 섞여 나온다.
+  for (let total = 2; total <= 10; total++) {
+    for (let have = 1; have < total; have++) {
+      const answer = total - have;
+      const level = mathLevel(total);
+      add('math', 1, `${have} + □ = ${total}`, answer, rankedDistractors(answer, total, rankTurn++ % 4), {
+        kind: 'add', level, hint: `${have}에서 ${total}까지 손가락을 하나씩 펴며 세어 보자!`
+      });
+      add('math', 1, `${total} − □ = ${have}`, answer, rankedDistractors(answer, total, rankTurn++ % 4), {
+        kind: 'subtract', level, hint: `${total}개에서 몇 개를 덜어 내야 ${have}개가 남을까?`
+      });
+    }
+  }
+
+  // 한글 자음 단계: 자음 순서와 그림 이름의 첫 자음.
+  consonantLetters.slice(0, -1).forEach((letter, index) => {
+    add('korean', 1, `‘${letter}’ 다음에 오는 자음은?`, consonantLetters[index + 1], neighbors(consonantLetters, index, [2, 5, 9]), {
+      level: 1, silentOptions: true, hint: 'ㄱ, ㄴ, ㄷ, ㄹ… 차례로 불러 보자!'
+    });
+  });
+  const firstSoundOf = word => CHO[Math.floor((word.charCodeAt(0) - 0xAC00) / 588)];
+  const vowelOf = word => JUNG[Math.floor((word.charCodeAt(0) - 0xAC00) % 588 / 28)];
+  // 그림(LEARN_PICTURES)이 있고 첫소리가 기본 자음인 낱말. 기존 자음 문제 그림(돼지·레몬·자전거·코끼리·피자·호랑이)은 뺐다.
+  const FIRST_CONSONANT_WORDS = ['가방', '고래', '나무', '눈사람', '달팽이', '당근', '로봇', '모자', '바나나', '버스', '사과', '수박',
+    '오리', '우산', '장갑', '참외', '치즈', '컵', '토끼', '토마토', '포도', '해바라기', '하늘'];
+  FIRST_CONSONANT_WORDS.forEach((word, index) => {
+    const answer = firstSoundOf(word);
+    const others = [3, 7, 10, 12].map(step => consonantLetters[(consonantLetters.indexOf(answer) + step) % consonantLetters.length]).filter(letter => letter !== answer).slice(0, 3);
+    add('korean', 1, '이 그림 이름은 어떤 자음으로 시작할까요?', answer, others, { level: 1, visual: `learn:${word}`, silentOptions: true, hint: '그림 이름을 천천히 소리 내어 보자. 처음 소리는?' });
+  });
+
+  // 한글 모음 단계: 짧은 막대 자리 바꾸기·더하기·빼기, 그림 이름 첫 글자의 모음.
+  const MIRROR_VOWELS = [['ㅏ', 'ㅓ'], ['ㅓ', 'ㅏ'], ['ㅑ', 'ㅕ'], ['ㅕ', 'ㅑ'], ['ㅗ', 'ㅜ'], ['ㅜ', 'ㅗ'], ['ㅛ', 'ㅠ'], ['ㅠ', 'ㅛ']];
+  MIRROR_VOWELS.forEach(([from, to], index) => {
+    add('korean', 1, `‘${from}’의 짧은 막대를 반대쪽으로 옮기면 어떤 모음일까요?`, to, neighbors(vowelLetters.filter(letter => letter !== to && letter !== from), index, [0, 3, 5]), {
+      level: 2, silentOptions: true, hint: '긴 막대는 그대로, 짧은 막대만 건너편으로!'
+    });
+  });
+  const DOUBLE_VOWELS = [['ㅏ', 'ㅑ'], ['ㅓ', 'ㅕ'], ['ㅗ', 'ㅛ'], ['ㅜ', 'ㅠ']];
+  DOUBLE_VOWELS.forEach(([single, double], index) => {
+    const lures = vowelLetters.filter(letter => letter !== single && letter !== double);
+    add('korean', 1, `‘${single}’에 짧은 막대를 하나 더 붙이면 어떤 모음일까요?`, double, [single, ...neighbors(lures, index * 2, [0, 3])], {
+      level: 2, silentOptions: true, hint: '짧은 막대가 두 개가 되는 모음을 찾아보자!'
+    });
+    add('korean', 1, `‘${double}’에서 짧은 막대 하나를 빼면 어떤 모음일까요?`, single, [double, ...neighbors(lures, index * 2 + 1, [0, 3])], {
+      level: 2, silentOptions: true, hint: '짧은 막대가 하나만 남는 모음을 찾아보자!'
+    });
+  });
+  // 기존 모음 문제 그림(나비·거북이·소·구름·기린·무지개·양·연필)은 뺐다.
+  ['가위', '사자', '바다', '버스', '오이', '모자', '우유', '기차', '시계', '피자', '이불', '수박', '우산', '바나나', '토끼', '포도', '양말', '병아리', '얼음', '고양이']
+    .forEach((word, index) => {
+      const answer = vowelOf(word);
+      const others = [2, 4, 7].map(step => vowelLetters[(vowelLetters.indexOf(answer) + step + index) % vowelLetters.length]).filter(letter => letter !== answer);
+      while (others.length < 3) others.push(vowelLetters.find(letter => letter !== answer && !others.includes(letter)));
+      add('korean', 1, '이 그림 이름의 첫 글자에 들어 있는 모음은?', answer, others, { level: 2, visual: `learn:${word}`, silentOptions: true, hint: '첫 글자를 길게 소리 내어 보자. 끝에 남는 소리는?' });
+    });
+
+  // 영어 알파벳 단계: 네 글자 줄에서 빈칸 글자(대문자 23·소문자 15).
+  function alphabetGap(letters, start, blank) {
+    const row = [...letters.slice(start, start + 4)];
+    const answer = row[blank];
+    row[blank] = '□';
+    const far = [5, 9, 14].map(step => letters[(start + blank + step) % 26]);
+    add('english', 1, `${row.join(', ')} 빈칸에 들어갈 글자는?`, answer, far, { level: 1, silentOptions: true, hint: 'A, B, C… 노래를 부르며 차례를 따라가 보자!' });
+  }
+  for (let start = 0; start <= 22; start++) alphabetGap(alphabet, start, 1 + start % 3);
+  for (let start = 0; start <= 14; start++) alphabetGap(alphabet.toLowerCase(), start, 1 + (start + 1) % 3);
+
+  // 시계 보기(초1 2학기 「몇 시·몇 시 30분」이라 도전에서만). 시계 그림은 js/learning-art.js 가 ‘clock:3:00’ 값으로 그린다.
+  const hourAfter = (hour, step) => (hour - 1 + step + 12) % 12 + 1;
+  const clockToken = (hour, minute) => `clock:${hour}:${String(minute).padStart(2, '0')}`;
+  const distinct = (answer, candidates) => [...new Set(candidates.filter(value => value !== answer))].slice(0, 3);
+  for (let hour = 1; hour <= 12; hour++) {
+    const next = hourAfter(hour, 1), before = hourAfter(hour, -1);
+    // 흔한 실수: 긴 바늘(12)을 몇 시로 읽기, 바늘 둘을 바꿔 읽기.
+    add('math', 2, '시계가 가리키는 시각은 몇 시일까요?', `${hour}시`, distinct(`${hour}시`, [`${next}시`, `${before}시`, '12시', '6시']), {
+      kind: 'clock', visual: clockToken(hour, 0), hint: '짧은 바늘이 가리키는 수가 몇 시야!'
+    });
+    const swapped = hour === 12 ? clockToken(6, 0) : clockToken(12, hour * 5);
+    add('math', 2, `${hour}시를 가리키는 시계는 어느 것일까요?`, clockToken(hour, 0), distinct(clockToken(hour, 0), [clockToken(next, 0), swapped, clockToken(before, 0)]), {
+      kind: 'clock', silentOptions: true, hint: '짧은 바늘이 그 수를, 긴 바늘이 12를 가리키는 시계를 찾아보자!'
+    });
+    add('math', 2, '시계가 가리키는 시각은 몇 시 몇 분일까요?', `${hour}시 30분`, [`${next}시 30분`, `${before}시 30분`, `${hour}시`], {
+      kind: 'clock', visual: clockToken(hour, 30), hint: '긴 바늘이 6이면 30분! 짧은 바늘은 지나온 수를 읽어.'
+    });
+    add('math', 2, `${hour}시 30분을 가리키는 시계는 어느 것일까요?`, clockToken(hour, 30), [clockToken(next, 30), clockToken(hour, 0), clockToken(before, 30)], {
+      kind: 'clock', silentOptions: true, hint: '긴 바늘은 6, 짧은 바늘은 두 수 사이에 있는 시계야!'
+    });
+  }
+
+  // 크기·무게 비교(누리과정 측정). 실제 크기 무리 다섯 칸, 보기는 ARASAAC 그림 낱말. 쉬움은 멀리 떨어진 무리끼리, 도전은 이웃 무리끼리.
+  const SIZE_TIERS = [
+    ['개미', '무당벌레', '벌', '씨앗', '동전'],
+    ['사과', '컵', '병아리', '달팽이', '연필'],
+    ['고양이', '강아지', '토끼', '의자', '가방'],
+    ['소', '말', '냉장고', '자동차', '침대'],
+    ['코끼리', '기린', '고래', '비행기', '기차']
+  ];
+  // [쉬움 여부, 큰 것 묻기, 답 무리, 오답 무리 셋]
+  const SIZE_SETS = [
+    [1, true, 4, [0, 1, 1]], [1, true, 3, [0, 0, 1]], [1, true, 2, [0, 0, 0]],
+    [1, false, 0, [3, 4, 4]], [1, false, 1, [4, 4, 3]], [1, false, 0, [2, 3, 4]],
+    [2, true, 4, [3, 3, 2]], [2, true, 3, [2, 2, 1]], [2, true, 2, [1, 1, 0]],
+    [2, false, 0, [1, 1, 2]], [2, false, 1, [2, 2, 3]], [2, false, 2, [3, 3, 4]]
+  ];
+  SIZE_SETS.forEach(([difficulty, biggest, answerTier, otherTiers], setIndex) => {
+    for (let index = 0; index < 5; index++) {
+      const answer = SIZE_TIERS[answerTier][index];
+      const others = otherTiers.map((tier, slot) => SIZE_TIERS[tier][(index + slot * 2 + setIndex) % 5]);
+      const heavy = index % 2 === 1;
+      const prompt = biggest ? (heavy ? '이 중 가장 무거운 것은 무엇일까요?' : '이 중 가장 큰 것은 무엇일까요?') : (heavy ? '이 중 가장 가벼운 것은 무엇일까요?' : '이 중 가장 작은 것은 무엇일까요?');
+      add('math', difficulty, prompt, answer, others, { kind: 'measure', hint: '실제로 옆에 나란히 놓았다고 떠올려 보자!' });
+    }
+  });
+
+  // 그림이 들어와야 켜는 유형(docs/art/quiz-position-money-spec.md). 문제는 늘 만들어 id 를 고정하고, pick 이 ART_READY 로 거른다.
+  const ART_READY = Object.freeze({ position: false, money: false });
+  // 위치(누리과정 공간): 그림 ‘position:<기준>-<위치>-<주인공>’ → img/art/position/….png.
+  const POSITION_WORDS = { on: '위', under: '아래', in: '안', out: '밖', front: '앞', behind: '뒤' };
+  const POSITION_PAIRS = { on: 'under', under: 'on', in: 'out', out: 'in', front: 'behind', behind: 'front' };
+  const POSITION_THINGS = { table: '탁자', bed: '침대', box: '상자', basket: '바구니', chair: '의자', tree: '나무' };
+  const POSITION_MOVERS = { cat: '고양이는', dog: '강아지는', ball: '공은', teddy: '곰 인형은' };
+  const POSITION_SCENES = [
+    ['table', ['on', 'under'], ['cat', 'dog', 'ball', 'teddy']], ['bed', ['on', 'under'], ['cat', 'teddy']],
+    ['box', ['in', 'out'], ['cat', 'dog', 'ball', 'teddy']], ['basket', ['in', 'out'], ['ball', 'cat']],
+    ['chair', ['front', 'behind'], ['cat', 'dog', 'ball', 'teddy']], ['tree', ['front', 'behind'], ['dog', 'ball']]
+  ];
+  const POSITION_ORDER = Object.keys(POSITION_WORDS);
+  let positionTurn = 0;
+  for (const [thing, places, movers] of POSITION_SCENES) {
+    for (const place of places) {
+      for (const mover of movers) {
+        const answer = POSITION_WORDS[place];
+        const rest = POSITION_ORDER.filter(other => other !== place && other !== POSITION_PAIRS[place]);
+        const others = [POSITION_WORDS[POSITION_PAIRS[place]], ...neighbors(rest, positionTurn++, [0, 2]).map(other => POSITION_WORDS[other])];
+        add('math', ['front', 'behind'].includes(place) ? 2 : 1, `${POSITION_MOVERS[mover]} ${POSITION_THINGS[thing]}의 어디에 있을까요?`, answer, others, {
+          kind: 'position', art: 'position', visual: `position:${thing}-${place}-${mover}`, hint: `${POSITION_THINGS[thing]}를 기준으로 살펴보자!`
+        });
+      }
+    }
+  }
+  // 돈 세기(10원씩·100원씩 뛰어 세기, 도전). 그림 ‘100원’ 낱말 → img/art/money/coin-100.png(js/learning-art.js).
+  const won = amount => `${amount}원`;
+  const coinRow = coins => coins.map(won).join(', ');
+  function addMoney(coins, distractors) {
+    const total = coins.reduce((sum, coin) => sum + coin, 0);
+    add('math', 2, '모두 얼마일까요?', won(total), distinct(won(total), distractors.filter(value => value > 0).map(won)), {
+      kind: 'money', art: 'money', visual: coinRow(coins), hint: '큰 돈부터 세고, 작은 돈을 이어서 세어 보자!'
+    });
+  }
+  for (let count = 2; count <= 9; count++) {
+    const total = count * 10;
+    addMoney(Array(count).fill(10), [total + 10, total - 10, count, total + 20]);
+  }
+  for (let count = 2; count <= 9; count++) {
+    const total = count * 100;
+    addMoney(Array(count).fill(100), [total + 100, total - 100, count * 10, total + 200]);
+  }
+  for (let hundreds = 1; hundreds <= 3; hundreds++) {
+    for (let tens = 1; tens <= 4; tens++) {
+      const total = hundreds * 100 + tens * 10;
+      addMoney([...Array(hundreds).fill(100), ...Array(tens).fill(10)], [total + 10, total - 10, (hundreds + tens) * 10, (hundreds + tens) * 100]);
+    }
+  }
+  for (let count = 2; count <= 4; count++) addMoney(Array(count).fill(50), [count * 50 + 50, count * 50 - 50, count * 10, count * 100]);
+  for (let count = 1; count <= 4; count++) {
+    const total = 500 + count * 100;
+    addMoney([500, ...Array(count).fill(100)], [total + 100, total - 100, (count + 1) * 100, 500 + count * 10]);
+  }
+  [[100, 10, 10], [500, 100, 5], [100, 50, 2], [1000, 100, 10]].forEach(([big, small, answer]) => {
+    add('math', 2, '왼쪽 돈 하나는 오른쪽 동전 몇 개와 같을까요?', `${answer}개`, distinct(`${answer}개`, [answer + 1, answer - 1, answer * 2, 3].filter(value => value > 0).map(value => `${value}개`)), {
+      kind: 'money', art: 'money', visual: coinRow([big, small]), hint: '오른쪽 동전으로 왼쪽 돈만큼 뛰어 세어 보자!'
+    });
+  });
+
+  // 손으로 쓴 보강 문제(한글 7단계 「문장」·영어 4단계 「문장」 각 40, 창의력 쉬움·도전+ 각 40). 줄 모양은 HARDER_ 와 같다.
+  const SOUND_HINT = '그 모습이나 소리를 흉내 내 보자!', END_HINT = '그렇게 하면 어떻게 느껴지는지 떠올려 보자!', CHANGE_HINT = '그다음에 무슨 일이 생길지 떠올려 보자!';
+  const DO_HINT = '내가 그 자리에 있다면 어떻게 할지 생각해 보자!', ORDER_HINT = '맨 처음 하는 일부터 찾아보자!', OPPOSITE_HINT = '뜻이 거꾸로인 말을 찾아보자!';
+  const NEWER_KOREAN = [
+    [7, '‘강아지가 꼬리를 □ 흔들어요’ 빈칸에 어울리는 낱말은 무엇일까요?', '살랑살랑', '쿨쿨', '주룩주룩', '엉금엉금', SOUND_HINT],
+    [7, '‘거북이가 □ 기어가요’ 빈칸에 어울리는 낱말은 무엇일까요?', '엉금엉금', '팔랑팔랑', '깡충깡충', '반짝반짝', SOUND_HINT],
+    [7, '‘오리가 □ 울어요’ 빈칸에 어울리는 낱말은 무엇일까요?', '꽥꽥', '멍멍', '야옹', '음매', SOUND_HINT],
+    [7, '‘시계가 □ 가요’ 빈칸에 어울리는 낱말은 무엇일까요?', '똑딱똑딱', '꿀꿀', '첨벙첨벙', '훨훨', SOUND_HINT],
+    [7, '‘아기가 □ 웃어요’ 빈칸에 어울리는 낱말은 무엇일까요?', '방긋방긋', '엉엉', '콜록콜록', '쿵쿵', SOUND_HINT],
+    [7, '‘웅덩이에서 □ 뛰어요’ 빈칸에 어울리는 낱말은 무엇일까요?', '첨벙첨벙', '사각사각', '반짝반짝', '쿨쿨', SOUND_HINT],
+    [7, '‘감기에 걸려서 □ 기침해요’ 빈칸에 어울리는 낱말은 무엇일까요?', '콜록콜록', '깡충깡충', '살랑살랑', '방긋방긋', SOUND_HINT],
+    [7, '‘새가 하늘을 □ 날아요’ 빈칸에 어울리는 낱말은 무엇일까요?', '훨훨', '엉금엉금', '데굴데굴', '꽥꽥', SOUND_HINT],
+    [7, '‘불 앞에 서면 □’ 문장을 마치려면 무엇이 알맞을까요?', '뜨거워', '차가워', '딱딱해', '시어', END_HINT],
+    [7, '‘고추를 먹으면 □’ 문장을 마치려면 무엇이 알맞을까요?', '매워', '달아', '셔', '차가워', END_HINT],
+    [7, '‘돌멩이를 만지면 □’ 문장을 마치려면 무엇이 알맞을까요?', '딱딱해', '말랑해', '끈적해', '따뜻해', END_HINT],
+    [7, '‘바닷물을 맛보면 □’ 문장을 마치려면 무엇이 알맞을까요?', '짜', '달아', '셔', '매워', END_HINT],
+    [7, '‘풍선을 놓쳤더니 하늘로 □’ 문장을 마치려면 무엇이 알맞을까요?', '날아갔어', '가라앉았어', '녹았어', '깨졌어', CHANGE_HINT],
+    [7, '‘아이스크림을 햇볕에 두었더니 □’ 문장을 마치려면 무엇이 알맞을까요?', '녹았어', '얼었어', '자랐어', '커졌어', CHANGE_HINT],
+    [7, '‘씨앗에 물을 주었더니 싹이 □’ 문장을 마치려면 무엇이 알맞을까요?', '났어', '녹았어', '깨졌어', '날아갔어', CHANGE_HINT],
+    [7, '‘유리컵을 바닥에 떨어뜨렸더니 □’ 문장을 마치려면 무엇이 알맞을까요?', '깨졌어', '자랐어', '녹았어', '웃었어', CHANGE_HINT],
+    [7, '‘친구가 넘어져서 울어요’ 어떻게 하면 좋을까요?', '괜찮은지 물어봐', '큰 소리로 웃어', '모른 척 지나가', '장난감을 숨겨', DO_HINT],
+    [7, '‘친구 발을 실수로 밟았어요’ 뭐라고 말하면 좋을까요?', '미안해', '고마워', '잘 자', '축하해', DO_HINT],
+    [7, '‘오늘은 동생 생일이에요’ 뭐라고 말하면 좋을까요?', '생일 축하해', '미안해', '잘 가', '잘 먹겠습니다', DO_HINT],
+    [7, '‘밥 먹기 바로 전이에요’ 뭐라고 인사할까요?', '잘 먹겠습니다', '잘 자', '다녀오겠습니다', '생일 축하해', DO_HINT],
+    [7, '‘유치원에 가려고 현관에 섰어요’ 뭐라고 인사할까요?', '다녀오겠습니다', '잘 먹었습니다', '잘 자', '어서 와', DO_HINT],
+    [7, '‘키우던 꽃이 시들었어요’ 마음은 어떨까요?', '속상해', '신나', '배불러', '졸려', DO_HINT],
+    [7, '‘높은 미끄럼틀을 처음 타요’ 마음은 어떨까요?', '두근두근해', '배고파', '추워', '지루해', DO_HINT],
+    [7, '‘길을 건너려는데 빨간불이에요’ 어떻게 할까요?', '멈춰서 기다려', '빨리 뛰어가', '눈을 감고 건너', '공을 차며 건너', DO_HINT],
+    [7, '‘손에 물감이 잔뜩 묻었어요’ 어떻게 할까요?', '비누로 손을 씻어', '옷에 쓱 닦아', '그대로 밥을 먹어', '친구 손을 잡아', DO_HINT],
+    [7, '‘도서관에 들어왔어요’ 목소리는 어떻게 할까요?', '작게 말해', '크게 소리쳐', '노래를 불러', '발을 쿵쿵 굴러', DO_HINT],
+    [7, '‘친구도 그네를 타고 싶어 해요’ 어떻게 할까요?', '차례대로 번갈아 타', '혼자 계속 타', '그네를 숨겨', '집에 가 버려', DO_HINT],
+    [7, '‘창밖에 눈이 펑펑 와요’ 밖에 나갈 때 무엇을 챙길까요?', '장갑', '부채', '수영복', '선풍기', DO_HINT],
+    [7, '① 손을 닦아요 ② 비누칠을 해요 ③ 물로 헹궈요 바른 순서는 무엇일까요?', '2 → 3 → 1', '1 → 2 → 3', '3 → 2 → 1', '2 → 1 → 3', ORDER_HINT],
+    [7, '① 씨앗을 심어요 ② 꽃이 피어요 ③ 물을 줘요 바른 순서는 무엇일까요?', '1 → 3 → 2', '2 → 1 → 3', '1 → 2 → 3', '3 → 1 → 2', ORDER_HINT],
+    [7, '① 그릇을 놓아요 ② 시리얼을 먹어요 ③ 우유를 부어요 바른 순서는 무엇일까요?', '1 → 3 → 2', '3 → 1 → 2', '2 → 3 → 1', '1 → 2 → 3', ORDER_HINT],
+    [7, '① 눈사람을 만들어요 ② 눈이 와요 ③ 장갑을 껴요 바른 순서는 무엇일까요?', '2 → 3 → 1', '1 → 2 → 3', '3 → 1 → 2', '2 → 1 → 3', ORDER_HINT],
+    [7, '① 편지를 써요 ② 우체통에 넣어요 ③ 봉투에 넣어요 바른 순서는 무엇일까요?', '1 → 3 → 2', '1 → 2 → 3', '3 → 1 → 2', '2 → 3 → 1', ORDER_HINT],
+    [7, '① 머리를 말려요 ② 머리를 감아요 ③ 수건으로 닦아요 바른 순서는 무엇일까요?', '2 → 3 → 1', '1 → 3 → 2', '3 → 2 → 1', '2 → 1 → 3', ORDER_HINT],
+    [7, '‘가깝다’와 반대인 낱말은?', '멀다', '높다', '작다', '길다', OPPOSITE_HINT],
+    [7, '‘넓다’와 반대인 낱말은?', '좁다', '짧다', '낮다', '가볍다', OPPOSITE_HINT],
+    [7, '‘두껍다’와 반대인 낱말은?', '얇다', '작다', '느리다', '적다', OPPOSITE_HINT],
+    [7, '‘시작’과 반대인 낱말은?', '끝', '처음', '가운데', '위', OPPOSITE_HINT],
+    [7, '‘입다’와 반대인 낱말은?', '벗다', '신다', '쓰다', '먹다', OPPOSITE_HINT],
+    [7, '‘주다’와 반대인 낱말은?', '받다', '가다', '보다', '놓다', OPPOSITE_HINT]
+  ];
+  const MEANING_HINT = '아는 영어 낱말부터 찾아 뜻을 이어 보자!', BLANK_HINT = '빈칸에 하나씩 넣어 읽어 보자!', PICTURE_SENTENCE_HINT = '그림을 보고 무엇이 어떤지 떠올려 보자!';
+  const meaning = sentence => `‘${sentence}’의 뜻은 무엇일까요?`;
+  const NEWER_ENGLISH = [
+    [4, meaning('I see a dog.'), '강아지가 보여요.', '고양이가 보여요.', '강아지가 자요.', '강아지가 커요.', MEANING_HINT],
+    [4, meaning('The cat is small.'), '고양이는 작아요.', '고양이는 커요.', '강아지는 작아요.', '고양이는 빨라요.', MEANING_HINT],
+    [4, meaning('I have a red ball.'), '저는 빨간 공이 있어요.', '저는 파란 공이 있어요.', '저는 빨간 모자가 있어요.', '저는 공이 없어요.', MEANING_HINT],
+    [4, meaning('The sun is hot.'), '해는 뜨거워요.', '해는 차가워요.', '달은 뜨거워요.', '해는 작아요.', MEANING_HINT],
+    [4, meaning('I can run fast.'), '저는 빨리 달릴 수 있어요.', '저는 천천히 걸어요.', '저는 빨리 먹을 수 있어요.', '저는 달릴 수 없어요.', MEANING_HINT],
+    [4, meaning('Open the door.'), '문을 열어요.', '문을 닫아요.', '창문을 열어요.', '상자를 열어요.', MEANING_HINT],
+    [4, meaning('Turn around.'), '한 바퀴 돌아요.', '손을 흔들어요.', '앉아서 쉬어요.', '앞으로 뛰어요.', MEANING_HINT],
+    [4, meaning('I am sleepy.'), '저는 졸려요.', '저는 기뻐요.', '저는 배고파요.', '저는 추워요.', MEANING_HINT],
+    [4, meaning('It is raining.'), '비가 와요.', '눈이 와요.', '해가 떠요.', '바람이 불어요.', MEANING_HINT],
+    [4, meaning('I like milk.'), '저는 우유를 좋아해요.', '저는 물을 좋아해요.', '저는 우유가 싫어요.', '저는 빵을 좋아해요.', MEANING_HINT],
+    [4, meaning('two big dogs'), '큰 개 두 마리예요.', '작은 개 두 마리예요.', '큰 개 세 마리예요.', '큰 고양이 두 마리예요.', MEANING_HINT],
+    [4, meaning('Wash your hands.'), '손을 씻어요.', '발을 씻어요.', '손을 흔들어요.', '얼굴을 씻어요.', MEANING_HINT],
+    [4, meaning('See you tomorrow!'), '내일 만나요!', '어제 만났어요!', '잘 먹겠습니다!', '생일 축하해요!', MEANING_HINT],
+    [4, meaning('Where is my hat?'), '제 모자는 어디 있어요?', '제 모자는 무슨 색이에요?', '제 신발은 어디 있어요?', '이건 누구 모자예요?', MEANING_HINT],
+    [4, meaning('The bird can fly.'), '새는 날 수 있어요.', '새는 헤엄칠 수 있어요.', '물고기는 날 수 있어요.', '새는 노래할 수 없어요.', MEANING_HINT],
+    [4, meaning('I am five years old.'), '저는 다섯 살이에요.', '저는 여섯 살이에요.', '저는 다섯 개 있어요.', '저는 키가 커요.', MEANING_HINT],
+    [4, meaning("Let's play ball."), '같이 공놀이해요.', '같이 책 읽어요.', '같이 밥 먹어요.', '공을 치워요.', MEANING_HINT],
+    [4, meaning('The apple is red.'), '사과는 빨개요.', '사과는 노래요.', '딸기는 빨개요.', '사과는 커요.', MEANING_HINT],
+    [4, meaning('Clap your hands.'), '손뼉을 쳐요.', '손을 씻어요.', '발을 굴러요.', '손을 들어요.', MEANING_HINT],
+    [4, meaning('Thank you, Mom.'), '고마워요, 엄마.', '미안해요, 엄마.', '안녕, 엄마.', '사랑해요, 아빠.', MEANING_HINT],
+    [4, '‘The cat ____ black.’ 고양이 색을 말하려면 빈칸에 무엇이 알맞을까요?', 'is', 'am', 'are', 'be', BLANK_HINT],
+    [4, '‘I ____ two hands.’ 손이 두 개 있다고 말하려면 빈칸에 무엇이 알맞을까요?', 'have', 'eat', 'run', 'sleep', BLANK_HINT],
+    [4, '‘Look at the ____!’ 하늘의 해를 가리키려면 빈칸에 무엇이 알맞을까요?', 'sun', 'sock', 'cup', 'bed', BLANK_HINT],
+    [4, '‘I eat an ____.’ 사과를 먹는다고 하려면 빈칸에 무엇이 알맞을까요?', 'apple', 'bus', 'chair', 'shoe', BLANK_HINT],
+    [4, '‘The ____ says moo.’ 음매 하고 우는 동물은 무엇일까요?', 'cow', 'cat', 'dog', 'duck', BLANK_HINT],
+    [4, '‘The ____ says quack.’ 꽥꽥 하고 우는 동물은 무엇일까요?', 'duck', 'cow', 'pig', 'lion', BLANK_HINT],
+    [4, '‘I ____ with my eyes.’ 눈으로 하는 일은 무엇일까요?', 'see', 'hear', 'eat', 'run', BLANK_HINT],
+    [4, '‘I ____ with my ears.’ 귀로 하는 일은 무엇일까요?', 'hear', 'see', 'jump', 'eat', BLANK_HINT],
+    [4, '‘It is ____. Put on your coat.’ 날씨에 알맞은 낱말은 무엇일까요?', 'cold', 'hot', 'yummy', 'happy', BLANK_HINT],
+    [4, '‘I brush my ____.’ 이를 닦는다고 하려면 빈칸에 무엇이 알맞을까요?', 'teeth', 'shoes', 'ball', 'milk', BLANK_HINT],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'It is a cat.', 'It is a dog.', 'It is a cup.', 'It is a car.', PICTURE_SENTENCE_HINT, '고양이'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'It is raining.', 'It is sunny.', 'It is snowing.', 'It is windy.', PICTURE_SENTENCE_HINT, '비'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'I have an umbrella.', 'I have a bag.', 'I have a ball.', 'I have a hat.', PICTURE_SENTENCE_HINT, '우산'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'The fish can swim.', 'The fish can fly.', 'The bird can swim.', 'The fish can run.', PICTURE_SENTENCE_HINT, '물고기'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'I make a snowman.', 'I make a cake.', 'I see the sun.', 'I eat a snowman.', PICTURE_SENTENCE_HINT, '눈사람'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'The train is long.', 'The train is small.', 'The bus is long.', 'The pencil is long.', PICTURE_SENTENCE_HINT, '기차'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'Happy birthday!', 'Good night!', 'Thank you!', 'I am sorry.', PICTURE_SENTENCE_HINT, '케이크'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'Brush your teeth.', 'Wash your face.', 'Comb your hair.', 'Put on your shoes.', PICTURE_SENTENCE_HINT, '칫솔'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'Go to bed.', 'Go to school.', 'Sit on the chair.', 'Open the door.', PICTURE_SENTENCE_HINT, '침대'],
+    [4, '그림에 맞는 영어 문장은 무엇일까요?', 'The banana is yellow.', 'The banana is blue.', 'The apple is yellow.', 'The lemon is red.', PICTURE_SENTENCE_HINT, '바나나']
+  ];
+  const RIDDLE_HINT = '생김새와 하는 일을 하나씩 떠올려 보자!', GROUP_HINT = '같은 무리에 들어가는 것을 찾아보자!', ODD_HINT = '셋은 같은 무리야. 하나만 달라!', CAUSE_HINT = '그다음에 무슨 일이 생길지 떠올려 보자!';
+  const LOGIC_HINT = '하나씩 차례로 견주어 보자!', COUNT_HINT = '그림을 그리거나 손가락으로 세어 보자!', RULE_HINT = '규칙을 하나씩 차례로 적용해 보자!', TEST_HINT = '두 가지가 무엇이 다른지 살펴보자!', SPACE_HINT = '머릿속으로 그 장면을 그려 보자!';
+  const NEWER_CREATIVE = [
+    [1, '코가 길어서 코로 물을 뿌려요. 나는 누구일까요?', '코끼리', '고양이', '개구리', '닭', RIDDLE_HINT],
+    [1, '등에 집을 지고 천천히 기어가요. 나는 누구일까요?', '달팽이', '나비', '개미', '벌', RIDDLE_HINT],
+    [1, '꽃에서 꿀을 모으고 윙윙 날아요. 나는 누구일까요?', '벌', '거북이', '소', '물고기', RIDDLE_HINT],
+    [1, '음매 하고 울고 우유를 줘요. 나는 누구일까요?', '소', '돼지', '오리', '양', RIDDLE_HINT],
+    [1, '꿀꿀 하고 울고 코가 납작해요. 나는 누구일까요?', '돼지', '말', '양', '닭', RIDDLE_HINT],
+    [1, '긴 귀를 쫑긋 세우고 깡충깡충 뛰어요. 나는 누구일까요?', '토끼', '거북이', '뱀', '물고기', RIDDLE_HINT],
+    [1, '물속에서 지느러미로 헤엄쳐요. 나는 누구일까요?', '물고기', '강아지', '참새', '개미', RIDDLE_HINT],
+    [1, '밤에 켜면 방이 환해져요. 나는 무엇일까요?', '전등', '냄비', '의자', '신발', RIDDLE_HINT],
+    [1, '음식을 차갑게 넣어 두는 큰 상자예요. 문을 열면 시원해요. 나는 무엇일까요?', '냉장고', '세탁기', '옷장', '책장', RIDDLE_HINT],
+    [1, '더러운 옷을 넣으면 빙글빙글 돌면서 빨아 줘요. 나는 무엇일까요?', '세탁기', '냉장고', '선풍기', '밥솥', RIDDLE_HINT],
+    [1, '바닥의 먼지를 윙 빨아들여요. 나는 무엇일까요?', '청소기', '선풍기', '전등', '시계', RIDDLE_HINT],
+    [1, '씻고 나서 젖은 몸을 닦는 폭신한 천이에요. 나는 무엇일까요?', '수건', '장갑', '모자', '양말', RIDDLE_HINT],
+    [1, '탈것을 골라요.', '기차', '사과', '연필', '의자', GROUP_HINT],
+    [1, '추운 날 입는 옷을 골라요.', '두꺼운 외투', '반바지', '수영복', '민소매', GROUP_HINT],
+    [1, '더운 여름에 입기 좋은 옷을 골라요.', '반바지', '목도리', '장갑', '두꺼운 외투', GROUP_HINT],
+    [1, '밥 먹을 때 쓰는 물건을 골라요.', '숟가락', '빗', '가위', '연필', GROUP_HINT],
+    [1, '연못에 사는 동물을 골라요.', '올챙이', '사슴', '닭', '기린', GROUP_HINT],
+    [1, '꽃을 골라요.', '튤립', '당근', '오이', '감자', GROUP_HINT],
+    [1, '하늘에서 볼 수 있는 것을 골라요.', '구름', '냄비', '의자', '신발', GROUP_HINT],
+    [1, '부엌에서 쓰는 물건을 골라요.', '냄비', '썰매', '연필', '운동화', GROUP_HINT],
+    [1, '털이 복슬복슬한 동물을 골라요.', '양', '뱀', '물고기', '개구리', GROUP_HINT],
+    [1, '노란 과일을 골라요.', '바나나', '사과', '포도', '수박', GROUP_HINT],
+    [1, '색깔 이름이 아닌 것은 무엇일까요?', '의자', '빨강', '파랑', '노랑', ODD_HINT],
+    [1, '몸의 부분이 아닌 것은 무엇일까요?', '컵', '손', '발', '코', ODD_HINT],
+    [1, '날씨가 아닌 것은 무엇일까요?', '숟가락', '비', '눈', '바람', ODD_HINT],
+    [1, '채소가 아닌 것은 무엇일까요?', '비누', '오이', '당근', '양파', ODD_HINT],
+    [1, '잠잘 때 쓰는 것이 아닌 것은 무엇일까요?', '공', '이불', '침대', '잠옷', ODD_HINT],
+    [1, '계절이 아닌 것은 무엇일까요?', '아침', '봄', '여름', '겨울', ODD_HINT],
+    [1, '숫자가 아닌 것은 무엇일까요?', '가', '3', '7', '9', ODD_HINT],
+    [1, '물에 사는 동물이 아닌 것은 무엇일까요?', '기린', '물고기', '고래', '올챙이', ODD_HINT],
+    [1, '얼음을 따뜻한 방에 두었어요. 어떻게 될까요?', '녹아', '커져', '단단해져', '날아가', CAUSE_HINT],
+    [1, '풍선에 바람을 계속 넣었어요. 어떻게 될까요?', '커져', '작아져', '무거워져', '딱딱해져', CAUSE_HINT],
+    [1, '비가 그치고 해가 나왔어요. 하늘에 무엇이 뜰 수 있을까요?', '무지개', '눈사람', '썰매', '낙엽', CAUSE_HINT],
+    [1, '씨앗을 심고 물을 줬어요. 무엇이 나올까요?', '싹', '돌', '동전', '얼음', CAUSE_HINT],
+    [1, '올챙이가 자라면 무엇이 될까요?', '개구리', '물고기', '거북이', '뱀', CAUSE_HINT],
+    [1, '병아리가 자라면 무엇이 될까요?', '닭', '오리', '참새', '토끼', CAUSE_HINT],
+    [1, '애벌레가 자라면 무엇이 될까요?', '나비', '개미', '벌', '달팽이', CAUSE_HINT],
+    [1, '눈이 쌓인 날 만들 수 있는 것은 무엇일까요?', '눈사람', '무지개', '낙엽', '해바라기', CAUSE_HINT],
+    [1, '이를 닦고 나면 입 안은 어떨까요?', '깨끗해', '끈적해', '어두워', '시끄러워', CAUSE_HINT],
+    [1, '그네를 뒤에서 밀면 그네는 어떻게 움직일까요?', '앞뒤로 흔들려', '빙글빙글 돌아', '땅속으로 들어가', '하늘로 날아가', CAUSE_HINT],
+    [3, '사과는 귤보다 무겁고, 귤은 딸기보다 무거워요. 가장 가벼운 것은 무엇일까요?', '딸기', '사과', '귤', '셋 다 같아', LOGIC_HINT],
+    [3, '토끼는 거북이보다 빠르고, 거북이는 달팽이보다 빨라요. 가장 느린 것은 무엇일까요?', '달팽이', '토끼', '거북이', '셋 다 같아', LOGIC_HINT],
+    [3, '빨간 줄은 파란 줄보다 길고, 파란 줄은 노란 줄보다 길어요. 가장 긴 줄은 무엇일까요?', '빨간 줄', '파란 줄', '노란 줄', '셋 다 같아', LOGIC_HINT],
+    [3, '지우는 하나보다 키가 크고, 하나는 도윤보다 키가 커요. 키가 가운데인 아이는 누구일까요?', '하나', '지우', '도윤', '알 수 없어', LOGIC_HINT],
+    [3, '수요일 다음 날 소풍을 가요. 소풍 가는 날은 무슨 요일일까요?', '목요일', '화요일', '수요일', '금요일', LOGIC_HINT],
+    [3, '오늘은 월요일이에요. 이틀 뒤는 무슨 요일일까요?', '수요일', '화요일', '목요일', '일요일', LOGIC_HINT],
+    [3, '줄 맨 앞에 민서, 그 뒤에 태오, 그 뒤에 유나가 서 있어요. 맨 뒤에서 둘째는 누구일까요?', '태오', '민서', '유나', '아무도 없어', LOGIC_HINT],
+    [3, '빨간·파란·노란 상자 중 하나에만 공이 있어요. 빨간 상자와 파란 상자는 비었어요. 공은 어디에 있을까요?', '노란 상자', '빨간 상자', '파란 상자', '알 수 없어', LOGIC_HINT],
+    [3, '사탕 6개를 두 사람이 똑같이 나누면 한 사람이 몇 개를 가질까요?', '3개', '2개', '4개', '6개', COUNT_HINT],
+    [3, '의자 4개에 아이 6명이 앉으려 해요. 의자가 몇 개 더 있어야 할까요?', '2개', '4개', '6개', '10개', COUNT_HINT],
+    [3, '두발자전거 2대의 바퀴는 모두 몇 개일까요?', '4개', '2개', '3개', '6개', COUNT_HINT],
+    [3, '세발자전거 2대의 바퀴는 모두 몇 개일까요?', '6개', '3개', '4개', '5개', COUNT_HINT],
+    [3, '강아지 2마리의 다리는 모두 몇 개일까요?', '8개', '4개', '6개', '2개', COUNT_HINT],
+    [3, '양말은 두 짝이 한 켤레예요. 양말 3켤레는 모두 몇 짝일까요?', '6짝', '3짝', '5짝', '9짝', COUNT_HINT],
+    [3, '쿠키를 한 번에 2개씩 먹어요. 쿠키 8개를 다 먹으려면 몇 번 먹어야 할까요?', '4번', '2번', '6번', '8번', COUNT_HINT],
+    [3, '계단을 한 번에 두 칸씩 올라요. 세 번 오르면 몇 칸을 올라갈까요?', '6칸', '3칸', '5칸', '8칸', COUNT_HINT],
+    [3, '초록불이면 건너고 빨간불이면 멈춰요. 신호등이 빨간불에서 초록불로 바뀌었어요. 이제 어떻게 할까요?', '좌우를 살피고 건너', '계속 멈춰 있어', '뒤로 돌아가', '눈을 감고 뛰어', RULE_HINT],
+    [3, '파란 카드를 내면 한 칸, 노란 카드를 내면 두 칸 가는 놀이예요. 파란 카드와 노란 카드를 한 장씩 냈다면 모두 몇 칸 갈까요?', '세 칸', '두 칸', '한 칸', '네 칸', RULE_HINT],
+    [3, '종이 한 번 울리면 손을 들고, 두 번 울리면 손을 내려요. 땡, 땡땡 울렸다면 마지막에 손은 어디에 있을까요?', '아래에 내려가 있어', '위로 들려 있어', '머리 위에 있어', '주머니 속에 있어', RULE_HINT],
+    [3, '비가 오면 우산을 쓰고, 우산을 쓰면 장화도 신어요. 오늘 비가 와요. 무엇을 할까요?', '우산을 쓰고 장화를 신어', '우산만 써', '장화만 신어', '모자만 써', RULE_HINT],
+    [3, '고양이는 생선을, 강아지는 뼈다귀를 좋아해요. 생선을 받고 기뻐한 친구는 누구일까요?', '고양이', '강아지', '토끼', '알 수 없어', RULE_HINT],
+    [3, '모든 오리는 헤엄칠 수 있어요. 꽥꽥이는 오리예요. 꽥꽥이는 헤엄칠 수 있을까요?', '헤엄칠 수 있어', '헤엄칠 수 없어', '날기만 해', '알 수 없어', RULE_HINT],
+    [3, '바구니에 사과만 들어 있어요. 눈을 감고 하나 꺼내면 무엇일까요?', '사과', '바나나', '포도', '알 수 없어', RULE_HINT],
+    [3, '주머니에 빨간 구슬 3개와 파란 구슬 1개가 있어요. 눈을 감고 하나 꺼낼 때 더 나오기 쉬운 색은?', '빨간색', '파란색', '노란색', '똑같아', RULE_HINT],
+    [3, '종이배와 돌멩이를 물에 넣었어요. 가라앉는 것은 무엇일까요?', '돌멩이', '종이배', '둘 다 떠', '둘 다 가라앉아', TEST_HINT],
+    [3, '클립으로 길이를 재었더니 연필은 클립 5개, 크레파스는 클립 3개였어요. 더 긴 것은 무엇일까요?', '연필', '크레파스', '똑같아', '알 수 없어', TEST_HINT],
+    [3, '같은 블록으로 탑을 쌓았어요. 민호 탑은 6개, 서아 탑은 4개예요. 어느 탑이 몇 개 더 높을까요?', '민호 탑이 2개 더', '서아 탑이 2개 더', '민호 탑이 6개 더', '똑같아', TEST_HINT],
+    [3, '시소 한쪽에 코끼리 인형, 다른 쪽에 토끼 인형을 올렸더니 코끼리 쪽이 내려갔어요. 더 무거운 것은?', '코끼리 인형', '토끼 인형', '똑같아', '알 수 없어', TEST_HINT],
+    [3, '그림자는 빛의 반대쪽에 생겨요. 해가 내 앞에 있으면 그림자는 어디에 생길까요?', '내 뒤', '내 앞', '내 머리 위', '생기지 않아', TEST_HINT],
+    [3, '자석에 붙는 것은 무엇일까요?', '쇠 클립', '종이', '지우개', '나무 블록', TEST_HINT],
+    [3, '물을 담은 컵을 냉동실에 오래 두었어요. 컵 속 물은 어떻게 될까요?', '얼음이 돼', '뜨거워져', '모두 사라져', '주스가 돼', TEST_HINT],
+    [3, '그릇에 쌀알 10개가 있었는데 참새가 먹고 6개가 남았어요. 참새가 먹은 쌀알은 몇 개일까요?', '4개', '6개', '10개', '16개', COUNT_HINT],
+    [3, '마주 보고 선 친구가 오른손을 들었어요. 내가 보기에 그 손은 내 어느 쪽에 있을까요?', '내 왼쪽', '내 오른쪽', '위쪽', '안 보여', SPACE_HINT],
+    [3, '시계 긴 바늘이 12, 짧은 바늘이 3을 가리켜요. 한 시간 뒤 짧은 바늘은 어느 수를 가리킬까요?', '4', '3', '2', '12', SPACE_HINT],
+    [3, '네모 종이를 반으로 한 번 접었다 펴면 몇 칸으로 나뉠까요?', '2칸', '1칸', '3칸', '4칸', SPACE_HINT],
+    [3, '네모 종이를 반으로 접고 또 반으로 접었다 펴면 몇 칸이 될까요?', '4칸', '2칸', '3칸', '8칸', SPACE_HINT],
+    [3, '피자 한 판을 4조각으로 잘라 2조각을 먹었어요. 남은 것은 몇 조각일까요?', '2조각', '4조각', '1조각', '6조각', COUNT_HINT],
+    [3, '거울 앞에서 오른손을 흔들면 거울 속 나는 어느 쪽 손을 흔드는 것처럼 보일까요?', '왼손', '오른손', '두 손', '흔들지 않아', SPACE_HINT],
+    [3, '집에서 나와 빵집을 지나고, 빵집 다음 꽃집을 지나면 시장이에요. 시장 바로 전에 지나는 곳은?', '꽃집', '빵집', '집', '학교', SPACE_HINT],
+    [3, '엘리베이터를 타고 1층에서 3층 올라갔다가 1층 내려왔어요. 지금 몇 층일까요?', '3층', '4층', '2층', '1층', COUNT_HINT]
+  ];
+  [['korean', NEWER_KOREAN], ['english', NEWER_ENGLISH], ['creative', NEWER_CREATIVE]].forEach(([area, rows]) => {
+    rows.forEach(([step, prompt, answer, first, second, third, hint, visual]) => {
+      const extra = { hint };
+      if (visual) extra.visual = `learn:${visual}`;
+      if (area === 'creative') add(area, step, prompt, answer, [first, second, third], extra);
+      else add(area, 2, prompt, answer, [first, second, third], { ...extra, level: step });
+    });
+  });
+
+
   function shuffle(items, random = Math.random) {
     const shuffled = items.slice();
     for (let index = shuffled.length - 1; index > 0; index--) {
@@ -1082,11 +1442,15 @@
     return !wanted || question.difficulty === wanted;
   }
   const CALCULATION_KINDS = ['add', 'subtract'];
+  // exclude: 최근에 낸 문제 id(오래된 것부터). 안 본 문제가 먼저이고, 그 유형을 다 봤으면 가장 오래전에 본 문제를 낸다.
   function pick({ area, difficulty, levels = {}, count = 2, exclude = [], random = Math.random } = {}) {
-    const excluded = new Set(exclude);
+    const seenAt = new Map(exclude.map((id, index) => [id, index]));
+    const excluded = seenAt;
+    const oldest = list => list.reduce((best, question) => seenAt.get(question.id) < seenAt.get(best.id) ? question : best);
     const wanted = Math.max(0, Math.floor(count));
     const areaNames = !area || area === 'mixed' ? shuffle(AREAS, random) : [area];
-    const pools = areaNames.map(name => questions.filter(question => question.area === name && fits(question, difficulty, levels)));
+    // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
+    const pools = areaNames.map(name => questions.filter(question => question.area === name && (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
     const picked = [];
     const choose = list => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
     // 영역마다 문항 수가 크게 달라도 골고루 나오도록 영역을 돌아가며 한 문제씩 고른다. 안 푼 문제가 먼저다.
@@ -1103,14 +1467,17 @@
       // 고른 쪽 유형을 이 판에서 다 썼으면 아직 안 나온 다른 유형으로(한 판 안에서 유형은 겹치지 않는다).
       let freshKinds = group.filter(kind => !usedKinds.has(kind));
       if (!freshKinds.length) freshKinds = kinds.filter(kind => !usedKinds.has(kind));
-      const kind = choose(freshKinds.length ? freshKinds : kinds);
+      const candidates = freshKinds.length ? freshKinds : kinds;
+      // 안 본 문제가 남은 유형을 먼저 고른다(작은 유형을 다 봤다고 같은 문제를 되풀이하지 않게).
+      const unseenKinds = candidates.filter(kind => pool.some(question => question.kind === kind && !excluded.has(question.id)));
+      const kind = choose(unseenKinds.length ? unseenKinds : candidates);
       const sameKind = pool.filter(question => question.kind === kind);
       const fresh = sameKind.filter(question => !excluded.has(question.id));
-      picked.push(choose(fresh.length ? fresh : sameKind));
+      picked.push(fresh.length ? choose(fresh) : oldest(sameKind));
     }
     return picked.map(question => ({ ...question, options: shuffle(question.options, random) }));
   }
 
   window.QUESTIONS = questions;
-  window.QuestionBank = Object.freeze({ pick, shuffle, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
+  window.QuestionBank = Object.freeze({ pick, shuffle, artReady: ART_READY, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
 })();

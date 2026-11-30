@@ -30,7 +30,9 @@
     let value = String(text == null ? '' : text)
       .replace(/♀/g, ' 암컷').replace(/♂/g, ' 수컷')
       .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}]/gu, ' ')
-      .replace(/[\uFE0F\u200D\u20E3]/gu, ' ');
+      .replace(/[\uFE0F\u200D\u20E3]/gu, ' ')
+      // 빈칸 표시(‘3 + □ = 5’·‘A, □, C’·‘나비가 □ 날아요’)는 기호 이름 대신 「빈칸」으로 읽는다.
+      .replace(/□/g, ' 빈칸 ');
     if (area === 'math') {
       value = value.replace(/[=＝]\s*[?？](?=\s*$)/g, ' 은 얼마일까요?')
         .replace(/[?？](?=\s*[+＋−–=＝-])/g, '빈칸')
