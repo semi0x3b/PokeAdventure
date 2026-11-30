@@ -468,7 +468,9 @@
     // 소리가 같은 글자(cat 의 C 와 K, giraffe 의 G 와 J)는 듣고 고르면 정답이 둘이 되므로 오답에서 뺀다.
     const soundAlike = { C: 'K', K: 'C', G: 'J', J: 'G' }[answer];
     const others = [3, 8, 17, 5].map(offset => alphabet[(start + offset) % 26]).filter(letter => letter !== soundAlike).slice(0, 3);
-    add('english', 2, `‘${word}’의 맨 앞 영어 글자는?`, answer, others, { visual, level: 2, silentOptions: true });
+    // 1.6.0: 낱말을 글자로 보여 주면 소리 없이 베껴 맞히므로 영어 음성으로 들려준다(listen, js/narration.js). 영어 음성이 없거나
+    // 소리가 꺼져 있으면 game.js 가 낱말을 글자로 덧붙여 보인다. id 는 그대로.
+    add('english', 2, '잘 듣고, 맨 앞 영어 글자를 골라요.', answer, others, { visual, level: 2, silentOptions: true, listen: word });
   });
 
   // 낱말 따라 쓰기: 영어는 2~4글자 단어(단어 단계), 한글은 1~2글자 낱말(1글자는 통글자, 2글자는 낱말 단계).
@@ -1780,6 +1782,29 @@
       made++;
     }
   }
+
+  // 영어 듣기(1.6.0): 영어 음성으로 들려준 낱말·문장에 맞는 그림 고르기(보기는 그림만). 영어 음성이 없거나 소리가 꺼져 있으면
+  // game.js 가 들을 말(listen)을 글자로 덧붙여 보인다. 단어 단계는 낱말 그림 4장, 문장 단계는 위치 그림(1.5.2) 4장.
+  const LISTEN_WORDS = englishWords.filter(([visual]) => !['☀️', '🌙'].includes(visual)); // 해·달은 학습 그림이 없다.
+  LISTEN_WORDS.forEach(([visual, word], index) => {
+    const others = [1, 7, 17].map(offset => `learn:${LISTEN_WORDS[(index + offset) % LISTEN_WORDS.length][0]}`);
+    add('english', 2, '잘 듣고, 알맞은 그림을 골라요.', `learn:${visual}`, others, { level: 3, silentOptions: true, listen: word, hint: '한 번 더 듣고 싶으면 스피커를 눌러 봐!' });
+  });
+  const PLACE_PHRASES = { on: 'on', under: 'under', in: 'in', out: 'next to', front: 'in front of', behind: 'behind' };
+  const MOVER_PHRASES = { cat: 'The cat', dog: 'The dog', ball: 'The ball', teddy: 'The teddy bear' };
+  const positionScenes = POSITION_SCENES.flatMap(([thing, places, movers]) => places.flatMap(place => movers.map(mover => ({ thing, place, mover }))));
+  positionScenes.forEach(({ thing, place, mover }, index) => {
+    const token = scene => `position:${scene.thing}-${scene.place}-${scene.mover}`;
+    // 오답: 같은 물건의 짝 자리(위↔아래 등), 그리고 같은 주인공이 다른 물건에 있는 그림 둘(물건 이름과 자리 말을 모두 들어야 한다).
+    const sameMover = positionScenes.filter(scene => scene.mover === mover && !(scene.thing === thing && scene.place === place));
+    const pair = sameMover.find(scene => scene.thing === thing);
+    const elsewhere = sameMover.filter(scene => scene.thing !== thing);
+    const start = index % elsewhere.length;
+    const picks = [elsewhere[start], ...elsewhere.slice(start + 1), ...elsewhere.slice(0, start)].filter((scene, at, list) => list.findIndex(other => other.thing === scene.thing) === at).slice(0, 2);
+    add('english', 2, '잘 듣고, 알맞은 그림을 골라요.', token({ thing, place, mover }), [pair, ...picks].map(token), {
+      level: 4, art: 'position', silentOptions: true, listen: `${MOVER_PHRASES[mover]} is ${PLACE_PHRASES[place]} the ${thing}.`, hint: '누가, 무엇의 어디에 있는지 잘 들어 봐!'
+    });
+  });
 
 
   function shuffle(items, random = Math.random) {

@@ -26,6 +26,43 @@
     return korean.find(voice => voice.localService && /^ko-KR$/i.test(voice.lang)) ||
       korean.find(voice => voice.localService) || korean.find(voice => /^ko-KR$/i.test(voice.lang)) || korean[0] || null;
   }
+  // 영어 음성(en-*): 영어 영역의 낱말·문장만 이 목소리로 읽는다(js/narration.js speak). 없으면 null — 영어 듣기 문제는 글자로 보인다(game.js).
+  // 맥·아이폰 목록에는 장난 목소리(Albert·Bad News·Bubbles 등, 이름순으로 앞에 옴)도 en-US 로 섞여 있어 빼고, 기본 목소리를 먼저 고른다
+  // (2026-11-30 Aside 맥 크롬에서 첫 en-US 가 Albert 였다).
+  const NOVELTY_VOICES = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Ralph|Kathy|Princess)\b/i;
+  // 앞에 있을수록 먼저(미국 영어 기본 목소리 → 다른 영어권 기본 목소리).
+  const PREFERRED_ENGLISH = ['Samantha', 'Google US English', 'Microsoft Aria', 'Microsoft Jenny', 'Microsoft Zira', 'Karen', 'Daniel', 'Moira', 'Tessa'];
+  function englishVoice() {
+    refreshVoices();
+    const english = voices.filter(voice => /^en(?:-|$)/i.test(voice.lang || '') && !NOVELTY_VOICES.test(voice.name || ''));
+    const preferred = PREFERRED_ENGLISH.map(name => english.find(voice => String(voice.name || '').startsWith(name))).find(Boolean);
+    return preferred || english.find(voice => voice.localService && /^en-US$/i.test(voice.lang)) ||
+      english.find(voice => /^en-US$/i.test(voice.lang)) || english.find(voice => voice.localService) || english[0] || null;
+  }
+  const letterName = letter => LETTERS[letter.toUpperCase().charCodeAt(0) - 65];
+  // 영어 영역 글을 [한국어, 영어] 조각으로 나눈다. 글자 하나(‘A’·‘C, D’)는 지금처럼 한국어 이름(에이·씨)으로 읽고,
+  // 두 글자 넘는 낱말·문장(‘apple’·‘I like apples.’)만 영어 음성으로 읽는다.
+  const ENGLISH_RUN = /[A-Za-z][A-Za-z'’]*(?:[ ,-]+[A-Za-z][A-Za-z'’]*)*[.!?]?/g;
+  function languageParts(text) {
+    const parts = [];
+    const push = (value, english) => {
+      if (!value.trim()) return;
+      const last = parts[parts.length - 1];
+      if (last && last.english === english) last.text += value;
+      else parts.push({ text: value, english });
+    };
+    let index = 0;
+    for (const match of text.matchAll(ENGLISH_RUN)) {
+      push(text.slice(index, match.index), false);
+      const words = match[0].match(/[A-Za-z'’]+/g);
+      if (words.every(word => word.length === 1)) push(match[0].replace(/[A-Za-z]/g, letterName), false);
+      else push(match[0], true);
+      index = match.index + match[0].length;
+    }
+    push(text.slice(index), false);
+    // 문장 부호만 남은 한국어 조각(‘’ 등)은 읽을 것이 없다.
+    return parts.filter(part => part.english || /[\p{L}\p{N}]/u.test(part.text));
+  }
   function clean(text, area) {
     let value = String(text == null ? '' : text)
       .replace(/♀/g, ' 암컷').replace(/♂/g, ' 수컷')
@@ -38,7 +75,8 @@
         .replace(/[?？](?=\s*[+＋−–=＝-])/g, '빈칸')
         .replace(/[+＋]/g, ' 더하기 ').replace(/[−–-]/g, ' 빼기 ').replace(/[=＝]/g, ' 은 ');
     }
-    if (area === 'english') value = value.replace(/\b[A-Za-z]\b/g, letter => LETTERS[letter.toUpperCase().charCodeAt(0) - 65]);
+    // 영어 음성이 없으면 글자 하나를 한국어 이름으로(있으면 languageParts 가 나눠 읽는다).
+    if (area === 'english' && !englishVoice()) value = value.replace(/\b[A-Za-z]\b/g, letterName);
     // 짧은 명령형이 ‘팔로 자’처럼 뭉개지는 것을 줄인다. 화면의 보기 글은 그대로 둔다.
     return value.replace(/발로\s+차(?=[.!?]|$)/gu, '발로 찬다').replace(/\s+/g, ' ').trim();
   }
@@ -50,6 +88,8 @@
     // silentOptions(js/data/questions.js add): 보기를 소리로 들으면 답이 드러나는 문제(자음·모음·알파벳·글자·그림 고르기 등)는 질문만 읽는다.
     const choices = Array.isArray(question.options) && !question.silentOptions ? question.options.slice(0, 4) : [];
     const parts = prompt ? [prompt] : [];
+    // 영어 듣기 문제(question.listen): 질문 뒤에 들을 낱말·문장을 영어 음성으로. 영어 음성이 없으면 화면에 글자로 보이므로 읽지 않는다.
+    if (question.listen && englishVoice()) parts.push(String(question.listen));
     if (choices.length) parts.push('보기를 들어 보세요.');
     choices.forEach((choice, index) => parts.push(`${OPTION_NUMBERS[index]}번. ${clean(choice, question.area) || '그림 보기'}.`));
     // 그림 이모지와 따라쓰기용 큰 글자는 본문과 중복해서 읽지 않는다.
@@ -76,20 +116,28 @@
   const SPEAK_DELAY_MS = 80, SPEAK_RETRY_MS = 1500;
   // 늦춰 읽기를 기다리는 동안(엔진에 넘기기 전)도 「읽는 중」으로 친다(음성 안내가 끼어들지 않게).
   let waiting = false;
-  function speak(text, token) {
-    if (!hasSpeech() || !text || token !== generation) return false;
+  // 영어 영역은 영어 음성이 있을 때 한국어·영어 조각을 차례로 읽는다(조각마다 목소리를 바꿔 한 번씩 speak).
+  function speak(text, token, area) {
+    const english = area === 'english' && englishVoice();
+    return speakParts(english ? languageParts(text) : [{ text, english: false }], 0, token);
+  }
+  function speakParts(parts, index, token) {
+    const part = parts[index];
+    if (!hasSpeech() || !part || !part.text || token !== generation) return false;
     try {
-      const utterance = new root.SpeechSynthesisUtterance(text);
-      utterance.lang = 'ko-KR';
-      utterance.rate = 0.9;
+      const utterance = new root.SpeechSynthesisUtterance(part.text);
+      utterance.lang = part.english ? 'en-US' : 'ko-KR';
+      // 영어는 조금 더 천천히(아이가 따라 듣게).
+      utterance.rate = part.english ? 0.8 : 0.9;
       utterance.pitch = 1;
       utterance.volume = 1;
-      const voice = koreanVoice();
+      const voice = part.english ? englishVoice() : koreanVoice();
       if (voice) utterance.voice = voice;
       activeUtterance = utterance;
       const finish = success => {
         if (token !== generation || activeUtterance !== utterance) return;
         activeUtterance = null;
+        if (success && index + 1 < parts.length && speakParts(parts, index + 1, token)) return;
         completeReading(success);
       };
       utterance.onend = () => finish(true);
@@ -140,7 +188,7 @@
         if (usedFallback || token !== generation) return;
         usedFallback = true;
         stopAudio();
-        if (!speak(text, token)) { lastKey = null; completeReading(false); }
+        if (!speak(text, token, question.area)) { lastKey = null; completeReading(false); }
       }
       try {
         const audio = new root.Audio(question.audio);
@@ -153,7 +201,7 @@
         return true;
       } catch { fallback(); return hasSpeech(); }
     }
-    const started = speak(text, token);
+    const started = speak(text, token, question.area);
     if (!started) { lastKey = null; completeReading(false); }
     return started;
   }
@@ -194,7 +242,7 @@
   if (root.speechSynthesis && root.speechSynthesis.addEventListener) root.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
   // voice·clean·speaking: 음성 안내(js/voice-guide.js)가 같은 목소리·같은 글 다듬기를 쓰고, 문제를 읽는 동안에는 끼어들지 않게 한다.
   root.Narration = Object.freeze({
-    read, readAndWait, cancel, voice: koreanVoice, clean,
+    read, readAndWait, cancel, voice: koreanVoice, englishVoice, clean, languageParts,
     get speaking() { return Boolean(activeAudio || (activeUtterance && hasSpeech() && (waiting || root.speechSynthesis.speaking || root.speechSynthesis.pending))); },
     get supported() { return hasSpeech() || typeof root.Audio === 'function'; }
   });

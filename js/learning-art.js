@@ -195,7 +195,10 @@
     if (kind === 'clock') return clockPicture(key);
     if (kind === 'fig') return figurePicture(key);
     if (kind === 'position') return /^[a-z]+-[a-z]+-[a-z]+$/.test(key) ? `img/art/position/${key}.webp` : null;
-    return kind === 'shape' ? shapePicture(key) : picture(key);
+    if (kind === 'shape') return shapePicture(key);
+    // ‘learn:🍎’ 처럼 이모지로 적은 그림 값은 그림판 표(이모지 → 낱말)로 낱말을 찾는다(영어 듣기 문제의 그림 보기).
+    const cell = cells.get(key.replace(/[\uFE0E\uFE0F]/g, ''));
+    return picture(cell ? cell.name : key);
   }
   // 보기 네 개의 그림. 하나라도 없으면 null(그림과 글자만인 보기가 섞이면 어색하므로 모두 글자로 둔다).
   // shapesOnly: 문제에 이미 그림이 있으면 낱말 그림은 붙이지 않고(답이 드러남) 도형 보기만 그림으로 고르게 한다.

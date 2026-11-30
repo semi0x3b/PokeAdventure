@@ -14,6 +14,7 @@
 - `manifest.webmanifest`, `sw.js`: 홈 화면·자원 캐시. API·진행·비밀번호 캐시 금지. pending 진행이 있을 때 업데이트로 새로고침하지 않는다.
 - 문제(js/data/questions.js)는 새 문제를 맨 끝에만 덧붙여 id 를 고정한다. 최근 낸 문제 300개를 계정별 기기 localStorage 에 두고(새로고침 뒤에도) 안 본 문제부터, 다 봤으면 가장 오래전 것부터 낸다. 시계는 코드 SVG, 위치·돈 문제 그림은 img/art/position·money(WebP, 1.5.2 부터 `ART_READY` 켬, 파일과 어긋나면 테스트가 잡음, lat.md/question-bank-1.5.0-2026-11-30.md). 운영 배포는 자동이 아니라 Vercel CLI(lat.md/deploy-vercel-cli.md).
 - 사고력 수학(1.5.4)은 창의력 안 유형 6개(figure·pattern·odd·symmetry·blocks·pieces, 단계마다 16)이고, 그림은 `fig:{JSON}` 코드 SVG(learning-art.js figurePicture)다. 창의력 출제는 절반 기존 문제·절반 사고력이고, 답은 .test/thinking-math.test.mjs 가 그림에서 다시 계산한다(lat.md/thinking-math-1.5.4-2026-11-30.md).
+- 영어 문제 읽기(1.6.0)는 영어 조각만 영어 음성(`Narration.englishVoice`, 장난 목소리 뺌)으로 읽는다. 듣기 문제는 `listen` 값을 쓰고, 소리 꺼짐·영어 음성 없음이면 game.js `canListen()` 이 글자로 보인다. 한국어 음성으로 영어를 대신 읽지 않는다(lat.md/english-listen-1.6.0-2026-11-30.md).
 - HP300, 같은 문제의 두 번째 오답에100 감소. 일반2문제·금색4문제. 동행2마리(50마리 수집 시3마리)·마당마다10마리. 한국시간 하루 한 번 출석·도장5번마다 선물. 출석 도장 창에서 하루 기분 스티커(기쁨 노랑·슬픔 파랑·편안함 초록·화남 빨강, state.moods 날짜별, 오늘만 바꿈·보상 없음).
 - 실제 브라우저 검증은 Aside를 사용한다. 테스트 계정/기록은 localhost에서만 만들고 배포 데이터에 손대지 않는다.
 - 개인정보·이용 안내와 실제 구현을 함께 갱신한다. 캐릭터 사용 허가를 받았다고 주장하지 않는다. 원작 이미지/음원 파일을 새로 커밋하거나 배포물에 넣지 않는다.
