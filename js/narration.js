@@ -42,7 +42,8 @@
   const letterName = letter => LETTERS[letter.toUpperCase().charCodeAt(0) - 65];
   // 영어 영역 글을 [한국어, 영어] 조각으로 나눈다. 글자 하나(‘A’·‘C, D’)는 지금처럼 한국어 이름(에이·씨)으로 읽고,
   // 두 글자 넘는 낱말·문장(‘apple’·‘I like apples.’)만 영어 음성으로 읽는다.
-  const ENGLISH_RUN = /[A-Za-z][A-Za-z'’]*(?:[ ,-]+[A-Za-z][A-Za-z'’]*)*[.!?]?/g;
+  // 따옴표(’)는 낱말 안(Let’s)에서만 영어로 친다. 닫는 따옴표(‘cat’)까지 영어 음성에 넘기지 않는다(1.8.0).
+  const ENGLISH_RUN = /[A-Za-z](?:[A-Za-z]|['’](?=[A-Za-z]))*(?:[ ,-]+[A-Za-z](?:[A-Za-z]|['’](?=[A-Za-z]))*)*[.!?]?/g;
   function languageParts(text) {
     const parts = [];
     const push = (value, english) => {
@@ -69,7 +70,9 @@
       .replace(/[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}]/gu, ' ')
       .replace(/[\uFE0F\u200D\u20E3]/gu, ' ')
       // 빈칸 표시(‘3 + □ = 5’·‘A, □, C’·‘나비가 □ 날아요’)는 기호 이름 대신 「빈칸」으로 읽는다.
-      .replace(/□/g, ' 빈칸 ');
+      .replace(/□/g, ' 빈칸 ')
+      // 순서 보기(‘3 → 2 → 1’)는 화살표 이름 대신 쉼표로 끊어 읽는다.
+      .replace(/\s*→\s*/g, ', ');
     if (area === 'math') {
       value = value.replace(/[=＝]\s*[?？](?=\s*$)/g, ' 은 얼마일까요?')
         .replace(/[?？](?=\s*[+＋−–=＝-])/g, '빈칸')
@@ -84,7 +87,8 @@
   // 화면의 번호(.gb-answer-no)는 그대로 숫자 1~4.
   const OPTION_NUMBERS = ['일', '이', '삼', '사'];
   function textFor(question) {
-    const prompt = clean(question.prompt, question.area);
+    // 읽는 문장(question.spoken, js/data/questions.js add): 화면 글의 기호를 말로 바꾼 문장. 없으면(안내·대사 읽기) 화면 글을 다듬어 읽는다.
+    const prompt = clean(question.spoken ?? question.prompt, question.area);
     // silentOptions(js/data/questions.js add): 보기를 소리로 들으면 답이 드러나는 문제(자음·모음·알파벳·글자·그림 고르기 등)는 질문만 읽는다.
     const choices = Array.isArray(question.options) && !question.silentOptions ? question.options.slice(0, 4) : [];
     const parts = prompt ? [prompt] : [];
@@ -242,7 +246,7 @@
   if (root.speechSynthesis && root.speechSynthesis.addEventListener) root.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
   // voice·clean·speaking: 음성 안내(js/voice-guide.js)가 같은 목소리·같은 글 다듬기를 쓰고, 문제를 읽는 동안에는 끼어들지 않게 한다.
   root.Narration = Object.freeze({
-    read, readAndWait, cancel, voice: koreanVoice, englishVoice, clean, languageParts,
+    read, readAndWait, cancel, voice: koreanVoice, englishVoice, clean, languageParts, textFor,
     get speaking() { return Boolean(activeAudio || (activeUtterance && hasSpeech() && (waiting || root.speechSynthesis.speaking || root.speechSynthesis.pending))); },
     get supported() { return hasSpeech() || typeof root.Audio === 'function'; }
   });

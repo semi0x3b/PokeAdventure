@@ -1,0 +1,9 @@
+# 실제 배틀(localhost, 폰 390×844, 소리 켬)에서 「문제 다시 듣기」를 눌렀을 때 speechSynthesis.speak 에 넘어간 글(언어 + 글). spoken.js 로 기록.
+math-6298 (3 × 4 = 얼마일까요?): ko-KR 3 곱하기 4는 얼마일까? 보기를 들어 보세요. 일번. 9. 이번. 15. 삼번. 12. 사번. 7.
+math-5036 (□ − 2 = 9): ko-KR 어떤 수에서 2를 빼면 9가 될까? 보기를 들어 보세요. 일번. 11. 이번. 7. 삼번. 12. 사번. 13.
+korean-083 (ㄱ + ㅏ = 어떤 글자일까요?): ko-KR ㄱ 더하기 ㅏ는 어떤 글자일까?
+korean-361 (그림 이름 나□의 빈칸에는…): ko-KR 그림 이름은 나 빈칸. 빈칸에는 어떤 글자가 들어갈까?
+english-299 (A, □, C, D 빈칸에 들어갈 글자는?): ko-KR 에이, 빈칸, 씨, 디. 빈칸에 들어갈 글자는 뭘까?
+english-504 (라임): en-US cat | ko-KR ’, 끝소리가 같은 낱말은 뭘까? 보기를 들어 보세요. 일번. | en-US hat. | ko-KR 이번. | en-US big. | ko-KR 삼번. | en-US hen. | ko-KR 사번. | en-US bin.
+english-704 (이중자음 듣기): ko-KR 잘 듣고, 맨 앞 소리 글자는 뭘까? | en-US ship
+english-757 (하나와 여럿): ko-KR 그림에 알맞은 영어는 무엇일까? 보기를 들어 보세요. 일번. | en-US one apples. | ko-KR 이번. | en-US two apples. | ko-KR 삼번. | en-US one cat. | ko-KR 사번. | en-US one apple.

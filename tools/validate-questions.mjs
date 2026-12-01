@@ -25,8 +25,8 @@ export function validateQuestions(questions, { minPerArea = 80, minPerDifficulty
     if (ids.has(question.id)) errors.push(`${label}: 식별자가 중복됩니다.`);
     ids.add(question.id);
     if (!AREAS.includes(question.area)) errors.push(`${label}: 알 수 없는 영역입니다.`);
-    // 도전+(3)는 창의력과 수학 초2 내용(두 자리끼리 받아올림·세로셈·곱셈)에만 있다.
-    const allowed = ['creative', 'math'].includes(question.area) ? [1, 2, 3] : [1, 2];
+    // 도전+(3)는 창의력과 수학 초2 내용(두 자리끼리 받아올림·세로셈·곱셈), 영어 초1~2 내용(이중자음·끝 e·하나와 여럿·반대말, 1.8.0)에만 있다.
+    const allowed = ['creative', 'math', 'english'].includes(question.area) ? [1, 2, 3] : [1, 2];
     if (!allowed.includes(question.difficulty)) errors.push(`${label}: 난이도는 ${allowed.join('·')} 가운데 하나여야 합니다.`);
     if (!nonempty(question.prompt)) errors.push(`${label}: 문제 문장이 비어 있거나 한글 정규화가 필요합니다.`);
     if (!nonempty(question.answer)) errors.push(`${label}: 정답이 비어 있거나 올바른 문자열이 아닙니다.`);
@@ -49,7 +49,8 @@ export function validateQuestions(questions, { minPerArea = 80, minPerDifficulty
     // 세기 문제는 문장이 같고 그림의 개수만 다르므로 세는 그림도 내용에 넣어 비교한다.
     // 그림이 문제에 없는 「다른 하나 찾기」는 보기 그림이 곧 문제라 보기 묶음까지 넣는다.
     const optionsKey = !question.visual && !question.counting && Array.isArray(question.options) ? [...question.options].sort().join('/') : '';
-    const content = `${question.area}|${question.prompt}|${question.visual || ''}|${JSON.stringify(question.counting || '')}|${optionsKey}`;
+    // 듣기 문제(listen)는 글이 같아도 들려주는 낱말이 다르면 다른 문제다.
+    const content = `${question.area}|${question.prompt}|${question.visual || ''}|${question.listen || ''}|${JSON.stringify(question.counting || '')}|${optionsKey}`;
     if (contents.has(content)) errors.push(`${label}: 같은 문제 내용이 중복됩니다.`);
     contents.add(content);
     if (counts[question.area]) {
