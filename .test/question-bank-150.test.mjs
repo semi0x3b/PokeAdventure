@@ -24,7 +24,8 @@ test('문제 데이터 검사(보기 4개·중복 없음·정답 1개·난이도
 });
 
 test('셈 빈칸 문제의 정답은 문제 식을 채운다', () => {
-  const blanks = QUESTIONS.filter(question => question.prompt.includes('□') && question.area === 'math');
+  // 1.5.0 의 10까지 빈칸(맨 앞 수 + □). 1.7.0 에 넓힌 빈칸은 .test/math-patterns.test.mjs 가 본다.
+  const blanks = QUESTIONS.filter(question => question.area === 'math' && /^\d+ [+−] □ = \d+$/.test(question.prompt) && question.level <= 10);
   assert.equal(blanks.length, 90);
   for (const question of blanks) {
     const [left, sign, , , total] = question.prompt.split(' ');
@@ -121,10 +122,12 @@ test('위치·돈 문제: 그림이 다 있어야 켜지고(ART_READY), 꺼져 �
   }
 });
 
-test('다 본 유형이면 가장 오래전에 본 문제를 낸다', () => {
-  const pool = QUESTIONS.filter(question => question.area === 'creative' && question.difficulty === 3);
+test('패턴을 다 냈으면 가장 오래전에 낸 패턴에서, 그 안의 문제를 다 봤으면 가장 오래전에 본 문제를 낸다', () => {
+  const pool = QUESTIONS.filter(question => question.area === 'korean' && question.level === 1);
   const order = [...pool].reverse().map(question => question.id);
-  const [picked] = QuestionBank.pick({ area: 'creative', difficulty: 3, count: 1, exclude: order, random: seeded(3) });
+  const recentPatterns = [...new Set([...pool].reverse().map(QuestionBank.patternKey))];
+  const [picked] = QuestionBank.pick({ area: 'korean', levels: { korean: 1 }, count: 1, exclude: order, recentPatterns, random: seeded(3) });
+  assert.equal(QuestionBank.patternKey(picked), recentPatterns[0]);
   assert.equal(picked.id, order[0]);
 });
 

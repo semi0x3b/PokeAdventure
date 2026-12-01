@@ -231,7 +231,7 @@
     { age: 5, mathMax: 10, koreanLevel: 1, englishLevel: 1, difficulty: 1 },
     { age: 6, mathMax: 20, koreanLevel: 3, englishLevel: 2, difficulty: 1 },
     { age: 7, mathMax: 20, koreanLevel: 4, englishLevel: 3, difficulty: 2 },
-    // 8세 = 초등 1학년(2026-11-30 세미 님 확정). 100까지 셈에는 받아올림 두 자리 셈(초2 1학기 [2수01-06])도 섞여 있다.
+    // 8세 = 초등 1학년(2026-11-30 세미 님 확정). 100까지는 21~50 도 섞이고(1.7.0), 초2 내용(두 자리끼리 받아올림·세로셈·곱셈구구)은 도전+(3)에서만 나온다.
     { age: 8, mathMax: 100, koreanLevel: 7, englishLevel: 3, difficulty: 3 }
   ];
   // 저장값이 없으면 기본(10까지·자음·알파벳·쉬움)으로 읽는다(game.js learningLevels 와 같은 기본).

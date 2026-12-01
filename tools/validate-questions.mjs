@@ -25,8 +25,8 @@ export function validateQuestions(questions, { minPerArea = 80, minPerDifficulty
     if (ids.has(question.id)) errors.push(`${label}: 식별자가 중복됩니다.`);
     ids.add(question.id);
     if (!AREAS.includes(question.area)) errors.push(`${label}: 알 수 없는 영역입니다.`);
-    // 도전+(3)는 창의력에만 있다.
-    const allowed = question.area === 'creative' ? [1, 2, 3] : [1, 2];
+    // 도전+(3)는 창의력과 수학 초2 내용(두 자리끼리 받아올림·세로셈·곱셈)에만 있다.
+    const allowed = ['creative', 'math'].includes(question.area) ? [1, 2, 3] : [1, 2];
     if (!allowed.includes(question.difficulty)) errors.push(`${label}: 난이도는 ${allowed.join('·')} 가운데 하나여야 합니다.`);
     if (!nonempty(question.prompt)) errors.push(`${label}: 문제 문장이 비어 있거나 한글 정규화가 필요합니다.`);
     if (!nonempty(question.answer)) errors.push(`${label}: 정답이 비어 있거나 올바른 문자열이 아닙니다.`);

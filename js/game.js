@@ -237,7 +237,7 @@
   // (튜토리얼 배틀·그림자 이름 맞히기는 세지 않는다). 계정별로 이 기기 localStorage 에만 둔다(서버 저장 필드 없음, 새로고침해도 유지).
   // 잡았다 카드를 떠날 때(같이 다닐 친구 카드가 먼저, 그 뒤에) 카드 한 장. 올릴 단계가 없으면 묻지 않는다.
   // 최근에 낸 문제(오래된 것부터, 최근 RECENT_QUESTIONS 개). 계정별로 이 기기 localStorage 에만 둔다(서버 저장 필드 없음).
-  // 새로고침·앱 다시 열기 뒤에도 남아 어제 본 문제를 먼저 피하고, 다 봤으면 가장 오래전에 본 문제부터 낸다(QuestionBank.pick).
+  // 새로고침·앱 다시 열기 뒤에도 남아, 고른 패턴 안에서 최근에 낸 숫자·낱말 조합을 피한다(QuestionBank.pick).
   const RECENT_QUESTIONS = 300;
   function recentQuestionsKey() { return 'pokemon-adventure:recent-questions:' + S.user.name; }
   function recentQuestions() {
@@ -248,6 +248,19 @@
     if (!S.user) return;
     const recent = recentQuestions().filter(id => !ids.includes(id));
     writeLocal(recentQuestionsKey(), JSON.stringify([...recent, ...ids].slice(-RECENT_QUESTIONS)));
+  }
+  // 최근에 낸 패턴(문제 틀, QuestionBank.patternKey — 오래된 것부터, 같은 패턴은 마지막에 낸 자리 하나만). 계정별로 이 기기 localStorage 에만 둔다
+  // (2026-12-01 세미 님: 기기마다 따로). 나올 수 있는 패턴을 한 바퀴 다 내기 전에는 같은 패턴을 다시 내지 않는다(QuestionBank.pick).
+  const RECENT_PATTERNS = 200;
+  function recentPatternsKey() { return 'pokemon-adventure:recent-patterns:' + S.user.name; }
+  function recentPatterns() {
+    if (!S.user) return [];
+    try { const keys = JSON.parse(readLocal(recentPatternsKey()) || '[]'); return Array.isArray(keys) ? keys.filter(key => typeof key === 'string') : []; } catch { return []; }
+  }
+  function rememberPatterns(keys) {
+    if (!S.user) return;
+    const recent = recentPatterns().filter(key => !keys.includes(key));
+    writeLocal(recentPatternsKey(), JSON.stringify([...recent, ...keys].slice(-RECENT_PATTERNS)));
   }
   function streakKey() { return 'pokemon-adventure:perfect-streak:' + S.user.name; }
   function perfectStreak() { return S.user ? Number(readLocal(streakKey())) || 0 : 0; }
@@ -1002,8 +1015,9 @@
     nameOptions = R.shuffle([selected.name, ...decoys.map(p => p.name)]);
     for(const pokemon of [selected,...decoys])spriteImage(modelImagePath(pokemon.id));
     // 금색 볼도 부모가 고른 단계의 문제를 낸다(개수만 4개). 최근에 낸 문제(recentQuestions)는 되도록 다시 내지 않는다.
-    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: S.state.settings.difficulty, levels: learningLevels(), count: battle.total, exclude: recentQuestions() });
+    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: S.state.settings.difficulty, levels: learningLevels(), count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns() });
     rememberQuestions(questions.map(q => q.id));
+    rememberPatterns(questions.map(QuestionBank.patternKey));
     sound('encounter');
     // 잡은 순간의 징글 Success3 를 미리 받아 둔다(2026-11-15, 잡았다 카드 동안은 음악 없이 이 징글 한 번).
     window.Sfx?.prepare?.('caught');
@@ -1074,7 +1088,8 @@
   // 학습 그림(그림판 한 칸) 또는 큰 글자(ㄱ·A 등).
   function visualPicture(visual) {
     const html = LearningArt.html(visual);
-    return `<div class="gb-visual${html.includes('learning-picture') ? '' : ' is-letter'}"><span>${html}</span></div>`;
+    const shape = html.includes('learning-vertical') ? ' is-vertical' : html.includes('learning-picture') ? '' : ' is-letter';
+    return `<div class="gb-visual${shape}"><span>${html}</span></div>`;
   }
   // 아이콘 + 짧은 글자 버튼. 아이콘은 공통 부품(.ui-icon .icon-이름).
   function battleButton(label, action, iconName, secondary = false) {
@@ -1816,7 +1831,7 @@
     const difficultyNames = { 1: '쉬움', 2: '도전', 3: '도전+' };
     const levelSummary = `수학 ${levels.math}까지 · 한글 ${koreanName} · 영어 ${englishName} · ${difficultyNames[settings.difficulty] || '쉬움'}`;
     const levelRows = [
-      row('수학 수 범위', QuestionBank.levels.math.map(limit => choice(`data-setting="mathMax" data-value="${limit}"`, `${limit}까지`, levels.math === limit)).join(''), '50·100까지는 8세(초등 1학년) 단계예요. 받아올림이 있는 두 자리 셈은 2학년 내용이에요.'),
+      row('수학 수 범위', QuestionBank.levels.math.map(limit => choice(`data-setting="mathMax" data-value="${limit}"`, `${limit}까지`, levels.math === limit)).join(''), '50·100까지는 8세(초등 1학년) 단계예요. 100까지는 21~50도 함께 나오고, 두 자리끼리 받아올림·세로셈·곱셈(2학년)은 도전+에서만 나와요.'),
       row('한글 단계', QuestionBank.levels.korean.map((name, index) => choice(`data-setting="koreanLevel" data-value="${index + 1}"`, name, levels.korean === index + 1)).join('')),
       row('영어 단계', QuestionBank.levels.english.map((name, index) => choice(`data-setting="englishLevel" data-value="${index + 1}"`, name, levels.english === index + 1)).join('')),
       row('난이도', choice('data-difficulty="1"', '쉬움', settings.difficulty === 1) + choice('data-difficulty="2"', '도전', settings.difficulty === 2) + choice('data-difficulty="3"', '도전+', settings.difficulty === 3), '도전은 금색 볼과 전설 포켓몬이 더 자주 나와요. 도전\u2060+는 창의력 문제가 더 어려워요.')
@@ -2008,7 +2023,7 @@
   // 지우고, 하던 배틀·필드·최근 문제를 버린 뒤 처음 화면으로. 필드 확대 배율(field-zoom)은 기기 화면 설정이라 남긴다.
   // 처음 화면은 한 번 그대로 보여 주고(resetTitleFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
   function startOver(name) {
-    for (const key of [partyGuideKey(), streakKey(), recentQuestionsKey(), stampBoardKey(name)]) removeLocal(key);
+    for (const key of [partyGuideKey(), streakKey(), recentQuestionsKey(), recentPatternsKey(), stampBoardKey(name)]) removeLocal(key);
     window.FeatureTour?.forget?.(name);
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
