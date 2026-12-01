@@ -235,8 +235,23 @@
     return `<span class="learning-sequence" style="--cells:${width}">${cells.join('')}</span>`;
   }
 
+  // 세로셈(‘vertical:38+47’·‘vertical:52-27’, 초2 도전+): 두 자리 수 둘을 자리 맞춰 세로로, 맨 아래 줄은 ?(답).
+  // 그림 파일이 아니라 글자로 그려 화면 글씨체(Adventure Round)를 그대로 쓴다. 칸 모양은 css/battle-view.css .learning-vertical.
+  function verticalHtml(value) {
+    const match = /^vertical:(\d{2})([+-])(\d{2})$/.exec(String(value));
+    if (!match) return null;
+    const [, top, sign, bottom] = match;
+    const cell = text => `<b>${text}</b>`;
+    const label = `세로셈 ${top} ${sign === '+' ? '더하기' : '빼기'} ${bottom}`;
+    return `<span class="learning-vertical" role="img" aria-label="${label}">` +
+      cell('') + cell(top[0]) + cell(top[1]) +
+      cell(sign === '+' ? '+' : '−') + cell(bottom[0]) + cell(bottom[1]) +
+      '<b class="is-answer">?</b></span>';
+  }
   function html(value) {
     if (value === null || value === undefined) return '';
+    const vertical = verticalHtml(value);
+    if (vertical) return vertical;
     // 그림 값 하나(같다·다르다 문제 그림). 이름이 답의 실마리가 되지 않게 alt 는 ‘그림’만.
     const token = tokenPicture(value);
     if (token) return `<img class="learning-picture" src="${token}" alt="그림" draggable="false">`;

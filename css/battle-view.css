@@ -465,6 +465,25 @@ body[data-screen=battle] .page-footer { display: none; }
   vertical-align: middle;
 }
 
+/* 세로셈(초2 도전+, js/learning-art.js verticalHtml): 자리 맞춘 세 칸(기호·십·일) 세 줄, 맨 아래 ? 줄 위에 굵은 선. 칸 크기는 글자 높이에 맞춘다. */
+.gb-art:has(.is-vertical) { height: auto; flex: none; min-height: 0; container-type: normal; }
+.learning-vertical {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 1.1ch);
+  column-gap: .12em;
+  padding: .2em .45em .15em;
+  border-radius: var(--r-l);
+  background: var(--c-paper);
+  font-size: calc(var(--fs-question) * 1.5);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  text-align: center;
+}
+.learning-vertical > b { font-weight: inherit; }
+/* 가로 폰은 문제 글·그림이 왼쪽 반 칸에 함께 들어가 글자를 줄인다(844×390 에서 세로셈이 칸 밖으로 잘렸다). */
+@media (orientation: landscape) and (max-height: 520px) { .learning-vertical { font-size: calc(var(--fs-question) * .7); } }
+.learning-vertical > .is-answer { grid-column: 1 / -1; margin-top: .08em; padding-left: calc(1.1ch + .12em); border-top: .12em solid var(--c-ink); color: var(--c-blue-press); }
+
 /* 셈 그림: 몬스터볼(문제 글이 몬스터볼을 말하지 않으면 도트 포켓몬·낱말 그림, 아래 is-sprite·is-learn). 10개는 다섯 개씩 두 줄 묶음, 왼쪽 수·오른쪽 수를 좌우로. 볼 크기 --ball 은 game.js 가 칸에 맞춰 정한다. */
 .gb-count {
   --ball: 28px;

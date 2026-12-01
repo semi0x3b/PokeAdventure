@@ -64,7 +64,7 @@ test('영역·수 범위·난이도 설정과 풀었던 문제 제외 경로로 
       for (const question of batch) {
         assert.equal(question.area, 'math');
         if (question.kind !== 'split' || !question.counting?.split) continue;
-        assert.ok(question.level === level || (level === 10 && question.level === 5));
+        assert.ok(question.level === level || (level === 10 && question.level === 5) || (level === 100 && question.level === 50));
         assert.ok(question.counting.left + question.counting.right <= level);
         seen.add(question.id);
       }

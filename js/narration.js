@@ -73,7 +73,7 @@
     if (area === 'math') {
       value = value.replace(/[=＝]\s*[?？](?=\s*$)/g, ' 은 얼마일까요?')
         .replace(/[?？](?=\s*[+＋−–=＝-])/g, '빈칸')
-        .replace(/[+＋]/g, ' 더하기 ').replace(/[−–-]/g, ' 빼기 ').replace(/[=＝]/g, ' 은 ');
+        .replace(/[+＋]/g, ' 더하기 ').replace(/[−–-]/g, ' 빼기 ').replace(/×/g, ' 곱하기 ').replace(/[=＝]/g, ' 은 ');
     }
     // 영어 음성이 없으면 글자 하나를 한국어 이름으로(있으면 languageParts 가 나눠 읽는다).
     if (area === 'english' && !englishVoice()) value = value.replace(/\b[A-Za-z]\b/g, letterName);

@@ -65,7 +65,7 @@ function harness(caught = [], { sound = false, extra = {}, companions = null, lo
     // 처음 화면·도감 알림 문구는 이 시험의 관심 밖이라 빈 그림·빈 문장으로 둔다.
     TitlePoster: { render: () => '<section class="title-scene"></section>' }, DexHint: { say: () => '' },
     TYPE_KO: { grass: '풀', fire: '불꽃', water: '물', bug: '벌레', electric: '전기' },
-    QuestionBank: { pick: ({ count }) => quiz.slice(0, count), levels: { math: [10], korean: ['자음'], english: ['알파벳'] } },
+    QuestionBank: { pick: ({ count }) => quiz.slice(0, count), patternKey: question => `${question.area}:${question.pattern}`, levels: { math: [10], korean: ['자음'], english: ['알파벳'] } },
     POKEMON: [
       { id: 1, gen: 1, tier: 'normal', name: '이상해씨', types: ['grass'] }, { id: 4, gen: 1, tier: 'normal', name: '파이리', types: ['fire'] },
       { id: 7, gen: 1, tier: 'normal', name: '꼬부기', types: ['water'] }, { id: 10, gen: 1, tier: 'normal', name: '캐터피', types: ['bug'] },

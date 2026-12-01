@@ -50,12 +50,12 @@
       ? (bundled ? '왼쪽 그림에서 오른쪽 그림만큼 덜어 내자. 10개 묶음부터!' : '왼쪽 그림에서 오른쪽 그림만큼 덜어 내 보자!')
       : (bundled ? '묶음 하나는 10개야. 묶음부터 세어 보자!' : '그림을 하나씩 세어 보자!');
     add('math', largest <= 10 ? 1 : 2, `${a} ${minus ? '−' : '+'} ${b} = 얼마일까요?`, answer, numberDistractors(answer), {
-      kind: minus ? 'subtract' : 'add', level: mathLevel(largest), counting: { left: a, right: b, minus }, hint
+      kind: minus ? 'subtract' : 'add', pattern: minus ? 'subtract' : 'add', level: mathLevel(largest), counting: { left: a, right: b, minus }, hint
     });
   }
   for (let count = 1; count <= 10; count++) {
     add('math', 1, '모두 몇 개일까요?', count, numberDistractors(count), {
-      kind: 'count', level: mathLevel(count), counting: { left: count, right: 0, minus: false }, hint: '손가락으로 하나씩 짚으며 세어 보자!'
+      kind: 'count', pattern: 'count', level: mathLevel(count), counting: { left: count, right: 0, minus: false }, hint: '손가락으로 하나씩 짚으며 세어 보자!'
     });
   }
   // 20까지는 모든 셈, 그보다 큰 수는 한 자리 수나 몇십을 더하고 빼는 셈만 낸다.
@@ -104,8 +104,8 @@
       const shared = { kind: 'compare', level: mathLevel(big), counting: { left, right, minus: false, versus: true }, hint: big >= 10 ? '묶음 상자부터 세어 보고, 낱개를 세어 보자!' : '양쪽을 하나씩 세어 보자!' };
       // 다른 쪽 무더기 수는 꼭 오답에 넣고, 정답이 보기 중 몇 번째로 큰 수인지는 돌려 가며 정한다
       // (더 많은 쪽은 가장 작은 수일 수 없고, 더 적은 쪽은 가장 큰 수일 수 없다).
-      add('math', mathDifficulty(big), '더 많은 쪽은 몇 개일까요?', big, rankedDistractors(big, small, 1 + rankTurn++ % 3), shared);
-      add('math', mathDifficulty(big), '더 적은 쪽은 몇 개일까요?', small, rankedDistractors(small, big, rankTurn++ % 3), shared);
+      add('math', mathDifficulty(big), '더 많은 쪽은 몇 개일까요?', big, rankedDistractors(big, small, 1 + rankTurn++ % 3), { ...shared, pattern: 'more' });
+      add('math', mathDifficulty(big), '더 적은 쪽은 몇 개일까요?', small, rankedDistractors(small, big, rankTurn++ % 3), { ...shared, pattern: 'fewer' });
     }
   }
 
@@ -113,14 +113,14 @@
   for (let number = 1; number <= 99; number++) {
     const next = number + 1;
     add('math', mathDifficulty(next), `${number} 바로 뒤의 수는 뭘까요?`, next, rankedDistractors(next, number, 1 + number % 3), {
-      kind: 'order', level: mathLevel(next), ...(number <= 20 ? ballPicture(number) : {}), hint: '하나 더 많은 수야. 하나 더 세어 보자!'
+      kind: 'order', pattern: 'after', level: mathLevel(next), ...(number <= 20 ? ballPicture(number) : {}), hint: '하나 더 많은 수야. 하나 더 세어 보자!'
     });
     add('math', mathDifficulty(next), `${next} 바로 앞의 수는 뭘까요?`, number, rankedDistractors(number, next, (number + 1) % 3), {
-      kind: 'order', level: mathLevel(next), ...(next <= 20 ? ballPicture(next) : {}), hint: '하나 더 적은 수야. 하나 빼고 세어 보자!'
+      kind: 'order', pattern: 'before', level: mathLevel(next), ...(next <= 20 ? ballPicture(next) : {}), hint: '하나 더 적은 수야. 하나 빼고 세어 보자!'
     });
     if (number + 2 <= 100) {
       add('math', mathDifficulty(number + 2), `${numberWithJosa(number, '과', '와')} ${number + 2} 사이의 수는 뭘까요?`, next, rankedDistractors(next, number + 2, (number + 2) % 3), {
-        kind: 'order', level: mathLevel(number + 2), hint: '작은 수부터 차례로 세어 보자!'
+        kind: 'order', pattern: 'between', level: mathLevel(number + 2), hint: '작은 수부터 차례로 세어 보자!'
       });
     }
   }
@@ -140,7 +140,7 @@
       // 마지막 수를 그대로 고르는 실수를 오답에 넣고, 나머지 오답도 같은 크기로 뛴 수라 규칙을 알아야 고른다.
       const below = (step > 0 ? 1 : 0) + start % 3;
       add('math', mathDifficulty(largest), `${terms.join(', ')} 다음에 올 수는 뭘까요?`, answer, rankedDistractors(answer, terms[3], below, Math.abs(step)), {
-        kind: 'pattern', level, hint: step > 0 ? '수가 얼마씩 커지는지 살펴보자!' : '수가 얼마씩 작아지는지 살펴보자!'
+        kind: 'pattern', pattern: 'skip', level, hint: step > 0 ? '수가 얼마씩 커지는지 살펴보자!' : '수가 얼마씩 작아지는지 살펴보자!'
       });
     }
   }
@@ -155,7 +155,7 @@
       if (value !== answer && !distractors.includes(value)) distractors.push(value);
     }
     add('math', mathDifficulty(total), `${numberWithJosa(total, '을', '를')} ${numberWithJosa(part, '과', '와')} 몇으로 나눌까요?`, answer, distractors, {
-      kind: 'split', level, counting: { left: part, right: answer, minus: false, split: true },
+      kind: 'split', pattern: 'split', level, counting: { left: part, right: answer, minus: false, split: true },
       hint: total > 20 ? '한 묶음은 열 개예요. 빈칸 쪽을 세어 보세요!' : '빈칸이 있는 무더기를 하나씩 세어 보세요!'
     });
   }
@@ -167,11 +167,11 @@
     const tens = Math.floor(total / 10);
     const ones = total % 10;
     add('math', 2, `${total}개에는 10개 묶음이 몇 개 있을까요?`, tens, rankedDistractors(tens, ones, rankTurn++ % 4), {
-      kind: 'split', level: mathLevel(total), ...ballPicture(total), hint: '네모 상자 하나가 10개 묶음이야. 상자만 세어 보자!'
+      kind: 'split', pattern: 'tens', level: mathLevel(total), ...ballPicture(total), hint: '네모 상자 하나가 10개 묶음이야. 상자만 세어 보자!'
     });
     if (!ones) continue;
     add('math', 2, `${total}개에서 묶음 밖의 낱개는 몇 개일까요?`, ones, rankedDistractors(ones, tens, rankTurn++ % 4), {
-      kind: 'split', level: mathLevel(total), ...ballPicture(total), hint: '상자 밖에 따로 있는 것만 세어 보자!'
+      kind: 'split', pattern: 'ones', level: mathLevel(total), ...ballPicture(total), hint: '상자 밖에 따로 있는 것만 세어 보자!'
     });
   }
 
@@ -184,7 +184,7 @@
   for (const [have, target] of makeTargets) {
     const answer = target - have;
     add('math', mathDifficulty(target), `${have}에 몇을 더하면 ${numberWithJosa(target, '이', '가')} 될까요?`, answer, rankedDistractors(answer, undefined, rankTurn++ % 4), {
-      kind: 'make', level: mathLevel(target), ...ballPicture(have), hint: `${target}까지 하나씩 더 세어 보자!`
+      kind: 'make', pattern: 'make', level: mathLevel(target), ...ballPicture(have), hint: `${target}까지 하나씩 더 세어 보자!`
     });
   }
 
@@ -204,18 +204,18 @@
       if (shape !== '긴 네모') {
         const easy = EASY_SHAPES.includes(shape);
         const pool = (easy ? EASY_SHAPES : SHAPE_NAMES.filter(name => name !== '긴 네모')).filter(name => name !== shape);
-        add('math', easy ? 1 : 2, '이 모양의 이름은 뭘까요?', shape, neighbors(pool, colorIndex, [0, 1, 2]), { kind: 'shape', visual, hint: shapeHint });
+        add('math', easy ? 1 : 2, '이 모양의 이름은 뭘까요?', shape, neighbors(pool, colorIndex, [0, 1, 2]), { kind: 'shape', pattern: 'shape-name', visual, hint: shapeHint });
       }
       // 꼭짓점·곧은 선 수: 별·하트는 아이마다 세는 법이 달라 뺀다.
       if (corners !== null) {
-        add('math', 2, '이 모양에서 뾰족한 곳은 몇 개일까요?', corners, rankedDistractors(corners, corners + 1, rankTurn++ % 4), { kind: 'shape', visual, hint: '뾰족한 곳을 손가락으로 짚으며 세어 보자!' });
-        add('math', 2, '이 모양에서 곧은 선은 몇 개일까요?', corners, rankedDistractors(corners, corners - 1, rankTurn++ % 4), { kind: 'shape', visual, hint: '곧은 선을 하나씩 따라가며 세어 보자!' });
+        add('math', 2, '이 모양에서 뾰족한 곳은 몇 개일까요?', corners, rankedDistractors(corners, corners + 1, rankTurn++ % 4), { kind: 'shape', pattern: 'shape-corners', visual, hint: '뾰족한 곳을 손가락으로 짚으며 세어 보자!' });
+        add('math', 2, '이 모양에서 곧은 선은 몇 개일까요?', corners, rankedDistractors(corners, corners - 1, rankTurn++ % 4), { kind: 'shape', pattern: 'shape-sides', visual, hint: '곧은 선을 하나씩 따라가며 세어 보자!' });
       }
       // 같은 모양 찾기: 정답은 색만 다른 같은 모양, 오답은 문제와 같은 색의 다른 모양(색에 끌리지 않고 모양을 보게).
       const otherColor = SHAPE_COLORS[(colorIndex + 1) % SHAPE_COLORS.length];
       const lures = SHAPE_NAMES.filter(name => name !== shape && !sameFamily(name, shape));
       add('math', 1, '이 모양과 같은 모양은 뭘까요?', `${otherColor} ${shape}`, neighbors(lures, shapeIndex + colorIndex, [0, 2, 4]).map(name => `${color} ${name}`), {
-        kind: 'shape', visual, hint: '색은 달라도 모양이 같으면 돼!', silentOptions: true
+        kind: 'shape', pattern: 'shape-same', visual, hint: '색은 달라도 모양이 같으면 돼!', silentOptions: true
       });
     });
   });
@@ -228,7 +228,7 @@
         .map((shape, index) => `${SHAPE_COLORS[(shapeIndex + patternIndex + index) % SHAPE_COLORS.length]} ${shape}`);
       const answer = items[answerIndex];
       add('math', name === 'AB' ? 1 : 2, '다음에 올 모양은 뭘까요?', answer, items.filter(item => item !== answer), {
-        kind: 'shape', visual: [...order.map(index => items[index]), '?'].join(', '), hint: name === 'ABC' ? '세 가지 모양이 차례로 되풀이돼!' : '어떤 모양이 되풀이되는지 살펴보자!'
+        kind: 'shape', pattern: 'shape-next', visual: [...order.map(index => items[index]), '?'].join(', '), hint: name === 'ABC' ? '세 가지 모양이 차례로 되풀이돼!' : '어떤 모양이 되풀이되는지 살펴보자!'
       });
     });
   });
@@ -279,10 +279,10 @@
     [2, shapeToken('초록 동그라미'), shapeToken('초록 오각형')]
   ];
   findSame.forEach(([difficulty, picture, others]) => add('math', difficulty, '이 그림과 똑같은 그림은 뭘까요?', picture, others, {
-    kind: 'same', visual: picture, hint: '한 군데씩 꼼꼼히 견주어 보자!', silentOptions: true
+    kind: 'same', pattern: 'same-picture', visual: picture, hint: '한 군데씩 꼼꼼히 견주어 보자!', silentOptions: true
   }));
   findOdd.forEach(([difficulty, picture, odd]) => add('math', difficulty, '이 그림과 다른 그림은 뭘까요?', odd, [1, 2, 3].map(copy => `${picture}#${copy}`), {
-    kind: 'same', visual: picture, hint: '셋은 똑같아. 하나만 다른 곳이 있어!', silentOptions: true
+    kind: 'same', pattern: 'odd-picture', visual: picture, hint: '셋은 똑같아. 하나만 다른 곳이 있어!', silentOptions: true
   }));
   // 양쪽 수를 같게: 두 무더기(20까지, 1~4개 차이)에서 적은 쪽에 몇 개를 더 놓아야 같아지는지.
   for (let big = 2; big <= 20; big++) {
@@ -291,7 +291,7 @@
       if (small < 1) continue;
       const [left, right] = (big + gap) % 2 ? [big, small] : [small, big];
       add('math', mathDifficulty(big), '양쪽 수가 같아지려면 적은 쪽에 몇 개 더 놓아야 할까요?', gap, rankedDistractors(gap, null, rankTurn++ % 4), {
-        kind: 'same', level: mathLevel(big), counting: { left, right, minus: false, versus: true }, hint: '양쪽을 하나씩 짝지어 보자. 짝이 없는 게 몇 개야?'
+        kind: 'same', pattern: 'even-up', level: mathLevel(big), counting: { left, right, minus: false, versus: true }, hint: '양쪽을 하나씩 짝지어 보자. 짝이 없는 게 몇 개야?'
       });
     }
   }
@@ -326,19 +326,19 @@
   const consonantLetters = basicConsonants.map(([letter]) => letter);
   const consonantNames = basicConsonants.map(([, name]) => name);
   basicConsonants.forEach(([letter, name], index) => {
-    add('korean', 1, `‘${name}’은 어느 글자일까요?`, letter, neighbors(consonantLetters, index, [1, 5, 9]), { level: 1, silentOptions: true });
-    add('korean', 1, '이 글자의 이름은?', name, neighbors(consonantNames, index, [2, 6, 11]), { level: 1, visual: letter });
-    add('korean', 1, `‘${syllable(letter, 'ㅏ')}’에 들어 있는 자음은?`, letter, neighbors(consonantLetters, index, [3, 7, 10]), { level: 1, visual: syllable(letter, 'ㅏ'), silentOptions: true });
+    add('korean', 1, `‘${name}’은 어느 글자일까요?`, letter, neighbors(consonantLetters, index, [1, 5, 9]), { pattern: 'consonant-pick', level: 1, silentOptions: true });
+    add('korean', 1, '이 글자의 이름은?', name, neighbors(consonantNames, index, [2, 6, 11]), { pattern: 'consonant-name', level: 1, visual: letter });
+    add('korean', 1, `‘${syllable(letter, 'ㅏ')}’에 들어 있는 자음은?`, letter, neighbors(consonantLetters, index, [3, 7, 10]), { pattern: 'consonant-in-syllable', level: 1, visual: syllable(letter, 'ㅏ'), silentOptions: true });
   });
 
   const basicVowels = [['ㅏ', '아'], ['ㅑ', '야'], ['ㅓ', '어'], ['ㅕ', '여'], ['ㅗ', '오'], ['ㅛ', '요'], ['ㅜ', '우'], ['ㅠ', '유'], ['ㅡ', '으'], ['ㅣ', '이']];
   const vowelLetters = basicVowels.map(([letter]) => letter);
   const vowelSounds = basicVowels.map(([, sound]) => sound);
   basicVowels.forEach(([letter, sound], index) => {
-    add('korean', 1, `‘${sound}’ 소리가 나는 글자는?`, letter, neighbors(vowelLetters, index, [1, 4, 7]), { level: 2, silentOptions: true });
-    add('korean', 1, '이 글자는 어떤 소리가 날까요?', sound, neighbors(vowelSounds, index, [2, 5, 8]), { level: 2, visual: letter });
+    add('korean', 1, `‘${sound}’ 소리가 나는 글자는?`, letter, neighbors(vowelLetters, index, [1, 4, 7]), { pattern: 'vowel-sound-pick', level: 2, silentOptions: true });
+    add('korean', 1, '이 글자는 어떤 소리가 날까요?', sound, neighbors(vowelSounds, index, [2, 5, 8]), { pattern: 'vowel-sound', level: 2, visual: letter });
     for (const first of ['ㄴ', 'ㅁ']) {
-      add('korean', 1, `‘${syllable(first, letter)}’에 들어 있는 모음은?`, letter, neighbors(vowelLetters, index, [3, 6, 9]), { level: 2, visual: syllable(first, letter), silentOptions: true });
+      add('korean', 1, `‘${syllable(first, letter)}’에 들어 있는 모음은?`, letter, neighbors(vowelLetters, index, [3, 6, 9]), { pattern: 'vowel-in-syllable', level: 2, visual: syllable(first, letter), silentOptions: true });
     }
   });
 
@@ -351,27 +351,27 @@
         syllable(consonantLetters[(index + 3) % 14], vowel),
         syllable(consonantLetters[(index + 8) % 14], easyVowels[(vowelIndex + 2) % 4])
       ];
-      add('korean', 1, `${first} + ${vowel} = 어떤 글자일까요?`, answer, others, { level: 3, silentOptions: true });
+      add('korean', 1, `${first} + ${vowel} = 어떤 글자일까요?`, answer, others, { pattern: 'syllable-join', level: 3, silentOptions: true });
     });
     const spoken = syllable(first, 'ㅏ');
-    add('korean', 1, `‘${spoken}’는 어느 글자일까요?`, spoken, neighbors(consonantLetters, index, [2, 6, 11]).map(other => syllable(other, 'ㅏ')), { level: 3, silentOptions: true });
+    add('korean', 1, `‘${spoken}’는 어느 글자일까요?`, spoken, neighbors(consonantLetters, index, [2, 6, 11]).map(other => syllable(other, 'ㅏ')), { pattern: 'syllable-pick', level: 3, silentOptions: true });
   });
 
   const easyFinals = ['ㄱ', 'ㄴ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅇ'];
   ['ㄱ', 'ㄴ', 'ㄷ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ'].forEach(first => {
     const base = syllable(first, 'ㅏ');
     easyFinals.forEach((final, finalIndex) => {
-      add('korean', 2, `${base} + ${final} = 어떤 글자일까요?`, syllable(first, 'ㅏ', final), neighbors(easyFinals, finalIndex, [1, 3, 4]).map(other => syllable(first, 'ㅏ', other)), { level: 4, silentOptions: true });
+      add('korean', 2, `${base} + ${final} = 어떤 글자일까요?`, syllable(first, 'ㅏ', final), neighbors(easyFinals, finalIndex, [1, 3, 4]).map(other => syllable(first, 'ㅏ', other)), { pattern: 'final-join', level: 4, silentOptions: true });
     });
   });
 
-  wordPictures.forEach(([visual, answer, ...others]) => add('korean', 2, '이건 뭘까요?', answer, others, { visual, level: 5, silentOptions: true }));
+  wordPictures.forEach(([visual, answer, ...others]) => add('korean', 2, '이건 뭘까요?', answer, others, { pattern: 'picture-word', visual, level: 5, silentOptions: true }));
   wordPictures.forEach(([visual, word], index) => {
     // 한 글자 낱말(벌·책)은 첫 글자가 낱말 자체라 묻지 않는다.
     if (word.length < 2) return;
     const others = neighbors(wordPictures, index, [5, 11, 17]).map(([, other]) => other[0]).filter(letter => letter !== word[0]);
     const spare = ['고', '마', '두', '치'].filter(letter => letter !== word[0] && !others.includes(letter));
-    add('korean', 2, `‘${word}’의 첫 글자는?`, word[0], [...new Set(others), ...spare].slice(0, 3), { visual, level: 6, silentOptions: true });
+    add('korean', 2, `‘${word}’의 첫 글자는?`, word[0], [...new Set(others), ...spare].slice(0, 3), { pattern: 'first-letter', visual, level: 6, silentOptions: true });
   });
 
   const spellings = [
@@ -388,7 +388,7 @@
     ['고구마', '고구머', '고쿠마', '거구마'], ['감자', '강자', '감저', '감쟈'],
     ['시계', '시게', '시개', '시께'], ['바람', '바랑', '버람', '바럼']
   ];
-  spellings.forEach(([answer, ...others]) => add('korean', 2, `‘${answer}’${objectJosa(answer)} 똑같이 쓴 낱말은?`, answer, others, { level: 5, silentOptions: true }));
+  spellings.forEach(([answer, ...others]) => add('korean', 2, `‘${answer}’${objectJosa(answer)} 똑같이 쓴 낱말은?`, answer, others, { pattern: 'spelling', level: 5, silentOptions: true }));
 
   const finalSounds = [
     ['곰', 'ㅁ'], ['산', 'ㄴ'], ['달', 'ㄹ'], ['밥', 'ㅂ'], ['책', 'ㄱ'], ['공', 'ㅇ'],
@@ -400,7 +400,7 @@
   finalSounds.forEach(([word, answer], index) => {
     const others = consonants.filter(c => c !== answer);
     const start = index % (others.length - 2);
-    add('korean', 2, `‘${word}’의 받침은?`, answer, others.slice(start, start + 3), { level: 4, visual: word, silentOptions: true });
+    add('korean', 2, `‘${word}’의 받침은?`, answer, others.slice(start, start + 3), { pattern: 'final-of', level: 4, visual: word, silentOptions: true });
   });
 
   const koreanSentences = [
@@ -425,7 +425,7 @@
     ['옷을 몸에 걸칠 때 쓰는 말은?', '입어', '읽어', '마셔', '타'],
     ['신발에 발을 쏙 넣는 걸 뭐라고 할까요?', '신어', '먹어', '읽어', '씻어']
   ];
-  koreanSentences.forEach(([prompt, answer, ...others]) => add('korean', 2, prompt, answer, others, { level: 6 }));
+  koreanSentences.forEach(([prompt, answer, ...others]) => add('korean', 2, prompt, answer, others, { pattern: 'sentence-word', level: 6 }));
 
   const englishWords = [
     ['🍎', 'apple'], ['🍌', 'banana'], ['🍇', 'grape'], ['🍊', 'orange'], ['🍋', 'lemon'],
@@ -441,7 +441,7 @@
   ];
   englishWords.forEach(([visual, answer], index) => {
     const others = [1, 7, 17].map(offset => englishWords[(index + offset) % englishWords.length][1]);
-    add('english', 2, '이건 영어로 뭘까요?', answer, others, { visual, level: 3 });
+    add('english', 2, '이건 영어로 뭘까요?', answer, others, { pattern: 'picture-english', visual, level: 3 });
   });
   // 따라 쓰기: 옅게 보이는 글자 위를 손가락으로 따라 쓰고 채점한다(js/tracing.js). 보기는 없다.
   const TRACE_HINT = '연한 글자를 천천히 따라 써 보자!';
@@ -458,9 +458,9 @@
   [...alphabet].forEach((letter, index) => {
     const lower = letter.toLowerCase();
     const otherLower = [1, 6, 11].map(offset => alphabet[(index + offset) % 26].toLowerCase());
-    add('english', 1, `대문자 ${letter}의 소문자는?`, lower, otherLower, { visual: letter, level: 1, silentOptions: true });
+    add('english', 1, `대문자 ${letter}의 소문자는?`, lower, otherLower, { pattern: 'lowercase', visual: letter, level: 1, silentOptions: true });
     const otherUpper = [1, 8, 17].map(offset => alphabet[(index + offset) % 26]);
-    add('english', 1, `${letter}${objectJosa(letter)} 따라 써 볼까?`, letter, [], { visual: letter, trace: letter, level: 1, hint: TRACE_HINT });
+    add('english', 1, `${letter}${objectJosa(letter)} 따라 써 볼까?`, letter, [], { pattern: 'trace-letter', visual: letter, trace: letter, level: 1, hint: TRACE_HINT });
   });
   englishWords.forEach(([visual, word]) => {
     const answer = word[0].toUpperCase();
@@ -470,16 +470,16 @@
     const others = [3, 8, 17, 5].map(offset => alphabet[(start + offset) % 26]).filter(letter => letter !== soundAlike).slice(0, 3);
     // 1.6.0: 낱말을 글자로 보여 주면 소리 없이 베껴 맞히므로 영어 음성으로 들려준다(listen, js/narration.js). 영어 음성이 없거나
     // 소리가 꺼져 있으면 game.js 가 낱말을 글자로 덧붙여 보인다. id 는 그대로.
-    add('english', 2, '잘 듣고, 맨 앞 영어 글자를 골라요.', answer, others, { visual, level: 2, silentOptions: true, listen: word });
+    add('english', 2, '잘 듣고, 맨 앞 영어 글자를 골라요.', answer, others, { pattern: 'listen-first-letter', visual, level: 2, silentOptions: true, listen: word });
   });
 
   // 낱말 따라 쓰기: 영어는 2~4글자 단어(단어 단계), 한글은 1~2글자 낱말(1글자는 통글자, 2글자는 낱말 단계).
   englishWords.filter(([, word]) => word.length >= 2 && word.length <= 4).forEach(([visual, word]) => {
     // 영어 단어는 읽는 소리에 따라 조사가 달라(bear 베어를, book 북을) 글자로 정할 수 없으니 조사를 붙이지 않는다.
-    add('english', 2, `‘${word}’ 따라 써 볼까?`, word, [], { visual, trace: word, level: 3, hint: TRACE_HINT });
+    add('english', 2, `‘${word}’ 따라 써 볼까?`, word, [], { pattern: 'trace-word', visual, trace: word, level: 3, hint: TRACE_HINT });
   });
   wordPictures.filter(([, word]) => word.length <= 2).forEach(([visual, word]) => {
-    add('korean', 2, `‘${word}’${objectJosa(word)} 따라 써 볼까?`, word, [], { visual, trace: word, level: word.length === 1 ? 5 : 6, hint: TRACE_HINT });
+    add('korean', 2, `‘${word}’${objectJosa(word)} 따라 써 볼까?`, word, [], { pattern: 'trace-word', visual, trace: word, level: word.length === 1 ? 5 : 6, hint: TRACE_HINT });
   });
 
   const riddles = [
@@ -515,7 +515,7 @@
     ['너무 더운 곳에 두면 물로 변하는 차가운 것이에요.', '얼음', '돌', '나무', '모래'],
     ['꽃에 찾아와 꽃가루를 옮기는 줄무늬 곤충이에요.', '벌', '개미', '달팽이', '지렁이']
   ];
-  riddles.forEach(([prompt, answer, ...others], index) => add('creative', index < 16 ? 1 : 2, prompt, answer, others));
+  riddles.forEach(([prompt, answer, ...others], index) => add('creative', index < 16 ? 1 : 2, prompt, answer, others, { pattern: 'riddle' }));
 
   const groups = [
     ['과일', '사과', '당근', '감자', '양파'], ['채소', '당근', '포도', '귤', '사과'],
@@ -531,7 +531,7 @@
     ['겨울에 필요한 따뜻한 옷', '두꺼운 외투', '수영복', '반바지', '민소매'], ['바다에서 헤엄칠 때 입는 옷', '수영복', '겨울 외투', '비옷', '잠옷'],
     ['비 오는 날 신는 신발', '장화', '실내화', '슬리퍼', '발레화'], ['길을 건널 때 빨간 신호등이면 할 일', '멈춰', '뛰어 건너', '차도로 가', '눈을 감아']
   ];
-  groups.forEach(([group, answer, ...others], index) => add('creative', index < 12 ? 1 : 2, `${group}을 골라요.`, answer, others));
+  groups.forEach(([group, answer, ...others], index) => add('creative', index < 12 ? 1 : 2, `${group}을 골라요.`, answer, others, { pattern: 'group' }));
 
   const relationships = [
     ['새는 둥지에 살아. 꿀을 모으는 곤충은 어디에 살까요?', '벌집', '어항', '새장', '마구간'],
@@ -554,7 +554,7 @@
     ['밥을 먹기 전 손을 씻고, 먹은 뒤에는 무엇을 닦을까요?', '이', '신발', '창문', '바퀴'],
     ['비가 오면 땅이 젖고, 해가 나면 젖은 땅은 어떻게 될까요?', '말라', '계속 더 젖어', '얼음이 돼', '사라져']
   ];
-  relationships.forEach(([prompt, answer, ...others]) => add('creative', 2, prompt, answer, others));
+  relationships.forEach(([prompt, answer, ...others]) => add('creative', 2, prompt, answer, others, { pattern: 'relationship' }));
 
   // 되풀이 규칙: 그림이 있는 낱말은 문제 줄을 그림 줄(js/learning-art.js, 끝 ?는 빈칸)로 보여 주고 질문은 짧게 둔다.
   // [질문, 정답, 오답 셋, 그림 줄]. 그림 줄이 없는 것(수·요일·끼니)은 글자 그대로 둔다.
@@ -587,7 +587,7 @@
   const rowHint = '그림이 어떤 차례로 놓였는지 하나씩 짚어 보자!';
   // 그림 줄 규칙은 사고력 수학 ‘규칙 찾기’(kind pattern, 1.5.4)와 같은 유형으로 묶어 한 판에 규칙 문제가 겹쳐 나오지 않게 한다.
   sequences.forEach(([prompt, answer, first, second, third, visual], index) => {
-    add('creative', index < 8 ? 1 : 2, prompt, answer, [first, second, third], visual ? { kind: 'pattern', visual, hint: rowHint } : {});
+    add('creative', index < 8 ? 1 : 2, prompt, answer, [first, second, third], visual ? { kind: 'pattern', pattern: 'row-picture', visual, hint: rowHint } : { pattern: 'row-text' });
   });
 
   // 2026-11-14 문제 넓히기(Codex 작성·자체 검사 통과, 원본 .data/question-bank/new-questions.json): 한글 단계마다 30, 영어 단계마다 30, 창의력 쉬움·도전 각 40.
@@ -903,7 +903,7 @@
   const MORE_EASY_UNTIL = { korean: 3, english: 1 };
   [['korean', MORE_KOREAN], ['english', MORE_ENGLISH], ['creative', MORE_CREATIVE]].forEach(([area, rows]) => {
     rows.forEach(([step, prompt, answer, first, second, third, hint, visual, silentOptions]) => {
-      const extra = { hint };
+      const extra = { hint, pattern: 'more' };
       // 낱말 하나뿐인 visual 은 글자로 보이므로(js/learning-art.js sequenceHtml) learn: 그림 값으로 넘겨 그림만 보이게 한다(이름이 답의 실마리).
       if (visual) extra.visual = `learn:${visual}`;
       if (silentOptions) extra.silentOptions = true;
@@ -1046,7 +1046,7 @@
   ];
   [['korean', HARDER_KOREAN], ['english', HARDER_ENGLISH], ['creative', HARDER_CREATIVE]].forEach(([area, rows]) => {
     rows.forEach(([step, prompt, answer, first, second, third, hint, visual, silentOptions]) => {
-      const extra = { hint };
+      const extra = { hint, pattern: 'harder' };
       if (visual) extra.visual = `learn:${visual}`;
       if (silentOptions) extra.silentOptions = true;
       if (area === 'creative') add(area, step, prompt, answer, [first, second, third], extra);
@@ -1071,17 +1071,17 @@
       const answer = total - have;
       const level = mathLevel(total);
       add('math', 1, `${have} + □ = ${total}`, answer, rankedDistractors(answer, total, rankTurn++ % 4), {
-        kind: 'add', level, hint: `${have}에서 ${total}까지 손가락을 하나씩 펴며 세어 보자!`
+        kind: 'add', pattern: 'add-blank', level, hint: `${have}에서 ${total}까지 손가락을 하나씩 펴며 세어 보자!`
       });
       add('math', 1, `${total} − □ = ${have}`, answer, rankedDistractors(answer, total, rankTurn++ % 4), {
-        kind: 'subtract', level, hint: `${total}개에서 몇 개를 덜어 내야 ${have}개가 남을까?`
+        kind: 'subtract', pattern: 'subtract-blank', level, hint: `${total}개에서 몇 개를 덜어 내야 ${have}개가 남을까?`
       });
     }
   }
 
   // 한글 자음 단계: 자음 순서와 그림 이름의 첫 자음.
   consonantLetters.slice(0, -1).forEach((letter, index) => {
-    add('korean', 1, `‘${letter}’ 다음에 오는 자음은?`, consonantLetters[index + 1], neighbors(consonantLetters, index, [2, 5, 9]), {
+    add('korean', 1, `‘${letter}’ 다음에 오는 자음은?`, consonantLetters[index + 1], neighbors(consonantLetters, index, [2, 5, 9]), { pattern: 'consonant-next',
       level: 1, silentOptions: true, hint: 'ㄱ, ㄴ, ㄷ, ㄹ… 차례로 불러 보자!'
     });
   });
@@ -1093,23 +1093,23 @@
   FIRST_CONSONANT_WORDS.forEach((word, index) => {
     const answer = firstSoundOf(word);
     const others = [3, 7, 10, 12].map(step => consonantLetters[(consonantLetters.indexOf(answer) + step) % consonantLetters.length]).filter(letter => letter !== answer).slice(0, 3);
-    add('korean', 1, '이 그림 이름은 어떤 자음으로 시작할까요?', answer, others, { level: 1, visual: `learn:${word}`, silentOptions: true, hint: '그림 이름을 천천히 소리 내어 보자. 처음 소리는?' });
+    add('korean', 1, '이 그림 이름은 어떤 자음으로 시작할까요?', answer, others, { pattern: 'picture-consonant', level: 1, visual: `learn:${word}`, silentOptions: true, hint: '그림 이름을 천천히 소리 내어 보자. 처음 소리는?' });
   });
 
   // 한글 모음 단계: 짧은 막대 자리 바꾸기·더하기·빼기, 그림 이름 첫 글자의 모음.
   const MIRROR_VOWELS = [['ㅏ', 'ㅓ'], ['ㅓ', 'ㅏ'], ['ㅑ', 'ㅕ'], ['ㅕ', 'ㅑ'], ['ㅗ', 'ㅜ'], ['ㅜ', 'ㅗ'], ['ㅛ', 'ㅠ'], ['ㅠ', 'ㅛ']];
   MIRROR_VOWELS.forEach(([from, to], index) => {
-    add('korean', 1, `‘${from}’의 짧은 막대를 반대쪽으로 옮기면 어떤 모음일까요?`, to, neighbors(vowelLetters.filter(letter => letter !== to && letter !== from), index, [0, 3, 5]), {
+    add('korean', 1, `‘${from}’의 짧은 막대를 반대쪽으로 옮기면 어떤 모음일까요?`, to, neighbors(vowelLetters.filter(letter => letter !== to && letter !== from), index, [0, 3, 5]), { pattern: 'vowel-flip',
       level: 2, silentOptions: true, hint: '긴 막대는 그대로, 짧은 막대만 건너편으로!'
     });
   });
   const DOUBLE_VOWELS = [['ㅏ', 'ㅑ'], ['ㅓ', 'ㅕ'], ['ㅗ', 'ㅛ'], ['ㅜ', 'ㅠ']];
   DOUBLE_VOWELS.forEach(([single, double], index) => {
     const lures = vowelLetters.filter(letter => letter !== single && letter !== double);
-    add('korean', 1, `‘${single}’에 짧은 막대를 하나 더 붙이면 어떤 모음일까요?`, double, [single, ...neighbors(lures, index * 2, [0, 3])], {
+    add('korean', 1, `‘${single}’에 짧은 막대를 하나 더 붙이면 어떤 모음일까요?`, double, [single, ...neighbors(lures, index * 2, [0, 3])], { pattern: 'vowel-add-bar',
       level: 2, silentOptions: true, hint: '짧은 막대가 두 개가 되는 모음을 찾아보자!'
     });
-    add('korean', 1, `‘${double}’에서 짧은 막대 하나를 빼면 어떤 모음일까요?`, single, [double, ...neighbors(lures, index * 2 + 1, [0, 3])], {
+    add('korean', 1, `‘${double}’에서 짧은 막대 하나를 빼면 어떤 모음일까요?`, single, [double, ...neighbors(lures, index * 2 + 1, [0, 3])], { pattern: 'vowel-remove-bar',
       level: 2, silentOptions: true, hint: '짧은 막대가 하나만 남는 모음을 찾아보자!'
     });
   });
@@ -1119,7 +1119,7 @@
       const answer = vowelOf(word);
       const others = [2, 4, 7].map(step => vowelLetters[(vowelLetters.indexOf(answer) + step + index) % vowelLetters.length]).filter(letter => letter !== answer);
       while (others.length < 3) others.push(vowelLetters.find(letter => letter !== answer && !others.includes(letter)));
-      add('korean', 1, '이 그림 이름의 첫 글자에 들어 있는 모음은?', answer, others, { level: 2, visual: `learn:${word}`, silentOptions: true, hint: '첫 글자를 길게 소리 내어 보자. 끝에 남는 소리는?' });
+      add('korean', 1, '이 그림 이름의 첫 글자에 들어 있는 모음은?', answer, others, { pattern: 'picture-vowel', level: 2, visual: `learn:${word}`, silentOptions: true, hint: '첫 글자를 길게 소리 내어 보자. 끝에 남는 소리는?' });
     });
 
   // 영어 알파벳 단계: 네 글자 줄에서 빈칸 글자(대문자 23·소문자 15).
@@ -1128,7 +1128,7 @@
     const answer = row[blank];
     row[blank] = '□';
     const far = [5, 9, 14].map(step => letters[(start + blank + step) % 26]);
-    add('english', 1, `${row.join(', ')} 빈칸에 들어갈 글자는?`, answer, far, { level: 1, silentOptions: true, hint: 'A, B, C… 노래를 부르며 차례를 따라가 보자!' });
+    add('english', 1, `${row.join(', ')} 빈칸에 들어갈 글자는?`, answer, far, { pattern: 'alphabet-gap', level: 1, silentOptions: true, hint: 'A, B, C… 노래를 부르며 차례를 따라가 보자!' });
   }
   for (let start = 0; start <= 22; start++) alphabetGap(alphabet, start, 1 + start % 3);
   for (let start = 0; start <= 14; start++) alphabetGap(alphabet.toLowerCase(), start, 1 + (start + 1) % 3);
@@ -1141,17 +1141,17 @@
     const next = hourAfter(hour, 1), before = hourAfter(hour, -1);
     // 흔한 실수: 긴 바늘(12)을 몇 시로 읽기, 바늘 둘을 바꿔 읽기.
     add('math', 2, '시계가 가리키는 시각은 몇 시일까요?', `${hour}시`, distinct(`${hour}시`, [`${next}시`, `${before}시`, '12시', '6시']), {
-      kind: 'clock', visual: clockToken(hour, 0), hint: '짧은 바늘이 가리키는 수가 몇 시야!'
+      kind: 'clock', pattern: 'clock-hour', visual: clockToken(hour, 0), hint: '짧은 바늘이 가리키는 수가 몇 시야!'
     });
     const swapped = hour === 12 ? clockToken(6, 0) : clockToken(12, hour * 5);
     add('math', 2, `${hour}시를 가리키는 시계는 어느 것일까요?`, clockToken(hour, 0), distinct(clockToken(hour, 0), [clockToken(next, 0), swapped, clockToken(before, 0)]), {
-      kind: 'clock', silentOptions: true, hint: '짧은 바늘이 그 수를, 긴 바늘이 12를 가리키는 시계를 찾아보자!'
+      kind: 'clock', pattern: 'clock-hour-pick', silentOptions: true, hint: '짧은 바늘이 그 수를, 긴 바늘이 12를 가리키는 시계를 찾아보자!'
     });
     add('math', 2, '시계가 가리키는 시각은 몇 시 몇 분일까요?', `${hour}시 30분`, [`${next}시 30분`, `${before}시 30분`, `${hour}시`], {
-      kind: 'clock', visual: clockToken(hour, 30), hint: '긴 바늘이 6이면 30분! 짧은 바늘은 지나온 수를 읽어.'
+      kind: 'clock', pattern: 'clock-half', visual: clockToken(hour, 30), hint: '긴 바늘이 6이면 30분! 짧은 바늘은 지나온 수를 읽어.'
     });
     add('math', 2, `${hour}시 30분을 가리키는 시계는 어느 것일까요?`, clockToken(hour, 30), [clockToken(next, 30), clockToken(hour, 0), clockToken(before, 30)], {
-      kind: 'clock', silentOptions: true, hint: '긴 바늘은 6, 짧은 바늘은 두 수 사이에 있는 시계야!'
+      kind: 'clock', pattern: 'clock-half-pick', silentOptions: true, hint: '긴 바늘은 6, 짧은 바늘은 두 수 사이에 있는 시계야!'
     });
   }
 
@@ -1176,7 +1176,7 @@
       const others = otherTiers.map((tier, slot) => SIZE_TIERS[tier][(index + slot * 2 + setIndex) % 5]);
       const heavy = index % 2 === 1;
       const prompt = biggest ? (heavy ? '이 중 가장 무거운 것은 무엇일까요?' : '이 중 가장 큰 것은 무엇일까요?') : (heavy ? '이 중 가장 가벼운 것은 무엇일까요?' : '이 중 가장 작은 것은 무엇일까요?');
-      add('math', difficulty, prompt, answer, others, { kind: 'measure', hint: '실제로 옆에 나란히 놓았다고 떠올려 보자!' });
+      add('math', difficulty, prompt, answer, others, { kind: 'measure', pattern: biggest ? (heavy ? 'measure-heavy' : 'measure-big') : (heavy ? 'measure-light' : 'measure-small'), hint: '실제로 옆에 나란히 놓았다고 떠올려 보자!' });
     }
   });
 
@@ -1203,7 +1203,7 @@
         const answer = POSITION_WORDS[place];
         const others = POSITION_LURES[place].map(other => POSITION_WORDS[other]);
         add('math', ['front', 'behind'].includes(place) ? 2 : 1, `${POSITION_MOVERS[mover]} ${POSITION_THINGS[thing]}의 어디에 있을까요?`, answer, others, {
-          kind: 'position', art: 'position', visual: `position:${thing}-${place}-${mover}`, hint: `${POSITION_THINGS[thing]}를 기준으로 살펴보자!`
+          kind: 'position', pattern: 'position', art: 'position', visual: `position:${thing}-${place}-${mover}`, hint: `${POSITION_THINGS[thing]}를 기준으로 살펴보자!`
         });
       }
     }
@@ -1214,7 +1214,7 @@
   function addMoney(coins, distractors) {
     const total = coins.reduce((sum, coin) => sum + coin, 0);
     add('math', 2, '모두 얼마일까요?', won(total), distinct(won(total), distractors.filter(value => value > 0).map(won)), {
-      kind: 'money', art: 'money', visual: coinRow(coins), hint: '큰 돈부터 세고, 작은 돈을 이어서 세어 보자!'
+      kind: 'money', pattern: 'money-total', art: 'money', visual: coinRow(coins), hint: '큰 돈부터 세고, 작은 돈을 이어서 세어 보자!'
     });
   }
   for (let count = 2; count <= 9; count++) {
@@ -1238,7 +1238,7 @@
   }
   [[100, 10, 10], [500, 100, 5], [100, 50, 2], [1000, 100, 10]].forEach(([big, small, answer]) => {
     add('math', 2, '왼쪽 돈 하나는 오른쪽 동전 몇 개와 같을까요?', `${answer}개`, distinct(`${answer}개`, [answer + 1, answer - 1, answer * 2, 3].filter(value => value > 0).map(value => `${value}개`)), {
-      kind: 'money', art: 'money', visual: coinRow([big, small]), hint: '오른쪽 동전으로 왼쪽 돈만큼 뛰어 세어 보자!'
+      kind: 'money', pattern: 'money-coins', art: 'money', visual: coinRow([big, small]), hint: '오른쪽 동전으로 왼쪽 돈만큼 뛰어 세어 보자!'
     });
   });
 
@@ -1417,7 +1417,7 @@
   ];
   [['korean', NEWER_KOREAN], ['english', NEWER_ENGLISH], ['creative', NEWER_CREATIVE]].forEach(([area, rows]) => {
     rows.forEach(([step, prompt, answer, first, second, third, hint, visual]) => {
-      const extra = { hint };
+      const extra = { hint, pattern: 'newer' };
       if (visual) extra.visual = `learn:${visual}`;
       if (area === 'creative') add(area, step, prompt, answer, [first, second, third], extra);
       else add(area, 2, prompt, answer, [first, second, third], { ...extra, level: step });
@@ -1495,7 +1495,7 @@
       ...Array.from({ length: count }, () => ({ s: target, c: pickFrom(random, FIG_COLOR_NAMES.slice(0, 4)) })),
       ...Array.from({ length: 2 + index % 3 }, (_, other) => ({ s: others[other % 2], c: pickFrom(random, FIG_COLOR_NAMES.slice(0, 4)) }))
     ];
-    add('creative', 1, `${FIGURE_NAMES[target]}는 몇 개일까요?`, count, countOptions(count, index), { kind: 'figure', visual: sceneOf(shapes, random), hint: '하나씩 손가락으로 짚으며 세어 보자!' });
+    add('creative', 1, `${FIGURE_NAMES[target]}는 몇 개일까요?`, count, countOptions(count, index), { pattern: 'figure-count', kind: 'figure', visual: sceneOf(shapes, random), hint: '하나씩 손가락으로 짚으며 세어 보자!' });
   }
   for (let index = 0; index < 16; index++) {
     const random = seededRandom(200 + index);
@@ -1508,7 +1508,7 @@
       ...Array.from({ length: count }, (_, at) => { const s = targetKinds[at % 2]; return { s, c: pickFrom(random, FIG_COLOR_NAMES), r: turn(s) }; }),
       ...Array.from({ length: 8 - count }, (_, at) => { const s = otherKinds[(at + index) % 4]; return { s, c: pickFrom(random, FIG_COLOR_NAMES), r: turn(s) }; })
     ];
-    add('creative', 2, `${triangles ? '세모' : '네모'}는 모두 몇 개일까요?`, count, countOptions(count, index), {
+    add('creative', 2, `${triangles ? '세모' : '네모'}는 모두 몇 개일까요?`, count, countOptions(count, index), { pattern: 'figure-total',
       kind: 'figure', visual: sceneOf(shapes, random), hint: triangles ? '돌아가 있어도, 길쭉해도 곧은 선이 셋이면 세모야!' : '길쭉해도, 누워 있어도 곧은 선이 넷이면 네모야!'
     });
   }
@@ -1522,7 +1522,7 @@
       const count = shapes.filter(shape => FIGURE_CORNERS[shape.s] === corners).length;
       if (count < 2) { shapes[0].s = corners === 3 ? 'right' : 'rect'; shapes[1].s = corners === 3 ? 'tri' : 'square'; }
       const answer = shapes.filter(shape => FIGURE_CORNERS[shape.s] === corners).length;
-      add('creative', 3, `뾰족한 곳이 ${corners}개인 모양은 모두 몇 개일까요?`, answer, countOptions(answer, index), { kind: 'figure', visual: sceneOf(shapes, random), hint: '모양마다 뾰족한 곳을 하나씩 세어 보자!' });
+      add('creative', 3, `뾰족한 곳이 ${corners}개인 모양은 모두 몇 개일까요?`, answer, countOptions(answer, index), { pattern: 'figure-corners', kind: 'figure', visual: sceneOf(shapes, random), hint: '모양마다 뾰족한 곳을 하나씩 세어 보자!' });
     } else {
       const color = ['red', 'blue', 'yellow', 'green'][(index - 1) / 2 % 4];
       const family = ['tri', 'square'][(index - 1) / 2 % 2];
@@ -1533,7 +1533,7 @@
       shapes[2] = { ...shapes[2], s: members[1], c: color === 'red' ? 'blue' : 'red' };
       const answer = shapes.filter(shape => members.includes(shape.s) && shape.c === color).length;
       const colorName = { red: '빨간', blue: '파란', yellow: '노란', green: '초록' }[color];
-      add('creative', 3, `${colorName} ${FIGURE_NAMES[family]}는 모두 몇 개일까요?`, answer, countOptions(answer, index), { kind: 'figure', visual: sceneOf(shapes, random), hint: '색과 모양을 둘 다 맞는지 하나씩 살펴보자!' });
+      add('creative', 3, `${colorName} ${FIGURE_NAMES[family]}는 모두 몇 개일까요?`, answer, countOptions(answer, index), { pattern: 'figure-color', kind: 'figure', visual: sceneOf(shapes, random), hint: '색과 모양을 둘 다 맞는지 하나씩 살펴보자!' });
     }
   }
 
@@ -1565,7 +1565,7 @@
     }
     const shown = 4 + index % 2;
     const answer = pair[shown % 2], other = pair[(shown + 1) % 2];
-    add('creative', 1, '다음에 올 그림은?', fig(answer), [other, ...lures].map(fig), { kind: 'pattern', visual: rowOf(pair, shown), hint: '두 그림이 번갈아 나와. 어떤 차례인지 짚어 보자!', silentOptions: true });
+    add('creative', 1, '다음에 올 그림은?', fig(answer), [other, ...lures].map(fig), { pattern: 'row-two', kind: 'pattern', visual: rowOf(pair, shown), hint: '두 그림이 번갈아 나와. 어떤 차례인지 짚어 보자!', silentOptions: true });
   }
   for (let index = 0; index < 16; index++) {
     const shapes = [0, 2, 4].map(step => PATTERN_SHAPES[(index + step) % 6]);
@@ -1578,7 +1578,7 @@
     const wrongColor = { ...answer, c: colors[(answerAt + 1) % 3] };
     const wrongShape = { ...answer, s: shapes[(answerAt + 1) % 3] };
     const neighbor = triple[(answerAt + 2) % 3];
-    add('creative', 2, '다음에 올 그림은?', fig(answer), [wrongColor, wrongShape, neighbor].map(fig), { kind: 'pattern', visual: rowOf(triple, shown), hint: '세 그림이 차례로 되풀이돼. 색과 모양을 함께 보자!', silentOptions: true });
+    add('creative', 2, '다음에 올 그림은?', fig(answer), [wrongColor, wrongShape, neighbor].map(fig), { pattern: 'row-three', kind: 'pattern', visual: rowOf(triple, shown), hint: '세 그림이 차례로 되풀이돼. 색과 모양을 함께 보자!', silentOptions: true });
   }
   // 도전+: 점 수가 늘거나 줄고(1~9개), 화살표가 같은 만큼씩 돈다(시계 방향).
   const GROWING = [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [9, -1], [7, -1], [8, -2]];
@@ -1590,7 +1590,7 @@
     const others = [answer - step, answer + step, answer + 2 * step].filter(value => value >= 1 && value <= 9 && value !== answer);
     const spare = [answer + 1, answer - 1, answer + 2, answer - 2].filter(value => value >= 1 && value <= 9 && !others.includes(value) && value !== answer);
     const distractors = [...others, ...spare].slice(0, 3);
-    add('creative', 3, '다음에 올 그림은?', fig({ k: 'dots', n: answer, c: color }), distractors.map(n => fig({ k: 'dots', n, c: color })), {
+    add('creative', 3, '다음에 올 그림은?', fig({ k: 'dots', n: answer, c: color }), distractors.map(n => fig({ k: 'dots', n, c: color })), { pattern: 'row-dots',
       kind: 'pattern', visual: [...shown.map(n => fig({ k: 'dots', n, c: color })), '?'].join(', '), hint: '점이 몇 개씩 늘거나 줄어드는지 세어 보자!', silentOptions: true
     });
   });
@@ -1599,7 +1599,7 @@
     const arrow = turn => fig({ k: 'arrow', r: (start + turn) % 360, c: color });
     const answer = 3 * step;
     const distractors = step === 90 ? [2 * step, step, 0] : [4 * step, 2 * step, 5 * step];
-    add('creative', 3, '다음에 올 그림은?', arrow(answer), distractors.map(arrow), {
+    add('creative', 3, '다음에 올 그림은?', arrow(answer), distractors.map(arrow), { pattern: 'row-arrow',
       kind: 'pattern', visual: [0, step, 2 * step].map(arrow).concat('?').join(', '), hint: '화살표가 한 번에 얼마만큼 도는지 살펴보자!', silentOptions: true
     });
   });
@@ -1612,7 +1612,7 @@
       const color = FIG_COLOR_NAMES[index % 6];
       // 45도쯤 돌린 네모는 마름모처럼 보여(수학 도형 문제에서는 다른 이름) 직각으로만 돌린다.
       const turns = [0, 90, 180];
-      add('creative', 1, '모양이 다른 하나는 어느 것일까요?', fig({ k: 'shape', s: odd, c: color, r: 90 * (index % 2) }), turns.map(r => fig({ k: 'shape', s: same, c: color, r })), {
+      add('creative', 1, '모양이 다른 하나는 어느 것일까요?', fig({ k: 'shape', s: odd, c: color, r: 90 * (index % 2) }), turns.map(r => fig({ k: 'shape', s: same, c: color, r })), { pattern: 'odd-shape',
         kind: 'odd', hint: '돌아가 있어도 모양은 그대로야!', silentOptions: true
       });
     });
@@ -1624,7 +1624,7 @@
       const start = index % 4;
       const unit = PIECES[same].length;
       add('creative', 2, '돌려 보면 모양이 다른 하나는 어느 것일까요?', fig(cellsFigure(turnCells(PIECES[odd], start + 3), color, unit)),
-        [0, 1, 2].map(step => fig(cellsFigure(turnCells(PIECES[same], start + step), color, unit))), { kind: 'odd', hint: '머릿속으로 빙글 돌려 보자!', silentOptions: true });
+        [0, 1, 2].map(step => fig(cellsFigure(turnCells(PIECES[same], start + step), color, unit))), { pattern: 'odd-turn', kind: 'odd', hint: '머릿속으로 빙글 돌려 보자!', silentOptions: true });
     });
   for (let index = 0; index < 16; index++) {
     const piece = CHIRAL[index % CHIRAL.length];
@@ -1632,7 +1632,7 @@
     const start = Math.floor(index / CHIRAL.length) + index % 2;
     const unit = PIECES[piece].length;
     add('creative', 3, '돌려서는 똑같아지지 않는 하나는 어느 것일까요?', fig(cellsFigure(turnCells(flipCells(PIECES[piece]), start + 1), color, unit)),
-      [0, 1, 2].map(step => fig(cellsFigure(turnCells(PIECES[piece], start + step * 2 + (step === 2 ? 1 : 0)), color, unit))), { kind: 'odd', hint: '뒤집어야만 같아지는 하나를 찾아보자!', silentOptions: true });
+      [0, 1, 2].map(step => fig(cellsFigure(turnCells(PIECES[piece], start + step * 2 + (step === 2 ? 1 : 0)), color, unit))), { pattern: 'odd-flip', kind: 'odd', hint: '뒤집어야만 같아지는 하나를 찾아보자!', silentOptions: true });
   }
 
   // 4) 반쪽 맞추기: 빨간 점선으로 접으면 꼭 겹치는 오른쪽 반쪽(왼쪽을 거울에 비춘 것). 오답은 안 뒤집고 옮긴 것, 위아래로 뒤집은 것,
@@ -1665,7 +1665,7 @@
       if (new Set(options).size !== 4 || seen.has(options[0])) continue;
       seen.add(options[0]);
       made++;
-      add('creative', difficulty, '빨간 점선으로 접으면 꼭 겹쳐요. 오른쪽에 올 반쪽은?', options[0], options.slice(1), {
+      add('creative', difficulty, '빨간 점선으로 접으면 꼭 겹쳐요. 오른쪽에 올 반쪽은?', options[0], options.slice(1), { pattern: 'symmetry',
         kind: 'symmetry', visual: fig({ k: 'cells', cells: left, w: half * 2, h: height, grid: true, fold: true }), hint: '접는 선에 거울을 댄 것처럼, 가까운 칸은 가깝게!', silentOptions: true
       });
     }
@@ -1675,7 +1675,7 @@
   //    (뒤 줄은 앞 줄보다 늘 높아 맨 위가 보이고, 받치는 쌓기나무가 있어야 하니 모두 셀 수 있다).
   const blockQuestion = (difficulty, heights, index, hint) => {
     const total = heights.flat().reduce((sum, value) => sum + value, 0);
-    add('creative', difficulty, '쌓기나무는 모두 몇 개일까요?', total, countOptions(total, index), { kind: 'blocks', visual: fig({ k: 'blocks', h: heights }), hint });
+    add('creative', difficulty, '쌓기나무는 모두 몇 개일까요?', total, countOptions(total, index), { pattern: 'blocks', kind: 'blocks', visual: fig({ k: 'blocks', h: heights }), hint });
   };
   [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [1, 3], [1, 1, 1], [2, 1, 1], [1, 2, 1], [1, 1, 2], [3, 2], [2, 3], [2, 2, 1], [1, 2, 2], [3, 1, 1], [1, 3, 2]]
     .forEach((row, index) => blockQuestion(1, [row], index, '한 층씩 세어 보자!'));
@@ -1701,7 +1701,7 @@
     const shape = turnCells(PIECES[name], quarter);
     const color = FIG_COLOR_NAMES[index % 6];
     const others = ['D2', 'I3', 'L3', 'O4', 'T4'].filter(other => other !== name).slice(index % 2, index % 2 + 3);
-    add('creative', 1, '빈 곳에 꼭 맞는 조각은 어느 것일까요?', fig(cellsFigure(shape, color, 3)), others.map(other => fig(cellsFigure(turnCells(PIECES[other], index), color, 3))), {
+    add('creative', 1, '빈 곳에 꼭 맞는 조각은 어느 것일까요?', fig(cellsFigure(shape, color, 3)), others.map(other => fig(cellsFigure(turnCells(PIECES[other], index), color, 3))), { pattern: 'pieces-fit',
       kind: 'pieces', visual: boardWithHole(3, placed(shape, dx, dy)), hint: '빈 곳의 칸 수와 모양을 살펴보자!', silentOptions: true
     });
   });
@@ -1721,7 +1721,7 @@
     const others = TETROMINOES.filter(other => other !== name);
     const distractors = [0, 1, 2].map(step => others[(index + step) % others.length]);
     add('creative', 2, '돌려서 넣어도 돼요. 빈 곳에 꼭 맞는 조각은 어느 것일까요?', fig(cellsFigure(turnCells(shape, 1 + index % 2), color, 4)),
-      distractors.map((other, step) => fig(cellsFigure(turnCells(PIECES[other], index + step), color, 4))), {
+      distractors.map((other, step) => fig(cellsFigure(turnCells(PIECES[other], index + step), color, 4))), { pattern: 'pieces-turn',
         kind: 'pieces', visual: boardWithHole(4, placed(shape, dx, dy)), hint: '조각을 머릿속으로 돌려서 넣어 보자!', silentOptions: true
       });
   }
@@ -1776,7 +1776,7 @@
       // 네 보기의 칸 크기를 같게: 가장 넓은 짝(왼 조각 폭 + 1 + 오른 조각 폭)에 맞춘다.
       const span = Math.max(...pieceFigures.map(([a, b]) => Math.max(a.w + 1 + b.w, a.h, b.h)));
       const [answer, ...distractors] = pieceFigures.map(([a, b]) => fig({ k: 'pair', a, b, u: span }));
-      add('creative', 3, '돌리거나 뒤집어도 돼요. 두 조각을 붙여 이 모양을 만들 수 있는 것은?', answer, distractors, {
+      add('creative', 3, '돌리거나 뒤집어도 돼요. 두 조각을 붙여 이 모양을 만들 수 있는 것은?', answer, distractors, { pattern: 'pieces-join',
         kind: 'pieces', visual: fig(cellsFigure(target, 'gray', unit)), hint: '큰 조각을 먼저 놓을 자리를 찾아보자!', silentOptions: true
       });
       made++;
@@ -1788,7 +1788,7 @@
   const LISTEN_WORDS = englishWords.filter(([visual]) => !['☀️', '🌙'].includes(visual)); // 해·달은 학습 그림이 없다.
   LISTEN_WORDS.forEach(([visual, word], index) => {
     const others = [1, 7, 17].map(offset => `learn:${LISTEN_WORDS[(index + offset) % LISTEN_WORDS.length][0]}`);
-    add('english', 2, '잘 듣고, 알맞은 그림을 골라요.', `learn:${visual}`, others, { level: 3, silentOptions: true, listen: word, hint: '한 번 더 듣고 싶으면 스피커를 눌러 봐!' });
+    add('english', 2, '잘 듣고, 알맞은 그림을 골라요.', `learn:${visual}`, others, { pattern: 'listen-word', level: 3, silentOptions: true, listen: word, hint: '한 번 더 듣고 싶으면 스피커를 눌러 봐!' });
   });
   const PLACE_PHRASES = { on: 'on', under: 'under', in: 'in', out: 'next to', front: 'in front of', behind: 'behind' };
   const MOVER_PHRASES = { cat: 'The cat', dog: 'The dog', ball: 'The ball', teddy: 'The teddy bear' };
@@ -1801,11 +1801,208 @@
     const elsewhere = sameMover.filter(scene => scene.thing !== thing);
     const start = index % elsewhere.length;
     const picks = [elsewhere[start], ...elsewhere.slice(start + 1), ...elsewhere.slice(0, start)].filter((scene, at, list) => list.findIndex(other => other.thing === scene.thing) === at).slice(0, 2);
-    add('english', 2, '잘 듣고, 알맞은 그림을 골라요.', token({ thing, place, mover }), [pair, ...picks].map(token), {
+    add('english', 2, '잘 듣고, 알맞은 그림을 골라요.', token({ thing, place, mover }), [pair, ...picks].map(token), { pattern: 'listen-position',
       level: 4, art: 'position', silentOptions: true, listen: `${MOVER_PHRASES[mover]} is ${PLACE_PHRASES[place]} the ${thing}.`, hint: '누가, 무엇의 어디에 있는지 잘 들어 봐!'
     });
   });
 
+
+  // ── 2026-12-01 수학 보강(1.7.0). 기존 문제 id 가 바뀌지 않도록 모두 여기(맨 끝)에 덧붙인다(lat.md/math-patterns-1.7.0-2026-12-01.md). ──
+  // 유형 구성만 초1·초2 연산 단계를 참고했고 문장·숫자는 여기서 만든다. 정답은 .test/math-patterns.test.mjs 가 문제 글에서 다시 계산한다.
+  // 초2 내용(두 자리끼리 받아올림·받아내림, 세로셈, 곱셈)은 난이도 3(도전+)·수 범위 100 으로 두어 8세 줄에서만 나온다(fits).
+  const SECOND_GRADE = 3;
+  const hasBatchim = word => (word.charCodeAt(word.length - 1) - 0xAC00) % 28 !== 0;
+  const wordWithJosa = (word, withBatchim, withoutBatchim) => `${word}${hasBatchim(word) ? withBatchim : withoutBatchim}`;
+  // 수 읽기: 1~99 는 고유어(하나·스물셋), 11~100 은 한자어(십일·백)도. 100 은 고유어가 없어 「백」.
+  const NATIVE_ONES = ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'];
+  const NATIVE_TENS = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'];
+  const SINO_DIGITS = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+  const nativeNumber = number => number === 100 ? '백' : NATIVE_TENS[Math.floor(number / 10)] + NATIVE_ONES[number % 10];
+  const sinoNumber = number => {
+    if (number === 100) return '백';
+    const tens = Math.floor(number / 10);
+    return (tens > 1 ? SINO_DIGITS[tens] : '') + (tens ? '십' : '') + SINO_DIGITS[number % 10];
+  };
+  const swappedDigits = number => number >= 10 && number < 100 ? (number % 10) * 10 + Math.floor(number / 10) : null;
+  for (let number = 1; number <= 100; number++) {
+    const level = mathLevel(number);
+    const trap = swappedDigits(number);
+    const words = [...(number < 100 ? [nativeNumber(number)] : []), ...(number > 10 ? [sinoNumber(number)] : [])];
+    for (const word of words) {
+      // 보기(숫자)를 소리로 읽으면 한자어 문제는 답이 그대로 들리므로 보기를 읽지 않는다.
+      add('math', mathDifficulty(number), `${wordWithJosa(word, '은', '는')} 몇일까요?`, number, rankedDistractors(number, trap, rankTurn++ % 4), {
+        kind: 'read', pattern: 'word-to-number', level, silentOptions: true, hint: number > 10 ? '앞은 몇십, 뒤는 낱개야. 나눠서 읽어 보자!' : '하나, 둘, 셋… 세면서 찾아보자!'
+      });
+    }
+    if (number === 100) continue;
+    // 숫자 → 고유어. 문제 글의 숫자는 한자어로 읽히므로 보기는 고유어만 둔다(한자어 보기면 소리로 답이 들린다).
+    const others = rankedDistractors(number, trap, rankTurn++ % 4).filter(value => value >= 1 && value <= 99).slice(0, 3);
+    // 0·100 을 뺀 자리는 가까운 수로 채운다.
+    for (let step = 2; others.length < 3; step++) {
+      for (const value of [number - step, number + step]) if (value >= 1 && value <= 99 && others.length < 3 && !others.includes(value)) others.push(value);
+    }
+    add('math', mathDifficulty(number), `${numberWithJosa(number, '은', '는')} 어떻게 읽을까요?`, nativeNumber(number), others.map(nativeNumber), {
+      kind: 'read', pattern: 'number-to-word', level, hint: number > 10 ? '열, 스물, 서른… 몇십부터 읽고 낱개를 붙여 보자!' : '하나, 둘, 셋… 세어 보자!'
+    });
+  }
+
+  // 0이 있는 셈(5·10까지): 3 + 0, 0 + 3, 3 − 0, 3 − 3.
+  for (let number = 1; number <= 10; number++) {
+    const level = mathLevel(number);
+    const zeroHint = '0은 아무것도 없다는 뜻이야!';
+    add('math', 1, `${number} + 0 = 얼마일까요?`, number, numberDistractors(number), { kind: 'add', pattern: 'add', level, counting: { left: number, right: 0, minus: false }, hint: zeroHint });
+    add('math', 1, `0 + ${number} = 얼마일까요?`, number, numberDistractors(number), { kind: 'add', pattern: 'add', level, counting: { left: 0, right: number, minus: false }, hint: zeroHint });
+    add('math', 1, `${number} − 0 = 얼마일까요?`, number, numberDistractors(number), { kind: 'subtract', pattern: 'subtract', level, counting: { left: number, right: 0, minus: true }, hint: '하나도 덜어 내지 않으면 그대로야!' });
+    add('math', 1, `${number} − ${number} = 얼마일까요?`, 0, numberDistractors(0), { kind: 'subtract', pattern: 'subtract', level, counting: { left: number, right: number, minus: true }, hint: '모두 덜어 내면 몇 개가 남을까?' });
+  }
+
+  // 빈칸 셈 넓히기: 11~20 은 받아올림·받아내림(8 + □ = 15·13 − □ = 6·□ + 7 = 15·□ − 6 = 7),
+  // 21~100 은 두 자리와 한 자리의 받아올림·받아내림(46 + □ = 52 등). 빈칸은 늘 한 자리 수(앞 빈칸 뺄셈만 두 자리).
+  const blankPairs = [];
+  for (let total = 11; total <= 99; total++) {
+    for (let part = 2; part <= 9; part++) {
+      const other = total - part;
+      // 받아올림이 있는 쌍만: 낱개끼리 더해 10을 넘는다.
+      if (other < 2 || other % 10 + part < 10) continue;
+      // 두 자리는 수가 많아 쌍을 셋 중 하나만 둔다.
+      if (total > 20 && (total + part) % 3) continue;
+      blankPairs.push([other, part, total]);
+    }
+  }
+  for (const [have, part, total] of blankPairs) {
+    const level = mathLevel(total);
+    const difficulty = mathDifficulty(total);
+    add('math', difficulty, `${have} + □ = ${total}`, part, rankedDistractors(part, total - have + 10 <= 100 ? part + 10 : null, rankTurn++ % 4), {
+      kind: 'add', pattern: 'add-blank', level, hint: `${have}에서 ${total}까지 몇을 더 세야 할까?`
+    });
+    add('math', difficulty, `${total} − □ = ${have}`, part, rankedDistractors(part, have, rankTurn++ % 4), {
+      kind: 'subtract', pattern: 'subtract-blank', level, hint: `${total}에서 몇을 덜어 내야 ${have}이 될지 거꾸로 세어 보자!`.replace(`${have}이`, numberWithJosa(have, '이', '가'))
+    });
+    add('math', difficulty, `□ + ${part} = ${total}`, have, rankedDistractors(have, total, rankTurn++ % 4), {
+      kind: 'add', pattern: 'blank-add', level, hint: `${total}에서 ${part}만큼 거꾸로 세어 보자!`
+    });
+    add('math', difficulty, `□ − ${part} = ${have}`, total, rankedDistractors(total, have - part > 0 ? have - part : null, rankTurn++ % 4), {
+      kind: 'subtract', pattern: 'blank-subtract', level, hint: `${have}에 ${part}만큼 더 세어 보자!`
+    });
+  }
+
+  // 세 수 계산: 앞의 두 수(또는 뒤의 두 수)로 10을 만들거나 10에서 덜어 내게 짠다. 11~20(6·7세)과 21~50(8세).
+  for (let first = 1; first <= 9; first++) {
+    const second = 10 - first;
+    for (const last of [first % 9 + 1, (first + 4) % 9 + 1, 10 + first * 3, 20 + first * 2]) {
+      const total = 10 + last;
+      const level = mathLevel(total);
+      const difficulty = mathDifficulty(total);
+      add('math', difficulty, `${first} + ${second} + ${last} = 얼마일까요?`, total, rankedDistractors(total, total - 10, rankTurn++ % 4), {
+        kind: 'add', pattern: 'three-add', level, hint: `${first}과 ${second}을 먼저 모으면 10이야!`.replace(`${first}과`, numberWithJosa(first, '과', '와')).replace(`${second}을`, numberWithJosa(second, '을', '를'))
+      });
+      // 뺄셈: 낱개를 먼저 빼서 몇십을 만든 뒤 한 자리 수를 뺀다(15 − 5 − 3).
+      const start = last < 10 ? 10 + last : last + (last % 10 ? 0 : 5);
+      const ones = start % 10;
+      if (!ones) continue;
+      const answer = start - ones - first;
+      add('math', mathDifficulty(start), `${start} − ${ones} − ${first} = 얼마일까요?`, answer, rankedDistractors(answer, start - first, rankTurn++ % 4), {
+        kind: 'subtract', pattern: 'three-subtract', level: mathLevel(start), hint: `${start}에서 ${ones}를 먼저 빼면 몇십이 돼!`.replace(`${ones}를`, numberWithJosa(ones, '을', '를'))
+      });
+    }
+  }
+  // 섞인 세 수: 받아올림 있는 두 수를 더한 뒤 한 자리 수를 뺀다(9 + 4 − 3). 11~20.
+  for (let first = 2; first <= 9; first++) {
+    for (let second = 11 - first; second <= 9; second++) {
+      const last = (first * 3 + second) % 8 + 1;
+      const answer = first + second - last;
+      add('math', 2, `${first} + ${second} − ${last} = 얼마일까요?`, answer, rankedDistractors(answer, first + second, rankTurn++ % 4), {
+        kind: 'add', pattern: 'three-mixed', level: 20, hint: '앞에서부터 차례로 계산해 보자!'
+      });
+    }
+  }
+  // 8세(21~50): 두 자리 + 한 자리(받아올림) − 한 자리(25 + 6 − 4).
+  for (let first = 25; first <= 48; first++) {
+    const second = (first * 3) % 5 + 5;
+    if (first % 10 + second < 10) continue;
+    const last = (first + second) % 8 + 1;
+    const answer = first + second - last;
+    add('math', 2, `${first} + ${second} − ${last} = 얼마일까요?`, answer, rankedDistractors(answer, first + second, rankTurn++ % 4), {
+      kind: 'add', pattern: 'three-mixed', level: mathLevel(first + second), hint: '앞에서부터 차례로 계산해 보자!'
+    });
+  }
+
+  // 숫자 크기 비교: 숫자 넷 가운데 가장 큰·작은 수. 두 자리는 자리를 바꾼 수(47·74)를 함께 넣는다.
+  function addLargest(numbers, turn) {
+    const largest = Math.max(...numbers), smallest = Math.min(...numbers);
+    const level = mathLevel(largest);
+    const hint = largest > 10 ? '앞자리(몇십)부터 견주고, 같으면 뒷자리를 견주어 보자!' : '수를 차례로 세어 보자!';
+    const askBig = turn % 2 === 0;
+    const answer = askBig ? largest : smallest;
+    add('math', mathDifficulty(largest), askBig ? '가장 큰 수는 뭘까요?' : '가장 작은 수는 뭘까요?', answer, numbers.filter(value => value !== answer), {
+      kind: 'compare', pattern: askBig ? 'largest' : 'smallest', level, hint
+    });
+  }
+  let largestTurn = 0;
+  for (let start = 11; start <= 16; start++) {
+    addLargest([start, start + 4, start + 2, start + 1], largestTurn++);
+    addLargest([start + 3, start, start + 4, start + 2], largestTurn++);
+  }
+  for (let tens = 2; tens <= 9; tens++) {
+    for (let ones = 1; ones <= 9; ones++) {
+      if (ones === tens || ones < 2) continue;
+      const number = tens * 10 + ones;
+      const swapped = ones * 10 + tens;
+      const nearTens = tens * 10 + (ones + 4) % 10;
+      const nearSwapped = ones * 10 + (tens + 3) % 10;
+      const set = [number, swapped, nearTens, nearSwapped];
+      if (new Set(set).size === 4) addLargest(set, largestTurn++);
+    }
+  }
+
+  // 짝수·홀수: 이웃한 수 넷 가운데 짝수(홀수) 하나. 11~100.
+  for (let number = 10; number <= 98; number++) {
+    const even = number % 2 === 0;
+    const others = [number - 1, number + 1, number + (number % 4 < 2 ? 3 : -3)];
+    add('math', mathDifficulty(Math.max(number, ...others)), even ? '짝수는 어느 것일까요?' : '홀수는 어느 것일까요?', number, others, {
+      kind: 'parity', pattern: even ? 'even' : 'odd', level: mathLevel(Math.max(number, ...others)),
+      hint: even ? '둘씩 짝을 지어 하나도 안 남으면 짝수야. 끝자리를 보자!' : '둘씩 짝을 지으면 하나가 남는 수가 홀수야. 끝자리를 보자!'
+    });
+  }
+
+  // 초2 두 자리끼리 받아올림·받아내림(38 + 47, 52 − 27). 수가 많아 일곱 쌍 중 하나만 둔다.
+  // 같은 셈의 일부는 세로셈(그림 칸에 세로로, ‘vertical:38+47’ — js/learning-art.js verticalHtml)으로 낸다.
+  let secondGradeTurn = 0;
+  for (let first = 11; first <= 89; first++) {
+    for (let second = 11; second <= 89; second++) {
+      if (first % 10 === 0 || second % 10 === 0 || (first * 7 + second) % 7) continue;
+      const vertical = secondGradeTurn++ % 2 === 0;
+      if (first % 10 + second % 10 >= 10 && first + second <= 99) {
+        const answer = first + second;
+        add('math', SECOND_GRADE, vertical ? '세로셈을 계산하면 얼마일까요?' : `${first} + ${second} = 얼마일까요?`, answer, rankedDistractors(answer, answer - 10, rankTurn++ % 4), {
+          kind: 'add', pattern: vertical ? 'vertical-add' : 'add', level: 100, ...(vertical ? { visual: `vertical:${first}+${second}` } : { counting: { left: first, right: second, minus: false } }),
+          hint: '낱개끼리 더해 10이 넘으면 몇십으로 받아 올려!'
+        });
+      }
+      if (first > second && first % 10 < second % 10) {
+        const answer = first - second;
+        add('math', SECOND_GRADE, vertical ? '세로셈을 계산하면 얼마일까요?' : `${first} − ${second} = 얼마일까요?`, answer, rankedDistractors(answer, answer + 10, rankTurn++ % 4), {
+          kind: 'subtract', pattern: vertical ? 'vertical-subtract' : 'subtract', level: 100, ...(vertical ? { visual: `vertical:${first}-${second}` } : { counting: { left: first, right: second, minus: true } }),
+          hint: '낱개끼리 뺄 수 없으면 10개 묶음 하나를 풀어 보자!'
+        });
+      }
+    }
+  }
+
+  // 초2 곱셈: 같은 수를 여러 번 더하기 → 곱셈(3 + 3 + 3 + 3 = 3 × □), 곱셈구구 2~5단.
+  for (let number = 2; number <= 5; number++) {
+    for (let times = 2; times <= 5; times++) {
+      add('math', SECOND_GRADE, `${Array(times).fill(number).join(' + ')} = ${number} × □`, times, rankedDistractors(times, number * times, rankTurn++ % 4), {
+        kind: 'multiply', pattern: 'repeat-times', level: 100, hint: `${number}을 몇 번 더했는지 세어 보자!`.replace(`${number}을`, numberWithJosa(number, '을', '를'))
+      });
+    }
+    for (let times = 1; times <= 9; times++) {
+      const answer = number * times;
+      add('math', SECOND_GRADE, `${number} × ${times} = 얼마일까요?`, answer, rankedDistractors(answer, number + times !== answer ? number + times : null, rankTurn++ % 4, number), {
+        kind: 'multiply', pattern: 'times', level: 100, hint: `${number}씩 ${times}번 뛰어 세어 보자!`
+      });
+    }
+  }
 
   function shuffle(items, random = Math.random) {
     const shuffled = items.slice();
@@ -1817,62 +2014,66 @@
   }
 
   const AREAS = ['math', 'korean', 'english', 'creative'];
-  // 단계가 정해진 영역은 그 단계 문제만, 아니면 쉬움·도전으로 고른다. 수 범위 10은 5까지의 셈도 포함한다.
+  // 단계가 정해진 영역은 그 단계 문제만, 아니면 쉬움·도전으로 고른다. 수 범위 10은 5까지, 100은 50까지의 셈도 포함한다.
   function fits(question, difficulty, levels) {
     const level = levels[question.area];
     if (level && question.level !== undefined) {
-      if (question.area === 'math') return question.level === level || (level === 10 && question.level === 5);
-      return question.level === level;
+      if (question.area !== 'math') return question.level === level;
+      // 수학 초2 내용(난이도 3)은 도전+일 때만. 100까지는 21~50(50 단계)도 섞는다(2026-12-01 세미 님: 8세가 21~50 수를 못 봤다).
+      if (question.difficulty === 3 && difficulty !== 3) return false;
+      return question.level === level || (level === 10 && question.level === 5) || (level === 100 && question.level === 50);
     }
     // 도전+(3)는 창의력 문제만 따로 있고, 다른 영역은 도전(2) 문제를 낸다.
     const wanted = difficulty === 3 && question.area !== 'creative' ? 2 : difficulty;
     return !wanted || question.difficulty === wanted;
   }
-  // 절반을 고르는 바탕 유형: 수학은 셈(덧셈·뺄셈), 창의력은 유형 없는 기존 문제(수수께끼·분류 등). 나머지 절반은 다른 유형에서 고르게.
-  const CALCULATION_KINDS = ['add', 'subtract'];
+  // 절반을 고르는 바탕 유형: 수학은 셈(덧셈·뺄셈·곱셈), 창의력은 유형 없는 기존 문제(수수께끼·분류 등). 나머지 절반은 다른 유형에서 고르게.
+  const CALCULATION_KINDS = ['add', 'subtract', 'multiply'];
   const isBaseKind = kind => kind === undefined || CALCULATION_KINDS.includes(kind);
-  // exclude: 최근에 낸 문제 id(오래된 것부터). 안 본 문제가 먼저이고, 그 유형을 다 봤으면 가장 오래전에 본 문제를 낸다.
-  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], random = Math.random } = {}) {
+  // 패턴(문제 틀, question.pattern) 기록 값. 영역마다 이름이 겹칠 수 있어(따라 쓰기 등) 영역을 붙인다.
+  const patternKey = question => `${question.area}:${question.pattern}`;
+  // 반복 막기(2026-12-01 세미 님 「문제 단위가 아니라 패턴 단위로」, lat.md/math-patterns-1.7.0-2026-12-01.md):
+  // recentPatterns 는 최근에 낸 패턴(오래된 것부터, patternKey). 한 판 안에서는 패턴이 겹치지 않고, 나올 수 있는 패턴을 한 바퀴 다 내기 전에는
+  // 같은 패턴을 다시 내지 않는다(안 낸 패턴 먼저, 다 냈으면 가장 오래전에 낸 패턴). 셈 절반·그 밖 절반은 그대로라 두 묶음이 따로 돈다.
+  // exclude 는 최근에 낸 문제 id(오래된 것부터)로, 고른 패턴 안에서 최근에 낸 숫자·낱말 조합을 피한다(다 봤으면 가장 오래전 것).
+  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], random = Math.random } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
-    const excluded = seenAt;
-    const oldest = list => list.reduce((best, question) => seenAt.get(question.id) < seenAt.get(best.id) ? question : best);
+    const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
+    const patternSeenAt = new Map(recentPatterns.map((key, index) => [key, index]));
     const wanted = Math.max(0, Math.floor(count));
     const areaNames = !area || area === 'mixed' ? shuffle(AREAS, random) : [area];
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
     const picked = [];
     const choose = list => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
-    // 영역마다 문항 수가 크게 달라도 골고루 나오도록 영역을 돌아가며 한 문제씩 고른다. 안 푼 문제가 먼저다.
+    // 영역마다 문항 수가 크게 달라도 골고루 나오도록 영역을 돌아가며 한 문제씩 고른다.
     for (let slot = 0; picked.length < wanted && slot < wanted * pools.length; slot++) {
       const pool = pools[slot % pools.length].filter(question => !picked.includes(question));
       if (!pool.length) continue;
-      // 유형(kind)이 있는 영역(수학·창의력)은 유형부터 고르게 고른다. 덧셈·뺄셈이 수천 개여도 다른 유형이 묻히지 않고,
-      // 한 판 안에서는 아직 안 나온 유형이 먼저다.
-      const usedKinds = new Set(picked.map(question => question.kind));
-      const kinds = [...new Set(pool.map(question => question.kind))];
-      // 수학은 절반을 셈(덧셈·뺄셈), 나머지 절반을 다른 유형에서 고른다(2026-11-13 사용자: 계산 문제가 잘 안 나온다).
-      // 창의력도 절반은 기존 문제, 절반은 사고력 여섯 유형(유형 여섯이 기존 문제 수백 개를 밀어내지 않게).
-      const bases = kinds.filter(isBaseKind), others = kinds.filter(kind => !isBaseKind(kind));
-      const group = bases.length && others.length ? (random() < .5 ? bases : others) : kinds;
-      // 고른 쪽 유형을 이 판에서 다 썼으면 아직 안 나온 다른 유형으로(한 판 안에서 유형은 겹치지 않는다).
-      let freshKinds = group.filter(kind => !usedKinds.has(kind));
-      if (!freshKinds.length) freshKinds = kinds.filter(kind => !usedKinds.has(kind));
-      const candidates = freshKinds.length ? freshKinds : kinds;
-      // 안 본 문제가 남은 유형을 먼저 고른다(작은 유형을 다 봤다고 같은 문제를 되풀이하지 않게).
-      const unseenKinds = candidates.filter(kind => pool.some(question => question.kind === kind && !excluded.has(question.id)));
-      // 고를 유형을 다 봤으면 그 유형들 가운데 가장 오래전에 본 문제.
-      if (!unseenKinds.length) {
-        picked.push(oldest(pool.filter(question => candidates.includes(question.kind))));
-        continue;
-      }
-      const kind = choose(unseenKinds);
-      const sameKind = pool.filter(question => question.kind === kind);
-      const fresh = sameKind.filter(question => !excluded.has(question.id));
-      picked.push(choose(fresh));
+      const usedPatterns = new Set(picked.map(patternKey));
+      const firstOf = new Map();
+      for (const question of pool) if (!firstOf.has(patternKey(question))) firstOf.set(patternKey(question), question);
+      const patterns = [...firstOf.keys()];
+      // 수학은 절반을 셈, 나머지 절반을 다른 패턴에서 고른다(2026-11-13 사용자: 계산 문제가 잘 안 나온다).
+      // 창의력도 절반은 기존 문제, 절반은 사고력 여섯 유형. 한글·영어는 모두 바탕이라 묶음 하나.
+      const bases = patterns.filter(key => isBaseKind(firstOf.get(key).kind)), others = patterns.filter(key => !isBaseKind(firstOf.get(key).kind));
+      const group = bases.length && others.length ? (random() < .5 ? bases : others) : patterns;
+      // 고른 쪽 패턴을 이 판에서 다 썼으면 아직 안 나온 다른 패턴으로(한 판 안에서 패턴은 겹치지 않는다).
+      let candidates = group.filter(key => !usedPatterns.has(key));
+      if (!candidates.length) candidates = patterns.filter(key => !usedPatterns.has(key));
+      if (!candidates.length) candidates = patterns;
+      // 한 바퀴: 안 낸 패턴이 먼저, 다 냈으면 가장 오래전에 낸 패턴.
+      const neverShown = candidates.filter(key => !patternSeenAt.has(key));
+      const patternKeyPicked = neverShown.length
+        ? choose(neverShown)
+        : candidates.reduce((best, key) => patternSeenAt.get(key) < patternSeenAt.get(best) ? key : best);
+      const samePattern = pool.filter(question => patternKey(question) === patternKeyPicked);
+      const fresh = samePattern.filter(question => !seenAt.has(question.id));
+      picked.push(fresh.length ? choose(fresh) : oldest(samePattern));
     }
     return picked.map(question => ({ ...question, options: shuffle(question.options, random) }));
   }
 
   window.QUESTIONS = questions;
-  window.QuestionBank = Object.freeze({ pick, shuffle, artReady: ART_READY, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
+  window.QuestionBank = Object.freeze({ pick, shuffle, patternKey, artReady: ART_READY, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
 })();
