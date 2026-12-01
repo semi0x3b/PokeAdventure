@@ -11,7 +11,8 @@ for (const file of ['learn-pictures', 'words', 'questions']) vm.runInContext(fs.
 scope.window.PokemonAssets = { image: id => `pokemon/${id}.png` };
 vm.runInContext(fs.readFileSync(new URL('js/learning-art.js', root), 'utf8'), scope);
 const { QUESTIONS, LearningArt, QuestionBank } = scope.window;
-const listening = QUESTIONS.filter(question => question.listen);
+// 1.6.0 듣기 패턴만(1.8.0 듣기 패턴은 .test/english-patterns.test.mjs).
+const listening = QUESTIONS.filter(question => ['listen-first-letter', 'listen-word', 'listen-position'].includes(question.pattern));
 
 // 음성 목록을 고를 수 있는 가짜 speechSynthesis. speak 하면 바로 끝난 것으로 친다.
 function narration(voices) {
@@ -74,6 +75,8 @@ test('영어 영역은 한국어 조각과 영어 조각을 나눠 영어만 영
   const parts = text => Array.from(Narration.languageParts(Narration.clean(text, 'english')), part => `${part.english ? 'en' : 'ko'}:${part.text.trim()}`);
   assert.deepEqual(parts('‘I like apples.’의 뜻은 무엇일까요?'), ['en:I like apples.', 'ko:’의 뜻은 무엇일까요?']);
   assert.deepEqual(parts('대문자 A의 소문자는?'), ['ko:대문자 에이의 소문자는?']);
+  assert.deepEqual(parts('‘cat’, 끝소리가 같은 낱말을 골라요.'), ['en:cat', 'ko:’, 끝소리가 같은 낱말을 골라요.']);
+  assert.deepEqual(parts("‘Let's read.’의 뜻은?"), ["en:Let's read.", 'ko:’의 뜻은?']);
   assert.deepEqual(parts('A, □, C, D 빈칸에 들어갈 글자는?'), ['ko:에이, 빈칸 , 씨, 디 빈칸에 들어갈 글자는?']);
   const question = listening.find(item => item.level === 4);
   Narration.read(question, { enabled: true });

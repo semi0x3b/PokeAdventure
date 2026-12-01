@@ -6,6 +6,9 @@
 
   // extra.silentOptions: 문제 읽기(js/narration.js)가 보기를 읽지 않는다. 보기를 소리로 들으면 답이 드러나는 문제
   // (자음·모음·알파벳·글자·받침·첫 글자·통글자·같은 모양·그림 고르기, 2026-11-13 사용자: 「자음 모음 알파벳 같은 문제는 보기를 안 읽어야해」).
+  // extra.spoken: 읽는 문장(1.8.0, lat.md/english-patterns-1.8.0-2026-12-01.md). 화면 글(prompt)의 □·×·= 같은 기호를 읽지 않고
+  // 말로 바꾼 문장이다(화면 「3 × 4 = 얼마일까요?」 → 읽기 「3 곱하기 4는 얼마일까요?」). 패턴이 따로 주지 않으면 수학 식·빈칸 표시를
+  // 여기서 말로 바꾼다. 문제 읽기(js/narration.js)는 spoken 이 없는 문제(그 밖의 읽기)만 화면 글을 clean() 으로 다듬어 읽는다.
   function add(area, difficulty, prompt, answer, distractors, extra = {}) {
     const sequence = ++counts[area];
     const options = [String(answer), ...distractors.map(String)];
@@ -16,11 +19,36 @@
       area,
       difficulty,
       prompt,
+      spoken: area === 'math' ? equationSpoken(prompt) : blankSpoken(prompt),
       ...extra,
       // 따라 쓰기는 보기를 고르지 않고 쓴 글씨를 채점하므로 보기가 없다.
       options: extra.trace ? [] : options.slice(offset).concat(options.slice(0, offset)),
       answer: String(answer)
     });
+  }
+
+  // 수학 식 → 읽는 문장. 1.7.0 까지 나온 식 모양(N + N = 얼마일까요?·N + □ = N·□ − N = N·N + N = N × □·N × N 등)을 모두 다룬다.
+  // 다른 모양이 생기면 기호가 남고, .test/english-patterns.test.mjs 의 읽는 문장 검사가 잡는다.
+  const OPERATOR_WORDS = { '+': '더하기', '−': '빼기', '×': '곱하기' };
+  const sayOperators = expression => expression.replace(/ ([+−×]) /g, (_, operator) => ` ${OPERATOR_WORDS[operator]} `);
+  function equationSpoken(prompt) {
+    let match;
+    if ((match = /^(.+) = 얼마일까요\?$/.exec(prompt))) return `${numberWithJosa(sayOperators(match[1]), '은', '는')} 얼마일까요?`;
+    if ((match = /^(\d+) \+ □ = (\d+)$/.exec(prompt))) return `${match[1]}에 몇을 더하면 ${numberWithJosa(match[2], '이', '가')} 될까요?`;
+    if ((match = /^(\d+) − □ = (\d+)$/.exec(prompt))) return `${match[1]}에서 몇을 빼면 ${numberWithJosa(match[2], '이', '가')} 될까요?`;
+    if ((match = /^□ \+ (\d+) = (\d+)$/.exec(prompt))) return `어떤 수에 ${numberWithJosa(match[1], '을', '를')} 더하면 ${numberWithJosa(match[2], '이', '가')} 될까요?`;
+    if ((match = /^□ − (\d+) = (\d+)$/.exec(prompt))) return `어떤 수에서 ${numberWithJosa(match[1], '을', '를')} 빼면 ${numberWithJosa(match[2], '이', '가')} 될까요?`;
+    if ((match = /^(.+) = (\d+) × □$/.exec(prompt))) return `${numberWithJosa(sayOperators(match[1]), '은', '는')} ${match[2]} 곱하기 몇일까요?`;
+    return prompt;
+  }
+  // 빈칸 표시(□·____) → 「빈칸」. 빈칸 뒤 조사는 「빈칸」에 맞춘다(‘나는 □□로’ → ‘나는 빈칸으로’).
+  // 그림 이름 빈칸(‘그림 이름 나□의 빈칸에는’)은 이름을 먼저 끊어 읽는다.
+  const BLANK_JOSA = { '로': '으로', '으로': '으로', '를': '을', '을': '을', '가': '이', '이': '이', '는': '은', '은': '은', '에': '에' };
+  function blankSpoken(prompt) {
+    return prompt
+      .replace(/^그림 이름 (.+?)□의 빈칸(에는|은)/, '그림 이름은 $1 빈칸. 빈칸$2')
+      .replace(/□+(으로|로|를|을|가|이|는|은|에)?/g, (_, josa) => `빈칸${josa ? BLANK_JOSA[josa] : ''}`)
+      .replace(/_{2,}/g, '빈칸');
   }
 
   // 목록에서 정답 다음 칸들을 건너뛰며 고른 오답 세 개.
@@ -351,7 +379,7 @@
         syllable(consonantLetters[(index + 3) % 14], vowel),
         syllable(consonantLetters[(index + 8) % 14], easyVowels[(vowelIndex + 2) % 4])
       ];
-      add('korean', 1, `${first} + ${vowel} = 어떤 글자일까요?`, answer, others, { pattern: 'syllable-join', level: 3, silentOptions: true });
+      add('korean', 1, `${first} + ${vowel} = 어떤 글자일까요?`, answer, others, { pattern: 'syllable-join', level: 3, silentOptions: true, spoken: `${first} 더하기 ${vowel}는 어떤 글자일까요?` });
     });
     const spoken = syllable(first, 'ㅏ');
     add('korean', 1, `‘${spoken}’는 어느 글자일까요?`, spoken, neighbors(consonantLetters, index, [2, 6, 11]).map(other => syllable(other, 'ㅏ')), { pattern: 'syllable-pick', level: 3, silentOptions: true });
@@ -361,7 +389,8 @@
   ['ㄱ', 'ㄴ', 'ㄷ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ'].forEach(first => {
     const base = syllable(first, 'ㅏ');
     easyFinals.forEach((final, finalIndex) => {
-      add('korean', 2, `${base} + ${final} = 어떤 글자일까요?`, syllable(first, 'ㅏ', final), neighbors(easyFinals, finalIndex, [1, 3, 4]).map(other => syllable(first, 'ㅏ', other)), { pattern: 'final-join', level: 4, silentOptions: true });
+      // 읽기: 모음 이름(아·오…)은 받침이 없어 「는」, 자음 이름(기역·니은…)은 받침이 있어 「은」.
+      add('korean', 2, `${base} + ${final} = 어떤 글자일까요?`, syllable(first, 'ㅏ', final), neighbors(easyFinals, finalIndex, [1, 3, 4]).map(other => syllable(first, 'ㅏ', other)), { pattern: 'final-join', level: 4, silentOptions: true, spoken: `${base} 더하기 ${final}은 어떤 글자일까요?` });
     });
   });
 
@@ -1128,7 +1157,7 @@
     const answer = row[blank];
     row[blank] = '□';
     const far = [5, 9, 14].map(step => letters[(start + blank + step) % 26]);
-    add('english', 1, `${row.join(', ')} 빈칸에 들어갈 글자는?`, answer, far, { pattern: 'alphabet-gap', level: 1, silentOptions: true, hint: 'A, B, C… 노래를 부르며 차례를 따라가 보자!' });
+    add('english', 1, `${row.join(', ')} 빈칸에 들어갈 글자는?`, answer, far, { pattern: 'alphabet-gap', level: 1, silentOptions: true, hint: 'A, B, C… 노래를 부르며 차례를 따라가 보자!', spoken: `${row.join(', ').replace('□', '빈칸')}. 빈칸에 들어갈 글자는?` });
   }
   for (let start = 0; start <= 22; start++) alphabetGap(alphabet, start, 1 + start % 3);
   for (let start = 0; start <= 14; start++) alphabetGap(alphabet.toLowerCase(), start, 1 + (start + 1) % 3);
@@ -2004,6 +2033,143 @@
     }
   }
 
+  // ── 2026-12-01 영어 보강(1.8.0, lat.md/english-patterns-1.8.0-2026-12-01.md). 기존 문제 id 가 바뀌지 않도록 모두 여기(맨 끝)에 덧붙인다. ──
+  // 유형만 파닉스·유치원~초1 영어 학습지 목록(LetterSchool·리틀팍스·Chalkie)을 참고했고 낱말·문장은 여기서 골랐다.
+  // 정답은 .test/english-patterns.test.mjs 가 낱말 목록과 따로 다시 계산한다. 조합은 불러올 때 모두 만들어 둔다.
+  // 초1~2 내용(이중자음·끝 e·하나와 여럿·반대말)은 난이도 3 이라 단어 단계 + 도전+(8세)에서만 나온다(fits).
+  const ENGLISH_PLUS = 3;
+  // 영어 낱말 → 학습 그림 이름(img/learn, js/data/learn-pictures.js). 그림이 없는 낱말은 소리로만 낸다.
+  const ENGLISH_PICTURES = {
+    cat: '고양이', dog: '강아지', pig: '돼지', bus: '버스', bed: '침대', hat: '모자', cup: '컵', box: '상자', bag: '가방',
+    fan: '부채', pot: '냄비', red: '빨강', sit: '앉기', frog: '개구리', milk: '우유', sheep: '양', shoe: '신발', chair: '의자',
+    cheese: '치즈', chick: '병아리', whale: '고래', wheel: '바퀴'
+  };
+  const pictureOf = word => ENGLISH_PICTURES[word] ? { visual: `learn:${ENGLISH_PICTURES[word]}` } : {};
+  const LISTEN_HINT = '한 번 더 듣고 싶으면 스피커를 눌러 봐!';
+
+  // 1. 끝소리 듣기(파닉스): 낱말을 듣고 맨 끝 글자. 오답은 소리가 또렷이 다른 자음(C·J·Z 는 K·G·S 와 소리가 겹쳐 뺐다).
+  const END_CONSONANTS = 'BDFGKLMNPRST';
+  ['cat', 'dog', 'pig', 'bus', 'bed', 'hat', 'cup', 'bag', 'fan', 'pot', 'sun', 'hen', 'net', 'pen', 'map',
+    'ten', 'leg', 'lip', 'mop', 'nut', 'bug', 'web', 'jam', 'van', 'rug', 'red', 'kid', 'top', 'frog', 'milk'].forEach(word => {
+    const answer = word.at(-1).toUpperCase();
+    const others = [3, 6, 9].map(step => END_CONSONANTS[(END_CONSONANTS.indexOf(answer) + step) % END_CONSONANTS.length]);
+    add('english', 2, '잘 듣고, 맨 끝 영어 글자를 골라요.', answer, others, { pattern: 'listen-last-letter', level: 2, silentOptions: true, listen: word,
+      ...pictureOf(word), hint: '낱말을 끝까지 듣고 마지막 소리를 떠올려 봐!' });
+  });
+
+  // 2. CVC 가운데 모음(파닉스): 그림 이름의 가운데 빈칸 모음. 그림이 있는 낱말만(그림이 곧 문제).
+  const VOWELS = 'aeiou';
+  ['cat', 'dog', 'pig', 'bus', 'bed', 'hat', 'cup', 'box', 'bag', 'fan', 'pot', 'red', 'sit'].forEach(word => {
+    const answer = word[1];
+    const others = [1, 2, 3].map(step => VOWELS[(VOWELS.indexOf(answer) + step) % VOWELS.length]);
+    add('english', 2, `그림을 영어로 쓰면 ${word[0]} □ ${word[2]}. 빈칸에 들어갈 글자는?`, answer, others, { pattern: 'cvc-vowel', level: 2, silentOptions: true,
+      ...pictureOf(word), spoken: `그림을 영어로 쓰면 ${word[0]}, 빈칸, ${word[2]}. 빈칸에 들어갈 글자는?`, hint: '그림 이름을 천천히 말하며 가운데 소리를 들어 봐!' });
+  });
+
+  // 3. 라임(단어): 끝소리가 같은 낱말. 낱말 가족(-at·-an…)마다 다음 낱말이 정답, 오답은 다른 가족 셋에서 하나씩.
+  const RHYME_FAMILIES = [
+    ['cat', 'hat', 'bat', 'mat', 'rat'], ['can', 'fan', 'man', 'pan', 'van'], ['big', 'dig', 'pig', 'wig'], ['hop', 'mop', 'pop', 'top'],
+    ['bug', 'hug', 'mug', 'rug'], ['hen', 'men', 'pen', 'ten'], ['jet', 'net', 'pet', 'wet'], ['dot', 'hot', 'not', 'pot'],
+    ['bin', 'fin', 'pin', 'win'], ['bed', 'fed', 'red']
+  ];
+  RHYME_FAMILIES.forEach((family, familyIndex) => {
+    family.forEach((target, index) => {
+      const answer = family[(index + 1) % family.length];
+      const others = [1, 4, 7].map(step => {
+        // 다른 가족만(1~9칸 뒤). step 이 3씩 달라 세 가족이 겹치지 않는다.
+        const other = RHYME_FAMILIES[(familyIndex + 1 + (step + index) % (RHYME_FAMILIES.length - 1)) % RHYME_FAMILIES.length];
+        return other[index % other.length];
+      });
+      add('english', 2, `‘${target}’, 끝소리가 같은 낱말을 골라요.`, answer, others, { pattern: 'rhyme', level: 3, hint: '두 낱말을 이어 말해 보고 끝이 똑같이 들리는 것을 찾아봐!' });
+    });
+  });
+
+  // 4. 사이트 워드 듣기(단어): 자주 보는 낱말(Dolch 첫 단계)을 듣고 고르기. 글자 하나(a·I)와 소리가 같은 to(two)는 뺐다.
+  // 오답은 첫 글자가 같거나 길이가 같은 낱말부터(모양이 비슷해 글자를 봐야 고른다).
+  const SIGHT_WORDS = ['and', 'away', 'big', 'blue', 'can', 'come', 'down', 'find', 'for', 'funny', 'go', 'help', 'here', 'in', 'is', 'it', 'jump', 'little', 'look',
+    'make', 'me', 'my', 'not', 'one', 'play', 'red', 'run', 'said', 'see', 'the', 'three', 'two', 'up', 'we', 'where', 'yellow', 'you'];
+  SIGHT_WORDS.forEach(word => {
+    const alike = other => (other[0] === word[0] ? 2 : 0) + (other.length === word.length ? 1 : 0);
+    const others = SIGHT_WORDS.filter(other => other !== word).sort((a, b) => alike(b) - alike(a) || SIGHT_WORDS.indexOf(a) - SIGHT_WORDS.indexOf(b)).slice(0, 3);
+    add('english', 2, '잘 듣고, 들은 낱말을 골라요.', word, others, { pattern: 'listen-sight-word', level: 3, silentOptions: true, listen: word, hint: LISTEN_HINT });
+  });
+
+  // 5·6. 수(단어): 1~20. 오답은 헷갈리는 수(7 과 17, 앞뒤 수).
+  const NUMBER_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+    'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  const confusingNumbers = number => {
+    const wanted = number <= 10 ? [number + 10, number + 1, number - 1] : [number - 10, number - 1, number + 1];
+    const result = [...new Set(wanted.filter(other => other >= 1 && other <= 20 && other !== number))];
+    for (let step = 2; result.length < 3; step++) if (number + step <= 20 && !result.includes(number + step)) result.push(number + step); else if (!result.includes(number - step)) result.push(number - step);
+    return result;
+  };
+  for (let number = 1; number <= 20; number++) {
+    add('english', 2, '잘 듣고, 알맞은 수를 골라요.', number, confusingNumbers(number), { pattern: 'listen-number', level: 3, silentOptions: true, listen: NUMBER_WORDS[number], hint: LISTEN_HINT });
+    add('english', 2, `${numberWithJosa(number, '은', '는')} 영어로 무엇일까요?`, NUMBER_WORDS[number], confusingNumbers(number).map(other => NUMBER_WORDS[other]), {
+      pattern: 'number-word', level: 3, hint: '하나, 둘, 셋을 영어로 세어 보자. one, two, three!' });
+  }
+
+  // 7. 그림 문장 빈칸(단어): ‘This is ____.’ 에 그림 낱말을 a·an 과 함께. 셀 수 없는 것(milk·cheese·bread)과 여럿(socks)은 뺐다.
+  const article = word => /^[aeiou]/.test(word) ? `an ${word}` : `a ${word}`;
+  const SENTENCE_WORDS = LISTEN_WORDS.filter(([, word]) => !['milk', 'cheese', 'bread', 'socks'].includes(word));
+  SENTENCE_WORDS.forEach(([visual, word], index) => {
+    const others = [1, 7, 17].map(step => article(SENTENCE_WORDS[(index + step) % SENTENCE_WORDS.length][1]));
+    add('english', 2, '‘This is ____.’ 그림에 알맞은 말은 무엇일까요?', article(word), others, { pattern: 'picture-sentence', level: 3, visual: `learn:${visual}`,
+      hint: '그림 이름을 영어로 떠올려 보자. 모음(a·e·i·o·u)으로 시작하면 an!' });
+  });
+
+  // 8. 알파벳 순서(알파벳): 네 글자 중 알파벳 순서로 가장 먼저 오는 글자. 대문자·소문자 각 19묶음.
+  const ORDER_GAPS = [[0, 2, 4, 6], [0, 1, 3, 5], [0, 3, 5, 7], [0, 2, 3, 6]];
+  [alphabet, alphabet.toLowerCase()].forEach(letters => {
+    for (let start = 0; start <= 18; start++) {
+      const [first, ...rest] = ORDER_GAPS[start % ORDER_GAPS.length].map(gap => letters[start + gap]);
+      add('english', 1, '알파벳 순서로 가장 먼저 오는 글자는?', first, rest, { pattern: 'abc-first', level: 1, silentOptions: true, hint: 'A, B, C… 노래를 부르며 먼저 나오는 글자를 찾아봐!' });
+    }
+  });
+
+  // 9. 이중자음 듣기(초1~2, 도전+): 맨 앞 소리 sh·ch·th·wh. th 는 혀를 무는 소리(thumb)만.
+  const DIGRAPH_WORDS = { sh: ['ship', 'shoe', 'shell', 'sheep', 'shark', 'shirt'], ch: ['chair', 'cheese', 'chick', 'chin', 'chip', 'cherry'],
+    th: ['thumb', 'three', 'thin', 'think', 'thick'], wh: ['whale', 'wheel', 'white', 'whip'] };
+  const DIGRAPHS = Object.keys(DIGRAPH_WORDS);
+  DIGRAPHS.forEach(digraph => DIGRAPH_WORDS[digraph].forEach(word => {
+    add('english', ENGLISH_PLUS, '잘 듣고, 맨 앞 소리 글자를 골라요.', digraph, DIGRAPHS.filter(other => other !== digraph), { pattern: 'listen-digraph', level: 3, silentOptions: true,
+      listen: word, ...pictureOf(word), hint: 'sh 는 「쉬」, ch 는 「치」, th 는 혀를 살짝 물고, wh 는 「우」 하고 시작해!' });
+  }));
+
+  // 10. 끝 e 듣기(초1~2, 도전+): kit·kite 처럼 끝에 e 가 붙으면 앞 모음이 제 이름 소리. 오답은 짝 낱말과 다른 짝 둘.
+  const MAGIC_E = [['cap', 'cape'], ['tap', 'tape'], ['can', 'cane'], ['mad', 'made'], ['plan', 'plane'], ['kit', 'kite'], ['pin', 'pine'], ['bit', 'bite'],
+    ['hid', 'hide'], ['slid', 'slide'], ['hop', 'hope'], ['not', 'note'], ['rob', 'robe'], ['cub', 'cube'], ['tub', 'tube'], ['cut', 'cute']];
+  MAGIC_E.forEach((pair, index) => {
+    const otherPair = MAGIC_E[(index + 5) % MAGIC_E.length];
+    pair.forEach((word, side) => {
+      add('english', ENGLISH_PLUS, '잘 듣고, 들은 낱말을 골라요.', word, [pair[1 - side], ...otherPair], { pattern: 'listen-magic-e', level: 3, silentOptions: true, listen: word,
+        hint: '끝에 e 가 붙으면 앞 모음이 자기 이름 소리를 내!' });
+    });
+  });
+
+  // 11. 하나와 여럿(초1~2, 도전+): 같은 그림 1~4개에 알맞은 말. 오답은 s 가 틀린 것·수가 틀린 것·낱말이 틀린 것.
+  const PLURAL_NOUNS = [['apple', '사과'], ['cat', '고양이'], ['dog', '강아지'], ['pig', '돼지'], ['duck', '오리'], ['frog', '개구리'],
+    ['bird', '새'], ['ball', '공'], ['car', '자동차'], ['book', '책'], ['cup', '컵'], ['star', '별']];
+  const countPhrase = (count, noun) => `${NUMBER_WORDS[count]} ${count === 1 ? noun : `${noun}s`}`;
+  PLURAL_NOUNS.forEach(([noun, picture], index) => {
+    for (let count = 1; count <= 4; count++) {
+      const wrongS = count === 1 ? `one ${noun}s` : `${NUMBER_WORDS[count]} ${noun}`;
+      const other = PLURAL_NOUNS[(index + count) % PLURAL_NOUNS.length][0];
+      add('english', ENGLISH_PLUS, '그림에 알맞은 영어는 무엇일까요?', countPhrase(count, noun), [wrongS, countPhrase(count % 4 + 1, noun), countPhrase(count, other)], {
+        pattern: 'plural', level: 3, visual: Array(count).fill(`learn:${picture}`).join(', '), hint: '하나보다 많으면 낱말 끝에 s 를 붙여!' });
+    }
+  });
+
+  // 12. 반대말(초1~2, 도전+): 짝마다 양쪽으로. 오답은 다른 짝 셋에서 하나씩.
+  const OPPOSITES = [['big', 'small'], ['hot', 'cold'], ['up', 'down'], ['open', 'close'], ['long', 'short'], ['fast', 'slow'], ['happy', 'sad'], ['day', 'night'],
+    ['in', 'out'], ['wet', 'dry'], ['full', 'empty'], ['left', 'right'], ['yes', 'no'], ['on', 'off'], ['black', 'white']];
+  OPPOSITES.forEach((pair, index) => {
+    pair.forEach((word, side) => {
+      const others = [2, 5, 9].map((step, at) => OPPOSITES[(index + step) % OPPOSITES.length][(side + at) % 2]);
+      add('english', ENGLISH_PLUS, `‘${word}’의 반대말은 무엇일까요?`, pair[1 - side], others, { pattern: 'opposite', level: 3, hint: '뜻을 먼저 떠올리고, 거꾸로인 말을 찾아봐!' });
+    });
+  });
+
   function shuffle(items, random = Math.random) {
     const shuffled = items.slice();
     for (let index = shuffled.length - 1; index > 0; index--) {
@@ -2018,7 +2184,11 @@
   function fits(question, difficulty, levels) {
     const level = levels[question.area];
     if (level && question.level !== undefined) {
-      if (question.area !== 'math') return question.level === level;
+      if (question.area !== 'math') {
+        // 영어 초1~2 내용(난이도 3)은 도전+일 때만. 단어 단계 + 도전+(8세)는 문장 단계(4)도 섞는다(1.8.0 세미 님: 7세와 8세 영어가 같았다).
+        if (question.difficulty === 3 && difficulty !== 3) return false;
+        return question.level === level || (question.area === 'english' && level === 3 && difficulty === 3 && question.level === 4);
+      }
       // 수학 초2 내용(난이도 3)은 도전+일 때만. 100까지는 21~50(50 단계)도 섞는다(2026-12-01 세미 님: 8세가 21~50 수를 못 봤다).
       if (question.difficulty === 3 && difficulty !== 3) return false;
       return question.level === level || (level === 10 && question.level === 5) || (level === 100 && question.level === 50);

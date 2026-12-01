@@ -1,0 +1,10 @@
+const p0=await openTab(CFG.base);await p0.bringToFront();
+await p0.evaluate(async()=>{for(const r of await navigator.serviceWorker?.getRegistrations?.()||[])await r.unregister();for(const k of await caches.keys())await caches.delete(k);localStorage.clear();});
+await p0.setViewportSize({width:CFG.w,height:CFG.h});await p0.reload();await p0.locator('[data-action=account]').first().waitFor({state:'visible'});
+await p0.locator('[data-action=account]').first().click();await p0.locator('#auth-form [name=name]').fill('배틀시험');for(const d of ['2','4','6','8'])await p0.locator('[data-pin-key="'+d+'"]').click();await p0.locator('#auth-form [type=submit]').click();
+await p0.waitForFunction(()=>window.GameStorage?.user);
+await p0.evaluate(()=>{const n=GameStorage.user.name;localStorage.setItem('pokemon-adventure:party-guide:'+n,'1');localStorage.setItem('pokemon-adventure:perfect-streak:'+n,'0');GameStorage.update({settings:{sound:false,area:'english',englishLevel:3,difficulty:3}},true);});
+if(CFG.notch)await p0.evaluate(()=>{document.documentElement.style.setProperty('--safe-top','47px');document.documentElement.style.setProperty('--safe-bottom','34px');});
+await p0.evaluate(()=>{const orig=QuestionBank;window.__picks=[];window.QuestionBank={...orig,pick:(o)=>{const ids=__picks.shift();return ids?ids.map(id=>QUESTIONS.find(q=>q.id===id)):orig.pick(o);}};});
+await p0.locator('#tutorial-skip').click();await p0.locator('.region-card[data-region=forest]').waitFor({state:'visible'});await settle(p0);await p0.locator('.region-card[data-region=forest]').click({force:true});await p0.waitForFunction(()=>GameField.snapshot()?.ready);await settle(p0);await p0.evaluate(()=>{GameField.setGrassEncounters(false);GameField.setExits(false);});
+console.log('QA_STEP setup '+JSON.stringify(await p0.evaluate(()=>({screen:document.body.dataset.screen,user:!!GameStorage.user,locked:!!document.querySelector('#auth-form')}))));

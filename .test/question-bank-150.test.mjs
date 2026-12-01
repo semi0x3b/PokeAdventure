@@ -37,7 +37,7 @@ test('셈 빈칸 문제의 정답은 문제 식을 채운다', () => {
 });
 
 test('알파벳 빈칸 문제의 정답은 줄의 차례와 맞고 보기에 줄 안 글자가 없다', () => {
-  const gaps = QUESTIONS.filter(question => question.area === 'english' && question.prompt.includes('빈칸에 들어갈 글자'));
+  const gaps = QUESTIONS.filter(question => question.area === 'english' && question.pattern === 'alphabet-gap');
   assert.equal(gaps.length, 38);
   for (const question of gaps) {
     const row = question.prompt.split(' 빈칸')[0].split(', ');

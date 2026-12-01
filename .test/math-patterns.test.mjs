@@ -24,7 +24,7 @@ const ofPattern = name => math.filter(question => question.pattern === name);
 test('모든 문제에 패턴이 있고, 과목별 패턴 수는 정한 대로다', () => {
   assert.deepEqual([...QUESTIONS.filter(question => typeof question.pattern !== 'string' || !question.pattern).map(question => question.id)], []);
   const counts = Object.fromEntries(QuestionBank.areas.map(area => [area, new Set(QUESTIONS.filter(question => question.area === area).map(question => question.pattern)).size]));
-  assert.deepEqual(counts, { math: 49, korean: 24, english: 11, creative: 24 });
+  assert.deepEqual(counts, { math: 49, korean: 24, english: 23, creative: 24 });
 });
 
 // 나이 칩(GameRules.AGE_LEVELS) 그대로 고른 설정에서 나올 수 있는 패턴 수.

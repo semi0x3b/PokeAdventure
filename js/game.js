@@ -1058,7 +1058,9 @@
       ? { id: 'silhouette-' + battle.pokemon.id, prompt: '누구일까? 그림자를 보고 포켓몬을 골라 보자!', options: nameOptions }
       : battle.phase === 'question' ? currentQuestion() : null;
     if (!question) { Narration.cancel(); return false; }
-    return Narration.read({ ...question, prompt: window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt }, { repeat, enabled: soundOn() });
+    // 화면 글과 같은 말투(반말)로 읽는다. 읽는 문장(spoken)도 같은 다듬기를 거친다.
+    const tone = text => window.PokemonText && text ? PokemonText.questionPrompt(text, question.area) : text;
+    return Narration.read({ ...question, prompt: tone(question.prompt), spoken: tone(question.spoken) }, { repeat, enabled: soundOn() });
   }
   function countingPicture({ left, right, minus, versus, split }) {
     if (split) return LearningArt.splittingHtml({ left, right }, currentQuestion());
