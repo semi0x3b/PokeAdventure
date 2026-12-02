@@ -390,7 +390,7 @@ body[data-screen="battle"] .topbar { display: none; }
 .setting-footer .button { --icon-size: 24px; min-width: 50%; }
 .setting-footer > h3 { flex-basis: 100%; }
 .setting-pair { display: flex; flex-wrap: wrap; gap: var(--gap-s); }
-/* 접는 묶음(학습 단계 자세히·수첩·안내): 제목 한 줄 + 지금 값 한 줄 요약. 펼치면 안의 줄이 보통 설정 줄처럼 이어진다. */
+/* 접는 묶음(과목별로 다르게·수첩·안내): 제목 한 줄 + 지금 값 한 줄 요약. 펼치면 안의 줄이 보통 설정 줄처럼 이어진다. */
 .setting-more { grid-column: 1 / -1; border-top: 2px solid var(--c-line); }
 .setting-more > summary { list-style: none; display: grid; gap: 2px; min-height: var(--touch); padding: var(--gap-s) 0; cursor: pointer; }
 .setting-more > summary::-webkit-details-marker { display: none; }
@@ -400,8 +400,23 @@ body[data-screen="battle"] .topbar { display: none; }
 .setting-more[open] .setting-more-title::after { margin-bottom: -4px; transform: rotate(-135deg); }
 .setting-more-note { font-size: var(--fs-s); color: var(--c-ink-soft); }
 .setting-more-body > .setting-row:first-child { border-top: 2px solid var(--c-line); padding-top: var(--gap-m); }
-/* 가로 화면: 설정 창을 넓히고 항목을 두 열로 놓아 덜 내려도 되게 한다. 제목과 계정·출처 줄은 두 열을 가로지른다. */
-@media (orientation: landscape) {
+/* 과목별 나이(2026-12-02): 과목마다 「이름 − 7세 +」 한 칸. 버튼은 네모에 가깝게(설정 창 버튼 공통). */
+.modal--settings .toggle-group button, .modal--settings .setting-footer .button { border-radius: var(--r-s); }
+.subject-ages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s) var(--gap-m); padding: var(--gap-s) 0 var(--gap-m); border-top: 2px solid var(--c-line); }
+.subject-age { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; }
+.subject-age output { display: grid; justify-items: center; line-height: 1.15; font-size: var(--fs-m); font-weight: var(--fw-heavy); }
+.subject-age-name { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--c-ink-soft); white-space: nowrap; }
+.subject-age button { width: 44px; height: 44px; border: var(--border); border-radius: var(--r-s); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); font-size: var(--fs-l); font-weight: var(--fw-heavy); line-height: 1; }
+.subject-age button:active { transform: translateY(3px); box-shadow: var(--press-down); }
+.subject-age button:disabled { background: var(--c-disabled); color: var(--c-disabled-ink); box-shadow: none; transform: translateY(3px); }
+/* 기록 지키기: 같이 하기·백업·복원 세 칸을 한 줄에. */
+.setting-records { grid-column: 1 / -1; }
+.record-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-s); }
+.record-actions .button { --icon-size: 24px; min-width: 0; padding: 4px var(--gap-s); font-size: var(--fs-m); border-radius: var(--r-s); }
+/* 가로 화면과 아이패드 세로(폭 721 이상): 설정 창을 넓히고 항목을 두 열로 놓아 내리지 않아도 되게 한다. 제목과 계정·출처 줄은 두 열을 가로지른다.
+   과목별 나이 칸은 네 칸을 한 줄에. */
+@media (orientation: landscape), (orientation: portrait) and (min-width: 721px) {
+  .subject-ages { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .modal--settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap-l); align-items: start; width: min(100%, 760px); }
   .modal--settings > .modal-header, .modal--settings > .setting-footer { grid-column: 1 / -1; }
   /* 바닥줄: 계정 버튼(로그인·로그아웃·처음부터 다시 하기)은 왼쪽에 붙이고 소개 다시 보기·출처는 오른쪽 끝에. 좁으면 다음 줄로 넘어간다. */
@@ -409,7 +424,7 @@ body[data-screen="battle"] .topbar { display: none; }
   .modal--settings > .setting-footer > .setting-warning { flex-basis: 100%; }
   .modal--settings > .setting-footer > :is([data-action=logout], [data-action=account], [data-action=reset-open]) + .button:not([data-action=reset-open]) { margin-left: auto; }
   .modal--settings > .setting-footer .button { min-width: 0; }
-  /* 학습 단계 자세히: 펼친 줄도 두 열로. */
+  /* 접는 묶음: 펼친 줄도 두 열로(과목 칸 네 개는 한 줄 전체). */
   .modal--settings .setting-more-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap-l); align-items: start; }
   .modal--settings .setting-more-body > .setting-row:nth-child(2) { border-top: 2px solid var(--c-line); padding-top: var(--gap-m); }
   .modal--settings .setting-more-body > .setting-footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--gap-s); }
@@ -919,6 +934,20 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   /* 선물 장면: 포켓몬을 화면 폭 가득 크게(세로는 vmin 이 폭이라 작아 보였다). */
   .gift-scene.revealed .gift-pokemon { width: min(80vw, 42vh, 340px); width: min(80vw, 42dvh, 340px); }
 }
+/* ---------- 폰 설정 창(세로 390×844·가로 844×390) ---------- */
+@media (orientation: portrait) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+  /* 과목별 나이 화면(2026-12-02): 폰(세로·가로) 한 화면에 다 들어가게 — 나이 칩은 제목 옆, 문제 종류·기록 지키기는 그림 위 글자 칸 한 줄씩,
+     과목별 칸은 두 칸씩(이름 위, − 나이 + 아래). 펼치면 요약 줄은 칸과 같은 말이라 숨긴다. */
+  .modal--settings .setting-row--age { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--gap-m); }
+  .modal--settings .setting-row--age > .toggle-group { justify-content: flex-end; flex-wrap: nowrap; }
+  .modal--settings .setting-row--age > .setting-note { grid-column: 1 / -1; }
+  .modal--settings .setting-row--tiles > .toggle-group, .modal--settings .record-actions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .modal--settings .record-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .modal--settings .setting-row--tiles button, .modal--settings .record-actions .button { flex-direction: column; gap: 2px; min-height: 56px; min-width: 0; padding: 4px 2px; font-size: var(--fs-s); text-align: center; }
+  .setting-more[data-group=subjects][open] .setting-more-note { display: none; }
+  .modal--settings .setting-row, .modal--settings .setting-more > summary { padding: 6px 0; }
+  .subject-ages { padding: 6px 0 8px; }
+}
 /* 키 작은 세로 폰(360×640·393×695): 가장 큰 「모험 시작」은 손가락이 편한 56px 이상으로 둔다. */
 @media (orientation: portrait) and (max-height: 720px) {
   .menu-card--start { min-height: calc(var(--touch) + var(--gap-s)); }
@@ -956,7 +985,26 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .modal--settings .setting-row:has(> .toggle-group > :nth-child(2):last-child) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--gap-m); }
   .modal--settings .setting-row:has(> .toggle-group > :nth-child(2):last-child) > .setting-note { grid-column: 1 / -1; }
   .modal--settings > .setting-row:has([data-area], [data-age]) { order: 1; }
-  .modal--settings > :is(.setting-footer, .setting-more) { order: 2; }
+  .modal--settings > :is(.setting-footer, .setting-more, .setting-records) { order: 2; }
+  /* 설정 한 화면(2026-12-02 세미 님 「가로도 펼친 상태까지 한 화면」): 제목·닫기를 첫 줄 양 끝에 두고 그 사이에 캐릭터·소리,
+     둘째 줄 나이·문제 종류, 셋째 줄 과목별로 다르게, 넷째 줄 기록 지키기·수첩·안내. 제목 줄 한 줄을 없애 펼쳐도 390px 안에 든다. */
+  .modal--settings { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; column-gap: var(--gap-m); }
+  .modal--settings > .modal-header { display: contents; }
+  .modal--settings > .modal-header > h2 { grid-area: 1 / 1; align-self: center; }
+  .modal--settings > .modal-header > .close-button { grid-area: 1 / 4; align-self: center; }
+  .modal--settings > .setting-row:nth-child(2) { grid-area: 1 / 2; border-top: 0; }
+  .modal--settings > .setting-row:nth-child(3) { grid-area: 1 / 3; border-top: 0; }
+  .modal--settings > .setting-row--age { grid-area: 2 / 1 / 3 / 3; }
+  .modal--settings > .setting-row--tiles { grid-area: 2 / 3 / 3 / 5; }
+  .modal--settings > .setting-more[data-group=subjects] { grid-area: 3 / 1 / 4 / 5; }
+  .modal--settings > .setting-records { grid-area: 4 / 1 / 5 / 3; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--gap-m); }
+  .modal--settings > .setting-more[data-group=notebook] { grid-area: 4 / 3 / 5 / 5; }
+  .modal--settings > .setting-row--tiles { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--gap-s); }
+  .modal--settings .setting-row--age > .toggle-group button { min-height: 46px; }
+  .modal--settings .setting-row, .modal--settings .setting-more > summary { padding: 4px 0; }
+  .modal--settings .setting-more > summary { min-height: 0; }
+  .modal--settings .subject-ages { padding: 4px 0; }
+  .modal--settings .setting-row--tiles button, .modal--settings .record-actions .button { min-height: 52px; }
   .modal--settings .toggle-group button { padding: 0 var(--gap-s); }
 
   /* 선물 장면: 위아래가 낮아 포켓몬이 작았다 → 왼쪽 반에 크게, 오른쪽에 한 줄과 버튼. 열린 상자·빛 고리도 포켓몬 쪽으로. */

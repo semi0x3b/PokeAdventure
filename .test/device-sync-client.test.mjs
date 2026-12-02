@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { createHandler } from '../api/sync.mjs';
 import { memoryStore } from '../lib/sync-store.mjs';
 
@@ -28,7 +29,8 @@ function backend() {
 }
 
 // values: 기기 하나의 localStorage(같은 기기의 두 창은 같은 Map 을 쓴다).
-function device(server, values = new Map()) {
+// code: 앱 소스(기본은 지금 소스, 옛 앱 시험은 1.8.0 소스).
+function device(server, values = new Map(), code = sources) {
   const listeners = new Map(), events = [], timers = [];
   let offline = false;
   const on = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
@@ -42,7 +44,7 @@ function device(server, values = new Map()) {
   };
   const localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) };
   const context = vm.createContext({ window, localStorage, crypto: webcrypto, TextEncoder, Intl, CustomEvent: class { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } }, setTimeout: fn => timers.push(fn), clearTimeout() {} });
-  for (const source of sources) vm.runInContext(source, context);
+  for (const source of code) vm.runInContext(source, context);
   return {
     values, events,
     storage: window.GameStorage, sync: window.DeviceSync,
@@ -52,8 +54,8 @@ function device(server, values = new Map()) {
     caught() { return plain(window.GameStorage.state.caught); }
   };
 }
-async function opened(server, setup = {}, values) {
-  const d = device(server, values);
+async function opened(server, setup = {}, values, code) {
+  const d = device(server, values, code);
   await d.storage.init();
   await d.storage.authenticate(values?.size ? 'login' : 'register', NAME, PIN);
   if (Object.keys(setup).length) d.storage.update(setup, Boolean(setup.companions));
@@ -155,4 +157,32 @@ test('잘못되거나 시간이 지난 코드는 기록을 바꾸지 않는다',
   await assert.rejects(pad.sync.join('ABCD-EFGH'), /코드가 맞지 않거나/);
   await assert.rejects(pad.sync.join('12'), /8글자/);
   assert.deepEqual(pad.caught(), [7]); assert.equal(pad.sync.linked, false);
+});
+
+// 1.8.0(과목 나이 전) 앱 소스. 저장소 기록에서 꺼낸다(git 이 없으면 이 시험은 건너뛴다).
+function oldSources() {
+  try { return ['js/core.js', 'js/storage.js', 'js/device-sync.js'].map(file => execFileSync('git', ['show', `1e8eb32:${file}`], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
+  catch { return null; }
+}
+test('과목 나이를 모르는 옛 앱(1.8.0)과 같이 해도 맞추기가 깨지지 않고, 새 앱의 과목 나이가 지워지지 않는다', async t => {
+  const old = oldSources();
+  if (!old) return t.skip('git 기록 없음');
+  const server = backend();
+  const pad = await opened(server, { caught: [25] });
+  const phone = await opened(server, { caught: [7] }, undefined, old);
+  await pair(server, pad, phone);
+  pad.storage.update({ settings: { mathAge: 8, koreanAge: 6, englishAge: 5, creativeAge: 7 } }, true);
+  await pad.runTimers();
+  assert.equal([...server.store.records.values()][0].state.settings.mathAge, 8, '서버에 과목 나이');
+  await phone.sync.syncNow();
+  assert.equal(phone.sync.status.state, 'synced', '옛 앱은 나이가 빠진 기록을 받아 그대로 맞춘다');
+  assert.equal(Object.hasOwn(phone.storage.state.settings, 'mathAge'), false);
+  // 옛 앱이 나중에 설정을 바꿔 올려도(나이 없음) 서버·새 앱의 과목 나이는 남는다.
+  phone.storage.update({ caught: [...phone.storage.state.caught, 4], settings: { sound: false } }, true);
+  await phone.runTimers();
+  assert.equal(phone.sync.status.state, 'synced');
+  await pad.sync.syncNow();
+  assert.deepEqual(pad.caught(), [4, 7, 25]);
+  assert.deepEqual(plain(pad.storage.state.settings), { sound: false, area: 'mixed', difficulty: 1, mathAge: 8, koreanAge: 6, englishAge: 5, creativeAge: 7 });
+  assert.deepEqual([...server.store.records.values()][0].state.settings.mathAge, 8);
 });

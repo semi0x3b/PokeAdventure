@@ -62,6 +62,9 @@ async function deviceOf(req, store) {
   return { keyHash, ...found };
 }
 const newKey = () => randomBytes(32).toString('base64url');
+const rules = () => globalThis.window.GameRules;
+// 과목 나이(1.9.0)를 아는 앱만 나이가 든 기록을 받는다. 옛 앱(1.8.0 까지)은 모르는 설정 키가 있으면 맞추기를 거절해서 빼고 보낸다.
+const forClient = (req, state) => req.headers?.['x-save-format'] === 'subject-age' ? state : rules().withoutSubjectAges(state);
 
 export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED === '1') {
   return async function sync(req, res) {
@@ -71,18 +74,20 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
       const method = req.method;
       if (method === 'GET') {
         const device = await deviceOf(req, store);
-        return send(res, 200, { revision: device.revision, state: device.state });
+        return send(res, 200, { revision: device.revision, state: forClient(req, device.state) });
       }
       const body = await readBody(req);
       if (method === 'PUT') {
         onlyFields(body, ['baseRevision', 'state']);
         if (!Number.isSafeInteger(body.baseRevision) || body.baseRevision < 1) refuse(400, '기록 번호가 올바르지 않아요.');
-        const state = checkedState(body.state);
+        const checked = checkedState(body.state);
         const device = await deviceOf(req, store);
+        // 옛 앱이 나이 없이 올려도 저장된 과목 나이를 지우지 않는다(기록 번호가 같을 때만 쓰므로 device.state 가 덮을 기록이다).
+        const state = { ...checked, settings: rules().keepSubjectAges(checked.settings, device.state?.settings) };
         const result = await store.writeRecord(device.recordId, state, body.baseRevision);
         if (result.ok) return send(res, 200, { revision: result.revision });
         if (result.gone) refuse(401, '이 기기 연결을 찾지 못했어요.');
-        return send(res, 409, { revision: result.revision, state: result.state });
+        return send(res, 409, { revision: result.revision, state: forClient(req, result.state) });
       }
       if (method === 'DELETE') {
         onlyFields(body, ['scope']);
@@ -117,7 +122,7 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
         const key = newKey();
         if (!(await store.addDevice(recordId, sha256(key)))) refuse(409, '이 기록에 연결할 수 있는 기기 수를 넘었어요.');
         const device = await store.recordFor(sha256(key));
-        return send(res, 201, { key, revision: device.revision, state: device.state });
+        return send(res, 201, { key, revision: device.revision, state: forClient(req, device.state) });
       }
       refuse(400, '요청 종류를 확인해 주세요.');
     } catch (error) {

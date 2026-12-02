@@ -262,21 +262,19 @@ test('그림 크기 배율(bodySize)은 키를 따르되 0.5~1 안: 작은 포�
   delete context.window.POKEMON_DETAILS;
 });
 
-test('난이도 올리기 제안: 틀림 없는 배틀이 이어지면 연속이 늘고 틀리면 0, 10번이 기준', () => {
-  assert.equal(R.LEVEL_UP_STREAK, 10);
-  assert.equal(R.nextStreak(0, true), 1);
-  assert.equal(R.nextStreak(9, true), 10);
-  assert.equal(R.nextStreak(7, false), 0);
-  assert.equal(R.nextStreak(undefined, true), 1);
-  assert.equal(R.nextStreak('abc', true), 1);
-});
-
-test('난이도 올리기: 수학 수 범위·한글·영어는 한 단계씩, 난이도는 쉬움→도전→도전+, 최고에서 멈추고 모두 최고면 null', () => {
-  const levels = { math: [5, 10, 20, 50, 100], korean: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], english: ['x', 'y', 'z', 'w'] };
-  assert.equal(R.MAX_DIFFICULTY, 3);
-  assert.deepEqual({ ...R.harderSettings({}, levels) }, { mathMax: 20, koreanLevel: 2, englishLevel: 2, difficulty: 2 }, '아무것도 안 골랐으면 기본(10·1·1·쉬움)에서');
-  assert.deepEqual({ ...R.harderSettings({ mathMax: 5, koreanLevel: 3, englishLevel: 2, difficulty: 1 }, levels) }, { mathMax: 10, koreanLevel: 4, englishLevel: 3, difficulty: 2 });
-  assert.deepEqual({ ...R.harderSettings({ mathMax: 100, koreanLevel: 7, englishLevel: 3, difficulty: 2 }, levels) }, { englishLevel: 4, difficulty: 3 }, '최고인 영역은 그대로 두고 남은 것만(영어 3→4, 도전→도전+)');
-  assert.deepEqual({ ...R.harderSettings({ mathMax: 100, koreanLevel: 7, englishLevel: 4, difficulty: 2 }, levels) }, { difficulty: 3 });
-  assert.equal(R.harderSettings({ mathMax: 100, koreanLevel: 7, englishLevel: 4, difficulty: 3 }, levels), null, '모두 최고면 제안 없음');
+test('과목별 자동 조절: 최근 10문제를 다 맞히면 그 과목 올리기, 6개 이상 틀리면 내리기(먼저), 끝 나이면 내지 않는다', () => {
+  assert.equal(R.RESULT_WINDOW, 10);
+  assert.equal(R.EASIER_MISSES, 6);
+  const fill = (subject, pattern, results = {}) => [...pattern].reduce((all, mark) => R.addResult(all, subject, mark === 'o'), results);
+  const seven = R.ageSettings(7);
+  assert.equal(R.levelSuggestion(fill('math', 'ooooooooo'), seven), null, '9문제로는 판단하지 않는다');
+  assert.deepEqual({ ...R.levelSuggestion(fill('math', 'xoooooooooo'), seven) }, { subject: 'math', step: 1 }, '최근 10개만 본다(오래된 틀림은 밀려남)');
+  assert.equal(R.levelSuggestion(fill('math', 'oooooooooo'), R.ageSettings(8)), null, '8세면 올리기 없음');
+  assert.equal(R.levelSuggestion(fill('english', 'xxxxxooooo'), seven), null, '5개 틀림은 그대로');
+  assert.deepEqual({ ...R.levelSuggestion(fill('english', 'xxxxxxoooo'), seven) }, { subject: 'english', step: -1 });
+  assert.equal(R.levelSuggestion(fill('english', 'xxxxxxxxxx'), R.ageSettings(5)), null, '5세면 내리기 없음');
+  const both = fill('korean', 'xxxxxxxooo', fill('english', 'xxxxxxoooo', fill('math', 'oooooooooo')));
+  assert.deepEqual({ ...R.levelSuggestion(both, seven) }, { subject: 'korean', step: -1 }, '둘 다면 내리기 먼저, 가장 많이 틀린 과목');
+  assert.deepEqual([...R.addResult({ math: Array(10).fill(1) }, 'math', false).math], [1, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
+  assert.deepEqual(JSON.parse(JSON.stringify(R.addResult(null, 'math', true))), { math: [1] }, '망가진 기록은 새로');
 });

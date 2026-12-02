@@ -40,7 +40,8 @@
     return next;
   }
   async function call(method, body, key, keepalive = false) {
-    const headers = {};
+    // 과목 나이(1.9.0)를 아는 앱이라고 알린다. 없으면 서버가 옛 앱으로 보고 나이를 빼고 보낸다(api/sync.mjs).
+    const headers = { 'X-Save-Format': 'subject-age' };
     if (body) headers['Content-Type'] = 'application/json';
     if (key) headers.Authorization = 'Bearer ' + key;
     const response = await root.fetch('/api/sync', { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit', cache: 'no-store', keepalive });

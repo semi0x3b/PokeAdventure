@@ -12,7 +12,8 @@
   // 다른 기기와 맞출 때 쓴 낱말 수를 기기별로 세는 이 기기의 id(js/device-sync.js 가 처음 묶을 때 만든다).
   const DEVICE_KEY = 'poke-adventure:device-id:v1';
   const STATE_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
-  const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel'];
+  // 과목별 나이(mathAge·koreanAge·englishAge·creativeAge, 1.9.0)는 옛 값(mathMax·koreanLevel·englishLevel·difficulty)과 함께 둔다(js/core.js subjectLearning).
+  const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel', 'mathAge', 'koreanAge', 'englishAge', 'creativeAge'];
   // js/yard.js THEMES 와 같은 id(풀밭 마당 meadow 는 옛 yard 칸). 열쇠로 여는 마을은 눈의 마을을 뺀 나머지.
   const YARD_THEMES = ['snow', 'forest', 'sea', 'doll', 'robot', 'car', 'dino', 'sweets', 'cherry', 'space', 'gem', 'desert', 'autumn', 'flower'];
   const YARD_KEY_THEMES = YARD_THEMES.filter(id => id !== 'snow');
@@ -130,7 +131,8 @@
     const settings = { ...defaults.settings, ...result.settings };
     check(typeof settings.sound === 'boolean' && ['mixed', 'math', 'korean', 'english', 'creative'].includes(settings.area) && [1, 2, 3].includes(settings.difficulty), '게임 설정이 올바르지 않아요.');
     for (const key of ['readAloud', 'music', 'voiceGuide']) if (Object.hasOwn(settings, key)) check(typeof settings[key] === 'boolean', '소리 설정이 올바르지 않아요.');
-    for (const [key, allowed] of [['mathMax', [5, 10, 20, 50, 100]], ['koreanLevel', [1, 2, 3, 4, 5, 6, 7]], ['englishLevel', [1, 2, 3, 4]]]) {
+    const ages = root.GameRules.AGE_LEVELS.map(row => row.age);
+    for (const [key, allowed] of [['mathMax', [5, 10, 20, 50, 100]], ['koreanLevel', [1, 2, 3, 4, 5, 6, 7]], ['englishLevel', [1, 2, 3, 4]], ...Object.values(root.GameRules.AGE_KEYS).map(key => [key, ages])]) {
       if (Object.hasOwn(settings, key)) check(allowed.includes(settings[key]), '학습 설정이 올바르지 않아요.');
     }
     if (Object.hasOwn(settings, 'trainerLook')) check(['boy', 'girl'].includes(settings.trainerLook), '캐릭터 설정이 올바르지 않아요.');
@@ -227,7 +229,7 @@
   function mergeState(saved, current) {
     const merged = root.GameRules.mergeState(saved, current);
     const newer = current.preferencesUpdatedAt > saved.preferencesUpdatedAt ? current : saved;
-    merged.settings = { ...newer.settings };
+    merged.settings = root.GameRules.keepSubjectAges(newer.settings, (newer === current ? saved : current).settings);
     merged.companion = newer.companion;
     merged.companions = [...(newer.companions || [])];
     merged.updatedAt = Math.max(saved.updatedAt, current.updatedAt);

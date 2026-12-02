@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { validState } from '../lib/save-rules.mjs';
 
-// 설정 단순화(시안 A): 나이 칩은 저장하지 않고 기존 네 값(mathMax·koreanLevel·englishLevel·difficulty)으로만 정해진다.
+// 과목별 나이(1.9.0, lat.md/subject-age-2026-12-02.md): 과목마다 나이 하나(mathAge·koreanAge·englishAge·creativeAge)가 그 과목 단계·난이도를 정한다.
+// 옛 기록(나이 없음)은 옛 값(mathMax·koreanLevel·englishLevel·difficulty) 그대로 문제를 낸다.
 const context = { window: {} };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('js/core.js', 'utf8'), context);
@@ -14,59 +15,81 @@ const bank = context.window.QuestionBank;
 const plain = value => JSON.parse(JSON.stringify(value));
 const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const baseState = settings => ({ caught: [], stamps: [], companion: null, companions: [], yard: [], seen: [], stampRewards: 0, wordsWritten: 0, wordRewards: 0, settings, updatedAt: 0, preferencesUpdatedAt: 0, resetAt: 0 });
+const ids = (settings, area, seed = 7) => {
+  const plan = R.learning(settings);
+  return bank.pick({ area, difficulty: plan.difficulty, levels: plan.levels, count: 4, random: seeded(seed) }).map(question => question.id);
+};
+const oldPick = (row, area, seed = 7) => bank.pick({ area, difficulty: row.difficulty, levels: { math: row.mathMax, korean: row.koreanLevel, english: row.englishLevel }, count: 4, random: seeded(seed) }).map(question => question.id);
 
-test('나이 표의 값은 문제 단계와 저장 허용값 안이고, 나이를 누른 값은 그 나이로 다시 읽힌다', () => {
-  assert.ok(R.AGE_LEVELS.length >= 3);
+test('나이 칩은 네 과목 나이를 함께 정하고, 저장 검사를 통과하고, 그 나이로 다시 읽힌다', () => {
   for (const row of R.AGE_LEVELS) {
     const patch = R.ageSettings(row.age);
-    assert.ok(bank.levels.math.includes(patch.mathMax));
-    assert.ok(patch.koreanLevel >= 1 && patch.koreanLevel <= bank.levels.korean.length);
-    assert.ok(patch.englishLevel >= 1 && patch.englishLevel <= bank.levels.english.length);
-    assert.ok([1, 2, 3].includes(patch.difficulty));
+    assert.deepEqual(plain(patch), { mathAge: row.age, koreanAge: row.age, englishAge: row.age, creativeAge: row.age });
     assert.equal(R.ageOf(patch), row.age);
-    // 서버 검사(storage.js 와 같은 검사)를 그대로 통과하고, 새 저장 항목이 생기지 않는다.
     const saved = validState(baseState({ sound: true, area: 'mixed', ...patch }));
-    assert.deepEqual(Object.keys(saved.settings).sort(), ['area', 'difficulty', 'englishLevel', 'koreanLevel', 'mathMax', 'sound']);
+    assert.deepEqual(plain(saved.settings), { sound: true, area: 'mixed', difficulty: 1, ...plain(patch) });
   }
-  assert.equal(new Set(R.AGE_LEVELS.map(row => R.ageOf(R.ageSettings(row.age)))).size, R.AGE_LEVELS.length, '두 나이가 같은 값이면 칩이 둘 켜진다');
   assert.equal(R.ageSettings(99), null);
+  for (const bad of [4, 9, '7', null]) assert.throws(() => validState(baseState({ sound: true, area: 'mixed', mathAge: bad })), /학습 설정/, String(bad));
 });
 
-test('기존 기록은 옮기지 않는다: 기본값(값 없음)은 5세, 표에 없는 조합은 나이 칩 없이 그대로', () => {
-  assert.equal(R.ageOf({}), 5, '지금 기본(10까지·자음·알파벳·쉬움) = 5세');
-  assert.equal(R.ageOf({ sound: true, area: 'mixed', difficulty: 1 }), 5, '새 수첩 기본 설정');
-  assert.equal(R.ageOf({ mathMax: 100, koreanLevel: 7, englishLevel: 4, difficulty: 3 }), null);
-  assert.equal(R.ageOf({ mathMax: 10, koreanLevel: 1, englishLevel: 1, difficulty: 2 }), null, '한 값만 달라도 직접 고름');
-  // 옛 기록(나이 도입 전)이 검사 뒤에도 값이 그대로다.
-  const old = { sound: false, area: 'math', difficulty: 3, mathMax: 50, koreanLevel: 6, englishLevel: 4, trainerLook: 'girl' };
-  assert.deepEqual(plain(validState(baseState(old)).settings), old);
-});
-
-test('문제 고르기 결과는 같다: 5세를 누른 값과 아무것도 안 고른 기본값이 같은 문제를 낸다', () => {
-  const defaults = { math: 10, korean: 1, english: 1 }; // game.js learningLevels 기본
-  const five = R.ageSettings(5);
-  for (const area of ['mixed', 'math', 'korean', 'english', 'creative']) {
-    const before = bank.pick({ area, difficulty: 1, levels: defaults, count: 4, random: seeded(7) }).map(question => question.id);
-    const after = bank.pick({ area, difficulty: five.difficulty, levels: { math: five.mathMax, korean: five.koreanLevel, english: five.englishLevel }, count: 4, random: seeded(7) }).map(question => question.id);
-    assert.deepEqual(after, before, area);
-  }
-});
-
-test('나이마다 고를 문제가 과목별로 있다', () => {
+test('나이 칩으로 고른 문제는 1.8.0 의 같은 나이(옛 네 값)와 같다', () => {
   for (const row of R.AGE_LEVELS) {
-    const levels = { math: row.mathMax, korean: row.koreanLevel, english: row.englishLevel };
-    for (const area of ['math', 'korean', 'english', 'creative']) {
-      assert.equal(bank.pick({ area, difficulty: row.difficulty, levels, count: 2, random: seeded(3) }).length, 2, `${row.age}세 ${area}`);
+    for (const area of ['mixed', 'math', 'korean', 'english', 'creative']) {
+      assert.deepEqual(ids(R.ageSettings(row.age), area), oldPick(row, area), `${row.age}세 ${area}`);
+      assert.deepEqual(ids(row, area), oldPick(row, area), `옛 기록 ${row.age}세 ${area}`);
     }
   }
+  assert.deepEqual(ids({}, 'mixed'), oldPick(R.AGE_LEVELS[0], 'mixed'), '값 없는 새 수첩 = 5세');
 });
 
-test('기기 맞추기·백업도 그대로: 나이를 누른 값은 기존 설정처럼 합쳐지고 검사를 통과한다', () => {
+test('과목마다 따로: 수학 8세·영어 5세면 수학만 초2(난이도 3)·100까지, 영어는 알파벳', () => {
+  const settings = { ...R.ageSettings(5), mathAge: 8 };
+  assert.equal(R.ageOf(settings), null, '과목 나이가 다르면 나이 칩은 꺼진다');
+  const plan = R.learning(settings);
+  assert.deepEqual(plain(plan.levels), { math: 100, korean: 1, english: 1 });
+  assert.deepEqual(plain(plan.difficulty), { math: 3, korean: 1, english: 1, creative: 1 });
+  const math = new Set(), english = new Set();
+  for (let seed = 1; seed < 400; seed++) {
+    for (const question of bank.pick({ area: 'math', difficulty: plan.difficulty, levels: plan.levels, count: 2, random: seeded(seed) })) math.add(question.difficulty);
+    for (const question of bank.pick({ area: 'english', difficulty: plan.difficulty, levels: plan.levels, count: 2, random: seeded(seed) })) english.add(`${question.level}/${question.difficulty}`);
+  }
+  assert.ok(math.has(3), '수학 8세에 초2 문제');
+  assert.deepEqual([...english], ['1/1'], '영어 5세는 알파벳만(초1~2 문제 없음)');
+  assert.equal(R.topDifficulty(settings), 3, '금색 볼은 가장 높은 과목 난이도');
+});
+
+test('과목 칸 − / +: 그 과목만 한 살, 끝에서는 null, 옛 나이 칩 기록은 네 과목을 함께 적는다', () => {
+  assert.deepEqual(plain(R.stepSubject(R.ageSettings(7), 'english', -1)), { englishAge: 6 });
+  assert.equal(R.stepSubject(R.ageSettings(8), 'math', 1), null);
+  assert.equal(R.stepSubject(R.ageSettings(5), 'creative', -1), null);
+  const legacySix = { mathMax: 20, koreanLevel: 3, englishLevel: 2, difficulty: 1 };
+  assert.equal(R.ageOf(legacySix), 6, '옛 6세 칩(창의력 5·6세는 값이 같다)');
+  assert.deepEqual(plain(R.stepSubject(legacySix, 'math', 1)), { mathAge: 7, koreanAge: 6, englishAge: 6, creativeAge: 6 });
+});
+
+test('옛 기록은 옮기지 않는다: 표 사이 값도 그대로 문제를 내고, 화면 나이는 그보다 낮은 줄', () => {
+  const old = { sound: false, area: 'math', difficulty: 3, mathMax: 50, koreanLevel: 6, englishLevel: 4, trainerLook: 'girl' };
+  assert.deepEqual(plain(validState(baseState(old)).settings), old, '검사 뒤에도 값 그대로');
+  assert.deepEqual(plain(R.learning(old).levels), { math: 50, korean: 6, english: 4 }, '진도 그대로');
+  assert.equal(R.subjectAge(old, 'math'), 7, '수학 50까지·도전+ → 8세(100) 아래 7세로 보임');
+  assert.equal(R.subjectAge(old, 'korean'), 7, '한글 낱말 → 받침(7세)과 문장(8세) 사이');
+  assert.equal(R.subjectAge(old, 'english'), 8);
+  assert.equal(R.ageOf(old), null);
+  // 한 과목만 바꾸면 그 과목만 적고 나머지는 옛 값 그대로.
+  const stepped = { ...old, ...R.stepSubject(old, 'math', -1) };
+  assert.deepEqual(plain(R.learning(stepped).levels), { math: 20, korean: 6, english: 4 });
+});
+
+test('기기 맞추기: 나중에 바꾼 기기의 과목 나이가 남고, 나이를 모르는 옛 기록과 합쳐도 나이가 지워지지 않는다', () => {
   const server = { ...baseState({ sound: true, area: 'mixed', difficulty: 1 }), preferencesUpdatedAt: 100 };
-  const local = { ...baseState({ sound: true, area: 'mixed', ...R.ageSettings(7) }), preferencesUpdatedAt: 200 };
+  const local = { ...baseState({ sound: true, area: 'mixed', ...R.ageSettings(7), mathAge: 8 }), preferencesUpdatedAt: 200 };
   const merged = validState(R.mergeState(server, local));
-  assert.equal(R.ageOf(merged.settings), 7, '나중에 고른 기기의 나이가 남는다');
-  // 백업 파일 안의 state 도 같은 검사(validatedState)를 지난다.
-  const restored = validState(JSON.parse(JSON.stringify(merged)));
-  assert.deepEqual(restored.settings, merged.settings);
+  assert.equal(R.subjectAge(merged.settings, 'math'), 8);
+  assert.equal(R.subjectAge(merged.settings, 'english'), 7);
+  assert.deepEqual(plain(R.keepSubjectAges({ sound: false }, local.settings)), { sound: false, mathAge: 8, koreanAge: 7, englishAge: 7, creativeAge: 7 });
+  assert.deepEqual(plain(R.keepSubjectAges({ mathAge: 5 }, local.settings)).mathAge, 5, '새 값이 있으면 새 값');
+  const stripped = R.withoutSubjectAges(merged);
+  assert.deepEqual(Object.keys(stripped.settings).filter(key => key.endsWith('Age')), []);
+  assert.equal(merged.settings.mathAge, 8, '원본은 그대로');
 });
