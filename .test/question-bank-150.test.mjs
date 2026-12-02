@@ -123,7 +123,8 @@ test('위치·돈 문제: 그림이 다 있어야 켜지고(ART_READY), 꺼져 �
 });
 
 test('패턴을 다 냈으면 가장 오래전에 낸 패턴에서, 그 안의 문제를 다 봤으면 가장 오래전에 본 문제를 낸다', () => {
-  const pool = QUESTIONS.filter(question => question.area === 'korean' && question.level === 1);
+  // 한글 1단계(5세)는 모음 단계도 섞는다(1.10.0 KOREAN_LEVEL_MIX).
+  const pool = QUESTIONS.filter(question => question.area === 'korean' && [1, 2].includes(question.level));
   const order = [...pool].reverse().map(question => question.id);
   const recentPatterns = [...new Set([...pool].reverse().map(QuestionBank.patternKey))];
   const [picked] = QuestionBank.pick({ area: 'korean', levels: { korean: 1 }, count: 1, exclude: order, recentPatterns, random: seeded(3) });

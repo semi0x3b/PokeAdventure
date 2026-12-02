@@ -928,11 +928,42 @@
     [2, '먹지도 않는데 휴지와 과자 봉지를 삼키고, 가득 차면 비워 줘요. 나는 무엇일까요?', '쓰레기통', '발레화', '칫솔', '책상', '버릴 것을 잠시 모아 두는 곳을 떠올려 보자!', '', 0],
     [2, '둘이 마주치면 짝짝 소리가 나요. 장갑 속에 들어가는 것은 무엇일까요?', '손', '발', '귀', '코', '반가울 때 마주쳐 소리 내는 몸의 부분을 생각해 보자!', '', 0]
   ];
+  // 1.10.0 묶음 나누기(2026-12-02 세미 님): 보강 묶음(more·harder·newer) 한글 문제는 여러 문제 틀이 한 패턴 이름이라 패턴 한 바퀴에서 하나로 셌다.
+  // 문제 글 모양으로 실제 틀 이름을 붙인다(문제 id 는 그대로). 맞는 줄이 없으면 .test/korean-patterns.test.mjs 가 잡는다.
+  const KOREAN_BUNDLE_PATTERNS = [
+    [/높여 이르는/, 'honorific'],
+    [/뜻일까요|이르는 말일까요/, 'word-meaning'],
+    [/반대(되는|인) 낱말/, 'opposite'],
+    [/바른 순서/, 'sequence'],
+    [/빈칸에 어울리는 낱말/, 'mimetic-blank'],
+    [/문장을 마치려면/, 'sentence-end'],
+    [/소리를 나타내는|소리는 무엇|모양을 나타내는/, 'sound-shape-word'],
+    [/빈칸에 맞는 낱말/, 'sentence-blank'],
+    [/이름표 사이에 잘못 놓인/, 'odd-word'],
+    [/바구니에 붙일|상자에 넣을/, 'word-group'],
+    [/아래에 어떤 받침/, 'add-final-picture'],
+    [/받침이 있는 낱말|받침이 하나도 없는/, 'has-final'],
+    [/같은 받침으로 끝나는/, 'same-final'],
+    [/의 모음을 .+ 바꾸면|에서 모음을/, 'vowel-swap'],
+    [/의 자음을 .+ 바꾸면|에서 자음을/, 'consonant-swap'],
+    [/^그림 이름 .+□/, 'picture-name-blank'],
+    [/첫 자음이 같은 글자|모음이 같은 글자/, 'same-part-letter'],
+    [/^\S+[와과] \S+[은는의에].*자음/, 'shared-consonant'],
+    [/^\S+[와과] \S+[은는의에].*모음/, 'shared-vowel'],
+    // 그림 이름의 첫 자음·모음 묻기는 같은 틀의 기존 패턴과 같은 이름.
+    [/^(이|목이 긴 이) .*자음/, 'picture-consonant'],
+    [/^(이|목이 긴 이) .*모음/, 'picture-vowel'],
+    [/^‘.+’ /, 'situation']
+  ];
+  function koreanBundlePattern(prompt, fallback) {
+    const found = KOREAN_BUNDLE_PATTERNS.find(([test]) => test.test(prompt));
+    return found ? found[1] : fallback;
+  }
   // 한글·영어는 단계(level)로 고르고 쉬움·도전은 기존 문제와 같게 정한다(한글 1~3단계·영어 1단계는 쉬움).
   const MORE_EASY_UNTIL = { korean: 3, english: 1 };
   [['korean', MORE_KOREAN], ['english', MORE_ENGLISH], ['creative', MORE_CREATIVE]].forEach(([area, rows]) => {
     rows.forEach(([step, prompt, answer, first, second, third, hint, visual, silentOptions]) => {
-      const extra = { hint, pattern: 'more' };
+      const extra = { hint, pattern: area === 'korean' ? koreanBundlePattern(prompt, 'more') : 'more' };
       // 낱말 하나뿐인 visual 은 글자로 보이므로(js/learning-art.js sequenceHtml) learn: 그림 값으로 넘겨 그림만 보이게 한다(이름이 답의 실마리).
       if (visual) extra.visual = `learn:${visual}`;
       if (silentOptions) extra.silentOptions = true;
@@ -1075,7 +1106,7 @@
   ];
   [['korean', HARDER_KOREAN], ['english', HARDER_ENGLISH], ['creative', HARDER_CREATIVE]].forEach(([area, rows]) => {
     rows.forEach(([step, prompt, answer, first, second, third, hint, visual, silentOptions]) => {
-      const extra = { hint, pattern: 'harder' };
+      const extra = { hint, pattern: area === 'korean' ? koreanBundlePattern(prompt, 'harder') : 'harder' };
       if (visual) extra.visual = `learn:${visual}`;
       if (silentOptions) extra.silentOptions = true;
       if (area === 'creative') add(area, step, prompt, answer, [first, second, third], extra);
@@ -1446,7 +1477,7 @@
   ];
   [['korean', NEWER_KOREAN], ['english', NEWER_ENGLISH], ['creative', NEWER_CREATIVE]].forEach(([area, rows]) => {
     rows.forEach(([step, prompt, answer, first, second, third, hint, visual]) => {
-      const extra = { hint, pattern: 'newer' };
+      const extra = { hint, pattern: area === 'korean' ? koreanBundlePattern(prompt, 'newer') : 'newer' };
       if (visual) extra.visual = `learn:${visual}`;
       if (area === 'creative') add(area, step, prompt, answer, [first, second, third], extra);
       else add(area, 2, prompt, answer, [first, second, third], { ...extra, level: step });
@@ -2170,6 +2201,202 @@
     });
   });
 
+  // ── 1.10.0 한글 보강(2026-12-02 세미 님, lat.md/korean-patterns-1.10.0-2026-12-02.md). 기존 문제 id 가 바뀌지 않도록 맨 끝에 덧붙인다. ──
+  // 유형만 초1·2 국어 목차·자모 학습지·받아쓰기 급수표·교육 태블릿 소개에서 참고했고 낱말·문장은 직접 골랐다.
+  // 검사: .test/korean-patterns.test.mjs 가 모든 조합의 정답을 글자 짜임·낱말 목록에서 다시 계산한다.
+  const choseongOf = char => CHO[Math.floor((char.charCodeAt(0) - 0xAC00) / 588)];
+  const jungseongOf = char => JUNG[Math.floor((char.charCodeAt(0) - 0xAC00) % 588 / 28)];
+  const jongseongOf = char => JONG[(char.charCodeAt(0) - 0xAC00) % 28];
+
+  // 1. 자음 모양 바꾸기(자음, 5세): 획을 더하면 거센 자음, 두 번 겹쳐 쓰면 된 자음.
+  // 오답에는 같은 자음에서 획을 더 더한 자음(ㄴ → ㄷ 인데 ㅌ)·ㄷ 과 닮은 ㄹ 을 넣지 않는다.
+  const STROKE_CONSONANTS = [['ㄱ', 'ㅋ'], ['ㄴ', 'ㄷ'], ['ㄷ', 'ㅌ'], ['ㅁ', 'ㅂ'], ['ㅂ', 'ㅍ'], ['ㅅ', 'ㅈ'], ['ㅈ', 'ㅊ'], ['ㅇ', 'ㅎ']];
+  const STROKE_REACH = { 'ㄴ': ['ㅌ', 'ㄹ'], 'ㄷ': ['ㄹ'], 'ㅁ': ['ㅍ'], 'ㅅ': ['ㅊ'] };
+  STROKE_CONSONANTS.forEach(([from, to], index) => {
+    const blocked = [from, to, ...(STROKE_REACH[from] || [])];
+    const others = neighbors(consonantLetters.filter(letter => !blocked.includes(letter)), index, [0, 4, 8]);
+    add('korean', 1, `‘${from}’에 획을 더하면 어떤 자음이 될까요?`, to, others, { pattern: 'consonant-stroke', level: 1, silentOptions: true, hint: '모양은 그대로 두고 선만 더 그은 자음을 찾아보자!' });
+  });
+  const DOUBLE_CONSONANTS = [['ㄱ', 'ㄲ', 'ㅋ'], ['ㄷ', 'ㄸ', 'ㅌ'], ['ㅂ', 'ㅃ', 'ㅍ'], ['ㅅ', 'ㅆ', 'ㅈ'], ['ㅈ', 'ㅉ', 'ㅊ']];
+  DOUBLE_CONSONANTS.forEach(([single, double, stroked], index) => {
+    const otherDouble = DOUBLE_CONSONANTS[(index + 2) % DOUBLE_CONSONANTS.length][1];
+    add('korean', 1, `‘${single}’을 두 번 겹쳐 쓰면 어떤 자음이 될까요?`, double, [single, stroked, otherDouble], { pattern: 'consonant-stroke', level: 1, silentOptions: true, hint: '똑같은 자음 두 개가 나란히 붙은 글자야!' });
+  });
+
+  // 2. 예사·된·거센소리 듣고 고르기(글자, 6세): 들려준 글자(한국어 목소리)를 같은 짝 글자 사이에서 고른다.
+  // 소리가 꺼져 있으면 game.js 가 들을 글자를 제목에 덧붙인다(영어 듣기와 같은 규칙).
+  const SOUND_FAMILIES = [['ㄱ', 'ㄲ', 'ㅋ'], ['ㄷ', 'ㄸ', 'ㅌ'], ['ㅂ', 'ㅃ', 'ㅍ'], ['ㅈ', 'ㅉ', 'ㅊ'], ['ㅅ', 'ㅆ']];
+  const FAMILY_SPARE = ['ㄴ', 'ㅁ', 'ㅎ', 'ㄹ'];
+  SOUND_FAMILIES.forEach((family, familyIndex) => {
+    easyVowels.forEach((vowel, vowelIndex) => {
+      const letters = family.map(first => syllable(first, vowel));
+      const spare = [FAMILY_SPARE[(familyIndex + vowelIndex) % 4], FAMILY_SPARE[(familyIndex + vowelIndex + 1) % 4]].map(first => syllable(first, vowel));
+      letters.forEach(answer => {
+        const others = [...letters.filter(letter => letter !== answer), ...spare].slice(0, 3);
+        add('korean', 1, '잘 듣고, 들리는 글자를 골라요.', answer, others, { pattern: 'listen-tense', level: 3, silentOptions: true, listen: answer, hint: '목에 힘을 주면 된소리, 바람이 세게 나오면 거센소리야!' });
+      });
+    });
+  });
+
+  // 3. 이중모음 만들기(글자, 6세): 두 모음을 합친 모음. 모음 이름은 받침이 없어 ‘와’·‘를’.
+  const COMPOUND_VOWELS = [['ㅏ', 'ㅣ', 'ㅐ'], ['ㅓ', 'ㅣ', 'ㅔ'], ['ㅑ', 'ㅣ', 'ㅒ'], ['ㅕ', 'ㅣ', 'ㅖ'], ['ㅗ', 'ㅏ', 'ㅘ'], ['ㅗ', 'ㅐ', 'ㅙ'], ['ㅗ', 'ㅣ', 'ㅚ'],
+    ['ㅜ', 'ㅓ', 'ㅝ'], ['ㅜ', 'ㅔ', 'ㅞ'], ['ㅜ', 'ㅣ', 'ㅟ'], ['ㅡ', 'ㅣ', 'ㅢ']];
+  COMPOUND_VOWELS.forEach(([first, second, answer], index) => {
+    const others = [1, 4, 7].map(step => COMPOUND_VOWELS[(index + step) % COMPOUND_VOWELS.length][2]);
+    add('korean', 1, `‘${first}’와 ‘${second}’를 합치면 어떤 모음이 될까요?`, answer, others, { pattern: 'vowel-combine', level: 3, silentOptions: true, hint: '앞 모음을 먼저 쓰고 뒤 모음을 바로 옆에 붙여 보자!' });
+  });
+
+  // 4. 글자 세기(글자, 6세): 그림 이름이 몇 글자인지. 이름이 하나로 정해지는 그림만 골랐다.
+  const COUNT_WORDS = ['곰', '공', '귀', '귤', '꽃', '발', '뱀', '벌', '별', '빵', '소', '손', '컵', '코', '책', '새',
+    '가방', '가위', '고래', '기린', '기차', '나무', '나비', '당근', '딸기', '로봇', '모자', '버스', '사과', '사자', '수박', '시계', '오리', '우산', '우유', '토끼', '포도', '피자', '풍선', '연필',
+    '강아지', '개구리', '거북이', '고양이', '고구마', '달팽이', '바나나', '병아리', '비행기', '코끼리', '호랑이', '무지개', '자동차', '자전거', '지우개', '토마토',
+    '해바라기', '무당벌레', '오토바이', '연필깎이'];
+  COUNT_WORDS.forEach(word => {
+    const count = word.length;
+    const others = [1, 2, 3, 4, 5].filter(number => number !== count).sort((a, b) => Math.abs(a - count) - Math.abs(b - count) || a - b).slice(0, 3);
+    add('korean', 1, '이 그림 이름은 몇 글자일까요?', count, others, { pattern: 'syllable-count', level: 3, visual: `learn:${word}`, hint: '그림 이름을 말하면서 손뼉을 쳐 보자. 손뼉 한 번이 한 글자야!' });
+  });
+
+  // 5. 이중모음 글자 합치기(받침, 7세): 자음 + ㅐ·ㅔ·ㅘ·ㅝ·ㅟ. 오답은 같은 자음의 다른 모음(ㅐ ↔ ㅔ 처럼 헷갈리는 짝 포함).
+  const COMPOUND_JOIN = [['ㅐ', 'ㅔ', 'ㅏ'], ['ㅔ', 'ㅐ', 'ㅓ'], ['ㅘ', 'ㅝ', 'ㅏ'], ['ㅝ', 'ㅘ', 'ㅓ'], ['ㅟ', 'ㅚ', 'ㅜ']];
+  consonantLetters.forEach((first, index) => {
+    COMPOUND_JOIN.forEach(([vowel, near, base], vowelIndex) => {
+      const far = [2, 3, 4].map(step => COMPOUND_JOIN[(vowelIndex + step + index) % COMPOUND_JOIN.length][0]).find(other => other !== vowel && other !== near);
+      add('korean', 2, `${first} + ${vowel} = 어떤 글자일까요?`, syllable(first, vowel), [near, base, far].map(other => syllable(first, other)),
+        { pattern: 'compound-join', level: 4, silentOptions: true, spoken: `${first} 더하기 ${vowel}는 어떤 글자일까요?` });
+    });
+  });
+
+  // 6. 글자 나누기(받침, 7세): 받침 글자를 첫소리·가운데 소리·받침으로. 보기 하나만 정답이고 나머지는 한 자리씩 다르다.
+  const SPLIT_FIRSTS = ['ㄱ', 'ㄴ', 'ㄷ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ'];
+  const splitParts = (first, vowel, final) => `${first} + ${vowel} + ${final}`;
+  SPLIT_FIRSTS.forEach((first, firstIndex) => {
+    easyFinals.forEach((final, finalIndex) => {
+      const vowel = easyVowels[(firstIndex + finalIndex) % 4];
+      const letter = syllable(first, vowel, final);
+      const others = [
+        splitParts(first, vowel, easyFinals[(finalIndex + 2) % easyFinals.length]),
+        splitParts(first, easyVowels[(firstIndex + finalIndex + 1) % 4], final),
+        splitParts(SPLIT_FIRSTS[(firstIndex + 3) % SPLIT_FIRSTS.length], vowel, final)
+      ];
+      add('korean', 2, `‘${letter}’은 어떻게 이루어졌을까요?`, splitParts(first, vowel, final), others, { pattern: 'syllable-split', level: 4, silentOptions: true,
+        spoken: `${letter}은 어떤 자음과 모음과 받침으로 이루어졌을까요?`, hint: '처음 소리, 가운데 소리, 끝소리를 차례로 들어 보자!' });
+    });
+  });
+
+  // 7. 듣고 낱말 고르기(받침, 7세, 받아쓰기 기초): 오답은 모음·첫소리·받침(ㄴ·ㅁ·ㅇ)이 다른 말이라 소리로 구별된다.
+  // 소리가 같은 말(꽃·꼳, 시계·시게, ㅐ·ㅔ)은 넣지 않는다 — 그건 8세 「소리와 다르게 쓰는 말」.
+  const KOREAN_LISTEN_WORDS = [
+    ['하늘', '하날', '허늘', '하놀'], ['나무', '너무', '나모', '누무'], ['바다', '버다', '바더', '파다'], ['토끼', '도끼', '토기', '투끼'],
+    ['사과', '사고', '서과', '사구'], ['우유', '우요', '오유', '유우'], ['모자', '모저', '무자', '모차'], ['가방', '가반', '거방', '가밤'],
+    ['친구', '친고', '친거', '진구'], ['연필', '염필', '연풀', '연빌'], ['수박', '수밥', '소박', '수팍'], ['별', '벌', '볼', '멸'],
+    ['감자', '간자', '검자', '감차'], ['바람', '바랑', '버람', '바란'], ['우산', '우삼', '오산', '우상'], ['수건', '수검', '수곤', '주건'],
+    ['그림', '그링', '구림', '그린'], ['동생', '동산', '둥생', '통생'], ['선물', '선문', '성물', '선멀'], ['운동', '운둥', '윤동', '운돈'],
+    ['딸기', '달기', '탈기', '딸고'], ['자전거', '자정거', '차전거', '자전고'], ['신발', '심발', '싱발', '신벌'], ['도서관', '도서간', '토서관', '도소관'],
+    ['놀이터', '놀이처', '놀어터', '놀이더'], ['그네', '그나', '크네', '구네'], ['할머니', '할머미', '할마니', '할머리'], ['병아리', '벙아리', '병오리', '병아니'],
+    ['고구마', '고구머', '고쿠마', '거구마'], ['달팽이', '달팡이', '탈팽이', '달펑이'], ['장난감', '장난간', '잔난감', '장넌감'], ['비행기', '비행거', '피행기', '비힝기'],
+    ['기차', '기자', '키차', '기초'], ['풍선', '풍산', '붕선', '풍서'], ['눈사람', '눈사랑', '눈서람', '눈사란'], ['시소', '시수', '지소', '시서'],
+    ['양말', '양멀', '얀말', '양날'], ['구름', '구른', '구룸', '고름'], ['우체통', '우체동', '우치통', '우체텅']
+  ];
+  KOREAN_LISTEN_WORDS.forEach(([answer, ...others]) => add('korean', 2, '잘 듣고, 들은 낱말을 골라요.', answer, others, { pattern: 'listen-word', level: 4, silentOptions: true, listen: answer, hint: LISTEN_HINT }));
+
+  // 8. 글자 순서 맞추기(통글자, 7세): 세 글자 그림 이름을 바르게 놓은 것. 오답은 같은 글자를 다른 순서로.
+  const ORDER_WORDS = ['강아지', '개구리', '거북이', '고양이', '고구마', '달팽이', '병아리', '비행기', '코끼리', '호랑이', '무지개', '자동차', '자전거', '지우개',
+    '냉장고', '눈사람', '돋보기', '무당벌레', '물고기', '반바지', '발자국', '색종이', '선풍기', '세탁기', '송아지', '숟가락', '오렌지', '올챙이', '우체통', '운동화',
+    '잠자리', '젓가락', '지렁이', '청소기', '해바라기', '얼룩말', '돛단배', '수영복', '복숭아', '해바라기'].filter((word, index, list) => word.length === 3 && list.indexOf(word) === index);
+  const ORDERS = [[0, 2, 1], [1, 0, 2], [2, 1, 0], [1, 2, 0], [2, 0, 1]];
+  ORDER_WORDS.forEach((word, index) => {
+    const letters = [...word];
+    const others = [0, 2, 4].map(step => ORDERS[(index + step) % ORDERS.length].map(at => letters[at]).join(''));
+    add('korean', 2, '그림 이름이 되게 글자를 바르게 놓은 것은?', word, others, { pattern: 'syllable-order', level: 5, visual: `learn:${word}`, silentOptions: true, hint: '그림 이름을 소리 내어 말하고, 첫 글자부터 찾아보자!' });
+  });
+
+  // 9. 끝말잇기(통글자, 7세): 앞 낱말의 끝 글자로 시작하는 낱말. 오답은 그 글자로 시작하지 않는 그림 낱말. 보기를 읽어 준다.
+  const CHAIN_WORDS = ['가방', '가위', '가지', '감자', '강아지', '개구리', '개미', '거북이', '고구마', '고래', '고양이', '공책', '구름', '국자', '기린', '기차', '나무', '나비',
+    '날개', '냄비', '냉장고', '달팽이', '당근', '돼지', '딸기', '레몬', '로봇', '마구간', '모자', '무지개', '물고기', '바나나', '박수', '반바지', '발자국', '번개',
+    '벌집', '복숭아', '비누', '비옷', '비행기', '사자', '새장', '선풍기', '수건', '수박', '시계', '신발', '양말', '양파', '오리', '오이', '옷장', '의자', '이불',
+    '자동차', '자전거', '장갑', '장미', '전등', '접시', '지렁이', '지우개', '집게', '참새', '책상', '토끼', '토마토', '파랑', '포도', '풍선', '피자', '호랑이', '계란'];
+  const CHAIN_DISTRACTORS = ['우산', '연필', '토끼', '나무', '포도', '오리', '모자', '사과', '기린', '바나나', '고래', '버스'];
+  CHAIN_WORDS.forEach((word, index) => {
+    const next = CHAIN_WORDS.find(other => other !== word && other[0] === word.at(-1));
+    if (!next) return;
+    const others = CHAIN_DISTRACTORS.filter(other => other[0] !== word.at(-1) && other !== word);
+    add('korean', 2, `‘${word}’ 다음에 끝말잇기로 이어 말할 낱말은?`, next, neighbors(others, index, [0, 3, 7]), { pattern: 'word-chain', level: 5, hint: `‘${word}’의 끝 글자로 시작하는 낱말을 찾아보자!` });
+  });
+
+  // 10. 소리와 다르게 쓰는 말(문장, 8세): 들려준 말을 바르게 쓴 것. 소리 나는 대로 쓴 말(머거요)이 늘 오답에 있다.
+  const SOUND_SPELLINGS = [
+    ['먹어요', '머거요', '멋어요', '먹거요'], ['옷이', '오시', '옷히', '옷시'], ['읽어요', '일거요', '익어요', '읽거요'], ['국어', '구거', '국거', '굳어'],
+    ['음악', '으막', '음막', '은악'], ['책을', '채글', '책글', '챙을'], ['꽃이', '꼬치', '꼿이', '꽂이'], ['밥을', '바블', '밥블', '밥를'],
+    ['손을', '소늘', '손늘', '송을'], ['낮에', '나제', '낟에', '낫에'], ['앉아요', '안자요', '앉자요', '안사요'], ['같이', '가치', '같치', '갇이'],
+    ['해돋이', '해도지', '해돗이', '해돋지'], ['국물', '궁물', '국믈', '굼물'], ['박물관', '방물관', '박뭉관', '밤물관'], ['설날', '설랄', '선날', '설알'],
+    ['학교', '학꾜', '학고', '핵교'], ['식당', '식땅', '싣당', '식탕'], ['젓가락', '저까락', '젖가락', '젓까락'], ['좋아요', '조아요', '좋하요', '존아요'],
+    ['많이', '마니', '만히', '많히'], ['싫어', '시러', '실허', '싫러'], ['놓아요', '노아요', '놓하요', '논아요'], ['넣어요', '너어요', '넣허요', '넌어요'],
+    ['닭이', '달기', '닥이', '닭기'], ['밝아요', '발가요', '박아요', '밝가요'], ['깨끗이', '깨끄시', '깨끗히', '깨끝이'], ['일찍이', '일찌기', '일찍히', '일직이'],
+    ['꽃밭', '꽃받', '꽂밭', '꽃밧'], ['옷장', '옷짱', '오짱', '옷잔'], ['숟가락', '숫가락', '숟까락', '숱가락'], ['웃어요', '우서요', '웃서요', '웃써요'],
+    ['있어요', '이써요', '있서요', '잇어요'], ['없어요', '업서요', '엎어요', '없서요'], ['맛있어요', '마시써요', '맛잇어요', '맛있서요'], ['신라', '실라', '신나', '실나']
+  ];
+  SOUND_SPELLINGS.forEach(([answer, ...others]) => add('korean', 2, '잘 듣고, 바르게 쓴 것을 골라요.', answer, others, { pattern: 'sound-spelling', level: 7, silentOptions: true, listen: answer,
+    hint: '소리 나는 대로가 아니라, 낱말의 본래 모양을 살려 써!' }));
+
+  // 11. 겹받침(문장, 8세): 낱말에 있는 겹받침. 오답은 다른 겹받침.
+  const DOUBLE_FINAL_WORDS = ['닭', '흙', '삶', '앉다', '많다', '읽다', '넓다', '짧다', '여덟', '값', '없다', '몫', '넋', '괜찮다', '싫다', '핥다', '젊다', '밟다', '굶다', '맑다'];
+  const DOUBLE_FINALS = ['ㄳ', 'ㄵ', 'ㄶ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄾ', 'ㅀ', 'ㅄ'];
+  DOUBLE_FINAL_WORDS.forEach((word, index) => {
+    const answer = [...word].map(jongseongOf).find(final => DOUBLE_FINALS.includes(final));
+    const others = neighbors(DOUBLE_FINALS.filter(final => final !== answer), index, [0, 3, 6]);
+    add('korean', 2, `‘${word}’에 있는 겹받침은?`, answer, others, { pattern: 'double-final', level: 7, visual: word, silentOptions: true, hint: '받침 자리에 자음이 두 개 있는 글자를 찾아보자!' });
+  });
+
+  // 12. 헷갈리는 말(문장, 8세): 짝 낱말 중 문장에 맞는 것. 오답은 그 짝과 다른 짝 둘.
+  const CONFUSABLE = [
+    [['선생님이 한글을 □ 주셨어요', '가르쳐'], ['손가락으로 하늘의 달을 □', '가리켜']],
+    [['퀴즈 정답을 □', '맞혀'], ['퍼즐 조각을 □', '맞춰']],
+    [['내 신발과 동생 신발은 색이 □', '달라'], ['셈을 □ 다시 했어요', '틀려']],
+    [['공원에서 모자를 □', '잃어버렸어'], ['친구 전화번호를 □', '잊어버렸어']],
+    [['신발이 발보다 □', '작아'], ['남은 사탕 개수가 □', '적어']],
+    [['감기가 다 □', '나았어'], ['닭이 알을 □', '낳았어']],
+    [['공책에 스티커를 □', '붙여'], ['할머니께 편지를 □', '부쳐']],
+    [['숙제는 □ 끝내야 해', '반드시'], ['의자에 허리를 펴고 □ 앉아', '반듯이']],
+    [['종이가 아주 □', '얇아'], ['실이 아주 □', '가늘어']],
+    [['강아지가 멍멍 □', '짖어'], ['새가 나무 위에 둥지를 □', '지어']],
+    [['아빠가 아기를 등에 □', '업어'], ['물컵을 거꾸로 □ 놓아', '엎어']],
+    [['신발 끈을 꼭 □', '매'], ['가방을 어깨에 □', '메']]
+  ];
+  CONFUSABLE.forEach((pair, index) => {
+    const otherPair = CONFUSABLE[(index + 5) % CONFUSABLE.length];
+    pair.forEach(([sentence, answer], side) => {
+      add('korean', 2, `‘${sentence}’ 빈칸에 알맞은 말은?`, answer, [pair[1 - side][1], otherPair[0][1], otherPair[1][1]], { pattern: 'confusable', level: 7, hint: '두 낱말의 뜻을 떠올리고 문장에 넣어 읽어 보자!' });
+    });
+  });
+
+  // 13. 문장 부호(문장, 8세): 문장 끝에 붙일 부호. 보기는 부호와 이름을 함께 보이고 읽는다(쉼표는 늘 오답).
+  const PUNCTUATION = { '?': '물음표 ?', '.': '마침표 .', '!': '느낌표 !', ',': '쉼표 ,' };
+  const PUNCTUATION_SENTENCES = [
+    ['어디 가니', '?'], ['몇 살이에요', '?'], ['이건 뭐예요', '?'], ['같이 놀래', '?'], ['점심 먹었니', '?'], ['왜 울어요', '?'], ['언제 와요', '?'], ['무슨 색을 좋아해', '?'], ['이름이 뭐니', '?'], ['어느 쪽으로 갈까', '?'],
+    ['나는 사과를 좋아해요', '.'], ['오늘은 하늘이 맑아요', '.'], ['동생이 낮잠을 자요', '.'], ['고양이가 우유를 마셔요', '.'], ['우리 집은 삼 층이에요', '.'], ['아빠와 공원에 갔어요', '.'], ['꽃에 물을 주었어요', '.'], ['내일은 소풍을 가요', '.'], ['책상 위에 연필이 있어요', '.'], ['나는 일곱 살이에요', '.'],
+    ['와, 정말 크다', '!'], ['우아, 눈이 온다', '!'], ['만세, 우리가 이겼다', '!'], ['앗, 뜨거워', '!'], ['어머나, 깜짝이야', '!'], ['불이야', '!'], ['야호, 신난다', '!'], ['우와, 무지개다', '!'], ['와, 정말 맛있다', '!'], ['이야, 멋지다', '!']
+  ];
+  PUNCTUATION_SENTENCES.forEach(([sentence, mark]) => {
+    const others = Object.keys(PUNCTUATION).filter(other => other !== mark).map(other => PUNCTUATION[other]);
+    add('korean', 2, `‘${sentence}’ 끝에 알맞은 문장 부호는?`, PUNCTUATION[mark], others, { pattern: 'punctuation', level: 7, hint: '묻는 말에는 물음표, 놀라거나 신나면 느낌표, 그냥 말하면 마침표!' });
+  });
+
+  // 14. 띄어쓰기(문장, 8세): 바르게 띄어 쓴 문장(띄어쓰기를 뺀 글자 9자까지 — 아이패드 가로 보기 칸에서 줄이 안 바뀐다). 오답은 모두 붙인 것·첫 낱말을 쪼갠 것·두 낱말을 붙인 것.
+  const SPACING_SENTENCES = ['나는 밥을 먹어요', '동생이 노래를 불러요', '고양이가 잠을 자요', '하늘에 별이 많아요', '친구와 공을 차요', '엄마가 책을 읽어 줘요',
+    '개가 멍멍 짖어요', '우리는 손을 씻어요', '아기가 방긋 웃어요', '새가 높이 날아요', '바람이 쌩쌩 불어요', '누나가 그림을 그려요',
+    '토끼가 당근을 먹어요', '비가 주룩주룩 와요', '아빠가 차를 닦아요', '오늘은 학교에 가요', '꽃밭에 나비가 있어요', '할머니 댁에 가요',
+    '물고기가 헤엄을 쳐요', '형이 자전거를 타요', '눈이 펑펑 와요', '우유를 한 컵 마셔요', '곰이 꿀을 먹어요', '나는 일곱 살이야'];
+  SPACING_SENTENCES.forEach(sentence => {
+    const words = sentence.split(' ');
+    const others = [
+      words.join(''),
+      [words[0][0], words[0].slice(1), ...words.slice(1)].join(' '),
+      [words[0] + words[1], ...words.slice(2)].join(' ')
+    ];
+    add('korean', 2, '바르게 띄어 쓴 문장은?', sentence, others, { pattern: 'spacing', level: 7, silentOptions: true, hint: '낱말과 낱말 사이를 띄우고, ‘는·가·를’ 같은 말은 앞 낱말에 붙여!' });
+  });
+
   function shuffle(items, random = Math.random) {
     const shuffled = items.slice();
     for (let index = shuffled.length - 1; index > 0; index--) {
@@ -2182,6 +2409,9 @@
   const AREAS = ['math', 'korean', 'english', 'creative'];
   // 단계가 정해진 영역은 그 단계 문제만, 아니면 쉬움·도전으로 고른다. 수 범위 10은 5까지, 100은 50까지의 셈도 포함한다.
   // difficulty 는 모든 과목 같은 수 하나, 또는 과목별 { math, korean, english, creative }(1.9.0 과목별 나이, GameRules.learning).
+  // 한글 나이별 단계 섞기(1.10.0 세미 님): 나이 표(core.js AGE_LEVELS)의 한글 단계는 1·3·4·7 이라 모음(2)·통글자(5)·낱말(6) 문제가 어느 나이에도
+  // 나오지 않았다. 나이 표는 그대로 두고(저장값·나이 칩 판정 유지) 5세 자음+모음, 7세 받침+통글자, 8세 낱말+문장으로 섞는다. 옛 기록의 2·5·6 단계는 그 단계만.
+  const KOREAN_LEVEL_MIX = { 1: [1, 2], 4: [4, 5], 7: [6, 7] };
   function fits(question, difficulties, levels) {
     const difficulty = typeof difficulties === 'object' && difficulties ? difficulties[question.area] : difficulties;
     const level = levels[question.area];
@@ -2189,6 +2419,7 @@
       if (question.area !== 'math') {
         // 영어 초1~2 내용(난이도 3)은 도전+일 때만. 단어 단계 + 도전+(8세)는 문장 단계(4)도 섞는다(1.8.0 세미 님: 7세와 8세 영어가 같았다).
         if (question.difficulty === 3 && difficulty !== 3) return false;
+        if (question.area === 'korean') return (KOREAN_LEVEL_MIX[level] || [level]).includes(question.level);
         return question.level === level || (question.area === 'english' && level === 3 && difficulty === 3 && question.level === 4);
       }
       // 수학 초2 내용(난이도 3)은 도전+일 때만. 100까지는 21~50(50 단계)도 섞는다(2026-12-01 세미 님: 8세가 21~50 수를 못 봤다).
@@ -2208,7 +2439,10 @@
   // recentPatterns 는 최근에 낸 패턴(오래된 것부터, patternKey). 한 판 안에서는 패턴이 겹치지 않고, 나올 수 있는 패턴을 한 바퀴 다 내기 전에는
   // 같은 패턴을 다시 내지 않는다(안 낸 패턴 먼저, 다 냈으면 가장 오래전에 낸 패턴). 셈 절반·그 밖 절반은 그대로라 두 묶음이 따로 돈다.
   // exclude 는 최근에 낸 문제 id(오래된 것부터)로, 고른 패턴 안에서 최근에 낸 숫자·낱말 조합을 피한다(다 봤으면 가장 오래전 것).
-  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], random = Math.random } = {}) {
+  // review 는 다시 풀 문제 id(처음 고른 답이 틀렸던 문제, 오래된 것부터, game.js 가 기기에 계정별로 둔다, GameRules.updateReview).
+  // 한 판에 하나만, 지금 과목·단계에 맞고 최근 REVIEW_GAP 문제(약 다섯 판) 안에 내지 않은 것 중 가장 오래된 것을 먼저 낸다(review: true).
+  const REVIEW_GAP = 10;
+  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
     const patternSeenAt = new Map(recentPatterns.map((key, index) => [key, index]));
@@ -2217,6 +2451,9 @@
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
     const picked = [];
+    const tooSoon = new Set(exclude.slice(-REVIEW_GAP));
+    const due = wanted ? review.map(id => pools.flat().find(question => question.id === id)).find(question => question && !tooSoon.has(question.id)) : null;
+    if (due) picked.push(due);
     const choose = list => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
     // 영역마다 문항 수가 크게 달라도 골고루 나오도록 영역을 돌아가며 한 문제씩 고른다.
     for (let slot = 0; picked.length < wanted && slot < wanted * pools.length; slot++) {
@@ -2243,7 +2480,7 @@
       const fresh = samePattern.filter(question => !seenAt.has(question.id));
       picked.push(fresh.length ? choose(fresh) : oldest(samePattern));
     }
-    return picked.map(question => ({ ...question, options: shuffle(question.options, random) }));
+    return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}), options: shuffle(question.options, random) }));
   }
 
   window.QUESTIONS = questions;

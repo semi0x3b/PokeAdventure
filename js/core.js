@@ -308,6 +308,13 @@
     const list = Array.isArray(current[subject]) ? current[subject] : [];
     return { ...current, [subject]: [...list, firstTry ? 1 : 0].slice(-RESULT_WINDOW) };
   }
+  // 틀린 문제 다시 풀기(1.10.0 세미 님, lat.md/korean-patterns-1.10.0-2026-12-02.md): 처음 고른 답이 틀린 문제 id 를 모든 과목 합쳐
+  // 최근 REVIEW_LIMIT 개(오래된 것부터) 기기에 둔다. 다시 내서 처음에 맞히면 뺀다. 또 틀리면 맨 뒤로 옮겨 나중에 다시 낸다.
+  const REVIEW_LIMIT = 20;
+  function updateReview(list, id, solved) {
+    const kept = (Array.isArray(list) ? list : []).filter(item => typeof item === 'string' && item !== id);
+    return solved ? kept : [...kept, id].slice(-REVIEW_LIMIT);
+  }
   // { subject, step } 또는 null. 이미 끝 나이면 그 방향은 내지 않는다.
   function levelSuggestion(results, settings) {
     const full = SUBJECTS.filter(subject => Array.isArray(results?.[subject]) && results[subject].length >= RESULT_WINDOW);
@@ -317,5 +324,5 @@
     const harder = full.find(subject => misses(subject) === 0 && stepSubject(settings, subject, 1));
     return harder ? { subject: harder, step: 1 } : null;
   }
-  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
 })(window);

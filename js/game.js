@@ -262,6 +262,14 @@
     const recent = recentPatterns().filter(key => !keys.includes(key));
     writeLocal(recentPatternsKey(), JSON.stringify([...recent, ...keys].slice(-RECENT_PATTERNS)));
   }
+  // 틀린 문제 다시 풀기(1.10.0, GameRules.updateReview): 처음 고른 답이 틀린 문제 id 를 계정별로 이 기기에만 둔다(서버·기기 같이 하기로 보내지 않음,
+  // 아이패드·아이폰 기기마다 따로). 다음 배틀들에서 QuestionBank.pick 이 하나씩 먼저 다시 낸다.
+  function reviewKey() { return 'pokemon-adventure:review-questions:' + S.user.name; }
+  function reviewQuestions() {
+    if (!S.user) return [];
+    try { const ids = JSON.parse(readLocal(reviewKey()) || '[]'); return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : []; } catch { return []; }
+  }
+  function rememberReview(id, solved) { if (S.user) writeLocal(reviewKey(), JSON.stringify(R.updateReview(reviewQuestions(), id, solved))); }
   // 과목별 자동 조절 기록(GameRules.addResult·levelSuggestion): 과목마다 최근 10문제 결과를 기기에 계정별로 둔다(서버로 보내지 않음).
   function resultsKey() { return 'pokemon-adventure:subject-results:' + S.user.name; }
   function subjectResults() {
@@ -1027,7 +1035,7 @@
     // 금색 볼도 부모가 고른 단계의 문제를 낸다(개수만 4개). 최근에 낸 문제(recentQuestions)는 되도록 다시 내지 않는다.
     // 과목마다 그 과목 나이의 단계·난이도로 고른다(GameRules.learning).
     const plan = R.learning(S.state.settings);
-    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns() });
+    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns(), review: reviewQuestions() });
     rememberQuestions(questions.map(q => q.id));
     rememberPatterns(questions.map(QuestionBank.patternKey));
     sound('encounter');
@@ -1063,7 +1071,8 @@
     if (alertMs) setTimeout(enterBattle, alertMs); else enterBattle();
   }
   function currentQuestion() { return questions[battle.index]; }
-  function canListen() { return soundOn() && Boolean(window.Narration?.englishVoice?.()); }
+  // 듣기 문제를 소리로 들려줄 수 있는지. 영어는 영어 음성, 한글(1.10.0)은 한국어 음성이 있어야 한다.
+  function canListen(question) { return soundOn() && Boolean(question?.area === 'english' ? window.Narration?.englishVoice?.() : window.Narration?.voice?.()); }
   function readBattle(repeat = false) {
     if (!window.Narration || !battle) return false;
     const question = battle.phase === 'silhouette'
@@ -1127,8 +1136,8 @@
       questionId = question.id;
       area = question.area;
       heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
-      // 영어 듣기 문제(question.listen): 들려줄 수 없으면(소리 꺼짐·영어 음성 없음) 들을 말을 글자로 덧붙여 그대로 풀 수 있게 한다.
-      if (question.listen && !canListen()) heading += ` ‘${question.listen}’`;
+      // 듣기 문제(question.listen, 영어·한글): 들려줄 수 없으면(소리 꺼짐·음성 없음) 들을 말을 글자로 덧붙여 그대로 풀 수 있게 한다.
+      if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
       artwork = question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
       trace = Boolean(question.trace);
       controls = trace
@@ -1340,7 +1349,10 @@
     const right = R.answer(battle, selected, correct);
     const fled = battle.phase === 'fled';
     // 과목별 자동 조절: 문제 하나가 끝날 때(맞히거나 도망) 한 번 적는다. 처음 고른 답이 정답이면 1, 아니면 0.
-    if (asked && !battle.tutorial && (right || fled)) recordResult(asked.area, right && firstTry);
+    if (asked && !battle.tutorial && (right || fled)) {
+      recordResult(asked.area, right && firstTry);
+      rememberReview(asked.id, right && firstTry);
+    }
     sound(right ? 'correct' : fled ? 'flee' : 'wrong');
     if (!right && battle.hearts === heartsBefore) {
       // 첫 오답(또는 더 잃지 않는 세 번째 오답): 팝업은 그대로 두고 고른 보기를 회색으로 잠근 뒤 문제 아래에 힌트를 보인다.
@@ -2035,7 +2047,7 @@
   // 지우고, 하던 배틀·필드·최근 문제를 버린 뒤 처음 화면으로. 필드 확대 배율(field-zoom)은 기기 화면 설정이라 남긴다.
   // 처음 화면은 한 번 그대로 보여 주고(resetTitleFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
   function startOver(name) {
-    for (const key of [partyGuideKey(), streakKey(), recentQuestionsKey(), recentPatternsKey(), stampBoardKey(name)]) removeLocal(key);
+    for (const key of [partyGuideKey(), streakKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), stampBoardKey(name)]) removeLocal(key);
     window.FeatureTour?.forget?.(name);
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
