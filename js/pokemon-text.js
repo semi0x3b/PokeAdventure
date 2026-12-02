@@ -16,6 +16,9 @@
     let hasBatchim = false;
     if (code >= 0xAC00 && code <= 0xD7A3) {
       hasBatchim = (code - 0xAC00) % 28 !== 0;
+    } else if (code >= 0x3131 && code <= 0x3163) {
+      // 낱자(ㄱ·ㅏ)는 이름으로 읽는다. 자음 이름(기역·쌍기역…)은 모두 받침이 있고 모음 이름(아·와…)은 없다(1.10.0 ‘ㄱ’을 두 번 겹쳐 쓰면).
+      hasBatchim = code <= 0x314E;
     } else if (/\d/.test(last)) {
       // 숫자는 마지막 자리의 한국어 수 이름으로 판별한다. 폴리곤2의 '투'도 받침이 없다.
       hasBatchim = '013678'.includes(last);

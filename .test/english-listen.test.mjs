@@ -12,7 +12,7 @@ scope.window.PokemonAssets = { image: id => `pokemon/${id}.png` };
 vm.runInContext(fs.readFileSync(new URL('js/learning-art.js', root), 'utf8'), scope);
 const { QUESTIONS, LearningArt, QuestionBank } = scope.window;
 // 1.6.0 듣기 패턴만(1.8.0 듣기 패턴은 .test/english-patterns.test.mjs).
-const listening = QUESTIONS.filter(question => ['listen-first-letter', 'listen-word', 'listen-position'].includes(question.pattern));
+const listening = QUESTIONS.filter(question => question.area === 'english' && ['listen-first-letter', 'listen-word', 'listen-position'].includes(question.pattern));
 
 // 음성 목록을 고를 수 있는 가짜 speechSynthesis. speak 하면 바로 끝난 것으로 친다.
 function narration(voices) {
@@ -95,7 +95,7 @@ test('영어 음성이 없으면 들을 말을 읽지 않고(화면에 글자로
   assert.ok(!spoken[0].text.includes(question.listen), spoken[0].text);
   // 다른 문제 화면 쪽(game.js)은 같은 조건에서 들을 말을 제목에 덧붙인다.
   const game = fs.readFileSync(new URL('js/game.js', root), 'utf8');
-  assert.match(game, /if \(question\.listen && !canListen\(\)\) heading \+= ` ‘\$\{question\.listen\}’`;/);
+  assert.match(game, /if \(question\.listen && !canListen\(question\)\) heading \+= ` ‘\$\{question\.listen\}’`;/);
 });
 
 test('영어 음성은 장난 목소리(Albert·Bubbles 등)를 빼고 기본 목소리(Samantha 등)를 먼저 고른다', () => {

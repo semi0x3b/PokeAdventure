@@ -92,8 +92,9 @@
     // silentOptions(js/data/questions.js add): 보기를 소리로 들으면 답이 드러나는 문제(자음·모음·알파벳·글자·그림 고르기 등)는 질문만 읽는다.
     const choices = Array.isArray(question.options) && !question.silentOptions ? question.options.slice(0, 4) : [];
     const parts = prompt ? [prompt] : [];
-    // 영어 듣기 문제(question.listen): 질문 뒤에 들을 낱말·문장을 영어 음성으로. 영어 음성이 없으면 화면에 글자로 보이므로 읽지 않는다.
-    if (question.listen && englishVoice()) parts.push(String(question.listen));
+    // 듣기 문제(question.listen): 질문 뒤에 들을 말을 읽는다. 영어는 영어 음성, 한글(1.10.0)은 한국어 음성으로.
+    // 그 음성이 없으면 화면에 글자로 보이므로(game.js canListen) 읽지 않는다.
+    if (question.listen && (question.area === 'english' ? englishVoice() : koreanVoice())) parts.push(String(question.listen));
     if (choices.length) parts.push('보기를 들어 보세요.');
     choices.forEach((choice, index) => parts.push(`${OPTION_NUMBERS[index]}번. ${clean(choice, question.area) || '그림 보기'}.`));
     // 그림 이모지와 따라쓰기용 큰 글자는 본문과 중복해서 읽지 않는다.
