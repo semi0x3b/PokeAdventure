@@ -234,3 +234,42 @@
 @media (prefers-reduced-motion: reduce) {
   .tutorial-look img { transition: none; }
 }
+
+/* ---------- 시작 단계 고르기(Tutorial.renderStart, 튜토리얼 뒤 한 번, 2026-12-02) ----------
+   제목 한 줄, 큰 네모 버튼 넷(5·6·7·8세), 아래 작은 한 줄. 세로 화면은 두 줄 두 칸, 가로 화면은 한 줄 네 칸. */
+[data-guide="start"] .tutorial-pick { grid-template-rows: auto minmax(0, 1fr) auto; align-items: center; }
+.tutorial-ages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m); width: min(100%, 520px, 62vh); width: min(100%, 520px, 62dvh); }
+.tutorial-age {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  aspect-ratio: 1;
+  border: var(--border);
+  border-radius: var(--r-l);
+  background: var(--c-surface);
+  box-shadow: var(--press);
+  color: var(--c-ink);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-heavy);
+  line-height: 1.15;
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.tutorial-age small { font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-ink-soft); }
+.tutorial-age:active { transform: translateY(3px); box-shadow: var(--press-down); }
+.tutorial-start-note {
+  padding: var(--gap-s) var(--gap-m);
+  border-radius: var(--r-m);
+  background: var(--c-surface);
+  font-size: var(--fs-m);
+  font-weight: var(--fw-bold);
+  text-align: center;
+  word-break: keep-all;
+}
+@media (orientation: landscape) {
+  .tutorial-ages { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 860px, 150vh); width: min(100%, 860px, 150dvh); }
+}
+/* 시작 단계는 한 번 꼭 고르는 화면이라 이전·☰ 을 숨긴다(눌러도 이 화면으로 돌아온다). */
+body[data-screen="startLevel"] .topbar { display: none; }
+/* 네모에 가깝게(2026-12-02 세미 님 「버튼은 너무 둥글게 하지 말고」): 과목별 올리기·내리기 카드 버튼과 시작 단계 제목·안내 칸. */
+[data-guide="level"] .tutorial-actions .button { border-radius: var(--r-s); }
+[data-guide="start"] .tutorial-pick-title, .tutorial-start-note { border-radius: var(--r-s); }

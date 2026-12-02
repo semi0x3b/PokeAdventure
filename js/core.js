@@ -204,27 +204,8 @@
     }
     return result;
   }
-  // 난이도 올리기 제안(2026-11-14 사용자): 틀림 없이 끝낸 배틀이 LEVEL_UP_STREAK 번 이어지면 묻는다. 틀리면 0.
-  const LEVEL_UP_STREAK = 10;
-  const MAX_DIFFICULTY = 3; // 쉬움 1 · 도전 2 · 도전+ 3(서버 허용 범위와 같다)
-  function nextStreak(streak, perfect) { return perfect ? (Number(streak) || 0) + 1 : 0; }
-  // levels: { math: [5,10,...], korean: [이름...], english: [이름...] }(QuestionBank.levels). 수학 수 범위·한글·영어 단계를 한 칸씩, 창의력(난이도)은 쉬움→도전→도전+ 한 칸씩.
-  // 올릴 게 하나도 없으면(모두 최고 단계) null.
-  function harderSettings(settings, levels) {
-    const current = settings || {};
-    const patch = {};
-    const math = levels.math.indexOf(current.mathMax || 10);
-    if (math >= 0 && math < levels.math.length - 1) patch.mathMax = levels.math[math + 1];
-    const korean = current.koreanLevel || 1;
-    if (korean < levels.korean.length) patch.koreanLevel = korean + 1;
-    const english = current.englishLevel || 1;
-    if (english < levels.english.length) patch.englishLevel = english + 1;
-    const difficulty = current.difficulty || 1;
-    if (difficulty < MAX_DIFFICULTY) patch.difficulty = difficulty + 1;
-    return Object.keys(patch).length ? patch : null;
-  }
-  // 나이를 고르면 정해지는 학습 단계(2026-11-30 세미 님 설정 단순화 시안 A). 나이는 저장하지 않는다 — 지금 저장된 네 값이
-  // 어느 줄과 같으면 그 나이 칩이 켜지고, 자세히에서 바꿨거나 난이도 올리기로 올라갔으면 아무 칩도 안 켜진다.
+  // 나이를 고르면 정해지는 학습 단계(2026-11-30 세미 님 설정 단순화 시안 A, 2026-12-02 과목별로 나눔).
+  // 한 줄이 한 나이이고, 과목마다 그 줄의 자기 값만 쓴다: 수학 mathMax·difficulty, 한글 koreanLevel, 영어 englishLevel·difficulty, 창의력 difficulty.
   // 나이 칩을 더하거나 값을 바꿀 때는 이 표만 고친다. 값은 QuestionBank.levels 와 storage.js 허용값 안에서.
   // 한글: 1 자음·2 모음·3 글자·4 받침·5 통글자·6 낱말·7 문장 / 영어: 1 알파벳·2 파닉스·3 단어·4 문장 / 난이도: 1 쉬움·2 도전·3 도전+
   const AGE_LEVELS = [
@@ -234,20 +215,107 @@
     // 8세 = 초등 1학년(2026-11-30 세미 님 확정). 100까지는 21~50 도 섞이고(1.7.0), 초2 내용(두 자리끼리 받아올림·세로셈·곱셈구구)은 도전+(3)에서만 나온다.
     { age: 8, mathMax: 100, koreanLevel: 7, englishLevel: 3, difficulty: 3 }
   ];
-  // 저장값이 없으면 기본(10까지·자음·알파벳·쉬움)으로 읽는다(game.js learningLevels 와 같은 기본).
-  function ageOf(settings) {
+  const MAX_DIFFICULTY = 3; // 쉬움 1 · 도전 2 · 도전+ 3(서버 허용 범위와 같다)
+  // 과목별 나이(2026-12-02 세미 님, lat.md/subject-age-2026-12-02.md): 저장은 과목마다 나이 하나(mathAge·koreanAge·englishAge·creativeAge).
+  // 나이가 없는 과목(옛 기록)은 옛 값(mathMax·koreanLevel·englishLevel·difficulty)으로 그대로 문제를 내서 진도가 줄지 않는다.
+  const SUBJECTS = Object.freeze(['math', 'korean', 'english', 'creative']);
+  const AGE_KEYS = Object.freeze({ math: 'mathAge', korean: 'koreanAge', english: 'englishAge', creative: 'creativeAge' });
+  const LEVEL_KEYS = Object.freeze({ math: 'mathMax', korean: 'koreanLevel', english: 'englishLevel' });
+  const LEVEL_DEFAULTS = Object.freeze({ math: 10, korean: 1, english: 1 }); // 값 없으면(새 수첩) 5세와 같은 값
+  // 과목 하나의 출제 값 { level, difficulty }. 창의력은 level 이 없다.
+  function fromRow(row, subject) {
+    return subject === 'creative' ? { difficulty: row.difficulty } : { level: row[LEVEL_KEYS[subject]], difficulty: row.difficulty };
+  }
+  function subjectLearning(settings, subject) {
     const current = settings || {};
-    const matched = AGE_LEVELS.find(row =>
-      row.mathMax === (current.mathMax || 10) &&
-      row.koreanLevel === (current.koreanLevel || 1) &&
-      row.englishLevel === (current.englishLevel || 1) &&
-      row.difficulty === (current.difficulty || 1));
-    return matched ? matched.age : null;
+    const row = AGE_LEVELS.find(candidate => candidate.age === current[AGE_KEYS[subject]]);
+    if (row) return fromRow(row, subject);
+    const difficulty = current.difficulty || 1;
+    return subject === 'creative' ? { difficulty } : { level: current[LEVEL_KEYS[subject]] || LEVEL_DEFAULTS[subject], difficulty };
+  }
+  // 문제가 실제로 달라지는 값만 비교한다: 한글은 단계만(난이도 3 문제가 없다), 영어는 단계와 도전+ 여부(questions.js fits).
+  function compared({ level, difficulty }, subject) {
+    if (subject === 'korean') return [level];
+    if (subject === 'english') return [level, difficulty === 3 ? 1 : 0];
+    if (subject === 'creative') return [difficulty];
+    return [level, difficulty];
+  }
+  const sameValues = (a, b) => a.every((value, index) => value === b[index]);
+  // 나이를 저장하지 않은 옛 기록이 나이 표 한 줄과 모든 과목에서 같으면 그 줄(옛 나이 칩 그대로). 창의력 5·6세처럼 값이 같은 줄이 있어 과목 하나로는 못 정한다.
+  function storedNone(settings) { return SUBJECTS.every(subject => !AGE_LEVELS.some(row => row.age === (settings || {})[AGE_KEYS[subject]])); }
+  function legacyRow(settings) {
+    if (!storedNone(settings)) return null;
+    return AGE_LEVELS.find(row => SUBJECTS.every(subject => sameValues(compared(subjectLearning(settings, subject), subject), compared(fromRow(row, subject), subject)))) || null;
+  }
+  // 과목 나이: 저장된 나이 → 옛 나이 칩 줄 → 옛 값과 같은 줄(같으면 어린 쪽) → 표 사이 값이면 그보다 낮은 줄 중 가장 높은 줄.
+  function subjectAge(settings, subject) {
+    const stored = (settings || {})[AGE_KEYS[subject]];
+    if (AGE_LEVELS.some(row => row.age === stored)) return stored;
+    const common = legacyRow(settings);
+    if (common) return common.age;
+    const mine = compared(subjectLearning(settings, subject), subject);
+    const rows = AGE_LEVELS.map(row => ({ age: row.age, values: compared(fromRow(row, subject), subject) }));
+    const exact = rows.find(row => sameValues(row.values, mine));
+    if (exact) return exact.age;
+    const below = rows.filter(row => row.values.every((value, index) => value <= mine[index]));
+    return below.length ? below[below.length - 1].age : AGE_LEVELS[0].age;
+  }
+  // 네 과목이 같은 나이면 그 나이(나이 칩이 켜진다), 다르면 null.
+  function ageOf(settings) {
+    const ages = new Set(SUBJECTS.map(subject => subjectAge(settings, subject)));
+    return ages.size === 1 ? [...ages][0] : null;
   }
   function ageSettings(age) {
-    const row = AGE_LEVELS.find(candidate => candidate.age === age);
-    if (!row) return null;
-    return { mathMax: row.mathMax, koreanLevel: row.koreanLevel, englishLevel: row.englishLevel, difficulty: row.difficulty };
+    if (!AGE_LEVELS.some(row => row.age === age)) return null;
+    return Object.fromEntries(SUBJECTS.map(subject => [AGE_KEYS[subject], age]));
   }
-  root.GameRules = { companionCapacity, MOODS, LEVEL_UP_STREAK, MAX_DIFFICULTY, nextStreak, harderSettings, AGE_LEVELS, ageOf, ageSettings, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  // 과목 하나를 한 살 올리거나(step 1) 내린다(-1). 표 끝이면 null.
+  // 옛 나이 칩 줄 그대로인 기록은 네 과목 나이를 함께 적는다(다른 과목이 보이는 나이 그대로 남게). 표 사이 값인 옛 기록은 바꾼 과목만 적어 다른 과목 진도를 지킨다.
+  function stepSubject(settings, subject, step) {
+    const next = subjectAge(settings, subject) + step;
+    if (!AGE_LEVELS.some(row => row.age === next)) return null;
+    const common = legacyRow(settings);
+    return { ...(common ? ageSettings(common.age) : {}), [AGE_KEYS[subject]]: next };
+  }
+  // QuestionBank.pick 에 넘길 과목별 값.
+  function learning(settings) {
+    const bySubject = Object.fromEntries(SUBJECTS.map(subject => [subject, subjectLearning(settings, subject)]));
+    return {
+      levels: { math: bySubject.math.level, korean: bySubject.korean.level, english: bySubject.english.level },
+      difficulty: Object.fromEntries(SUBJECTS.map(subject => [subject, bySubject[subject].difficulty]))
+    };
+  }
+  // 과목 나이는 지우는 동작이 없다. 과목 나이를 모르는 옛 앱(1.8.0 까지)이 나이 없이 올린 설정과 합칠 때 앞 기록의 나이를 남긴다(서버 api/sync.mjs·기기 storage.js 합치기).
+  function keepSubjectAges(settings, previous) {
+    const kept = { ...settings };
+    for (const key of Object.values(AGE_KEYS)) if (!Object.hasOwn(kept, key) && previous && Object.hasOwn(previous, key)) kept[key] = previous[key];
+    return kept;
+  }
+  // 옛 앱은 모르는 설정 키가 든 서버 기록을 받으면 맞추기를 거절하므로, 서버는 과목 나이를 아는 앱(X-Save-Format: subject-age)에만 나이를 보낸다.
+  function withoutSubjectAges(state) {
+    const settings = { ...state.settings };
+    for (const key of Object.values(AGE_KEYS)) delete settings[key];
+    return { ...state, settings };
+  }
+  // 금색 볼·전설 확률(도전 이상이면 더 자주)은 가장 높은 과목 난이도를 따른다.
+  function topDifficulty(settings) { return Math.max(...SUBJECTS.map(subject => subjectLearning(settings, subject).difficulty)); }
+  // 과목별 자동 조절(2026-12-02 세미 님). 과목마다 최근 결과(1 처음 고른 답이 정답, 0 한 번이라도 틀림·도망) RESULT_WINDOW 개를 기기에 둔다.
+  // 그 과목 최근 10문제를 모두 처음에 맞히면 올리기 카드, 10문제 중 6개 이상 틀리면 내리기 카드. 카드를 닫으면(어느 버튼이든) 그 과목 기록을 비워
+  // 그 과목 문제를 10개 새로 푼 뒤에야 다시 판단한다. 배틀 하나가 끝나면 카드는 하나만: 내리기 먼저(가장 많이 틀린 과목), 다음이 올리기.
+  const RESULT_WINDOW = 10, EASIER_MISSES = 6;
+  function addResult(results, subject, firstTry) {
+    const current = results && typeof results === 'object' ? results : {};
+    const list = Array.isArray(current[subject]) ? current[subject] : [];
+    return { ...current, [subject]: [...list, firstTry ? 1 : 0].slice(-RESULT_WINDOW) };
+  }
+  // { subject, step } 또는 null. 이미 끝 나이면 그 방향은 내지 않는다.
+  function levelSuggestion(results, settings) {
+    const full = SUBJECTS.filter(subject => Array.isArray(results?.[subject]) && results[subject].length >= RESULT_WINDOW);
+    const misses = subject => results[subject].filter(result => !result).length;
+    const easier = full.filter(subject => misses(subject) >= EASIER_MISSES && stepSubject(settings, subject, -1)).sort((a, b) => misses(b) - misses(a));
+    if (easier.length) return { subject: easier[0], step: -1 };
+    const harder = full.find(subject => misses(subject) === 0 && stepSubject(settings, subject, 1));
+    return harder ? { subject: harder, step: 1 } : null;
+  }
+  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
 })(window);

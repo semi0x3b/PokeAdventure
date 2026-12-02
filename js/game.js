@@ -262,17 +262,29 @@
     const recent = recentPatterns().filter(key => !keys.includes(key));
     writeLocal(recentPatternsKey(), JSON.stringify([...recent, ...keys].slice(-RECENT_PATTERNS)));
   }
-  function streakKey() { return 'pokemon-adventure:perfect-streak:' + S.user.name; }
-  function perfectStreak() { return S.user ? Number(readLocal(streakKey())) || 0 : 0; }
-  function setPerfectStreak(value) { if (S.user) writeLocal(streakKey(), String(value)); }
-  function levelGuideDue() {
-    return Boolean(window.Tutorial && S.user) && perfectStreak() >= R.LEVEL_UP_STREAK && Boolean(R.harderSettings(S.state.settings, QuestionBank.levels));
+  // 과목별 자동 조절 기록(GameRules.addResult·levelSuggestion): 과목마다 최근 10문제 결과를 기기에 계정별로 둔다(서버로 보내지 않음).
+  function resultsKey() { return 'pokemon-adventure:subject-results:' + S.user.name; }
+  function subjectResults() {
+    if (!S.user) return {};
+    try { const results = JSON.parse(readLocal(resultsKey()) || '{}'); return results && typeof results === 'object' ? results : {}; } catch { return {}; }
   }
+  function recordResult(subject, firstTry) { if (S.user && R.SUBJECTS.includes(subject)) writeLocal(resultsKey(), JSON.stringify(R.addResult(subjectResults(), subject, firstTry))); }
+  function clearResults(subject) { if (S.user) writeLocal(resultsKey(), JSON.stringify({ ...subjectResults(), [subject]: [] })); }
+  function levelSuggestion() { return S.user ? R.levelSuggestion(subjectResults(), S.state.settings) : null; }
+  function levelGuideDue() { return Boolean(window.Tutorial && S.user) && Boolean(levelSuggestion()); }
   let levelGuideReturn = 'field', levelGuideSlot = null;
   function levelGuideFirst(next) {
-    return !['levelGuide', 'partyGuide', 'battle', 'tutorial'].includes(next) && levelGuideDue() &&
-      ((screen === 'battle' && battle?.phase === 'caught') || screen === 'partyGuide');
+    return !['levelGuide', 'partyGuide', 'battle', 'tutorial', 'startLevel'].includes(next) && levelGuideDue() &&
+      ((screen === 'battle' && ['caught', 'fled'].includes(battle?.phase)) || screen === 'partyGuide');
   }
+  // 시작 단계 고르기(2026-12-02 세미 님): 피카츄만 잡은 계정이 과목 나이를 아직 한 번도 정하지 않았으면 튜토리얼 바로 뒤 한 번.
+  // 고르면 네 과목 나이가 저장되어(서버 기록 settings 로 다른 기기에도) 다시 뜨지 않는다. 이미 진행 중인 계정(2마리 이상)은 띄우지 않는다.
+  let startLevelReturn = 'regions';
+  function startLevelDue() {
+    if (!S.user || S.state.caught.length !== 1) return false;
+    return !R.SUBJECTS.some(subject => Object.hasOwn(S.state.settings, R.AGE_KEYS[subject]));
+  }
+  function startLevelFirst(next) { return !['startLevel', 'tutorial', 'battle'].includes(next) && startLevelDue(); }
   function partyGuideFirst(next) { return screen === 'battle' && battle?.phase === 'caught' && next !== 'battle' && partyGuideDue(); }
   function setScreen(next) {
     if (sessionLocked || !S.user) next = 'title';
@@ -280,6 +292,7 @@
     // 로그인했는데 잡은 포켓몬이 없으면(가입·로그인 직후, 어느 화면으로 가려 해도) 튜토리얼(js/tutorial.js)로 간다.
     // 피카츄를 잡기 전에는 글자 쓰기·도감·마당으로 빠져 다른 포켓몬을 먼저 받는 일이 없게 한다(2026-11-13 사용자). 튜토리얼 배틀만 예외.
     if (tutorialFirst(next)) next = 'tutorial';
+    if (startLevelFirst(next)) { startLevelReturn = next; next = 'startLevel'; }
     // 같이 다닐 친구 카드: 가려던 화면은 카드·도감의 몬스터볼(뒤로)이 돌아갈 곳으로 남긴다. 도감으로 가던 길이면 goDex 가 정한 곳 그대로.
     if (partyGuideFirst(next)) { if (next !== 'dex') returnScreen = next; next = 'partyGuide'; }
     if (levelGuideFirst(next)) { levelGuideReturn = next; levelGuideSlot = partyGuideSlot; next = 'levelGuide'; }
@@ -403,6 +416,7 @@
     document.body.dataset.screen = 'title';
     // 처음 화면을 직접 그리는 길(앱 시작·로그인 확인 뒤)도 피카츄를 잡기 전이면 튜토리얼로.
     if (tutorialFirst('title')) { setScreen('tutorial'); return; }
+    if (startLevelFirst('title')) { setScreen('title'); return; }
     const cycle = stampCycle();
     // 처음 들어올 때만 차례로 톡톡 등장한다. 로그인 확인 등으로 다시 그릴 때는 그대로 둔다.
     const entering = !main.querySelector?.('.title-scene');
@@ -514,7 +528,7 @@
   let safeInsetCache = { key: '', value: NO_INSETS };
   function clamp(value, minimum, maximum) { return Math.max(minimum, Math.min(maximum, value)); }
   // 금색 볼이 나올 확률: 쉬움 3%·도전 6%(2026-11-13 사용자: 너무 자주 나온다, 10%·20%에서 낮춤). 볼이 새로 생길 때마다 한 번 굴린다.
-  function goldChance() { return S.state.settings.difficulty >= 2 ? 0.06 : 0.03; }
+  function goldChance() { return R.topDifficulty(S.state.settings) >= 2 ? 0.06 : 0.03; }
   function fieldMap() { return FieldWorld.build(region); }
   // 타일 배율: 화면 짧은 변 130px 마다 1배(2~4배, 정수). 지도가 화면보다 작아지지는 않게 한다. 거기에 확대·축소 단계를 더한다.
   function tileScale(width, height) {
@@ -939,10 +953,6 @@
     }
     updateHeader();
   }
-  function learningLevels() {
-    const settings = S.state.settings;
-    return { math: settings.mathMax || 10, korean: settings.koreanLevel || 1, english: settings.englishLevel || 1 };
-  }
   // 배틀 화면 상태(게임 규칙이 아니라 보이는 방식). 문제 팝업이 열렸는지, 문제 아래 힌트, 카메라 위치, 방금 잠근 보기,
   // 등장·잡았다·도망 순간의 한 줄.
   let battlePopup = false;
@@ -995,7 +1005,7 @@
   function battleLine(kind, name) { return window.BattleView?.line ? BattleView.line(kind, name) : ''; }
   // tutorialPokemon: 튜토리얼 첫 배틀(필드 없이 정해 둔 포켓몬). 도망가지 않고(core.js) 그림자 팝업은 글 대신 보기가 차례로 톡톡 반짝여 누를 곳을 알려 준다.
   function encounter(gold, tutorialPokemon = null, picked = null) {
-    const selected = tutorialPokemon || picked || R.choose(POKEMON, S.state.caught, region, gold, S.state.settings.difficulty);
+    const selected = tutorialPokemon || picked || R.choose(POKEMON, S.state.caught, region, gold, R.topDifficulty(S.state.settings));
     if (!selected) {
       fieldSay('done');
       field.cooldown = 3;
@@ -1015,7 +1025,9 @@
     nameOptions = R.shuffle([selected.name, ...decoys.map(p => p.name)]);
     for(const pokemon of [selected,...decoys])spriteImage(modelImagePath(pokemon.id));
     // 금색 볼도 부모가 고른 단계의 문제를 낸다(개수만 4개). 최근에 낸 문제(recentQuestions)는 되도록 다시 내지 않는다.
-    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: S.state.settings.difficulty, levels: learningLevels(), count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns() });
+    // 과목마다 그 과목 나이의 단계·난이도로 고른다(GameRules.learning).
+    const plan = R.learning(S.state.settings);
+    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns() });
     rememberQuestions(questions.map(q => q.id));
     rememberPatterns(questions.map(QuestionBank.patternKey));
     sound('encounter');
@@ -1324,9 +1336,11 @@
     window.AdventureMotion?.cancel();
     const guard = () => battle === motionBattle && screen === 'battle' && S.user?.name === motionOwner && answerMotionId === motionId;
     const heartsBefore = battle.hearts;
+    const firstTry = !battle.wrong.length;
     const right = R.answer(battle, selected, correct);
-    if (!right && asked && !battle.tutorial) { battle.missed = true; setPerfectStreak(0); }
     const fled = battle.phase === 'fled';
+    // 과목별 자동 조절: 문제 하나가 끝날 때(맞히거나 도망) 한 번 적는다. 처음 고른 답이 정답이면 1, 아니면 0.
+    if (asked && !battle.tutorial && (right || fled)) recordResult(asked.area, right && firstTry);
     sound(right ? 'correct' : fled ? 'flee' : 'wrong');
     if (!right && battle.hearts === heartsBefore) {
       // 첫 오답(또는 더 잃지 않는 세 번째 오답): 팝업은 그대로 두고 고른 보기를 회색으로 잠근 뒤 문제 아래에 힌트를 보인다.
@@ -1547,7 +1561,6 @@
     if (partyChanged) companions.push(battle.pokemon.id);
     S.update({ caught, companions, companion: companions[0] || null }, partyChanged);
     lastCaughtId = captureBattle.pokemon.id;
-    if (!battle.tutorial && !battle.missed) setPerfectStreak(R.nextStreak(perfectStreak(), true));
     battle.phase = 'caught';
     battleCallout = battleLine('caught');
     // 잡은 순간(2026-11-15 부모 승인): 배틀 곡을 멈추고 징글 Success3 한 번(합성 「잡았다」 효과음 대신). 잡았다 카드 동안은 음악 없이
@@ -1810,13 +1823,12 @@
   function settingsModal() {
     window.FeatureTour?.visited('settings');
     const settings = S.state.settings;
-    const levels = learningLevels();
     // 아이콘이 먼저, 글자는 짧게. 글을 못 읽어도 켜짐·꺼짐과 과목을 그림으로 알아본다.
     const icon = name => name ? `<span class="ui-icon icon-${name}" aria-hidden="true"></span>` : '';
     const choice = (attributes, label, active, iconName = '') => `<button ${attributes} class="${active ? 'active' : ''}" aria-pressed="${active}">${icon(iconName)}${label}</button>`;
     const onOff = (attribute, enabled, onIcon, offIcon) => choice(`data-${attribute}="true"`, '켜기', enabled, onIcon) + choice(`data-${attribute}="false"`, '끄기', !enabled, offIcon);
     const areaIcons = { mixed: 'star', math: 'math', korean: 'korean', english: 'english', creative: 'creative' };
-    const row = (heading, controls, note = '') => `<div class="setting-row"><h3>${heading}</h3><div class="toggle-group">${controls}</div>${note ? `<p class="setting-note">${note}</p>` : ''}</div>`;
+    const row = (heading, controls, note = '', extra = '') => `<div class="setting-row${extra ? ' setting-row--' + extra : ''}"><h3>${heading}</h3><div class="toggle-group">${controls}</div>${note ? `<p class="setting-note">${note}</p>` : ''}</div>`;
     // 접는 묶음(2026-11-30 세미 님 시안 A): 첫 화면엔 캐릭터·소리·나이·문제 종류·기록 지키기만, 세부 단계와 수첩·안내 버튼은 접어 둔다.
     // 고를 때마다 창을 다시 그리므로 열려 있던 묶음은 다시 그린 뒤에도 연다.
     const openGroups = new Set([...(modalRoot.querySelectorAll?.('.modal--settings details[data-group][open]') || [])].map(group => group.dataset.group));
@@ -1826,22 +1838,20 @@
     // 캐릭터: 튜토리얼에서 고른 남자·여자를 작은 앞모습 그림 두 개로 바꾼다(필드 도트·전투 뒷모습이 함께 바뀜).
     const look = trainerLook();
     const lookChoice = ({ id, name }) => `<button data-trainer-look="${id}" class="setting-look${look === id ? ' active' : ''}" aria-pressed="${look === id}"><img src="img/art/trainer-front-${id}.webp" alt="" draggable="false">${name}</button>`;
-    // 나이 하나가 수학 수 범위·한글·영어 단계·난이도를 같이 정한다(GameRules.AGE_LEVELS). 세부 단계는 「학습 단계 자세히」 안에서만 바꾼다.
+    // 나이 칩은 네 과목을 한꺼번에, 「과목별로 다르게」의 − 나이 + 는 그 과목만 바꾼다(GameRules.AGE_LEVELS, 2026-12-02 세미 님).
     const age = R.ageOf(settings);
-    const koreanName = QuestionBank.levels.korean[levels.korean - 1];
-    const englishName = QuestionBank.levels.english[levels.english - 1];
-    const difficultyNames = { 1: '쉬움', 2: '도전', 3: '도전+' };
-    const levelSummary = `수학 ${levels.math}까지 · 한글 ${koreanName} · 영어 ${englishName} · ${difficultyNames[settings.difficulty] || '쉬움'}`;
-    const levelRows = [
-      row('수학 수 범위', QuestionBank.levels.math.map(limit => choice(`data-setting="mathMax" data-value="${limit}"`, `${limit}까지`, levels.math === limit)).join(''), '50·100까지는 8세(초등 1학년) 단계예요. 100까지는 21~50도 함께 나오고, 두 자리끼리 받아올림·세로셈·곱셈(2학년)은 도전+에서만 나와요.'),
-      row('한글 단계', QuestionBank.levels.korean.map((name, index) => choice(`data-setting="koreanLevel" data-value="${index + 1}"`, name, levels.korean === index + 1)).join('')),
-      row('영어 단계', QuestionBank.levels.english.map((name, index) => choice(`data-setting="englishLevel" data-value="${index + 1}"`, name, levels.english === index + 1)).join('')),
-      row('난이도', choice('data-difficulty="1"', '쉬움', settings.difficulty === 1) + choice('data-difficulty="2"', '도전', settings.difficulty === 2) + choice('data-difficulty="3"', '도전+', settings.difficulty === 3), '도전은 금색 볼과 전설 포켓몬이 더 자주 나와요. 도전\u2060+는 창의력 문제가 더 어려워요.')
-    ].join('');
+    const subjectAges = R.SUBJECTS.map(subject => ({ subject, age: R.subjectAge(settings, subject) }));
+    const firstAge = R.AGE_LEVELS[0].age, lastAge = R.AGE_LEVELS[R.AGE_LEVELS.length - 1].age;
+    const subjectSummary = age ? `모두 ${age}세` : subjectAges.map(item => `${areas[item.subject]} ${item.age}세`).join(' · ');
+    const stepper = ({ subject, age: subjectAge }) => `<div class="subject-age" role="group" aria-label="${areas[subject]} 나이">` +
+      `<button data-subject-age="${subject}" data-step="-1" aria-label="${areas[subject]} 한 살 쉽게"${subjectAge <= firstAge ? ' disabled' : ''}>−</button>` +
+      `<output aria-live="polite"><span class="subject-age-name">${areas[subject]}</span>${subjectAge}세</output>` +
+      `<button data-subject-age="${subject}" data-step="1" aria-label="${areas[subject]} 한 살 어렵게"${subjectAge >= lastAge ? ' disabled' : ''}>+</button></div>`;
+    const subjectRows = `<div class="subject-ages">${subjectAges.map(stepper).join('')}</div>`;
     // 기록 지키기: 다른 기기와 같이 하기(수첩을 연 부모만)·백업·복원. 서버에 저장이 안 되는 동안에만 경고 한 줄(saveWarning).
     // 수첩을 안 열었으면 「로그인」이 여기 맨 앞이다.
     const records = signedIn
-      ? saveWarning() + button(icon('partner') + '다른 기기와 같이 하기', 'sync-open', true, true)
+      ? button(icon('partner') + '다른 기기와 같이 하기', 'sync-open', true, true)
       : button(icon('trainer') + '로그인', 'account', false, true);
     // 수첩·안내(접힘): 로그아웃·처음부터 다시 하기(로그인했을 때만, 확인 창 resetModal)·소개 다시 보기(처음 화면 버튼을 가리키므로 처음 화면에서만)·안내.
     // 같은 아이콘이던 두 쌍(처음부터 다시 하기·소개 다시 보기, 이용 안내·출처)은 아이콘을 나눈다.
@@ -1856,10 +1866,10 @@
     showModal('<h2 id="modal-title">설정</h2>', [
       row('캐릭터', Tutorial.LOOKS.map(lookChoice).join('')),
       row('소리', onOff('sound', soundOn(), 'sound-on', 'sound-off')),
-      row('나이', R.AGE_LEVELS.map(({ age: rowAge }) => choice(`data-age="${rowAge}"`, `${rowAge}세`, age === rowAge)).join(''), '고르면 수학·한글·영어 단계와 난이도가 맞춰져요. 8세는 초등 1학년이에요.'),
-      row('문제 종류', Object.entries(areas).map(([id, name]) => choice(`data-area="${id}"`, name, settings.area === id, areaIcons[id])).join('')),
-      group('levels', 'hint', '학습 단계 자세히', age ? levelSummary : `직접 고름 · ${levelSummary}`, levelRows),
-      `<div class="setting-row setting-footer"><h3>기록 지키기</h3>${records}<span class="setting-pair">${button(icon('gift') + '기록 백업', 'backup-export', true, true)}${button(icon('map') + '기록 복원', 'backup-import', true, true)}</span></div>`,
+      row('나이', R.AGE_LEVELS.map(({ age: rowAge }) => choice(`data-age="${rowAge}"`, `${rowAge}세`, age === rowAge)).join(''), '고르면 모든 과목이 이 나이로 맞춰져요.', 'age'),
+      row('문제 종류', Object.entries(areas).map(([id, name]) => choice(`data-area="${id}"`, name, settings.area === id, areaIcons[id])).join(''), '', 'tiles'),
+      group('subjects', 'hint', '과목별로 다르게', subjectSummary, subjectRows),
+      `<div class="setting-row setting-records"><h3>기록 지키기</h3>${signedIn ? saveWarning() : ''}<div class="record-actions">${records}${button(icon('gift') + '기록 백업', 'backup-export', true, true)}${button(icon('map') + '기록 복원', 'backup-import', true, true)}</div></div>`,
       group('notebook', 'pencil', '수첩·안내', notebookNote, `<div class="setting-row setting-footer">${notebook}</div>`)
     ].join(''), 'modal--settings');
     const dialog = modalRoot.querySelector?.('.modal');
@@ -2266,7 +2276,7 @@
   }
   function yardUnlockCard() {
     if (!yardUnlocks.length || !S.user || sessionLocked) return;
-    if (['battle', 'tutorial', 'partyGuide', 'levelGuide'].includes(screen)) return;
+    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
     // 한꺼번에 여러 개가 열려도(선물 등) 카드는 하나로 모은다.
@@ -2333,28 +2343,43 @@
       onDone: () => { partyGuideSlot = partyIds().length ? 1 : 0; void travelTo('dex', 'travel'); }
     });
   }
+  // 과목별 단계 카드(올리기·내리기, js/tutorial.js levelCard). 배틀이 끝난 뒤 한 장만. 어느 버튼이든 그 과목 기록을 비운다(다시 10문제 뒤에 판단).
   function levelGuideScreen() {
     const own = POKEMON.find(p => p.id === S.state.companion);
     const leave = () => { partyGuideSlot = levelGuideSlot; void travelTo(levelGuideReturn, levelGuideReturn === 'field' ? 'return' : 'travel', levelGuideReturn === 'field' ? '다음 포켓몬을 만나러 가자!' : ''); };
+    const suggestion = levelSuggestion();
+    if (!suggestion) { leave(); return; }
+    const name = areas[suggestion.subject];
     Tutorial.mountLevel(main, {
       pokemon: own ? { id: own.id, name: own.name } : null,
+      card: Tutorial.levelCard(name, suggestion.step),
       read: readTutorialCard,
-      onHarder: () => {
-        const patch = R.harderSettings(S.state.settings, QuestionBank.levels);
+      onYes: () => {
+        const patch = R.stepSubject(S.state.settings, suggestion.subject, suggestion.step);
         if (patch) S.update({ settings: patch }, true);
-        setPerfectStreak(0);
-        toast('좋아! 다음 문제부터 어려워져!');
+        clearResults(suggestion.subject);
+        toast(suggestion.step > 0 ? `좋아! 다음 ${name} 문제부터 조금 어려워져!` : `좋아! ${name} 문제는 조금 쉬운 걸로 더 연습해 보자!`);
         leave();
       },
-      onKeep: () => { setPerfectStreak(0); leave(); }
+      onKeep: () => { clearResults(suggestion.subject); leave(); }
     });
+  }
+  // 시작 단계 고르기(js/tutorial.js mountStart). 고르면 네 과목이 그 나이로 맞춰지고 가려던 곳(보통 지역 고르기)으로.
+  function startLevelScreen() {
+    window.Narration?.cancel();
+    Tutorial.mountStart(main, {
+      ages: R.AGE_LEVELS.map(row => row.age),
+      onPick: age => { S.update({ settings: R.ageSettings(age) }, true); void travelTo(startLevelReturn, 'travel'); }
+    });
+    window.VoiceGuide?.say('startLevel', { guard: () => Boolean(document.querySelector('.tutorial-screen[data-guide="start"]')) });
   }
   function render() {
     if (sessionLocked || !S.user) { lockedScreen(); return; }
     // 가입·로그인 창이 닫힌 뒤(다음 화면 지정 없이) 다시 그릴 때도 피카츄를 잡기 전이면 튜토리얼로.
     if (tutorialFirst(screen)) { setScreen('tutorial'); return; }
+    if (startLevelFirst(screen)) { setScreen(screen); return; }
     updateHeader();
-    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen }[screen] || title)();
+    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen }[screen] || title)();
     if(screen==='dex') highlightNewPokemon();
   }
   function goDex(caughtOnly = false) {
@@ -2380,7 +2405,7 @@
   let yardsReturn = 'title';
   // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
   function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
-  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards' }[screen]; }
+  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards' }[screen]; }
   function goBack() {
     if (screen === 'wordbook' && wordbookSession?.back()) return;
     const previous = backTarget();
@@ -2422,7 +2447,6 @@
     const genElement = event.target.closest('[data-gen]');
     const pokemonElement = event.target.closest('[data-pokemon]');
     const areaElement = event.target.closest('[data-area]');
-    const difficultyElement = event.target.closest('[data-difficulty]');
     const soundElement = event.target.closest('[data-sound]');
     const lookElement = event.target.closest('button[data-trainer-look]'); // <html> 에도 data-trainer-look 이 있어 버튼만
     if (regionElement) {
@@ -2467,13 +2491,14 @@
       if (patch) S.update({ settings: patch }, true);
       settingsModal(); return;
     }
-    const levelElement = event.target.closest('[data-setting]');
-    if (levelElement && ['mathMax', 'koreanLevel', 'englishLevel'].includes(levelElement.dataset.setting)) {
-      S.update({ settings: { [levelElement.dataset.setting]: Number(levelElement.dataset.value) } }, true);
+    const subjectElement = event.target.closest('button[data-subject-age]');
+    if (subjectElement) {
+      const patch = R.stepSubject(S.state.settings, subjectElement.dataset.subjectAge, Number(subjectElement.dataset.step));
+      if (patch) S.update({ settings: patch }, true);
       settingsModal(); return;
     }
-    if (areaElement || difficultyElement) {
-      S.update({ settings: { ...(areaElement ? {area:areaElement.dataset.area} : {}), ...(difficultyElement ? {difficulty:Number(difficultyElement.dataset.difficulty)} : {}) } }, true);
+    if (areaElement) {
+      S.update({ settings: { area: areaElement.dataset.area } }, true);
       settingsModal(); return;
     }
     if (!actionElement) return;
@@ -2584,7 +2609,7 @@
     if (gift) return gift.classList.contains('revealed') ? ready(gift.querySelector('[data-action="gift-close"]')) : null;
     if (modalRoot.firstChild) return ready(modalRoot.querySelector('[data-action="stamp-gift-open"], #auth-form [type="submit"]'));
     if (screen === 'title') return ready(main.querySelector('.title-menu [data-action="start"]'));
-    if (['tutorial', 'partyGuide', 'levelGuide'].includes(screen)) return ready(main.querySelector('[data-tutorial-next], [data-level-harder]'));
+    if (['tutorial', 'partyGuide', 'levelGuide'].includes(screen)) return ready(main.querySelector('[data-tutorial-next], [data-level-yes]'));
     if (screen === 'wordbook') return ready(main.querySelector('[data-wordbook-action="complete"]'));
     if (screen === 'battle') return ready(main.querySelector('.gb-result-actions [data-action], .gb-dock [data-action], .gb-popup:not(.is-closing) [data-action="check-trace"]'));
     return null;
@@ -3711,7 +3736,7 @@
       if (grassEncounter(map, sizes, moved)) {
         field.target = null; field.chase = null; field.drag = null; field.cooldown = 2;
         // 배 위에서 만나면 물 타입(열린 물 타입이 없으면 지역 전체)
-        encounter(false, null, field.riding ? R.choose(POKEMON, S.state.caught, region, false, S.state.settings.difficulty, Math.random, ['water']) : null);
+        encounter(false, null, field.riding ? R.choose(POKEMON, S.state.caught, region, false, R.topDifficulty(S.state.settings), Math.random, ['water']) : null);
       }
       return;
     }

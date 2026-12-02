@@ -2181,7 +2181,9 @@
 
   const AREAS = ['math', 'korean', 'english', 'creative'];
   // 단계가 정해진 영역은 그 단계 문제만, 아니면 쉬움·도전으로 고른다. 수 범위 10은 5까지, 100은 50까지의 셈도 포함한다.
-  function fits(question, difficulty, levels) {
+  // difficulty 는 모든 과목 같은 수 하나, 또는 과목별 { math, korean, english, creative }(1.9.0 과목별 나이, GameRules.learning).
+  function fits(question, difficulties, levels) {
+    const difficulty = typeof difficulties === 'object' && difficulties ? difficulties[question.area] : difficulties;
     const level = levels[question.area];
     if (level && question.level !== undefined) {
       if (question.area !== 'math') {
