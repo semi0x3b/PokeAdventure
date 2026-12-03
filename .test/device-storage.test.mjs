@@ -63,13 +63,34 @@ test('옛 로그아웃으로 session이 없어도 등록한 이름의 캐시만 
   const other=harness(new Map([[LEGACY+'save:'+encodeURIComponent(NAME),JSON.stringify({state:progress,pending:false})]]));await other.storage.init();await other.storage.authenticate('register','다른부모','1234');assert.deepEqual(plain(other.storage.state.caught),[]);
 });
 
-test('이름이 다르거나 PIN이 틀린 시도 다섯 번 뒤 15분 동안 올바른 PIN도 거절한다',async()=>{
+// 2026-12-03 사용자 「로그인 계정 틀렸을때 15분 잠금 없애. 심지어 다른 계정인데 같이 잠김」: 틀려도 잠그지 않고 틀린 답만 1초 늦게 돌려준다.
+test('이름이 다르거나 PIN이 틀린 시도를 여섯 번 해도 잠기지 않고 바로 맞는 PIN으로 열리며, 틀린 답만 1초 늦게 온다',async()=>{
   const h=await registered();await h.storage.logout();
-  for(let i=0;i<5;i++)await assert.rejects(h.storage.authenticate('login',i===0?'다른이름':NAME,'0000'),/이름|비밀번호|잠금|15분/);
-  assert.equal(h.disk().failedAttempts,5);assert.ok(h.disk().lockedUntil>START);
-  await assert.rejects(h.storage.authenticate('login',NAME,PIN),/15분|잠금/);
-  const next=harness(h.values);await next.storage.init();await assert.rejects(next.storage.authenticate('login',NAME,PIN),/15분|잠금/);
-  next.setTime(START+15*60*1000+1);await next.storage.authenticate('login',NAME,PIN);assert.equal(next.storage.user.name,NAME);assert.equal(next.disk().failedAttempts,0);
+  for(let i=0;i<6;i++){
+    const started=performance.now();
+    await assert.rejects(h.storage.authenticate('login',i%2?'다른이름':NAME,'0000'),/^Error: 이름 또는 비밀번호가 맞지 않아요\.$/);
+    assert.ok(performance.now()-started>=950,'틀린 답은 1초쯤 늦게');
+  }
+  assert.equal(h.disk().failedAttempts,0);assert.equal(h.disk().lockedUntil,0);
+  await h.storage.authenticate('login',NAME,PIN);assert.equal(h.storage.user.name,NAME);
+});
+
+test('같은 기기에서 다른 이름으로 다섯 번 틀려도 이 기기 수첩은 잠기지 않고, 번갈아 써도 실패가 쌓이지 않는다',async()=>{
+  const h=await registered();await h.storage.logout();
+  for(let i=0;i<5;i++)await assert.rejects(h.storage.authenticate('login','동생수첩',PIN),/이름 또는 비밀번호/);
+  for(let i=0;i<2;i++){
+    await h.storage.authenticate('login',NAME,PIN);assert.equal(h.storage.user.name,NAME);await h.storage.logout();
+    if(i===0)await assert.rejects(h.storage.authenticate('login','동생수첩','1357'),/이름 또는 비밀번호/);
+  }
+  const other=harness(new Map());await other.storage.init();await other.storage.authenticate('register','동생수첩','1357');
+  await other.storage.logout();await other.storage.authenticate('login','동생수첩','1357');assert.equal(other.storage.user.name,'동생수첩','다른 기기 수첩은 따로');
+});
+
+test('옛 앱에서 15분 잠금이 걸린 채 남은 기록도 새 앱에서는 바로 열린다',async()=>{
+  const h=await registered();await h.storage.logout();
+  const old=h.disk();h.values.set(KEY,JSON.stringify({...old,failedAttempts:5,lockedUntil:START+15*MINUTE}));
+  const next=harness(h.values);await next.storage.init();await next.storage.authenticate('login',NAME,PIN);
+  assert.equal(next.storage.user.name,NAME);assert.equal(next.disk().failedAttempts,0);assert.equal(next.disk().lockedUntil,0);
 });
 
 test('한국 시각 자정에 도장을 하나만 더하고 선물 수는 다섯 개 기준을 넘지 않는다',async()=>{

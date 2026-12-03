@@ -8,7 +8,10 @@
   const VERSION = 1;
   const ITERATIONS = 600000;
   const MAX_BACKUP = 256 * 1024;
-  const LOCK_MS = 15 * 60 * 1000;
+  // 틀린 이름·비밀번호는 잠그지 않는다(2026-12-03 사용자 「15분 잠금 없애, 다른 계정인데 같이 잠김」). 틀린 답만 1초 늦게 돌려줘
+  // 화면에서 비밀번호를 빠르게 맞혀 보지 못하게 한다. 기기에 아무것도 세지 않으므로 다음 시도·다른 이름에는 남지 않는다.
+  // ponytail: 기기 안 확인이라 개발자 도구는 막지 못한다(이 파일 머리말). 서버 인증을 붙이면 그쪽에서 계정별로 늦춘다.
+  const WRONG_PIN_DELAY_MS = 1000;
   // 다른 기기와 맞출 때 쓴 낱말 수를 기기별로 세는 이 기기의 id(js/device-sync.js 가 처음 묶을 때 만든다).
   const DEVICE_KEY = 'poke-adventure:device-id:v1';
   const STATE_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
@@ -149,8 +152,8 @@
     limitedKeys(value.credential, ['algorithm', 'iterations', 'salt', 'hash']);
     const credential = value.credential;
     check(credential.algorithm === 'PBKDF2-SHA256' && credential.iterations === ITERATIONS && /^[a-f0-9]{32}$/.test(credential.salt) && /^[a-f0-9]{64}$/.test(credential.hash), '기기 잠금 정보가 올바르지 않아요.');
-    check(integer(value.failedAttempts, 5) && time(value.lockedUntil === 0 ? 0 : value.lockedUntil - LOCK_MS), '기기 잠금 기록이 올바르지 않아요.');
-    return { version: VERSION, revision: value.revision, user: { name }, credential: { ...credential }, state: validatedState(value.state), failedAttempts: value.failedAttempts, lockedUntil: value.lockedUntil, lockVersion: value.lockVersion };
+    // failedAttempts·lockedUntil 은 옛 15분 잠금 칸이다. 남아 있던 잠금은 읽을 때 버리고, 옛 앱이 읽어도 깨지지 않게 0으로만 쓴다.
+    return { version: VERSION, revision: value.revision, user: { name }, credential: { ...credential }, state: validatedState(value.state), failedAttempts: 0, lockedUntil: 0, lockVersion: value.lockVersion };
   }
   function stored() {
     const raw = localStorage.getItem(KEY);
@@ -257,16 +260,14 @@
     for (let i = 0; i < Math.max(a.length, b.length); i++) different |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
     return different === 0;
   }
-  function checkCooldown(value) { check(value.lockedUntil <= Date.now(), '다섯 번 틀려 잠겼어요. 15분 뒤 부모님이 다시 열어 주세요.'); }
   async function verified(pin, name, epoch) {
-    const base = freshRecord(); checkCooldown(base);
+    const base = freshRecord();
     const computed = await pinHash(pin, base.credential.salt);
     check(epoch === accountEpoch, '수첩 상태가 바뀌었어요. 다시 로그인해 주세요.');
-    const latest = freshRecord(); checkCooldown(latest);
+    const latest = freshRecord();
     if (!sameName(name, latest.user.name) || !sameHash(computed, latest.credential.hash)) {
-      const failures = Math.min(5, (latest.lockedUntil && latest.lockedUntil <= Date.now() ? 0 : latest.failedAttempts) + 1);
-      save(nextRecord(latest, { failedAttempts: failures, lockedUntil: failures === 5 ? Date.now() + LOCK_MS : 0 }));
-      throw new Error(failures === 5 ? '다섯 번 틀려 잠겼어요. 15분 뒤 다시 해 주세요.' : '이름 또는 비밀번호가 맞지 않아요.');
+      await new Promise(resolve => setTimeout(resolve, WRONG_PIN_DELAY_MS));
+      throw new Error('이름 또는 비밀번호가 맞지 않아요.');
     }
     return latest;
   }
@@ -314,7 +315,7 @@
       const retainedPending = pending && user && sameName(user.name, latest.user.name) &&
         sessionLockVersion === latest.lockVersion && state.resetAt === latest.state.resetAt;
       const nextState = attendance(retainedPending ? mergeState(latest.state, state) : latest.state);
-      try { save(nextRecord(latest, { failedAttempts: 0, lockedUntil: 0, state: nextState })); }
+      try { save(nextRecord(latest, { state: nextState })); }
       catch (error) {
         if (!retainedPending) throw error;
         record = latest; user = { ...latest.user }; state = copy(nextState);
@@ -376,7 +377,7 @@
     next.settings = { ...latest.state.settings }; delete next.settings.trainerLook;
     next.resetAt = Math.max(Date.now(), latest.state.resetAt + 1);
     next.updatedAt = next.resetAt; next.preferencesUpdatedAt = next.resetAt; next.stamps = [today()];
-    save(nextRecord(latest, { state: next, failedAttempts: 0, lockedUntil: 0 }));
+    save(nextRecord(latest, { state: next }));
     const name = user.name; state = copy(next); pending = false; setStatus('이 기기의 기록을 새로 시작했어요'); resetEvent(name); return data();
   }
   async function exportBackup() {

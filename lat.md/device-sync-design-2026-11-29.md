@@ -20,7 +20,7 @@
 
 - **전부 이 기기 브라우저의 localStorage 한 칸**(`poke-adventure:device-save:v1`)에 저장한다. `js/storage.js:1-2`, `js/storage.js:5`, 쓰기는 `js/storage.js:137-143`. IndexedDB·쿠키·서버 전송은 없다(이 레포 `js` 안 `fetch(` 호출 3곳은 그림·이름·소리 받기뿐: `js/pokemon-assets.js:36`, `js/pokemon-assets.js:75`, `js/audio.js:175`).
 - 저장 항목(`js/storage.js:11-12`): 잡은 포켓몬 `caught`, 출석 도장 `stamps`, 같이 다닐 친구 `companion(s)`, 마당 `yard`·`yards`, 열쇠로 연 마을 `yardsOpen`(열쇠 수는 잡은 수로 계산 `js/storage.js:17`), 본 안내 `seen`, 선물 수 `stampRewards`·`wordRewards`, 쓴 낱말 수 `wordsWritten`, 기분 스티커 `moods`, 설정(소리·영역·난이도·캐릭터 등), 시각 `updatedAt`·`preferencesUpdatedAt`·`resetAt`.
-- 같은 칸에 부모 별명과 **비밀번호 확인값**(PBKDF2-SHA256 60만 회+무작위 salt, 확인값만)·실패 횟수(5회 틀리면 15분)를 같이 둔다. `js/storage.js:121-131`, `js/storage.js:175-198`.
+- 같은 칸에 부모 별명과 **비밀번호 확인값**(PBKDF2-SHA256 60만 회+무작위 salt, 확인값만)을 같이 둔다(실패 횟수·15분 잠금은 1.10.1 에서 없앴다, lat.md/login-no-lockout-2026-12-03.md). `js/storage.js:121-131`, `js/storage.js:175-198`.
 - **로그인 화면은 서버 계정이 아니라 이 기기 안 잠금**이다. 「부모님과 함께 열어요 / 이 기기의 모험 수첩은 이름과 비밀번호로 열 수 있어요 / 부모 수첩 만들기」 `js/game.js:343`, 입력 창 안내 「기록은 이 기기에만 저장되며」 `js/game.js:1703`. 「부모 수첩 만들기」는 이 기기에 수첩이 없을 때만 되고 기기당 하나다(`js/storage.js:220-229`). 로그인은 이 기기에 저장된 확인값과 대조만 한다(`js/storage.js:187-198`). 30분 안 쓰면 잠금 `js/game.js:2420-2422`. 이름 기억은 따로 `poke-adventure:remember-parent-name:v1` `js/game.js:1709`.
 - **서버·DB 연동은 지금 없다.** `api/game.mjs:1`은 410(「이 버전은 기기에만 기록을 저장합니다」)만 돌려준다. 안내도 같다: `privacy.html:8`, `privacy.html:11`, `README.md:133`.
 - 기기 옮기기 수단은 지금 **설정의 백업 파일 저장·복원** 하나다(`js/storage.js:301-317`, `js/game.js:2335-2339`). 복원은 합치지 않고 **통째로 바꾼다**(`js/storage.js:313-316`, 확인 창 「현재 기기의 기록을 백업 파일로 바꿀까요?」).
