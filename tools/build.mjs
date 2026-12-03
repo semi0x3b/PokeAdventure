@@ -41,5 +41,13 @@ for (const folder of ['css', 'js']) for (const file of await fs.readdir(path.joi
 for (const file of await fs.readdir(path.join(output, 'css', 'fonts'))) if (file.endsWith('.woff2')) shell.push('css/fonts/' + file);
 shell.push('img/ui-art/adventure-logo.webp','img/ui-art/app-icon-192.png','img/ui-art/app-icon-512.png');
 const hash=createHash('sha256');for(const file of shell)hash.update(await fs.readFile(path.join(output,file)));
-await fs.writeFile(path.join(output,'precache-manifest.js'),'self.APP_REVISION='+JSON.stringify(hash.digest('hex').slice(0,12))+';\nself.APP_SHELL='+JSON.stringify(shell.map(file=>'/'+file))+';\n');
+const revision=hash.digest('hex').slice(0,12);
+await fs.writeFile(path.join(output,'precache-manifest.js'),'self.APP_REVISION='+JSON.stringify(revision)+';\nself.APP_SHELL='+JSON.stringify(shell.map(file=>'/'+file))+';\n');
+// sw.js 자체 바이트에 리비전을 넣는다(1.10.2). importScripts 한 파일만 바뀌면 업데이트를 못 알아채는 Safari 가 있어
+// 옛 서비스워커가 옛 css·js 를 계속 내줬다(새 index.html 과 섞여 빈 하얀 ☰·모든 화면의 설정 버튼, lat.md/sw-update-1.10.2-2026-12-03.md).
+const swFile=path.join(output,'sw.js');
+const swSource=await fs.readFile(swFile,'utf8');
+const swImport="importScripts('/precache-manifest.js');";
+if(!swSource.includes(swImport))throw new Error('sw.js 의 importScripts 줄을 찾지 못했습니다.');
+await fs.writeFile(swFile,swSource.replace(swImport,"importScripts('/precache-manifest.js?v="+revision+"');"));
 console.log(`게임 화면·데이터·그림을 dist에 준비했습니다. 쓰지 않는 원본 ${skipped.length}개는 뺐습니다.`);

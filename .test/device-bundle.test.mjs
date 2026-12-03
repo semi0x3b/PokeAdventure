@@ -5,4 +5,5 @@ test('홈화면 앱 배포물에는 로컬 원작 그림·울음·API/비밀 파
  for(const path of ['manifest.webmanifest','sw.js','precache-manifest.js','privacy.html','terms.html','img/ui-art/app-icon-192.png','img/ui-art/app-icon-512.png'])assert.ok(fs.existsSync('dist/'+path),path);
  const manifest=JSON.parse(fs.readFileSync('dist/manifest.webmanifest','utf8'));assert.equal(manifest.display,'standalone');assert.ok(manifest.icons.some(icon=>icon.sizes==='512x512'));
  const precache=fs.readFileSync('dist/precache-manifest.js','utf8');assert.ok(precache.includes('/js/storage.js'));assert.equal(precache.includes('/api/'),false);
+ const revision=precache.match(/APP_REVISION="(\w+)"/)[1];assert.ok(fs.readFileSync('dist/sw.js','utf8').includes("importScripts('/precache-manifest.js?v="+revision+"')"),'배포마다 sw.js 바이트가 바뀌어야 Safari 도 업데이트를 알아챈다');
 });
