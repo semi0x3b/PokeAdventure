@@ -1,5 +1,9 @@
 # 진행 기록
 
+2026-12-03: 배틀 도망가기를 왼쪽 아래 글씨로, 그림자 정체 읽기(1.10.3).
+
+- 도망가기는 문제 창·「어떻게 잡을까?」 창 맨 위 네모 버튼에서 왼쪽 아래 테두리 없는 작은 글씨로. 그림자를 맞히면 울음소리 뒤에 「냄새꼬다!」 같은 화면 한 줄을 읽는다. 검사 .test/battle-top-bar.test.mjs, 캡처 .test/battle-runaway-1103/. lat.md/battle-runaway-reveal-voice-1.10.3-2026-12-03.md.
+
 2026-12-03: 새 배포가 기기에 안 뜨던 문제(1.10.2).
 
 - sw.js 가 1.0.4 뒤로 안 바뀌어 importScripts 파일 변경을 안 보는 Safari 는 새 배포를 못 알아채고, 옛 서비스워커가 옛 css·js 를 새 index.html 과 섞어 내줬다(옛 도감, 모든 화면의 설정 버튼, 그 옆 빈 하얀 ☰). 빌드가 sw.js 에 리비전을 넣고, 화면으로 돌아올 때마다 업데이트를 확인한다. 검사 .test/install-update.test.mjs·device-bundle.test.mjs, 캡처 .test/sw-update-1102/. lat.md/sw-update-1.10.2-2026-12-03.md.
