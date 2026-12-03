@@ -173,7 +173,7 @@
     const [newer, older] = (local.preferencesUpdatedAt || 0) > (server.preferencesUpdatedAt || 0) ? [local, server] : [server, local];
     const yard = Array.isArray(newer.yard) ? newer.yard : older.yard;
     const yards = newer.yards && typeof newer.yards === 'object' ? newer.yards : older.yards;
-    // 연 마을은 두 쪽 합집합(열쇠 수를 넘으면 storage.js 가 자른다).
+    // 연 마을은 두 쪽 합집합(두 기기가 같은 순서가 되게 정렬). 한 번 연 마을은 열쇠 수를 넘어도 닫지 않는다(storage.js validatedState).
     const opened = [server.yardsOpen, local.yardsOpen].filter(Array.isArray);
     // 처음 화면 안내를 본 기록(seen: 소개를 본 것·들어가 본 메뉴)은 서버처럼 합집합. 두 쪽 다 없으면 넣지 않는다.
     const seenLists = [server.seen, local.seen].filter(Array.isArray);
@@ -190,7 +190,7 @@
       settings: { ...server.settings, ...local.settings },
       ...(Array.isArray(yard) ? { yard: [...yard] } : {}),
       ...(yards && typeof yards === 'object' ? { yards: copyYards(yards) } : {}),
-      ...(opened.length ? { yardsOpen: [...new Set(opened.flat())] } : {}),
+      ...(opened.length ? { yardsOpen: [...new Set(opened.flat())].sort() } : {}),
       ...(seenLists.length ? { seen: [...new Set(seenLists.flat())].sort() } : {}),
       ...(moods ? { moods } : {}),
       ...(wordsByDeviceOf(server) || wordsByDeviceOf(local) ? { wordsByDevice: mergeWordsByDevice(server, local) } : {})

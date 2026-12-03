@@ -2291,12 +2291,14 @@
   }
   // 마을이 열렸다는 축하 카드(2026-11-19 「1번 축하카드 좋다」): 잡은 수가 눈의 마을(10마리)·열쇠(그 뒤 10마리마다)를 넘으면
   // 배틀·튜토리얼·친구 카드가 끝난 다음 화면에서 한 번 띄운다. 이번에 수첩을 연 뒤 늘어난 수만 본다(다시 열면 또 띄우지 않는다).
+  // 다른 기기·다른 창에서 받아 합친 포켓몬(savechange detail.remote)은 그쪽에서 이미 축하했으므로 세지 않는다
+  // (2026-12-03 「타기기연결햇더니 갑자기 열쇠안내뜨면서 마당어쩌고 함」: 묶자마자 합친 수로 「마당 열쇠 N개를 받았어!」가 떴다).
   let yardCaughtSeen = null;
   const yardUnlocks = [];
-  function noteYardUnlocks() {
+  function noteYardUnlocks(event) {
     if (!S.user || !window.YardScene) { yardCaughtSeen = null; yardUnlocks.length = 0; return; }
     const count = S.state.caught.length;
-    if (yardCaughtSeen !== null && count > yardCaughtSeen) yardUnlocks.push(...YardScene.unlocksBetween(yardCaughtSeen, count));
+    if (yardCaughtSeen !== null && count > yardCaughtSeen && !event?.detail?.remote) yardUnlocks.push(...YardScene.unlocksBetween(yardCaughtSeen, count));
     yardCaughtSeen = count;
   }
   function yardUnlockCard() {
