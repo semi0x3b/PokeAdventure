@@ -1010,6 +1010,17 @@
   // 배틀 멘트(목록은 battle-view.js 의 LINES 한 곳). 화면 모듈이 없을 때(시험 계측)는 빈 문장.
   // 우리 편 자리에 포켓몬 없이 트레이너만 있는 배틀(튜토리얼 첫 배틀). 이때는 공격 대신 열매로 마음을 연다.
   function trainerAlone() { return Boolean(document.querySelector('.go-battle .gb-trainer')); }
+  // 그림자 정체 읽기: 울음소리가 끝난 뒤 말하고 끝날 때까지(최대 3초) 기다린다. 소리 꺼짐·말 못 함이면 바로 넘어간다. false 면 그사이 화면이 바뀌었다.
+  async function revealSpeech(line, guard) {
+    const crying = window.Sfx?.cryLeft?.() || 0;
+    if (crying && (!await pause(crying, guard, true) || !guard())) return false;
+    if (!window.VoiceGuide?.say('reveal', { text: line, guard })) return true;
+    if (!await pause(250, guard, true) || !guard()) return false;
+    for (let waited = 0; waited < 3000 && window.speechSynthesis?.speaking; waited += 100) {
+      if (!await pause(100, guard, true) || !guard()) return false;
+    }
+    return true;
+  }
   function battleLine(kind, name) { return window.BattleView?.line ? BattleView.line(kind, name) : ''; }
   // tutorialPokemon: 튜토리얼 첫 배틀(필드 없이 정해 둔 포켓몬). 도망가지 않고(core.js) 그림자 팝업은 글 대신 보기가 차례로 톡톡 반짝여 누를 곳을 알려 준다.
   function encounter(gold, tutorialPokemon = null, picked = null) {
@@ -1407,6 +1418,8 @@
       cry(battle.pokemon.id);
       await (window.AdventureMotion?.reveal(guard) || Promise.resolve(true));
       if (!guard() || !await pause(REVEAL_HOLD_MS, guard, true) || !guard()) return;
+      // 울음소리가 끝나면 화면의 한 줄(「냄새꼬다!」)을 읽고, 다 읽을 때까지 기다린다(2026-12-03 세미 님). 이름표가 사라지기 전이라 글과 소리가 같이 간다.
+      if (!await revealSpeech(battleCallout, guard)) return;
       R.startQuestions(battle);
       // 같은 장면에서 상대가 배틀 자리로 옮겨 가고 HP 칸이 나타난다(CSS 전환).
       const section = document.querySelector('.go-battle');

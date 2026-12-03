@@ -930,27 +930,28 @@ body[data-screen=battle] .page-footer { display: none; }
   .go-battle { --gb-picture: 72px; }
   .gb-card { max-width: 1040px; max-height: min(760px, 68vh); max-height: min(760px, 68dvh); }
 }
-/* 도망가기: 문제 창·「어떻게 잡을까?」 창 맨 위 줄 왼쪽(js/battle-view.js askHead). 가운데는 다시 듣기·볼 표시, 오른쪽은 빈칸이라
-   가운데 표시는 예전처럼 창 가운데에 남는다. 보기(창 아래·가로 화면은 오른쪽 칸)와 가장 먼 자리. 모양은 보기 버튼처럼 덜 둥근 네모(--r-s),
-   흰 바탕에 작은 글씨로 보기·다시 듣기보다 눈에 덜 띄게. */
+/* 창 맨 위 줄: 가운데에 다시 듣기·볼 표시 하나(양옆 빈칸으로 창 가운데에 둔다). */
 .gb-ask-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; align-self: stretch; gap: var(--gap-s); }
 .gb-ask-head > .gb-area { grid-column: 2; }
+/* 도망가기: 창 왼쪽 아래 테두리 없는 작은 글씨(js/battle-view.js runAwayLink, 2026-12-03 세미 님 「너무 크게 보여 왼쪽 아래 글씨로만」).
+   보기보다 눈에 덜 띄게 흐린 글씨, 누르는 자리는 글씨보다 넉넉하게(높이 36px). 세로 창은 보기 아래 줄, 가로 창(문제|보기 두 칸)은 왼쪽 칸 아래. */
 .gb-run-away {
-  grid-column: 1; grid-row: 1; justify-self: start;
-  display: inline-flex; align-items: center; gap: 4px;
-  min-height: calc(var(--touch) - var(--gap-s)); margin: 0; padding: 0 var(--gap-s) 0 6px;
-  border: var(--border); border-radius: var(--r-s); background: var(--c-surface);
-  box-shadow: var(--press); color: var(--c-ink); font-family: var(--font); font-size: var(--fs-s); font-weight: var(--fw-heavy);
+  align-self: flex-start; flex: none;
+  min-height: 36px; margin: calc(-1 * var(--gap-s)) 0 calc(-1 * var(--gap-s)); padding: 0 4px;
+  border: 0; background: none; box-shadow: none;
+  color: var(--c-ink-soft); font-family: var(--font); font-size: var(--fs-s); font-weight: var(--fw-bold);
   white-space: nowrap; cursor: pointer; touch-action: manipulation;
 }
-.gb-run-away .ui-icon { width: 22px; height: 22px; }
-.gb-run-away:active { transform: translateY(3px); box-shadow: var(--press-down); }
-.gb-run-away:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 3px; }
+.gb-run-away:active { color: var(--c-ink); }
+.gb-run-away:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 2px; border-radius: 6px; }
 /* 가로 화면은 문제 칸(왼쪽)이 가운데 정렬이라 맨 위 줄이 창 가운데쯤 떠 있었다(1024×700 「어떻게 잡을까?」 y 325) → 맨 위 줄은 창 위에 붙이고,
    남는 높이는 그 아래와 마지막 줄 아래가 반씩 나눠 문제·그림은 남은 칸 가운데에 둔다. 넘치면 자동 여백이 0 이 되어 위에서부터 스크롤된다. */
 @media (orientation: landscape) {
   .gb-card .gb-ask > .gb-ask-head { margin-top: 0; margin-bottom: auto; }
   .gb-ask > .gb-ask-head ~ :last-child { margin-bottom: auto; }
+  /* 도망가기는 왼쪽(문제) 칸 아래 모서리. 그 칸 아래에 글씨 한 줄 자리를 비워 둔다. */
+  .gb-card:has(> .gb-run-away) > .gb-ask { padding-bottom: 32px; }
+  .gb-card > .gb-run-away { position: absolute; left: var(--gap-m); bottom: 6px; margin: 0; }
 }
 
 /* ── 말풍선(정답·오답·공격 같은 짧은 한마디). 장면 위에 잠깐 떴다 사라진다. 팝업 안에는 넣지 않는다. ── */

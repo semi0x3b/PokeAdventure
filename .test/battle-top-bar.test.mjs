@@ -1,4 +1,4 @@
-// 배틀 위쪽 버튼 정리(2026-11-30): 장면 모서리의 도망·설정 버튼은 없고, 도망가기는 문제 창·「어떻게 잡을까?」 창 맨 위 줄에만 있다.
+// 배틀 위쪽 버튼 정리(2026-11-30): 장면 모서리의 도망·설정 버튼은 없다. 도망가기는 문제 창·「어떻게 잡을까?」 창 왼쪽 아래 글씨 하나(2026-12-03).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22,12 +22,13 @@ test('어느 장면에도 장면 모서리 버튼(설정·도망)이 없다', ()
   }
 });
 
-test('도망가기는 문제 창 맨 위 줄 왼쪽, 다시 듣기 앞에 하나', () => {
+test('도망가기는 문제 창 맨 아래(보기 다음) 글씨 하나, 그림·아이콘 없음', () => {
   for (const phase of ['silhouette', 'question']) {
     const html = render({ phase }, { popup: true });
     const popup = popupOf(html);
     assert.equal((html.match(/data-action="run-away"/g) || []).length, 1, phase);
-    assert.match(popup, /<div class="gb-ask-head"><button class="gb-run-away"[^>]*data-action="run-away">.*?도망가기<\/span><\/button><button class="gb-area gb-read-question"/, phase);
+    assert.match(popup, /<div class="gb-choices">.*<\/div><button class="gb-run-away" type="button" data-action="run-away">도망가기<\/button><\/div><\/div>/, phase);
+    assert.match(popup, /<div class="gb-ask-head"><button class="gb-area gb-read-question"/, phase);
   }
   const trace = popupOf(render({ phase: 'question' }, { popup: true, trace: '가' }));
   assert.match(trace, /gb-card[^"]*is-trace.*data-action="run-away"/);
@@ -35,9 +36,16 @@ test('도망가기는 문제 창 맨 위 줄 왼쪽, 다시 듣기 앞에 하나
 
 test('「어떻게 잡을까?」 창에도 같은 자리, 튜토리얼 첫 배틀에는 없다', () => {
   const choosing = render({ phase: 'question' }, { popup: true, choosing: true });
-  assert.match(choosing, /gb-method-card"><div class="gb-ask"><div class="gb-ask-head"><button class="gb-run-away"/);
+  assert.match(choosing, /<div class="gb-methods">.*<\/div><\/div><button class="gb-run-away" type="button" data-action="run-away">도망가기<\/button><\/div><\/div>/);
   assert.equal((choosing.match(/data-action="run-away"/g) || []).length, 1);
   const tutorial = render({ phase: 'silhouette', tutorial: true }, { popup: true });
   assert.doesNotMatch(tutorial, /run-away/);
   assert.match(tutorial, /<div class="gb-ask-head"><button class="gb-area gb-read-question"/);
+});
+
+test('도망가기 모양: 테두리·바탕·그림자 없는 작은 글씨', () => {
+  const css = source('css/battle-view.css');
+  const rule = css.slice(css.indexOf('.gb-run-away {'), css.indexOf('}', css.indexOf('.gb-run-away {')));
+  assert.match(rule, /border: 0; background: none; box-shadow: none;/);
+  assert.match(rule, /font-size: var\(--fs-s\)/);
 });
