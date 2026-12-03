@@ -163,3 +163,34 @@ test('위치 문제: 짝 말(위↔아래 등)은 늘 보기에 있고, 그림�
     for (const word of confusing[question.answer] || []) assert.ok(!question.options.includes(word), `${question.visual}: ${word}`);
   }
 });
+
+test('위치·돈 문제: 문제가 가리키는 그림 파일의 내용과 정답이 짝이 맞다(모든 조합)', () => {
+  // 그림 파일 이름(docs/art/quiz-position-money/position-contact-sheet-v2.png 의 칸 이름) → 그림 내용. 문제 코드와 따로 적어 서로 대조한다.
+  const placeWord = { on: '위', under: '아래', in: '안', out: '밖', front: '앞', behind: '뒤' };
+  const thingWord = { table: '탁자', bed: '침대', box: '상자', basket: '바구니', chair: '의자', tree: '나무' };
+  const moverWord = { cat: '고양이', dog: '강아지', ball: '공', teddy: '곰 인형' };
+  const positions = QUESTIONS.filter(question => question.kind === 'position');
+  const keys = new Set();
+  for (const question of positions) {
+    const file = LearningArt.tokenPicture(question.visual);
+    const [, thing, place, mover] = /^img\/art\/position\/([a-z]+)-([a-z]+)-([a-z]+)\.webp$/.exec(file) || [];
+    assert.ok(fs.existsSync(new URL(file, root)), file);
+    assert.equal(question.answer, placeWord[place], file);
+    assert.ok(question.prompt.startsWith(moverWord[mover]) && question.prompt.includes(thingWord[thing]), `${file}: ${question.prompt}`);
+    keys.add(`${thing}-${place}-${mover}`);
+  }
+  assert.equal(keys.size, 36);
+
+  const coinValue = { 'img/art/money/coin-10.webp': 10, 'img/art/money/coin-50.webp': 50, 'img/art/money/coin-100.webp': 100, 'img/art/money/coin-500.webp': 500, 'img/art/money/bill-1000.webp': 1000 };
+  const money = QUESTIONS.filter(question => question.kind === 'money');
+  assert.ok(money.length > 0);
+  for (const question of money) {
+    const values = question.visual.split(', ').map(item => {
+      const file = LearningArt.picture(item);
+      assert.ok(file in coinValue && fs.existsSync(new URL(file, root)), `${question.visual}: ${item}`);
+      return coinValue[file];
+    });
+    if (question.pattern === 'money-total') assert.equal(question.answer, `${values.reduce((sum, value) => sum + value, 0)}원`, question.visual);
+    else assert.equal(question.answer, `${values[0] / values[1]}개`, question.visual);
+  }
+});
