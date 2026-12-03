@@ -146,7 +146,7 @@
       const joined = await request('POST', { action: 'join', code });
       if (joined.status !== 201) throw new Error(joined.data?.error || '연결하지 못했어요.');
       S().adoptDevice();
-      S().applyRemote(joined.data.state);
+      S().applyRemote(joined.data.state, true);
       writeLink({ key: joined.data.key, revision: joined.data.revision });
       lastSynced = stable(S().validState(joined.data.state));
       await push();

@@ -205,12 +205,13 @@ test('눈의 마을(yards.snow)은 저장·백업 복원되고, 잡지 않은 �
   assert.throws(()=>h.storage.update({yards:{snow:[1]}},true),/마당/);assert.throws(()=>h.storage.update({yards:{castle:[25]}},true),/마당/);assert.deepEqual(h.disk().state.yards,{snow:[25]});
 });
 
-test('열쇠로 연 마을(yardsOpen)은 받은 열쇠 수까지만 저장되고, 넘치는 백업은 거절한다',async()=>{
+test('열쇠로 연 마을(yardsOpen)은 한 번 열면 닫지 않는다(합친 기록이 열쇠 수보다 많아도), 모르는 마을은 거절한다',async()=>{
   const ids=Array.from({length:20},(_,i)=>i+1);const h=await registered();h.storage.update({caught:ids});
   h.storage.update({yardsOpen:['robot']},true);assert.deepEqual(h.disk().state.yardsOpen,['robot']);
-  h.storage.update({yardsOpen:['robot','doll']},true);assert.deepEqual(h.disk().state.yardsOpen,['robot']);
-  assert.throws(()=>h.storage.update({yardsOpen:['snow']},true),/마을/);
-  const backup=JSON.parse(await h.storage.exportBackup());backup.state.yardsOpen=['robot','doll'];await assert.rejects(h.storage.importBackup(JSON.stringify(backup)),/마을/);
+  h.storage.update({yardsOpen:['robot','doll']},true);assert.deepEqual(h.disk().state.yardsOpen,['doll','robot']);
+  assert.throws(()=>h.storage.update({yardsOpen:['snow']},true),/마을/);assert.throws(()=>h.storage.update({yardsOpen:['robot','robot']},true),/마을/);
+  const backup=JSON.parse(await h.storage.exportBackup());backup.state.yardsOpen=['robot','doll','car'];await h.storage.importBackup(JSON.stringify(backup));
+  assert.deepEqual(h.disk().state.yardsOpen,['car','doll','robot']);
 });
 
 test('쓴 낱말 수의 기기별 칸(wordsByDevice)은 저장·병합·백업에서 보존되고 합으로 센다',async()=>{

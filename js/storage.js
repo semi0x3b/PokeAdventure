@@ -20,8 +20,6 @@
   // js/yard.js THEMES 와 같은 id(풀밭 마당 meadow 는 옛 yard 칸). 열쇠로 여는 마을은 눈의 마을을 뺀 나머지.
   const YARD_THEMES = ['snow', 'forest', 'sea', 'doll', 'robot', 'car', 'dino', 'sweets', 'cherry', 'space', 'gem', 'desert', 'autumn', 'flower'];
   const YARD_KEY_THEMES = YARD_THEMES.filter(id => id !== 'snow');
-  // 눈의 마을(10마리) 뒤 10마리마다 마당 열쇠 하나(js/yard.js SNOW_AT·KEY_EVERY 와 같은 값).
-  function yardKeys(caughtCount) { return Math.max(0, Math.floor((caughtCount - 10) / 10)); }
   const SEEN = ['toured', 'stamps', 'wordbook', 'yard', 'settings'];
   // 잠금 해제 유지(2026-11-30 사용자 「화면 내렸다 올리면 잠겨져, 1시간 이상 되면 잠그게」): 마지막으로 쓴 시각(조작·화면 내림)에서
   // 1시간이 지나야 잠근다. iOS 가 내려 둔 탭을 다시 불러와도 이어지게 이 기기에 「누구·잠금 세대·마지막 시각·만료 시각」만 둔다.
@@ -46,7 +44,9 @@
     return { caught: [], stamps: [], companion: null, companions: [], yard: [], seen: [], stampRewards: 0, wordsWritten: 0, wordRewards: 0, settings: { sound: true, area: 'mixed', difficulty: 1 }, updatedAt: 0, preferencesUpdatedAt: 0, resetAt: 0 };
   }
   function today() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()); }
-  function emit() { root.dispatchEvent(new CustomEvent('savechange')); }
+  // detail.remote: 다른 기기·다른 창이 이미 한 일을 받아 합친 것(js/game.js 가 열쇠 축하 카드를 다시 띄우지 않는다).
+  const REMOTE = { remote: true };
+  function emit(detail) { root.dispatchEvent(new CustomEvent('savechange', { detail })); }
   function setStatus(message) { status = message; emit(); }
   function resetEvent(name) { root.dispatchEvent(new CustomEvent('progressreset', { detail: { name } })); }
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
@@ -100,13 +100,10 @@
       result.yards = Object.fromEntries(Object.entries(result.yards).map(([key, ids]) => [key, idList(ids, 10, '마당')]));
       check(Object.values(result.yards).every(ids => ids.every(id => result.caught.includes(id))), '잡은 포켓몬만 마당에 둘 수 있어요.');
     }
-    // 열쇠로 연 마을. 받은 열쇠 수보다 많을 수 없다(백업은 거절, 다른 탭과 합친 기록은 앞에서부터 자른다).
+    // 열쇠로 연 마을. 한 번 연 마을은 닫지 않는다: 두 기기·두 창이 같은 열쇠로 다른 마을을 열었으면 합친 기록은 열쇠 수보다 많을 수 있다
+    // (1.10.4 전에는 앞에서부터 잘라 한 기기의 마을이 닫히고 두 기기가 서로 고쳐 쓰기를 되풀이했다). 새로 여는 것은 열쇠가 있을 때만(js/yard.js openTheme).
     if (result.yardsOpen === undefined) delete result.yardsOpen;
-    else {
-      check(Array.isArray(result.yardsOpen) && result.yardsOpen.every(id => YARD_KEY_THEMES.includes(id)) && new Set(result.yardsOpen).size === result.yardsOpen.length, '마을 기록이 올바르지 않아요.');
-      if (strict) check(result.yardsOpen.length <= yardKeys(result.caught.length), '마을 기록이 올바르지 않아요.');
-      result.yardsOpen = result.yardsOpen.slice(0, yardKeys(result.caught.length));
-    }
+    else check(Array.isArray(result.yardsOpen) && result.yardsOpen.every(id => YARD_KEY_THEMES.includes(id)) && new Set(result.yardsOpen).size === result.yardsOpen.length, '마을 기록이 올바르지 않아요.');
     // 하루 기분 스티커(날짜 → 기분). 처음 고르기 전에는 저장하지 않는다(yards 와 같은 이유).
     if (result.moods === undefined) delete result.moods;
     else {
@@ -240,7 +237,11 @@
     return validatedState(merged, false);
   }
   function noticeReset(latest) {
-    if (latest.state.resetAt <= state.resetAt) return false;
+    // 다른 창이 기기를 묶으며 초기화 경계를 서버 기록에 맞췄으면(applyRemote joining) 그 합친 기록에 이 창 기록을 더해 이어 간다.
+    if (latest.state.resetAt < state.resetAt) {
+      record = latest; state = mergeState(latest.state, { ...state, resetAt: latest.state.resetAt }); emit(REMOTE); return false;
+    }
+    if (latest.state.resetAt === state.resetAt) return false;
     record = latest; state = copy(latest.state); pending = false; setStatus('이 기기의 새 기록으로 바뀌었어요'); resetEvent(user.name); return true;
   }
   function attendance(value) {
@@ -403,18 +404,24 @@
     state = copy(next); pending = false; setStatus('백업 기록을 이 기기 기록과 합쳤어요'); return data();
   }
   // 기기 맞추기(js/device-sync.js): 서버가 준 기록을 이 기기 기록과 합쳐 저장한다. 늦게 「처음부터 다시」한 쪽이 통째로 이긴다.
+  // joining(코드를 넣어 처음 묶을 때): 묶기 전 이 기기의 「처음부터 다시」가 다른 기기 기록을 통째로 지우지 않게(1.10.4 전 사고 경로)
+  // 이 기기의 초기화 경계를 서버 기록에 맞춰 두 쪽을 다 합친다. 묶은 뒤의 초기화는 지금처럼 통째로 이긴다.
+  // 설정·같이 다닐 친구·마당 배치는 코드를 만든 「처음 쓰던 기기」 것을 따른다(새 기기에서 막 만든 설정이 나중 것이라 이기던 것을 막음).
   // 바뀌었으면 true. 저장 공간이 막히면 합친 기록은 메모리에 두고(pending) 기존 저장 실패 안내를 따른다.
-  function applyRemote(remote) {
+  function applyRemote(remote, joining = false) {
     needLogin();
     const incoming = validatedState(remote, false), latest = freshRecord();
     if (noticeReset(latest)) return true;
-    const before = JSON.stringify(state), resetting = incoming.resetAt > state.resetAt;
-    state = mergeState(mergeState(latest.state, state), incoming);
+    const before = JSON.stringify(state), local = mergeState(latest.state, state);
+    if (joining) { local.resetAt = incoming.resetAt; local.preferencesUpdatedAt = 0; }
+    const resetting = incoming.resetAt > local.resetAt;
+    state = mergeState(local, incoming);
     const changed = JSON.stringify(state) !== before;
     try { save(nextRecord(latest, { state: copy(state) })); pending = false; }
-    catch (error) { pending = true; setStatus(error.message); }
-    if (resetting) { setStatus('다른 기기의 새 기록으로 바뀌었어요'); resetEvent(user.name); }
-    else if (changed) emit();
+    catch (error) { pending = true; status = error.message; }
+    if (resetting) status = '다른 기기의 새 기록으로 바뀌었어요';
+    if (resetting || changed || pending) emit(REMOTE);
+    if (resetting) resetEvent(user.name);
     return changed;
   }
   // 서버로 보낼 기록: 다른 창이 막 저장한 것까지 합친 사본.
@@ -439,11 +446,10 @@
       if (!user) { record = latest; emit(); return; }
       if (latest.lockVersion !== sessionLockVersion) { record = latest; locked(); return; }
       if (noticeReset(latest)) return;
-      if (latest.state.resetAt < state.resetAt) return;
       const merged = mergeState(latest.state, state);
       record = latest; state = merged;
       if (JSON.stringify(merged) !== JSON.stringify(latest.state)) { save(nextRecord(latest, { state: copy(merged) })); }
-      pending = false; setStatus('이 기기의 다른 창과 기록을 맞췄어요');
+      pending = false; status = '이 기기의 다른 창과 기록을 맞췄어요'; emit(REMOTE);
     } catch { setStatus('기기 저장 기록을 읽지 못했어요. 먼저 백업해 주세요.'); }
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });

@@ -186,3 +186,59 @@ test('과목 나이를 모르는 옛 앱(1.8.0)과 같이 해도 맞추기가 �
   assert.deepEqual(plain(pad.storage.state.settings), { sound: false, area: 'mixed', difficulty: 1, mathAge: 8, koreanAge: 6, englishAge: 5, creativeAge: 7 });
   assert.deepEqual([...server.store.records.values()][0].state.settings.mathAge, 8);
 });
+
+// 2026-12-03 세미 님 신고 「타기기연결햇더니 갑자기 열쇠안내뜨면서 마당어쩌고 함」(1.10.4).
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+const summary = d => {
+  const s = d.storage.state;
+  return { caught: s.caught.length, opened: [...(s.yardsOpen || [])].sort(), stamps: s.stamps.length, companions: [...s.companions] };
+};
+
+test('묶기 전에 한쪽에서 「처음부터 다시」 한 적이 있어도 묶을 때 다른 쪽 기록을 지우지 않는다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: range(1, 40) });
+  const pad = await opened(server);
+  await pad.storage.reset(PIN);
+  pad.storage.update({ caught: [150] });
+  // 아이패드에 창이 하나 더 열려 있었다(묶기 전 초기화 경계를 들고 있음). 묶은 뒤 그 창에서 잡아도 합친 기록을 덮지 않는다.
+  const padWindow = device(server, pad.values);
+  await padWindow.storage.init();
+  await pair(server, phone, pad);
+  for (const d of [phone, pad]) assert.deepEqual(d.caught(), [...range(1, 40), 150]);
+  padWindow.storage.update({ caught: [...padWindow.caught(), 151] });
+  assert.deepEqual(padWindow.caught(), [...range(1, 40), 150, 151]);
+  assert.deepEqual(JSON.parse(pad.values.get('poke-adventure:device-save:v1')).state.caught, [...range(1, 40), 150, 151]);
+  // 묶은 뒤의 「처음부터 다시」는 지금처럼 다른 기기도 새 기록으로 바꾼다.
+  await pad.storage.reset(PIN);
+  await pad.runTimers(); await phone.sync.syncNow();
+  assert.deepEqual(phone.caught(), []);
+});
+
+test('같은 열쇠로 두 기기가 다른 마을을 열었어도 묶은 뒤 어느 마을도 닫히지 않고 맞추기가 멈춘다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: range(1, 30) });
+  phone.storage.update({ yardsOpen: ['forest', 'sea'] });
+  const pad = await opened(server, { caught: range(1, 30) });
+  pad.storage.update({ yardsOpen: ['doll'] });
+  await pair(server, phone, pad);
+  await pad.sync.syncNow(); await phone.sync.syncNow();
+  for (const d of [phone, pad]) assert.deepEqual(summary(d).opened, ['doll', 'forest', 'sea']);
+  const revision = [...server.store.records.values()][0].revision;
+  await pad.sync.syncNow(); await phone.sync.syncNow(); await pad.runTimers(); await phone.runTimers();
+  assert.equal([...server.store.records.values()][0].revision, revision, '두 기기가 서로 마을을 번갈아 고치지 않음');
+});
+
+test('다른 기기에서 받은 기록은 savechange 에 remote 로 알린다(열쇠 축하 카드는 직접 잡을 때만)', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: range(1, 40), companion: 25, companions: [25, 1] });
+  const pad = await opened(server, { caught: [150], companion: 150, companions: [150] });
+  pad.events.length = 0;
+  await pair(server, phone, pad);
+  // 새 기기에서 나중에 고른 친구가 처음 쓰던 기기 친구를 덮지 않는다.
+  for (const d of [phone, pad]) assert.deepEqual(summary(d).companions, [25, 1]);
+  const grew = pad.events.filter(event => event.type === 'savechange' && event.detail?.remote);
+  assert.ok(grew.length >= 1, '합친 기록은 remote 표시');
+  pad.events.length = 0;
+  pad.storage.update({ caught: [...pad.caught(), 151] });
+  assert.ok(pad.events.some(event => event.type === 'savechange' && !event.detail?.remote), '직접 잡은 것은 remote 아님');
+});
