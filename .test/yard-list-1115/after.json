@@ -1,0 +1,54 @@
+{
+ "768x1024": {
+  "screen": "yards",
+  "page": 0,
+  "listScroll": 0,
+  "tiles": 15,
+  "cols": 3,
+  "cut": 0,
+  "minTileH": 171,
+  "minTileW": 237,
+  "minArtH": 107,
+  "textCut": [],
+  "tiny": []
+ },
+ "1024x768": {
+  "screen": "yards",
+  "page": 0,
+  "listScroll": 0,
+  "tiles": 15,
+  "cols": 5,
+  "cut": 0,
+  "minTileH": 210,
+  "minTileW": 188,
+  "minArtH": 146,
+  "textCut": [],
+  "tiny": []
+ },
+ "390x844": {
+  "screen": "yards",
+  "page": 0,
+  "listScroll": 0,
+  "tiles": 15,
+  "cols": 3,
+  "cut": 0,
+  "minTileH": 140,
+  "minTileW": 119,
+  "minArtH": 76,
+  "textCut": [],
+  "tiny": []
+ },
+ "844x390": {
+  "screen": "yards",
+  "page": 0,
+  "listScroll": 0,
+  "tiles": 15,
+  "cols": 8,
+  "cut": 0,
+  "minTileH": 153,
+  "minTileW": 95,
+  "minArtH": 71,
+  "textCut": [],
+  "tiny": []
+ }
+}
