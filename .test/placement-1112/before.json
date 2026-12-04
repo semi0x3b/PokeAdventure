@@ -1,0 +1,162 @@
+{
+ "768x1024": {
+  "start": {
+   "screen": "startLevel",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 2,
+   "ageRows": 0,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  },
+  "q": {
+   "screen": "placement",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 0,
+   "skip": {
+    "x": 62,
+    "y": 699,
+    "w": 63,
+    "h": 36
+   },
+   "skipOverSteps": false,
+   "skipOverCard": true
+  },
+  "result": {
+   "screen": "placementResult",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 4,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  }
+ },
+ "1024x768": {
+  "start": {
+   "screen": "startLevel",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 1,
+   "ageRows": 0,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  },
+  "q": {
+   "screen": "placement",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 0,
+   "skip": {
+    "x": 100,
+    "y": 603,
+    "w": 63,
+    "h": 36
+   },
+   "skipOverSteps": false,
+   "skipOverCard": true
+  },
+  "result": {
+   "screen": "placementResult",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 1,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  }
+ },
+ "390x844": {
+  "start": {
+   "screen": "startLevel",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 2,
+   "ageRows": 0,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  },
+  "q": {
+   "screen": "placement",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 0,
+   "skip": {
+    "x": 26,
+    "y": 744,
+    "w": 63,
+    "h": 36
+   },
+   "skipOverSteps": false,
+   "skipOverCard": true
+  },
+  "result": {
+   "screen": "placementResult",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 4,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  }
+ },
+ "844x390": {
+  "start": {
+   "screen": "startLevel",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 1,
+   "ageRows": 0,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  },
+  "q": {
+   "screen": "placement",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 0,
+   "skip": {
+    "x": 26,
+    "y": 330,
+    "w": 63,
+    "h": 36
+   },
+   "skipOverSteps": false,
+   "skipOverCard": true
+  },
+  "result": {
+   "screen": "placementResult",
+   "page": 0,
+   "card": 0,
+   "outside": [],
+   "tileRows": 0,
+   "ageRows": 1,
+   "skip": null,
+   "skipOverSteps": false,
+   "skipOverCard": null
+  }
+ }
+}
