@@ -2271,7 +2271,7 @@
     window.VoiceGuide?.say('wordbook');
   }
   // 내 마당(js/yard.js): 잡은 포켓몬을 10마리까지 풀어 두고 노는 화면. 입구는 타이틀 메뉴 하나다.
-  // 마을 고르기(YardScene.mountList): 한 화면 타일 목록에서 마을 하나를 고르면 그 마당(yardTheme)으로 간다. 열쇠가 있으면 잠긴 마을을 골라 연다.
+  // 마을 고르기(YardScene.mountList): 타일 목록에서 마을 하나를 고르면 그 마당(yardTheme)으로 간다. 열쇠가 있으면 잠긴 마을을 골라 연다.
   function yardsScreen() {
     yardSession?.destroy();
     yardSession = YardScene.mountList(main, {
