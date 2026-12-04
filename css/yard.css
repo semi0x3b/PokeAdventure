@@ -298,12 +298,11 @@
 /* ---------- 고르기 창 ---------- */
 .yard-picker-title { display: inline-flex; align-items: center; gap: var(--gap-s); }
 .yard-picker-title img { width: 32px; height: 32px; }
-.yard-count { font-size: var(--fs-xl); font-weight: var(--fw-bold); }
+.yard-count { font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
 .yard-count.full { color: var(--c-primary-press); }
 /* 「모두 빼기」: 목록 위 오른쪽에 두어 친구가 많아도 스크롤 없이 보인다. */
 .yard-picker-tools { display: flex; justify-content: flex-end; margin-bottom: var(--gap-s); }
 .yard-picker-tools .button { gap: 6px; }
-.yard-picker-tools .button:disabled { opacity: .5; box-shadow: none; }
 .yard-picker {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
@@ -327,21 +326,8 @@
 .yard-choice.active { background: var(--c-right-bg); }
 .yard-choice.locked { background: var(--c-disabled); box-shadow: none; }
 .yard-choice.locked img { opacity: .45; }
-/* 다른 마을에 풀어 둔 친구: 흐리게 + 아래에 그 마을 이름. 지금 마을에 넣으면 다시 또렷해진다. */
-.yard-choice.elsewhere { background: var(--c-disabled); }
-.yard-choice.elsewhere img { opacity: .4; filter: grayscale(1); }
-.yard-choice-where {
-  position: absolute;
-  inset: auto 2px 3px;
-  overflow: hidden;
-  font-size: 11px;
-  font-weight: var(--fw-bold);
-  line-height: 1.2;
-  text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--c-ink);
-}
+/* 다른 마을에 풀어 둔 친구는 고르기 창에 아예 나오지 않는다(js/yard.js pickableIds). 모두 다른 마을에 있으면 안내 한 줄. */
+.yard-picker-empty { grid-column: 1 / -1; margin: 0; padding: var(--gap-l) var(--gap-s); text-align: center; font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-ink-soft); }
 .yard-choice-mark {
   position: absolute;
   top: -6px;
@@ -480,7 +466,7 @@
 .yard-confirm-title { display: inline-flex; align-items: center; gap: var(--gap-s); }
 .yard-tile.can-open .yard-tile-peek { filter: none; }
 .yard-tile-name { font-size: var(--fs-s); line-height: 1.2; }
-.yard-tile-count, .yard-tile-hint { font-size: 13px; line-height: 1.2; }
+.yard-tile-count, .yard-tile-hint { font-size: var(--fs-s); line-height: 1.2; }
 .yard-tile.can-open { border-color: var(--c-gold); }
 .yard-tile.can-open .yard-tile-lock { background: color-mix(in srgb, var(--c-ink) 80%, var(--c-gold)); }
 .yard-tile-key { position: absolute; right: 6px; bottom: 4px; animation: yard-call 1.2s ease-in-out infinite; }
