@@ -56,6 +56,8 @@
     trainerPick: { lines: ['같이 모험할 캐릭터를 골라 줘!'], count: false },
     // 튜토리얼 뒤 시작 단계 고르기(js/tutorial.js mountStart). 계정마다 한 번이라 세지 않는다.
     startLevel: { lines: ['엄마 아빠랑 같이 골라 봐!'], count: false },
+    // 시작 진단 결과(game.js placementResult). 진단마다 한 번이라 세지 않는다.
+    placementDone: { lines: ['잘했어! 문제를 다 풀었어!'], count: false },
     wordbook: { lines: ['손가락으로 따라 써 보자!', '회색 글자 위를 따라 써 봐!'], short: ['글자를 써 보자!'], full: 3, quiet: 10 },
     tracePass: { lines: ['{text}', '잘 썼어!', '최고야!', '멋지게 썼어!'], count: false },
     traceRetry: { lines: ['{text}', '한 번 더 써 보자!'], count: false },

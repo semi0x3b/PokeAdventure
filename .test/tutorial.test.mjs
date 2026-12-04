@@ -65,7 +65,8 @@ function harness(caught = [], { sound = false, extra = {}, companions = null, lo
     // 처음 화면·도감 알림 문구는 이 시험의 관심 밖이라 빈 그림·빈 문장으로 둔다.
     TitlePoster: { render: () => '<section class="title-scene"></section>' }, DexHint: { say: () => '' },
     TYPE_KO: { grass: '풀', fire: '불꽃', water: '물', bug: '벌레', electric: '전기' },
-    QuestionBank: { pick: ({ count }) => quiz.slice(0, count), patternKey: question => `${question.area}:${question.pattern}`, levels: { math: [10], korean: ['자음'], english: ['알파벳'] } },
+    // 시작 진단(1.11.0): 과목마다 정해 둔 문제 하나(정답은 첫 보기 — 키보드 1 은 맞힘, 2 는 틀림).
+    QuestionBank: { pick: ({ count }) => quiz.slice(0, count), placement: ({ area }) => ({ id: 'p-' + area, area, pattern: 'p', prompt: area + ' 진단', options: ['맞음', '틀림1', '틀림2', '틀림3'], answer: '맞음' }), patternKey: question => `${question.area}:${question.pattern}`, levels: { math: [10], korean: ['자음'], english: ['알파벳'] } },
     POKEMON: [
       { id: 1, gen: 1, tier: 'normal', name: '이상해씨', types: ['grass'] }, { id: 4, gen: 1, tier: 'normal', name: '파이리', types: ['fire'] },
       { id: 7, gen: 1, tier: 'normal', name: '꼬부기', types: ['water'] }, { id: 10, gen: 1, tier: 'normal', name: '캐터피', types: ['bug'] },
@@ -138,7 +139,11 @@ test('튜토리얼 건너뛰기: 카드/캐릭터 선택에서 피카츄 한 번
     assert.equal(h.writes.length, writes, '두 번 눌러도 중복 저장 없음');
     h.main.querySelector('[data-start-age="7"]').click();
     await h.advance(2000);
-    assert.equal(h.game.screen, 'regions');
+    assert.equal(h.game.screen, 'placement', '나이를 고르면 시작 진단');
+    await h.click('[data-action]', { action: 'placement-skip' });
+    await h.advance(2000);
+    assert.equal(h.game.screen, 'regions', '건너뛰면 지역 고르기');
+    assert.deepEqual(['mathAge', 'koreanAge', 'englishAge', 'creativeAge'].map(key => h.storage.state.settings[key]), [7, 7, 7, 7], '건너뛰기는 고른 나이를 네 과목에 그대로');
     const reopened = harness(h.storage.state.caught, { companions: h.storage.state.companions });
     assert.notEqual(reopened.game.screen, 'tutorial', '저장 기록으로 다시 열면 튜토리얼이 아님');
   }
@@ -285,7 +290,76 @@ test('0마리: 지역 대신 카드 3장 → 숲에서 피카츄 첫 배틀 → 
   assert.equal(h.game.screen, 'startLevel', '잡은 뒤에는 시작 단계 고르기 한 번');
   h.main.querySelector('[data-start-age="8"]').click();
   await h.advance(2000);
-  assert.equal(h.game.screen, 'regions', '고르면 지역 고르기');
+  assert.equal(h.game.screen, 'placement', '고르면 시작 진단');
+  for (let turn = 0; turn < 12 && h.game.screen === 'placement'; turn++) { h.press('1'); await h.advance(2000); }
+  assert.equal(h.game.screen, 'placementResult', '8세에서 다 맞히면 과목마다 한 문제로 끝');
+  await h.click('[data-action]', { action: 'placement-apply' });
+  await h.advance(2000);
+  assert.equal(h.game.screen, 'regions', '「이대로 시작」 뒤 지역 고르기');
+  assert.deepEqual(['mathAge', 'koreanAge', 'englishAge', 'creativeAge'].map(key => h.storage.state.settings[key]), [8, 8, 8, 8]);
+});
+
+// 시작 진단(1.11.0 세미 님, lat.md/placement-1.11.0-2026-12-04.md): 과목마다 계단식, 결과에서 − + 로 바꾸고 「이대로 시작」에 저장.
+test('시작 진단: 틀리면 한 살씩 내려 최대 3문제, 결과 − + 로 바꿔 저장, 자동 조절 기록 비움, 진단 문제는 기록에 안 남김', async () => {
+  const h = harness([25], { companions: [25] });
+  h.local.set('pokemon-adventure:subject-results:새친구', JSON.stringify({ math: [1, 1, 1] }));
+  h.game.setScreen('regions');
+  assert.equal(h.game.screen, 'startLevel');
+  h.game.setScreen('placement');
+  assert.equal(h.game.screen, 'startLevel', '진단 상태 없이(새로 고침 등) 진단 화면이면 시작 단계부터 다시');
+  h.main.querySelector('[data-start-age="7"]').click();
+  await h.advance(2000);
+  const asked = [];
+  for (let turn = 0; turn < 20 && h.game.screen === 'placement'; turn++) {
+    asked.push(h.main.innerHTML.match(/data-question-id="([^"]+)"/)?.[1]);
+    // 수학은 다 틀림(7 → 6 → 5), 한글·영어·창의력은 다 맞힘(7 → 8, 창의력도 8).
+    h.press(asked[asked.length - 1] === 'p-math' ? '2' : '1');
+    await h.advance(2000);
+  }
+  assert.deepEqual(asked, ['p-math', 'p-math', 'p-math', 'p-korean', 'p-korean', 'p-english', 'p-english', 'p-creative', 'p-creative']);
+  assert.equal(h.game.screen, 'placementResult');
+  assert.match(h.main.innerHTML, /이렇게 시작해 볼까요\?/);
+  assert.doesNotMatch(h.main.innerHTML, /placement-keep/, '처음 진단에는 「바꾸지 않기」 없음');
+  assert.match(h.main.innerHTML, /수학<\/span>5세/);
+  assert.match(h.main.innerHTML, /한글<\/span>8세/);
+  await h.click('button[data-placement-age]', { placementAge: 'math', step: '1' });
+  assert.match(h.main.innerHTML, /수학<\/span>6세/, '− + 로 바꾼다');
+  await h.click('button[data-placement-age]', { placementAge: 'korean', step: '1' });
+  assert.match(h.main.innerHTML, /한글<\/span>8세/, '8세 위로는 안 오른다');
+  assert.equal(h.writes.length, 0, '「이대로 시작」 전에는 저장하지 않는다');
+  await h.click('[data-action]', { action: 'placement-apply' });
+  await h.advance(2000);
+  assert.equal(h.game.screen, 'regions');
+  assert.deepEqual(['mathAge', 'koreanAge', 'englishAge', 'creativeAge'].map(key => h.storage.state.settings[key]), [6, 8, 8, 8]);
+  assert.deepEqual(JSON.parse(h.local.get('pokemon-adventure:subject-results:새친구')), { math: [], korean: [], english: [], creative: [] }, '새 나이에서 10문제 뒤 다시 판단');
+  assert.equal(h.local.has('pokemon-adventure:recent-questions:새친구'), false, '진단 문제는 최근 문제 기록에 안 남김');
+  assert.equal(h.local.has('pokemon-adventure:review-questions:새친구'), false, '틀린 진단 문제는 다시 풀기에 안 넣음');
+  h.game.setScreen('regions');
+  assert.equal(h.game.screen, 'regions', '저장한 뒤에는 시작 단계가 다시 뜨지 않는다');
+  h.game.setScreen('placementResult');
+  assert.equal(h.game.screen, 'title', '끝난 진단 결과 화면은 다시 열리지 않는다');
+});
+
+test('설정에서 다시 진단: 지금 나이에서 출발, 「그만하기」·「바꾸지 않기」는 아무것도 안 바꾸고 돌아간다', async () => {
+  const ages = { mathAge: 6, koreanAge: 7, englishAge: 5, creativeAge: 8 };
+  for (const leave of ['placement-skip', 'placement-keep']) {
+    const h = harness([25, 1], { companions: [25], extra: ages });
+    h.game.setScreen('regions');
+    await h.click('[data-action]', { action: 'placement-open' });
+    await h.advance(2000);
+    assert.equal(h.game.screen, 'placement');
+    assert.match(h.main.innerHTML, /그만하기/);
+    if (leave === 'placement-keep') {
+      for (let turn = 0; turn < 20 && h.game.screen === 'placement'; turn++) { h.press('1'); await h.advance(2000); }
+      assert.equal(h.game.screen, 'placementResult');
+      assert.match(h.main.innerHTML, /이렇게 바꿔 볼까요\?/);
+      assert.match(h.main.innerHTML, /<span class="subject-age-before">6세에서<\/span>8세/, '바뀐 과목은 옛 나이도 보인다');
+    }
+    await h.click('[data-action]', { action: leave });
+    await h.advance(2000);
+    assert.equal(h.game.screen, 'regions', '연 화면으로 돌아간다');
+    assert.equal(h.writes.length, 0, leave + ': 저장 없음');
+  }
 });
 
 // 보기 번호(2026-11-14 사용자 「보기에 번호가 안 써져 있다. 읽어 주긴 하는데」): game.js answerButtons 가 버튼마다 번호(.gb-answer-no)를 하나씩 붙이고,

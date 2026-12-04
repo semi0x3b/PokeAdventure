@@ -2483,6 +2483,22 @@
     return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}), options: shuffle(question.options, random) }));
   }
 
+  // 시작 진단(1.11.0, GameRules.placementNext): plan 나이에서 새로 나오는 문제 하나. below 는 한 칸 아래 나이의 출제 값(없으면 null)이고
+  // 그 범위에서도 나오는 문제는 뺀다. 따라 쓰기는 처음 고른 답이 없어 뺀다. used(이 진단에서 낸 패턴, patternKey)는 피하고, 다 썼으면 다시 쓴다.
+  function placement({ area, plan, below = null, used = [], random = Math.random } = {}) {
+    const fitsPlan = (question, learning) => fits(question, learning.difficulty, learning.levels);
+    const pool = questions.filter(question => question.area === area && !question.trace && (!question.art || ART_READY[question.art]) &&
+      fitsPlan(question, plan) && !(below && fitsPlan(question, below)));
+    const fresh = pool.filter(question => !used.includes(patternKey(question)));
+    const list = fresh.length ? fresh : pool;
+    if (!list.length) return null;
+    const patterns = [...new Set(list.map(patternKey))];
+    const chosenPattern = patterns[Math.min(patterns.length - 1, Math.floor(random() * patterns.length))];
+    const same = list.filter(question => patternKey(question) === chosenPattern);
+    const question = same[Math.min(same.length - 1, Math.floor(random() * same.length))];
+    return { ...question, options: shuffle(question.options, random) };
+  }
+
   window.QUESTIONS = questions;
-  window.QuestionBank = Object.freeze({ pick, shuffle, patternKey, artReady: ART_READY, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
+  window.QuestionBank = Object.freeze({ pick, placement, shuffle, patternKey, artReady: ART_READY, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
 })();

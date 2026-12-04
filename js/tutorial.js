@@ -22,7 +22,8 @@
       : { title: `${name} 문제는 천천히 해 보자!`, text: '조금 쉬운 문제로 연습해 볼까?', yes: '쉽게 하기', keep: '그대로 하기', art: '<img src="img/art/icons/hint.png" alt="" draggable="false">' };
   }
   // 시작 단계 고르기(튜토리얼 뒤 한 번, game.js startLevel). 어른과 같이 보는 화면이라 존댓말, 소리 안내(VoiceGuide startLevel)는 아이에게 반말.
-  const START_CARD = Object.freeze({ title: '어느 단계부터 할까요?', note: '과목마다 쉽게·어렵게는 설정에서 바꿀 수 있어요' });
+  // 고른 나이는 시작 진단(1.11.0 game.js placement)의 출발점이다. 과목마다 맞추는 일은 진단·결과 화면이 하므로 안내 글은 두지 않는다.
+  const START_CARD = Object.freeze({ title: '아이가 몇 살이에요?' });
   function needed(storage) {
     return Boolean(storage && storage.user) && !(storage.state && storage.state.caught && storage.state.caught.length);
   }
@@ -59,8 +60,7 @@
     const choices = ages.map((age, index) => `<button class="tutorial-age pop" style="--order:${index + 1}" data-start-age="${age}">${age}세${age === 8 ? '<small>(초1)</small>' : ''}</button>`).join('');
     return '<section class="tutorial-screen is-entering" data-guide="start">' +
       '<div class="title-backdrop" aria-hidden="true"></div><span class="title-cloud title-cloud--one" aria-hidden="true"></span><span class="title-cloud title-cloud--two" aria-hidden="true"></span>' +
-      `<div class="tutorial-pick"><h2 class="tutorial-pick-title pop" style="--order:0">${START_CARD.title}</h2><div class="tutorial-ages">${choices}</div>` +
-      `<p class="tutorial-start-note pop" style="--order:5">${START_CARD.note}</p></div></section>`;
+      `<div class="tutorial-pick"><h2 class="tutorial-pick-title pop" style="--order:0">${START_CARD.title}</h2><div class="tutorial-ages">${choices}</div></div></section>`;
   }
   // onPick(나이): 처음 누른 한 번만.
   function mountStart(main, { ages, onPick = () => {} } = {}) {
