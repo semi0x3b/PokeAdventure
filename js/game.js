@@ -40,6 +40,14 @@
   function escape(value) {
     return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   }
+  // 과목 나이 한 줄 「수학 − 7세 +」(설정 과목별·시작 진단 결과 공통). attribute: 누르면 처리할 data 이름. before: 바뀌기 전 나이(다시 진단 결과에서만).
+  function ageStepper(subject, age, attribute, before = null) {
+    const firstAge = R.AGE_LEVELS[0].age, lastAge = R.AGE_LEVELS[R.AGE_LEVELS.length - 1].age;
+    return `<div class="subject-age" role="group" aria-label="${areas[subject]} 나이">` +
+      `<button ${attribute}="${subject}" data-step="-1" aria-label="${areas[subject]} 한 살 쉽게"${age <= firstAge ? ' disabled' : ''}>−</button>` +
+      `<output aria-live="polite"><span class="subject-age-name">${areas[subject]}</span>${before === null ? '' : `<span class="subject-age-before">${before}세에서</span>`}${age}세</output>` +
+      `<button ${attribute}="${subject}" data-step="1" aria-label="${areas[subject]} 한 살 어렵게"${age >= lastAge ? ' disabled' : ''}>+</button></div>`;
+  }
   function button(label, action, secondary = false, small = false) {
     return `<button class="button${secondary ? ' secondary' : ''}${small ? ' small' : ''}" data-action="${action}">${label}</button>`;
   }
@@ -282,7 +290,7 @@
   function levelGuideDue() { return Boolean(window.Tutorial && S.user) && Boolean(levelSuggestion()); }
   let levelGuideReturn = 'field', levelGuideSlot = null;
   function levelGuideFirst(next) {
-    return !['levelGuide', 'partyGuide', 'battle', 'tutorial', 'startLevel'].includes(next) && levelGuideDue() &&
+    return !['levelGuide', 'partyGuide', 'battle', 'tutorial', 'startLevel', 'placement', 'placementResult'].includes(next) && levelGuideDue() &&
       ((screen === 'battle' && ['caught', 'fled'].includes(battle?.phase)) || screen === 'partyGuide');
   }
   // 시작 단계 고르기(2026-12-02 세미 님): 피카츄만 잡은 계정이 과목 나이를 아직 한 번도 정하지 않았으면 튜토리얼 바로 뒤 한 번.
@@ -292,7 +300,7 @@
     if (!S.user || S.state.caught.length !== 1) return false;
     return !R.SUBJECTS.some(subject => Object.hasOwn(S.state.settings, R.AGE_KEYS[subject]));
   }
-  function startLevelFirst(next) { return !['startLevel', 'tutorial', 'battle'].includes(next) && startLevelDue(); }
+  function startLevelFirst(next) { return !['startLevel', 'placement', 'placementResult', 'tutorial', 'battle'].includes(next) && startLevelDue(); }
   function partyGuideFirst(next) { return screen === 'battle' && battle?.phase === 'caught' && next !== 'battle' && partyGuideDue(); }
   function setScreen(next) {
     if (sessionLocked || !S.user) next = 'title';
@@ -1090,12 +1098,16 @@
       ? { id: 'silhouette-' + battle.pokemon.id, prompt: '누구일까? 그림자를 보고 포켓몬을 골라 보자!', options: nameOptions }
       : battle.phase === 'question' ? currentQuestion() : null;
     if (!question) { Narration.cancel(); return false; }
-    // 화면 글과 같은 말투(반말)로 읽는다. 읽는 문장(spoken)도 같은 다듬기를 거친다.
+    return readQuestion(question, repeat);
+  }
+  // 화면 글과 같은 말투(반말)로 읽는다. 읽는 문장(spoken)도 같은 다듬기를 거친다(배틀·시작 진단 공통).
+  function readQuestion(question, repeat = false) {
+    if (!window.Narration) return false;
     const tone = text => window.PokemonText && text ? PokemonText.questionPrompt(text, question.area) : text;
     return Narration.read({ ...question, prompt: tone(question.prompt), spoken: tone(question.spoken) }, { repeat, enabled: soundOn() });
   }
-  function countingPicture({ left, right, minus, versus, split }) {
-    if (split) return LearningArt.splittingHtml({ left, right }, currentQuestion());
+  function countingPicture({ left, right, minus, versus, split }, question = currentQuestion()) {
+    if (split) return LearningArt.splittingHtml({ left, right }, question);
     // 식의 왼쪽 수는 왼쪽에, 오른쪽 수는 오른쪽에 그린다(낱개 그림은 countingArt). 10개는 한 묶음(다섯 개씩 두 줄 상자), 나머지는 낱개다.
     // 빼기도 흐리게 하지 않는다. 낱개 크기(--ball)는 그린 뒤 fitCounting 이 팝업 그림 칸에 맞춘다.
     // versus: 크기 비교라 두 무더기 사이에 +·− 대신 빈 간격만 둔다.
@@ -1116,7 +1128,7 @@
     const leftHtml = split ? `<span class="gb-count-part">${block(left)}</span>` : block(left);
     const rightHtml = split ? `<span class="gb-count-part is-unknown"><b class="gb-count-mark">?</b>${block(right)}</span>` : block(right);
     // 낱개 그림: 문제마다 도트 포켓몬·낱말 그림 중 하나(문제 글이 몬스터볼을 말하면 몬스터볼). js/learning-art.js countingArt.
-    const art = window.LearningArt?.countingArt?.(currentQuestion());
+    const art = window.LearningArt?.countingArt?.(question);
     return `<div class="gb-count gb-count--${size}${art ? ' ' + art.className : ''}"${art ? ` style="${art.style}"` : ''} aria-hidden="true">${leftHtml}${right ? between + rightHtml : ''}</div>`;
   }
   // 학습 그림(그림판 한 칸) 또는 큰 글자(ㄱ·A 등).
@@ -1200,18 +1212,19 @@
     updateHeader();
   }
   // showPokemon: 그림자 퀴즈(보기마다 3D 앞모습). withPictures: 보기 낱말이 물건·동물 등이면 네 보기 모두 그림이 있을 때만 그림+낱말.
-  function answerButtons(options, showPokemon = false, withPictures = false) {
+  // question·wrong: 지금 문제와 잠긴 오답(기본은 배틀, 시작 진단은 진단 문제·잠금 없음).
+  function answerButtons(options, showPokemon = false, withPictures = false, question = currentQuestion(), wrong = battle?.wrong || []) {
     // 그림만 있는 보기(같다·다르다의 ‘pokemon:25#1’ 등): 글자 없이 그림만 크게, 2×2.
     const pictureOnly = !showPokemon && options.every(option => window.LearningArt?.tokenPicture?.(option));
     // 긴 보기(영어 낱말·긴 이름)가 있으면 2×2 대신 한 줄에 하나씩 놓아 잘리지 않게 한다.
     const list = !pictureOnly && options.some(option => labelWidth(option) > 4.8) ? ' gb-answers--list' : '';
     // 문제에 그림이 이미 있으면 낱말 그림은 빼고, 도형 보기(‘빨간 세모’ 등)만 그림으로 고른다.
     // 단, 그림 줄 규칙 문제(‘사과, 바나나, ?’)는 줄에 보기 그림이 이미 보여 답을 알려 주지 않으니 보기도 그림으로.
-    const pictureRow = !showPokemon && /, \?$/.test(currentQuestion()?.visual || '');
+    const pictureRow = !showPokemon && /, \?$/.test(question?.visual || '');
     const learned = showPokemon ? null : window.LearningArt?.optionPictures?.(options, { shapesOnly: !withPictures && !pictureRow }) || null;
     return `<div class="gb-answers${list}${learned ? ' has-pictures' : ''}${pictureOnly ? ' is-picture-only' : ''}">${options.map((option, index) => {
       const pokemon = showPokemon ? POKEMON.find(item => item.name === option) : null;
-      const locked = battle.wrong.includes(option);
+      const locked = wrong.includes(option);
       const picture = pokemon ? `<img class="gb-answer-picture" src="${modelImagePath(pokemon.id)}" alt="" draggable="false">`
         : learned ? `<img class="gb-answer-picture is-learn${LearningArt.isSmall(option) ? ' learning-small' : ''}" src="${learned[index]}" alt="" draggable="false">` : '';
       // 틀린 보기는 흐리게만 한다(X 표시 없음, 2026-11-13 사용자).
@@ -1866,13 +1879,11 @@
     // 나이 칩은 네 과목을 한꺼번에, 「과목별로 다르게」의 − 나이 + 는 그 과목만 바꾼다(GameRules.AGE_LEVELS, 2026-12-02 세미 님).
     const age = R.ageOf(settings);
     const subjectAges = R.SUBJECTS.map(subject => ({ subject, age: R.subjectAge(settings, subject) }));
-    const firstAge = R.AGE_LEVELS[0].age, lastAge = R.AGE_LEVELS[R.AGE_LEVELS.length - 1].age;
     const subjectSummary = age ? `모두 ${age}세` : subjectAges.map(item => `${areas[item.subject]} ${item.age}세`).join(' · ');
-    const stepper = ({ subject, age: subjectAge }) => `<div class="subject-age" role="group" aria-label="${areas[subject]} 나이">` +
-      `<button data-subject-age="${subject}" data-step="-1" aria-label="${areas[subject]} 한 살 쉽게"${subjectAge <= firstAge ? ' disabled' : ''}>−</button>` +
-      `<output aria-live="polite"><span class="subject-age-name">${areas[subject]}</span>${subjectAge}세</output>` +
-      `<button data-subject-age="${subject}" data-step="1" aria-label="${areas[subject]} 한 살 어렵게"${subjectAge >= lastAge ? ' disabled' : ''}>+</button></div>`;
-    const subjectRows = `<div class="subject-ages">${subjectAges.map(stepper).join('')}</div>`;
+    // 「문제로 맞추기」(1.11.0 시작 진단을 다시): 과목마다 지금 나이에서 출발한다. 수첩을 연 부모만. 펼쳤을 때만 보이고,
+    // 설정 창이 스크롤 없이 들어가도록 새 줄 대신 「과목별로 다르게」 제목 줄 오른쪽 빈자리에 둔다(css/app.css .setting-placement).
+    const subjectRows = `<div class="subject-ages">${subjectAges.map(item => ageStepper(item.subject, item.age, 'data-subject-age')).join('')}</div>` +
+      (signedIn ? `<div class="setting-placement"><button class="button secondary small" data-action="placement-open" aria-label="문제 풀고 과목 나이 다시 맞추기">${icon('star')}문제로 맞추기</button></div>` : '');
     // 기록 지키기: 다른 기기와 같이 하기(수첩을 연 부모만)·백업·복원. 서버에 저장이 안 되는 동안에만 경고 한 줄(saveWarning).
     // 수첩을 안 열었으면 「로그인」이 여기 맨 앞이다.
     const records = signedIn
@@ -2303,7 +2314,7 @@
   }
   function yardUnlockCard() {
     if (!yardUnlocks.length || !S.user || sessionLocked) return;
-    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel'].includes(screen)) return;
+    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
     // 한꺼번에 여러 개가 열려도(선물 등) 카드는 하나로 모은다.
@@ -2391,14 +2402,127 @@
       onKeep: () => { clearResults(suggestion.subject); leave(); }
     });
   }
-  // 시작 단계 고르기(js/tutorial.js mountStart). 고르면 네 과목이 그 나이로 맞춰지고 가려던 곳(보통 지역 고르기)으로.
+  // 시작 단계 고르기(js/tutorial.js mountStart). 고른 나이에서 출발해 시작 진단(1.11.0)을 하고, 결과를 저장한 뒤 가려던 곳(보통 지역 고르기)으로.
   function startLevelScreen() {
     window.Narration?.cancel();
     Tutorial.mountStart(main, {
       ages: R.AGE_LEVELS.map(row => row.age),
-      onPick: age => { S.update({ settings: R.ageSettings(age) }, true); void travelTo(startLevelReturn, 'travel'); }
+      onPick: age => startPlacement(Object.fromEntries(R.SUBJECTS.map(subject => [subject, age])), 'start', startLevelReturn)
     });
     window.VoiceGuide?.say('startLevel', { guard: () => Boolean(document.querySelector('.tutorial-screen[data-guide="start"]')) });
+  }
+
+  // 시작 진단(1.11.0 세미 님, lat.md/placement-1.11.0-2026-12-04.md): 과목마다 계단식(GameRules.placementNext)으로 1~3문제,
+  // 수학 → 한글 → 영어 → 창의력 차례. 진행은 저장하지 않는다(중간에 닫으면 시작 단계부터 다시). 결과는 기존 과목 나이 칸에만 저장한다.
+  // from: 'start'(튜토리얼 뒤 시작 단계) · 'settings'(설정 「문제 풀고 다시 맞추기」). 진단 문제는 최근 문제·패턴·다시 풀기·자동 조절 기록에 넣지 않는다.
+  let placement = null;
+  const PLACEMENT_MARK_MS = 500;
+  function startPlacement(starts, from, returnTo) {
+    placement = { owner: S.user.name, from, returnTo, starts, before: from === 'settings' ? { ...starts } : null,
+      subject: 0, history: Object.fromEntries(R.SUBJECTS.map(subject => [subject, []])), used: [], question: null, result: null, busy: false };
+    nextPlacementQuestion();
+    void travelTo(placement.result ? 'placementResult' : 'placement', 'travel');
+  }
+  function nextPlacementQuestion() {
+    for (; placement.subject < R.SUBJECTS.length; placement.subject++) {
+      const subject = R.SUBJECTS[placement.subject];
+      const age = R.placementNext(subject, placement.starts[subject], placement.history[subject]);
+      if (age === null) continue;
+      const below = R.placementBelow(subject, age);
+      const question = QuestionBank.placement({ area: subject, plan: R.learning(R.ageSettings(age)), below: below === null ? null : R.learning(R.ageSettings(below)), used: placement.used });
+      if (!question) continue;
+      placement.question = { ...question, placementAge: age };
+      placement.used.push(QuestionBank.patternKey(question));
+      return;
+    }
+    placement.question = null;
+    placement.result = Object.fromEntries(R.SUBJECTS.map(subject => [subject, placement.history[subject].length ? R.placementResult(placement.history[subject]) : placement.starts[subject]]));
+  }
+  // 다른 계정으로 바뀌었거나 진단 상태가 없으면(새로 고침 등) 진단을 버리고 시작 단계(아직 나이가 없으면) 또는 처음 화면으로.
+  function placementLost() {
+    if (placement && placement.owner === S.user?.name) return false;
+    placement = null;
+    setScreen(startLevelDue() ? 'startLevel' : 'title');
+    return true;
+  }
+  function placementScreen() {
+    if (placementLost()) return;
+    if (!placement.question) { setScreen('placementResult'); return; }
+    const question = placement.question;
+    let heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
+    if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
+    const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
+    const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, []);
+    const steps = R.SUBJECTS.map((subject, index) => `<li class="placement-step${index < placement.subject ? ' is-done' : index === placement.subject ? ' is-now' : ''}"${index === placement.subject ? ' aria-current="step"' : ''}>` +
+      `<span class="ui-icon icon-${subject}" aria-hidden="true"></span><span>${areas[subject]}</span></li>`).join('');
+    const footer = `<button class="gb-run-away" type="button" data-action="placement-skip">${placement.from === 'start' ? '건너뛰기' : '그만하기'}</button>`;
+    main.innerHTML = '<section class="go-battle gb-placement" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>' +
+      `<ol class="placement-steps" aria-label="과목 진행">${steps}</ol>` +
+      BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
+    fitCounting();
+    readQuestion(question);
+    musicForScreen();
+    updateHeader();
+  }
+  // 맞히면 정답 표시·효과음, 틀리면 고른 칸만 살짝 표시하고 소리·힌트 없이 다음 문제(진단은 가르치는 자리가 아니다).
+  function placementAnswer(index) {
+    if (screen !== 'placement' || !placement?.question || placement.busy) return;
+    const question = placement.question, selected = question.options[index];
+    if (selected === undefined) return;
+    window.Narration?.cancel();
+    const right = selected === question.answer;
+    placement.history[question.area].push({ age: question.placementAge, right });
+    placement.busy = true;
+    if (right) sound('correct');
+    main.querySelector(`.gb-answer[data-answer="${index}"]`)?.classList.add(right ? 'is-right' : 'is-chosen');
+    const current = placement;
+    setTimeout(() => {
+      if (placement !== current || screen !== 'placement') return;
+      placement.busy = false;
+      nextPlacementQuestion();
+      if (placement.result) void travelTo('placementResult', 'travel');
+      else placementScreen();
+    }, PLACEMENT_MARK_MS);
+  }
+  // 결과: 과목마다 추천 나이(기본값), 부모가 − + 로 바꾼다. 다시 진단이면 바뀐 과목에 옛 나이를 함께 보이고 「바꾸지 않기」를 둔다.
+  function placementResultScreen(redraw = false) {
+    if (placementLost()) return;
+    if (!placement.result) { setScreen('placement'); return; }
+    window.Narration?.cancel();
+    const again = placement.from === 'settings';
+    const rows = R.SUBJECTS.map(subject => ageStepper(subject, placement.result[subject], 'data-placement-age', again && placement.before[subject] !== placement.result[subject] ? placement.before[subject] : null)).join('');
+    const pop = order => redraw ? '' : ` pop" style="--order:${order}`;
+    main.innerHTML = `<section class="tutorial-screen${redraw ? '' : ' is-entering'}" data-guide="placement">` +
+      '<div class="title-backdrop" aria-hidden="true"></div><span class="title-cloud title-cloud--one" aria-hidden="true"></span><span class="title-cloud title-cloud--two" aria-hidden="true"></span>' +
+      `<div class="tutorial-pick"><h2 class="tutorial-pick-title${pop(0)}">${again ? '이렇게 바꿔 볼까요?' : '이렇게 시작해 볼까요?'}</h2>` +
+      `<div class="subject-ages placement-ages${pop(1)}">${rows}</div>` +
+      `<div class="tutorial-actions${pop(2)}"><button class="button tutorial-next" data-action="placement-apply">${again ? '이대로 바꾸기' : '이대로 시작'}<span class="ui-icon icon-play" aria-hidden="true"></span></button>` +
+      `${again ? '<button class="button secondary tutorial-next is-secondary" data-action="placement-keep">바꾸지 않기</button>' : ''}</div></div></section>`;
+    if (!redraw) {
+      main.querySelector('[data-action="placement-apply"]')?.focus({ preventScroll: true });
+      window.VoiceGuide?.say('placementDone', { guard: () => Boolean(document.querySelector('.tutorial-screen[data-guide="placement"]')) });
+    }
+  }
+  function stepPlacementAge(subject, step) {
+    if (!placement?.result || !R.SUBJECTS.includes(subject)) return;
+    const next = placement.result[subject] + step;
+    if (!R.AGE_LEVELS.some(row => row.age === next)) return;
+    placement.result[subject] = next;
+    placementResultScreen(true);
+  }
+  // apply: 결과를 과목 나이 칸에 저장하고 자동 조절 기록을 비운다(새 나이에서 10문제 뒤 다시 판단). 건너뛰기(시작)는 고른 나이를 네 과목에 그대로.
+  function finishPlacement(kind) {
+    if (!placement) return;
+    const done = placement;
+    placement = null;
+    if (kind === 'apply') {
+      S.update({ settings: Object.fromEntries(R.SUBJECTS.map(subject => [R.AGE_KEYS[subject], done.result[subject]])) }, true);
+      for (const subject of R.SUBJECTS) clearResults(subject);
+    } else if (kind === 'skip' && done.from === 'start') {
+      S.update({ settings: Object.fromEntries(R.SUBJECTS.map(subject => [R.AGE_KEYS[subject], done.starts[subject]])) }, true);
+    }
+    window.Narration?.cancel();
+    void travelTo(done.returnTo, 'travel');
   }
   function render() {
     if (sessionLocked || !S.user) { lockedScreen(); return; }
@@ -2406,7 +2530,7 @@
     if (tutorialFirst(screen)) { setScreen('tutorial'); return; }
     if (startLevelFirst(screen)) { setScreen(screen); return; }
     updateHeader();
-    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen }[screen] || title)();
+    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen }[screen] || title)();
     if(screen==='dex') highlightNewPokemon();
   }
   function goDex(caughtOnly = false) {
@@ -2488,7 +2612,7 @@
     }
     const methodElement = event.target.closest('button[data-method]');
     if (methodElement) { chooseMethod(methodElement.dataset.method); return; }
-    if (answerElement) { selectAnswer(Number(answerElement.dataset.answer)); return; }
+    if (answerElement) { if (screen === 'placement') placementAnswer(Number(answerElement.dataset.answer)); else selectAnswer(Number(answerElement.dataset.answer)); return; }
     if (filterElement) { dexFilter = filterElement.dataset.filter; dexScreen(); return; }
     if (genElement) {
       // 잠긴 세대 칩은 눌러도 목록을 바꾸지 않고 살짝 흔들리기만 한다(설명 글 없이, 2026-11-13 Aside QA).
@@ -2518,6 +2642,8 @@
       if (patch) S.update({ settings: patch }, true);
       settingsModal(); return;
     }
+    const placementAgeElement = event.target.closest('button[data-placement-age]');
+    if (placementAgeElement) { stepPlacementAge(placementAgeElement.dataset.placementAge, Number(placementAgeElement.dataset.step)); return; }
     const subjectElement = event.target.closest('button[data-subject-age]');
     if (subjectElement) {
       const patch = R.stepSubject(S.state.settings, subjectElement.dataset.subjectAge, Number(subjectElement.dataset.step));
@@ -2593,7 +2719,20 @@
         break;
       }
       case 'check-trace': checkTrace(); break;
+      case 'placement-open':
+        if (!S.user || S.needsLogin) break;
+        closeModal();
+        startPlacement(Object.fromEntries(R.SUBJECTS.map(subject => [subject, R.subjectAge(S.state.settings, subject)])), 'settings', RETURNABLE.includes(screen) ? screen : 'title');
+        break;
+      case 'placement-skip': finishPlacement('skip'); break;
+      case 'placement-apply': finishPlacement('apply'); break;
+      case 'placement-keep': finishPlacement('keep'); break;
       case 'read-question':
+        if (screen === 'placement') {
+          window.VoiceGuide?.cancel();
+          if (placement?.question && !readQuestion(placement.question, true) && soundOn()) toast('이 브라우저에서는 문제 읽기를 사용할 수 없어요.');
+          break;
+        }
         if (screen !== 'battle' || busy || !battlePopup || battleChoosing || !['silhouette', 'question'].includes(battle?.phase)) break;
         window.VoiceGuide?.cancel();
         if (!readBattle(true) && soundOn()) toast('이 브라우저에서는 문제 읽기를 사용할 수 없어요.');
@@ -2639,6 +2778,7 @@
     if (['tutorial', 'partyGuide', 'levelGuide'].includes(screen)) return ready(main.querySelector('[data-tutorial-next], [data-level-yes]'));
     if (screen === 'wordbook') return ready(main.querySelector('[data-wordbook-action="complete"]'));
     if (screen === 'battle') return ready(main.querySelector('.gb-result-actions [data-action], .gb-dock [data-action], .gb-popup:not(.is-closing) [data-action="check-trace"]'));
+    if (screen === 'placementResult') return ready(main.querySelector('[data-action="placement-apply"]'));
     return null;
   }
   window.addEventListener('keydown', event => {
@@ -2655,6 +2795,7 @@
     // 「어떻게 잡을까?」 팝업: 1 공격하기·2 먹이 주기. 떠 있는 동안 3·4 는 아무것도 하지 않는다(뒤에 숨은 문제를 답하지 않게).
     if (screen === 'battle' && battleChoosing && /^[1-4]$/.test(event.key)) { event.preventDefault(); if(!event.repeat&&event.key<='2')chooseMethod(event.key==='1'?'attack':'feed'); return; }
     if (screen === 'battle' && /^[1-4]$/.test(event.key)) { event.preventDefault(); if(!event.repeat)selectAnswer(Number(event.key)-1); }
+    if (screen === 'placement' && /^[1-4]$/.test(event.key)) { event.preventDefault(); if(!event.repeat)placementAnswer(Number(event.key)-1); }
     const key = event.key.toLowerCase();
     if (screen === 'field' && ['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d'].includes(key)) { event.preventDefault(); keys.add(key); field.target = null; }
   });

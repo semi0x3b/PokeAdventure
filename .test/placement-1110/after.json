@@ -1,0 +1,410 @@
+{
+ "768x1024": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q0": {
+   "screen": "placement",
+   "question": "math-5869",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q1": {
+   "screen": "placement",
+   "question": "math-4622",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q2": {
+   "screen": "placement",
+   "question": "math-3978",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q3": {
+   "screen": "placement",
+   "question": "korean-097",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q4": {
+   "screen": "placement",
+   "question": "korean-564",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q5": {
+   "screen": "placement",
+   "question": "english-493",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q6": {
+   "screen": "placement",
+   "question": "english-016",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q7": {
+   "screen": "placement",
+   "question": "english-751",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q8": {
+   "screen": "placement",
+   "question": "creative-447",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "result": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "ages": [
+   "수학8세",
+   "한글5세",
+   "영어8세",
+   "창의력6세"
+  ],
+  "saved": [
+   8,
+   5,
+   8,
+   6
+  ],
+  "settings": {
+   "modal": 0,
+   "page": 0
+  },
+  "againResult": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ },
+ "1024x768": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q0": {
+   "screen": "placement",
+   "question": "math-2778",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q1": {
+   "screen": "placement",
+   "question": "math-4127",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q2": {
+   "screen": "placement",
+   "question": "math-4952",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q3": {
+   "screen": "placement",
+   "question": "korean-096",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q4": {
+   "screen": "placement",
+   "question": "korean-629",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q5": {
+   "screen": "placement",
+   "question": "english-206",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q6": {
+   "screen": "placement",
+   "question": "english-622",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q7": {
+   "screen": "placement",
+   "question": "english-362",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q8": {
+   "screen": "placement",
+   "question": "creative-073",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "result": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "ages": [
+   "수학8세",
+   "한글5세",
+   "영어8세",
+   "창의력6세"
+  ],
+  "saved": [
+   8,
+   5,
+   8,
+   6
+  ],
+  "settings": {
+   "modal": 0,
+   "page": 0
+  },
+  "againResult": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ },
+ "390x844": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q0": {
+   "screen": "placement",
+   "question": "math-5153",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q1": {
+   "screen": "placement",
+   "question": "math-4704",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q2": {
+   "screen": "placement",
+   "question": "math-5906",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q3": {
+   "screen": "placement",
+   "question": "korean-736",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q4": {
+   "screen": "placement",
+   "question": "korean-348",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q5": {
+   "screen": "placement",
+   "question": "english-117",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q6": {
+   "screen": "placement",
+   "question": "english-614",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q7": {
+   "screen": "placement",
+   "question": "english-830",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q8": {
+   "screen": "placement",
+   "question": "creative-248",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "result": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "ages": [
+   "수학8세",
+   "한글5세",
+   "영어8세",
+   "창의력6세"
+  ],
+  "saved": [
+   8,
+   5,
+   8,
+   6
+  ],
+  "settings": {
+   "modal": 0,
+   "page": 0
+  },
+  "againResult": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ },
+ "844x390": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q0": {
+   "screen": "placement",
+   "question": "math-4751",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q1": {
+   "screen": "placement",
+   "question": "math-4603",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q2": {
+   "screen": "placement",
+   "question": "math-4897",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q3": {
+   "screen": "placement",
+   "question": "korean-696",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q4": {
+   "screen": "placement",
+   "question": "korean-037",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q5": {
+   "screen": "placement",
+   "question": "english-129",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q6": {
+   "screen": "placement",
+   "question": "english-590",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q7": {
+   "screen": "placement",
+   "question": "english-365",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "q8": {
+   "screen": "placement",
+   "question": "creative-304",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "result": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  },
+  "ages": [
+   "수학8세",
+   "한글5세",
+   "영어8세",
+   "창의력6세"
+  ],
+  "saved": [
+   8,
+   5,
+   8,
+   6
+  ],
+  "settings": {
+   "modal": 0,
+   "page": 0
+  },
+  "againResult": {
+   "screen": "placementResult",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ }
+}

@@ -236,8 +236,8 @@
 }
 
 /* ---------- 시작 단계 고르기(Tutorial.renderStart, 튜토리얼 뒤 한 번, 2026-12-02) ----------
-   제목 한 줄, 큰 네모 버튼 넷(5·6·7·8세), 아래 작은 한 줄. 세로 화면은 두 줄 두 칸, 가로 화면은 한 줄 네 칸. */
-[data-guide="start"] .tutorial-pick { grid-template-rows: auto minmax(0, 1fr) auto; align-items: center; }
+   제목 한 줄, 큰 네모 버튼 넷(5·6·7·8세). 세로 화면은 두 줄 두 칸, 가로 화면은 한 줄 네 칸. 고르면 시작 진단(1.11.0)으로. */
+[data-guide="start"] .tutorial-pick { align-items: center; }
 .tutorial-ages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m); width: min(100%, 520px, 62vh); width: min(100%, 520px, 62dvh); }
 .tutorial-age {
   display: grid;
@@ -256,15 +256,6 @@
 }
 .tutorial-age small { font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-ink-soft); }
 .tutorial-age:active { transform: translateY(3px); box-shadow: var(--press-down); }
-.tutorial-start-note {
-  padding: var(--gap-s) var(--gap-m);
-  border-radius: var(--r-m);
-  background: var(--c-surface);
-  font-size: var(--fs-m);
-  font-weight: var(--fw-bold);
-  text-align: center;
-  word-break: keep-all;
-}
 @media (orientation: landscape) {
   .tutorial-ages { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 860px, 150vh); width: min(100%, 860px, 150dvh); }
 }
@@ -272,4 +263,48 @@
 body[data-screen="startLevel"] .topbar { display: none; }
 /* 네모에 가깝게(2026-12-02 세미 님 「버튼은 너무 둥글게 하지 말고」): 과목별 올리기·내리기 카드 버튼과 시작 단계 제목·안내 칸. */
 [data-guide="level"] .tutorial-actions .button { border-radius: var(--r-s); }
-[data-guide="start"] .tutorial-pick-title, .tutorial-start-note { border-radius: var(--r-s); }
+[data-guide="start"] .tutorial-pick-title, [data-guide="placement"] .tutorial-pick-title { border-radius: var(--r-s); }
+
+/* ---------- 시작 진단(1.11.0, game.js placement·placementResult) ----------
+   진단: 들판 배경 위에 배틀과 같은 문제 창(.gb-popup, 어두운 막 없이). 맨 위는 과목 넷 진행 칸(지금 과목 강조, 끝난 과목은 흐리게).
+   결과: 제목 한 줄, 과목 넷 「− 7세 +」 카드, 주 버튼 「이대로 시작」(다시 진단이면 보조 「바꾸지 않기」). 둘 다 이전·☰ 없음(배틀처럼). */
+body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topbar { display: none; }
+.gb-placement { --gb-speech-band: calc(var(--touch) + var(--gap-s)); background: var(--c-sky); }
+.gb-placement .gb-popup { background: none; animation: none; }
+.placement-steps {
+  position: absolute; z-index: 21; top: calc(var(--safe-top) + var(--gap-s)); left: 0; right: 0;
+  display: flex; justify-content: center; gap: var(--gap-s);
+  margin: 0; padding: 0 var(--gap-s); list-style: none;
+}
+.placement-step {
+  --icon-size: 24px;
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: var(--touch); padding: 0 var(--gap-m);
+  border: var(--border); border-radius: var(--r-s); background: var(--c-surface);
+  font-size: var(--fs-m); font-weight: var(--fw-heavy); color: var(--c-ink); white-space: nowrap;
+}
+.placement-step.is-now { background: var(--c-gold); box-shadow: var(--press); }
+.placement-step.is-done { opacity: .55; }
+/* 틀린 보기는 소리·흔들림 없이 고른 칸만 파란 테두리로(진단은 가르치는 자리가 아니다). */
+.gb-answer.is-chosen { border-color: var(--c-blue); }
+/* 세로 폰은 진행 칸 글자를 빼고 아이콘만(네 칸이 한 줄에 들어가게). 지금 과목만 이름을 남긴다. */
+@media (max-width: 520px) {
+  .placement-step { padding: 0 var(--gap-s); }
+  .placement-step:not(.is-now) span:last-child { display: none; }
+}
+[data-guide="placement"] .tutorial-pick { grid-template-rows: auto auto auto; align-content: center; align-items: center; }
+[data-guide="placement"] .tutorial-actions { grid-area: auto; }
+[data-guide="placement"] .tutorial-actions .button { border-radius: var(--r-s); }
+.placement-ages {
+  width: min(100%, 560px);
+  padding: var(--gap-m); border: var(--border); border-radius: var(--r-s); background: var(--c-surface);
+  gap: var(--gap-m);
+}
+.placement-ages .subject-age { grid-template-columns: var(--touch) minmax(0, 1fr) var(--touch); }
+.placement-ages .subject-age button { width: var(--touch); height: var(--touch); }
+.placement-ages .subject-age output { font-size: var(--fs-xl); }
+.placement-ages .subject-age-name { font-size: var(--fs-m); }
+.subject-age-before { color: var(--c-ink-soft); font-size: var(--fs-s); font-weight: var(--fw-bold); line-height: 1.2; }
+@media (orientation: landscape) { .placement-ages { width: min(100%, 860px); } }
+/* 세로 화면(폰·아이패드)은 한 줄에 과목 하나(두 칸이면 폰에서 「창의력」 이름이 + 에 겹치고, 아이패드 세로는 설정 창 규칙이 네 칸으로 누른다). */
+@media (orientation: portrait) { .placement-ages { grid-template-columns: minmax(0, 1fr); width: min(100%, 340px); } }

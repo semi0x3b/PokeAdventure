@@ -409,6 +409,10 @@ body[data-screen="battle"] .topbar { display: none; }
 .subject-age button { width: 44px; height: 44px; border: var(--border); border-radius: var(--r-s); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); font-size: var(--fs-l); font-weight: var(--fw-heavy); line-height: 1; }
 .subject-age button:active { transform: translateY(3px); box-shadow: var(--press-down); }
 .subject-age button:disabled { background: var(--c-disabled); color: var(--c-disabled-ink); box-shadow: none; transform: translateY(3px); }
+/* 「문제로 맞추기」(1.11.0 시작 진단을 다시): 펼쳤을 때만, 줄을 더하지 않고 「과목별로 다르게」 제목 줄 오른쪽(꺾쇠 왼쪽)에 띄운다. */
+.setting-more[data-group="subjects"] { position: relative; }
+.setting-placement { position: absolute; top: calc(var(--gap-s) + 12px); right: 28px; translate: 0 -50%; }
+.setting-placement .button { --icon-size: 20px; min-height: 36px; padding: 0 var(--gap-s); border-radius: var(--r-s); font-size: var(--fs-s); white-space: nowrap; }
 /* 기록 지키기: 같이 하기·백업·복원 세 칸을 한 줄에. */
 .setting-records { grid-column: 1 / -1; }
 .record-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-s); }

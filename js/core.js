@@ -297,6 +297,41 @@
     for (const key of Object.values(AGE_KEYS)) delete settings[key];
     return { ...state, settings };
   }
+  // 시작 진단(1.11.0 세미 님, lat.md/placement-1.11.0-2026-12-04.md): 과목마다 따로 계단식. 첫 문제는 출발 나이,
+  // 맞히면 한 칸 위·틀리면 한 칸 아래 문제를 내고, 방향이 바뀌거나 표 끝이거나 PLACEMENT_MAX 문제를 냈으면 끝.
+  // 칸은 문제가 실제로 달라지는 나이 묶음이다(창의력 5·6세는 같은 문제라 한 칸). history: [{ age, right }] 그 과목에서 낸 순서.
+  const PLACEMENT_MAX = 3;
+  function placementSteps(subject) {
+    const steps = [];
+    for (const row of AGE_LEVELS) {
+      const last = steps[steps.length - 1];
+      const same = last && sameValues(compared(fromRow(row, subject), subject), compared(fromRow(AGE_LEVELS.find(item => item.age === last[0]), subject), subject));
+      if (same) last.push(row.age); else steps.push([row.age]);
+    }
+    return steps;
+  }
+  const stepIndex = (subject, age) => placementSteps(subject).findIndex(step => step.includes(age));
+  // 다음에 낼 나이, 끝났으면 null. 칸 안에서는 출발 나이가 들어 있으면 그 나이, 아니면 칸의 가장 높은 나이.
+  function placementNext(subject, start, history = []) {
+    if (!history.length) return start;
+    const last = history[history.length - 1];
+    if (history.length >= PLACEMENT_MAX) return null;
+    if (history.length >= 2 && history[history.length - 2].right !== last.right) return null;
+    const steps = placementSteps(subject);
+    const next = steps[stepIndex(subject, last.age) + (last.right ? 1 : -1)];
+    if (!next) return null;
+    return next.includes(start) ? start : next[next.length - 1];
+  }
+  // 추천 나이: 맞힌 문제 중 가장 높은 나이, 하나도 못 맞혔으면 마지막으로 낸 나이(가장 낮은 나이).
+  function placementResult(history) {
+    const right = history.filter(item => item.right).map(item => item.age);
+    return right.length ? Math.max(...right) : history[history.length - 1].age;
+  }
+  // 진단 문제는 「그 나이에서 새로 나오는 문제」라 한 칸 아래 나이(없으면 null)의 출제 범위를 뺀다.
+  function placementBelow(subject, age) {
+    const below = placementSteps(subject)[stepIndex(subject, age) - 1];
+    return below ? below[below.length - 1] : null;
+  }
   // 금색 볼·전설 확률(도전 이상이면 더 자주)은 가장 높은 과목 난이도를 따른다.
   function topDifficulty(settings) { return Math.max(...SUBJECTS.map(subject => subjectLearning(settings, subject).difficulty)); }
   // 과목별 자동 조절(2026-12-02 세미 님). 과목마다 최근 결과(1 처음 고른 답이 정답, 0 한 번이라도 틀림·도망) RESULT_WINDOW 개를 기기에 둔다.
@@ -324,5 +359,5 @@
     const harder = full.find(subject => misses(subject) === 0 && stepSubject(settings, subject, 1));
     return harder ? { subject: harder, step: 1 } : null;
   }
-  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
 })(window);

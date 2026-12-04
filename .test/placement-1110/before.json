@@ -1,0 +1,38 @@
+{
+ "768x1024": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ },
+ "1024x768": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ },
+ "390x844": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ },
+ "844x390": {
+  "start": {
+   "screen": "startLevel",
+   "question": "",
+   "page": 0,
+   "card": 0,
+   "outside": []
+  }
+ }
+}

@@ -90,6 +90,19 @@
   function runAwayLink(tutorial) {
     return tutorial ? '' : '<button class="gb-run-away" type="button" data-action="run-away">도망가기</button>';
   }
+  // 문제 창(배틀·시작 진단 공통). footer: 창 왼쪽 아래 작은 글씨 버튼(배틀 「도망가기」, 진단 「건너뛰기」·「그만하기」).
+  function questionPopup(input, footer = '') {
+    const artwork = typeof input.artwork === 'string' ? input.artwork : '';
+    const controls = typeof input.controls === 'string' ? input.controls : '';
+    // 긴 문제(30자 넘음): 가로 폰에서 글씨를 한 단계 줄여 창 안에 들어오게 한다(css/battle-view.css .gb-question.is-long).
+    const longAsk = String(input.heading || '').replace(/<br\s*\/?>/gi, '').length > 30;
+    return `<div class="gb-popup${input.stay ? ' is-static' : ''}" role="dialog" aria-modal="true" aria-labelledby="gb-question">` +
+      `<div class="gb-card${artwork ? ' has-art' : ''}${input.trace ? ' is-trace' : ''}"><div class="gb-ask">` +
+      askHead(`<button class="gb-area gb-read-question" type="button" data-action="read-question" aria-label="문제 다시 듣기"${input.soundEnabled === false ? ' disabled' : ''}><span class="ui-icon icon-sound-on" aria-hidden="true"></span></button>`) +
+      `<h1 id="gb-question" class="gb-question${longAsk ? ' is-long' : ''}"${input.questionId == null ? '' : ` data-question-id="${escape(input.questionId)}"`}>${text(input.heading)}</h1>` +
+      `${artwork ? `<div class="gb-art">${artwork}</div>` : ''}${input.hint ? `<p class="gb-hint" role="status"><span class="ui-icon icon-hint" aria-hidden="true"></span><span>${escape(input.hint)}</span></p>` : ''}</div>` +
+      `<div class="gb-choices">${controls}</div>${footer}</div></div>`;
+  }
   function methodPopup(stay, tutorial) {
     const buttons = METHODS.map(([value, label, picture, kind], index) => `<button class="gb-method-button" type="button" data-method="${value}" aria-keyshortcuts="${index + 1}">` +
       `<span class="gb-method-no" aria-hidden="true">${index + 1}</span>` +
@@ -136,7 +149,6 @@
     const backUrl = own ? imageUrl(own.backUrl, root.PokemonAssets.image(ownId, 'back')) : '';
     const wildName = hidden ? '???' : escape(pokemon.name || '야생 포켓몬');
     const controls = typeof input.controls === 'string' ? input.controls : '';
-    const artwork = typeof input.artwork === 'string' ? input.artwork : '';
     const area = AREAS.includes(input.area) ? input.area : '';
     const ownArt = own
       ? `<img class="gb-own-pokemon" src="${escape(backUrl)}" alt="${escape(ownName)}의 뒷모습" draggable="false">`
@@ -148,14 +160,7 @@
     // 공개 때 이름은 가운데 「정답! ○○!」 한 번만(위 이름표와 두 번 겹쳐 보였다, 2026-11-13 사용자).
     const tag = '';
     const callout = ['reveal', 'fled'].includes(phase) && input.heading && input.scene !== true ? `<p class="gb-callout" role="status">${text(input.heading)}</p>` : '';
-    // 긴 문제(30자 넘음): 가로 폰에서 글씨를 한 단계 줄여 창 안에 들어오게 한다(css/battle-view.css .gb-question.is-long).
-    const longAsk = String(input.heading || '').replace(/<br\s*\/?>/gi, '').length > 30;
-    const popup = asking ? `<div class="gb-popup${input.stay ? ' is-static' : ''}" role="dialog" aria-modal="true" aria-labelledby="gb-question">` +
-      `<div class="gb-card${artwork ? ' has-art' : ''}${input.trace ? ' is-trace' : ''}"><div class="gb-ask">` +
-      askHead(`<button class="gb-area gb-read-question" type="button" data-action="read-question" aria-label="문제 다시 듣기"${input.soundEnabled === false ? ' disabled' : ''}><span class="ui-icon icon-sound-on" aria-hidden="true"></span></button>`) +
-      `<h1 id="gb-question" class="gb-question${longAsk ? ' is-long' : ''}"${input.questionId == null ? '' : ` data-question-id="${escape(input.questionId)}"`}>${text(input.heading)}</h1>` +
-      `${artwork ? `<div class="gb-art">${artwork}</div>` : ''}${input.hint ? `<p class="gb-hint" role="status"><span class="ui-icon icon-hint" aria-hidden="true"></span><span>${escape(input.hint)}</span></p>` : ''}</div>` +
-      `<div class="gb-choices">${controls}</div>${runAwayLink(battle.tutorial)}</div></div>` : '';
+    const popup = asking ? questionPopup(input, runAwayLink(battle.tutorial)) : '';
     // 잡았다: 어두워진 장면 위 가운데 세로 카드(위·아래 빨강 띠), 맨 위 큰 이름 + 한 줄 + 큰 포켓몬 + 버튼 하나.
     const result = ending && phase === 'caught' ? `<div class="gb-result" role="dialog" aria-modal="true" aria-labelledby="gb-result-title"><div class="gb-result-card">` +
       `<img class="gb-caught-star gb-caught-star--left" src="img/art/icons/star.png" alt="" aria-hidden="true"><img class="gb-caught-star gb-caught-star--right" src="img/art/icons/star.png" alt="" aria-hidden="true">` +
@@ -176,5 +181,5 @@
       (feeding ? heartStatus(wildName, heartPoints) : status('enemy', wildName, enemyPoints, '야생 포켓몬의 남은 HP')) + status('own', escape(ownName), ownPoints, '우리 편의 남은 HP') +
       tag + callout + popup + (choosing ? methodPopup(input.stay === true, battle.tutorial) : '') + result + dock + '</section>';
   }
-  root.BattleView = Object.freeze({ render, line, LINES, HP_MAX });
+  root.BattleView = Object.freeze({ render, questionPopup, line, LINES, HP_MAX });
 })(window);
