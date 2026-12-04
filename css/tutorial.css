@@ -236,7 +236,7 @@
 }
 
 /* ---------- 시작 단계 고르기(Tutorial.renderStart, 튜토리얼 뒤 한 번, 2026-12-02) ----------
-   제목 한 줄, 큰 네모 버튼 넷(5·6·7·8세). 세로 화면은 두 줄 두 칸, 가로 화면은 한 줄 네 칸. 고르면 시작 진단(1.11.0)으로. */
+   제목 한 줄, 큰 네모 버튼 넷(5·6·7·8세). 두 줄 두 칸, 높이가 낮은 가로 폰만 한 줄 네 칸(1.11.2 세미 님 「태블릿 나이 선택 두줄로」). 고르면 시작 진단(1.11.0)으로. */
 [data-guide="start"] .tutorial-pick { align-items: center; }
 .tutorial-ages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m); width: min(100%, 520px, 62vh); width: min(100%, 520px, 62dvh); }
 .tutorial-age {
@@ -256,7 +256,7 @@
 }
 .tutorial-age small { font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-ink-soft); }
 .tutorial-age:active { transform: translateY(3px); box-shadow: var(--press-down); }
-@media (orientation: landscape) {
+@media (orientation: landscape) and (max-height: 520px) {
   .tutorial-ages { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 860px, 150vh); width: min(100%, 860px, 150dvh); }
 }
 /* 시작 단계는 한 번 꼭 고르는 화면이라 이전·☰ 을 숨긴다(눌러도 이 화면으로 돌아온다). */
@@ -267,15 +267,24 @@ body[data-screen="startLevel"] .topbar { display: none; }
 
 /* ---------- 시작 진단(1.11.0, game.js placement·placementResult) ----------
    진단: 들판 배경 위에 배틀과 같은 문제 창(.gb-popup, 어두운 막 없이). 맨 위는 과목 넷 진행 칸(지금 과목 강조, 끝난 과목은 흐리게).
-   결과: 제목 한 줄, 과목 넷 「− 7세 +」 카드, 주 버튼 「이대로 시작」(다시 진단이면 보조 「바꾸지 않기」). 둘 다 이전·☰ 없음(배틀처럼). */
+   결과: 제목 한 줄, 과목 넷 「− 7세 +」 카드, 주 버튼 「이대로 시작」(다시 진단이면 보조 「바꾸지 않기」). 둘 다 이전·☰ 없음(배틀처럼).
+   건너뛰기(다시 진단이면 그만하기)는 ☰ 이 빠진 위 오른쪽(1.11.2). 그림자 없는 흰 칸이라 문제 보기와 겨루지 않는다. */
 body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topbar { display: none; }
 .gb-placement { --gb-speech-band: calc(var(--touch) + var(--gap-s)); background: var(--c-sky); }
 .gb-placement .gb-popup { background: none; animation: none; }
-.placement-steps {
+.placement-top {
   position: absolute; z-index: 21; top: calc(var(--safe-top) + var(--gap-s)); left: 0; right: 0;
-  display: flex; justify-content: center; gap: var(--gap-s);
-  margin: 0; padding: 0 var(--gap-s); list-style: none;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--gap-s);
+  padding: 0 calc(var(--safe-right) + var(--gap-s)) 0 calc(var(--safe-left) + var(--gap-s));
 }
+.placement-steps { grid-column: 2; display: flex; justify-content: center; gap: var(--gap-s); margin: 0; padding: 0; list-style: none; }
+.placement-skip {
+  grid-column: 3; justify-self: end;
+  min-height: 44px; padding: 0 var(--gap-m);
+  border-radius: var(--r-s); box-shadow: none;
+  color: var(--c-ink-soft); font-size: var(--fs-m); font-weight: var(--fw-bold); white-space: nowrap;
+}
+.placement-skip:active { transform: none; box-shadow: none; color: var(--c-ink); }
 .placement-step {
   --icon-size: 24px;
   display: inline-flex; align-items: center; gap: 4px;
@@ -291,20 +300,22 @@ body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topb
 @media (max-width: 520px) {
   .placement-step { padding: 0 var(--gap-s); }
   .placement-step:not(.is-now) span:last-child { display: none; }
+  /* 좁은 폰은 진행 칸을 왼쪽에 붙여 건너뛰기 자리를 남긴다. */
+  .placement-top { grid-template-columns: minmax(0, 1fr) auto; }
+  .placement-steps { grid-column: 1; justify-content: flex-start; }
+  .placement-skip { grid-column: 2; }
 }
 [data-guide="placement"] .tutorial-pick { grid-template-rows: auto auto auto; align-content: center; align-items: center; }
 [data-guide="placement"] .tutorial-actions { grid-area: auto; }
 [data-guide="placement"] .tutorial-actions .button { border-radius: var(--r-s); }
-.placement-ages {
-  width: min(100%, 560px);
-  padding: var(--gap-m); border: var(--border); border-radius: var(--r-s); background: var(--c-surface);
-  gap: var(--gap-m);
-}
+.placement-ages { width: min(100%, 560px); padding: 0; border: 0; gap: var(--gap-m); }
+/* 과목마다 따로 흰 칸(1.11.2): 앞 과목 + 와 다음 과목 − 가 한 칸에 붙어 헷갈리지 않게. */
+.placement-ages .subject-age { padding: var(--gap-s); border: var(--border); border-radius: var(--r-s); background: var(--c-surface); }
 .placement-ages .subject-age { grid-template-columns: var(--touch) minmax(0, 1fr) var(--touch); }
 .placement-ages .subject-age button { width: var(--touch); height: var(--touch); }
 .placement-ages .subject-age output { font-size: var(--fs-xl); }
 .placement-ages .subject-age-name { font-size: var(--fs-m); }
 .subject-age-before { color: var(--c-ink-soft); font-size: var(--fs-s); font-weight: var(--fw-bold); line-height: 1.2; }
-@media (orientation: landscape) { .placement-ages { width: min(100%, 860px); } }
+@media (orientation: landscape) { .placement-ages { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 640px); } }
 /* 세로 화면(폰·아이패드)은 한 줄에 과목 하나(두 칸이면 폰에서 「창의력」 이름이 + 에 겹치고, 아이패드 세로는 설정 창 규칙이 네 칸으로 누른다). */
 @media (orientation: portrait) { .placement-ages { grid-template-columns: minmax(0, 1fr); width: min(100%, 340px); } }

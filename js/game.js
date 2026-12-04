@@ -2455,10 +2455,11 @@
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, []);
     const steps = R.SUBJECTS.map((subject, index) => `<li class="placement-step${index < placement.subject ? ' is-done' : index === placement.subject ? ' is-now' : ''}"${index === placement.subject ? ' aria-current="step"' : ''}>` +
       `<span class="ui-icon icon-${subject}" aria-hidden="true"></span><span>${areas[subject]}</span></li>`).join('');
-    const footer = `<button class="gb-run-away" type="button" data-action="placement-skip">${placement.from === 'start' ? '건너뛰기' : '그만하기'}</button>`;
+    // 건너뛰기는 화면 위 오른쪽(1.11.2, 온보딩 건너뛰기 자리. 왼쪽 위는 앱 전체 「이전」 자리).
+    const skip = `<button class="button secondary placement-skip" type="button" data-action="placement-skip">${placement.from === 'start' ? '건너뛰기' : '그만하기'}</button>`;
     main.innerHTML = '<section class="go-battle gb-placement" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>' +
-      `<ol class="placement-steps" aria-label="과목 진행">${steps}</ol>` +
-      BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
+      `<div class="placement-top"><ol class="placement-steps" aria-label="과목 진행">${steps}</ol>${skip}</div>` +
+      BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }) + '</section>';
     fitCounting();
     readQuestion(question);
     musicForScreen();
