@@ -2446,7 +2446,8 @@
     return true;
   }
   function placementScreen() {
-    if (placementLost() || !placement.question) return;
+    if (placementLost()) return;
+    if (!placement.question) { setScreen('placementResult'); return; }
     const question = placement.question;
     let heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
     if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
@@ -2485,7 +2486,8 @@
   }
   // 결과: 과목마다 추천 나이(기본값), 부모가 − + 로 바꾼다. 다시 진단이면 바뀐 과목에 옛 나이를 함께 보이고 「바꾸지 않기」를 둔다.
   function placementResultScreen(redraw = false) {
-    if (placementLost() || !placement.result) return;
+    if (placementLost()) return;
+    if (!placement.result) { setScreen('placement'); return; }
     window.Narration?.cancel();
     const again = placement.from === 'settings';
     const rows = R.SUBJECTS.map(subject => ageStepper(subject, placement.result[subject], 'data-placement-age', again && placement.before[subject] !== placement.result[subject] ? placement.before[subject] : null)).join('');

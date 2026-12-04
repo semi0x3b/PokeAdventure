@@ -291,6 +291,8 @@ test('0마리: 지역 대신 카드 3장 → 숲에서 피카츄 첫 배틀 → 
   h.main.querySelector('[data-start-age="8"]').click();
   await h.advance(2000);
   assert.equal(h.game.screen, 'placement', '고르면 시작 진단');
+  h.game.setScreen('placementResult');
+  assert.equal(h.game.screen, 'placement', '진단 중에는 결과 화면으로 건너가지 않는다');
   for (let turn = 0; turn < 12 && h.game.screen === 'placement'; turn++) { h.press('1'); await h.advance(2000); }
   assert.equal(h.game.screen, 'placementResult', '8세에서 다 맞히면 과목마다 한 문제로 끝');
   await h.click('[data-action]', { action: 'placement-apply' });
