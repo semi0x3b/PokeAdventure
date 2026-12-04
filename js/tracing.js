@@ -119,14 +119,14 @@
       area = width - left - right >= width * .4 && height - top - bottom >= height * .4
         ? { left, top, width: width - left - right, height: height - top - bottom }
         : { left: 0, top: 0, width, height };
-      // 글자 수와 칸 크기에 맞춰 가장 크게: 높이는 (구석 자리를 뺀) 칸의 70%, 너비(간격 포함)는 86% 안.
+      // 글자 수와 칸 크기에 맞춰 가장 크게: 높이는 (구석 자리를 뺀) 칸의 80%, 너비(간격 포함)는 94% 안(2026-12-04 「조금 더 크게」, 예전 70%·86%).
       const measure = layer(1, 1).ctx;
       fontSize = 100;
       measure.font = letterFont();
       const box = measure.measureText(text);
       const glyphHeight = (box.actualBoundingBoxAscent || 72) + (box.actualBoundingBoxDescent || 0);
       const totalAt100 = placeGlyphs(measure);
-      fontSize = Math.max(24, Math.min(area.height * 0.7 * 100 / glyphHeight, area.width * 0.86 * 100 / totalAt100));
+      fontSize = Math.max(24, Math.min(area.height * 0.8 * 100 / glyphHeight, area.width * 0.94 * 100 / totalAt100));
       guide = layer(width, height);
       guide.ctx.font = letterFont();
       placeGlyphs(guide.ctx);
@@ -156,8 +156,12 @@
       const ctx = canvas.getContext('2d');
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = guideColor;
+      // 획 자료 있는 글자(js/guided-tracing.js)와 같은 굵기로: 채운 글자 둘레를 같은 색 둥근 선으로 한 번 더 긋는다(2026-12-04).
+      ctx.fillStyle = ctx.strokeStyle = guideColor;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = fontSize * 0.016;
       drawGlyphs(ctx, 'fillText');
+      drawGlyphs(ctx, 'strokeText');
       ctx.drawImage(ink.canvas, 0, 0, width, height);
     }
     function point(event) {

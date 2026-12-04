@@ -158,9 +158,20 @@
     return { from, to };
   }
 
-  function fillMap(paths, outline, width, height, scaleUnit) {
+  // 글자를 굵게(2026-12-04 「조금 더 굵고 큰 글씨로」): 글꼴 윤곽을 채운 뒤 같은 윤곽을 둥근 선으로 한 번 더 그어 바깥으로 BOLD_UNITS/2 씩 넓힌다.
+  // 회색 글자·파란 칠하기·칠하기 지도가 모두 이 모양을 쓴다. 중심선(판정 경로)은 그대로다.
+  const BOLD_UNITS = 1.6;
+  function glyphShape(target, outline, bold, color) {
+    target.fillStyle = target.strokeStyle = color;
+    target.fill(outline);
+    target.lineWidth = bold;
+    target.lineJoin = 'round';
+    target.stroke(outline);
+  }
+
+  function fillMap(paths, outline, width, height, scaleUnit, bold) {
     const probe = layer(width, height);
-    probe.ctx.fill(outline);
+    glyphShape(probe.ctx, outline, bold, '#000');
     const rgba = probe.ctx.getImageData(0, 0, width, height).data;
     const segments = [];
     paths.forEach((path, owner) => {
@@ -209,7 +220,7 @@
       owners.push(owner);
       amounts.push(amounts0[owner]);
     }
-    return { pixels, owners: Int16Array.from(owners), amounts: Float32Array.from(amounts), image: layer(width, height), key: null };
+    return { pixels, owners: Int16Array.from(owners), amounts: Float32Array.from(amounts), image: layer(width, height), mask: null, key: null };
   }
 
   let carried = null;
@@ -226,7 +237,7 @@
     };
     const ratio = Math.min(root.devicePixelRatio || 1, 2);
     const originalTouchAction = canvas.style.touchAction;
-    let width = 1, height = 1, scale = 1, origin = { x: 0, y: 0 }, guideWidth = 12, area, paths = [], tracker;
+    let width = 1, height = 1, scale = 1, bold = 1, origin = { x: 0, y: 0 }, guideWidth = 12, area, paths = [], tracker;
     let ink, wide, guide, fontOutline, fill = null, strokeList = [], checkpoints = [], judged = false, eraser = false;
     let drawing = false, pointerId = null, last = null, destroyed = false;
     let frame = null, replayStarted = null, replayState = null;
@@ -262,9 +273,11 @@
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       area = resolveArea();
-      const gap = 18;
+      // 2026-12-04 「조금 더 크게」: 높이 68→80%, 너비 86→96%, 글자 사이 18→12(글꼴 칸 자체에 옆 여백이 있다).
+      const gap = 12;
       const total = Math.max(1, glyphs.reduce((sum, glyph) => sum + (glyph?.advance || 100), 0) + Math.max(0, glyphs.length - 1) * gap);
-      scale = Math.min(area.height * .68 / 100, area.width * .86 / total);
+      scale = Math.min(area.height * .8 / 100, area.width * .96 / total);
+      bold = BOLD_UNITS * scale;
       // 받침의 짧은 가로획과 원 사이가 붙지 않도록 한글은 가는 획을 쓴다.
       const latin = glyphs.every(glyph => glyph?.kind === 'latin');
       guideWidth = Math.max(latin ? 8 : 5, scale * (latin ? 8.5 : 5.2));
@@ -291,7 +304,7 @@
         maxStep: Math.max(12, scale * (latin ? 13 : 6)) * 3
       });
       if (saved) tracker.restore(saved);
-      fill = fontOutline ? fillMap(paths, fontOutline, width, height, scale) : null;
+      fill = fontOutline ? fillMap(paths, fontOutline, width, height, scale, bold) : null;
       guide = layer(width, height);
       ink = layer(width, height);
       wide = layer(width, height);
@@ -371,14 +384,13 @@
       }
       ctx.lineWidth = guideWidth;
       ctx.strokeStyle = colors.guide;
-      if (fontOutline) { ctx.fillStyle = colors.guide; ctx.fill(fontOutline); }
+      if (fontOutline) glyphShape(ctx, fontOutline, bold, colors.guide);
       else for (const path of paths) polyline(ctx, path);
       // 채워진 부분은 실제 획 진행만 반영한다. 낙서·채점 통과와 독립적이다.
       ctx.save();
       if (fill) {
         paintFill(progress);
-        ctx.clip(fontOutline);
-        ctx.drawImage(fill.image.canvas, 0, 0, width, height);
+        ctx.drawImage(fill.mask.canvas, 0, 0, width, height);
       } else {
         // 글꼴 윤곽이 없는 글자(획 틀만 있는 글자)는 예전처럼 중심선을 굵게 긋는다.
         ctx.lineWidth = guideWidth * .8;
@@ -433,7 +445,8 @@
       }
     }
 
-    // 진행이 바뀔 때만 칠할 칸을 다시 고른다. 칸은 CSS 픽셀 크기라 화면에 그릴 때 부드럽게 늘어나고, 바깥 가장자리는 윤곽으로 자른다.
+    // 진행이 바뀔 때만 칠할 칸을 다시 고른다. 칸은 CSS 픽셀 크기라 화면 해상도 층(mask)에 늘려 그리고, 바깥 가장자리는 굵게 한 글자 모양으로 자른다.
+    // (윤곽을 둥근 선으로 넓힌 모양은 clip 으로 못 자르므로 모양 위에 source-in 으로 얹는다.)
     function paintFill(progress) {
       const key = progress.complete ? 'done' : progress.strokeIndex + ':' + progress.progress;
       if (fill.key === key) return;
@@ -452,6 +465,17 @@
       target.fillStyle = colors.blue;
       target.fillRect(0, 0, width, height);
       target.globalCompositeOperation = 'source-over';
+      fill.mask ||= layer(Math.round(width * ratio), Math.round(height * ratio));
+      const mask = fill.mask.ctx;
+      mask.setTransform(1, 0, 0, 1, 0, 0);
+      mask.clearRect(0, 0, fill.mask.canvas.width, fill.mask.canvas.height);
+      mask.setTransform(ratio, 0, 0, ratio, 0, 0);
+      // 굵은 글자 모양(채우기+선 긋기 두 번)을 먼저 그리고 진행 그림을 source-in 한 번으로 얹는다.
+      // destination-in 으로 모양을 나중에 그으면 두 번째(선) 그리기가 안쪽을 지워 테두리만 남는다.
+      glyphShape(mask, fontOutline, bold, '#000');
+      mask.globalCompositeOperation = 'source-in';
+      mask.drawImage(fill.image.canvas, 0, 0, width, height);
+      mask.globalCompositeOperation = 'source-over';
     }
 
     function cancelReplay() {
