@@ -221,7 +221,7 @@
   min-height: var(--touch);
   padding: 0 var(--gap-l);
   border: var(--border);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-s);
   background: var(--c-surface);
   box-shadow: var(--press);
   font-size: var(--fs-l);

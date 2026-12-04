@@ -108,16 +108,18 @@
     return [...new Set([...party, ...caught])].filter(id => caughtSet.has(id)).slice(0, LIMIT);
   }
 
-  // 다른 마을에 풀어 둔 포켓몬 → 그 마을 이름들(고르기 창에서 흐리게 보이고 마을 이름을 단다).
-  // 2026-11-29 사용자 「다른 마을에 풀어둔 포켓몬은 딤 처리」. 같은 포켓몬을 여러 마을에 둘 수 있으니 고르는 건 막지 않는다.
-  function otherYardNames(state, themeId) {
+  // 고르기 창에 나오는 포켓몬: 잡은 포켓몬 중 다른 열린 마을에 풀어 두지 않은 것(2026-12-04 사용자 「다른마을은 그냥 보여주지 마」,
+  // 11-29 흐리게 보이던 것을 바꿈). 지금 마을에 있는 포켓몬은 다른 마을에도 있어도(옛 기록) 보인다. 다른 마을에서 빼면 다음에 창을 열 때 다시 나온다.
+  function pickableIds(state, themeId) {
     const here = theme(themeId).id;
-    const names = new Map();
+    const elsewhere = new Set();
     for (const item of THEMES) {
       if (item.id === here || !themeOpen(item.id, state)) continue;
-      for (const id of yardIds(state, item.id)) names.set(id, [...(names.get(id) || []), item.name]);
+      for (const id of yardIds(state, item.id)) elsewhere.add(id);
     }
-    return names;
+    const inYard = yardIds(state, here);
+    const caught = Array.isArray(state?.caught) ? state.caught : [];
+    return caught.filter(id => inYard.includes(id) || !elsewhere.has(id));
   }
 
   // 고르기 창에서 한 마리를 누르면 넣거나 뺀다. 10마리가 찼으면 바꾸지 않고 full 을 알린다.
@@ -1154,12 +1156,12 @@
     function openPicker() {
       if (typeof showModal !== 'function') return;
       const ids = currentIds();
-      const caughtSet = new Set(caughtIds());
-      const caught = pokemonList.filter(pokemon => caughtSet.has(pokemon.id));
-      const choices = caught.map(pokemon => {
+      const pickable = new Set(pickableIds(storage?.state, themeId));
+      const shown = pokemonList.filter(pokemon => pickable.has(pokemon.id));
+      const choices = shown.length ? shown.map(pokemon => {
         const inYard = ids.includes(pokemon.id);
-        return `<button type="button" class="yard-choice${inYard ? ' active' : ''}" data-yard-pick="${pokemon.id}" aria-pressed="${inYard}" aria-label="${escapeHtml(pokemon.name)}"><img src="${global.PokemonAssets.image(pokemon.id, 'thumb')}" alt="" loading="lazy"><span class="yard-choice-mark" aria-hidden="true"></span><span class="yard-choice-where" aria-hidden="true"></span></button>`;
-      }).join('');
+        return `<button type="button" class="yard-choice${inYard ? ' active' : ''}" data-yard-pick="${pokemon.id}" aria-pressed="${inYard}" aria-label="${escapeHtml(pokemon.name)}"><img src="${global.PokemonAssets.image(pokemon.id, 'thumb')}" alt="" loading="lazy"><span class="yard-choice-mark" aria-hidden="true"></span></button>`;
+      }).join('') : '<p class="yard-picker-empty">친구들이 모두 다른 마을에 있어요.</p>';
       showModal(pickerTitle(ids.length), `<div class="yard-picker-tools"><button type="button" class="button secondary small yard-clear" data-yard-action="clear"><span class="ui-icon icon-eraser" aria-hidden="true"></span>모두 빼기</button></div><div class="yard-picker">${choices}</div>`, 'modal--wide yard-picker-modal');
       updatePicker();
     }
@@ -1168,18 +1170,13 @@
       if (!picker) return;
       const ids = currentIds();
       const full = ids.length >= LIMIT;
-      const elsewhere = otherYardNames(storage?.state, themeId);
       // 「모두 빼기」는 마당에 한 마리라도 있을 때만 누를 수 있다.
       const clear = document.querySelector('.yard-picker-tools [data-yard-action="clear"]');
       if (clear) clear.disabled = ids.length === 0;
       for (const choice of picker.querySelectorAll('[data-yard-pick]')) {
         const id = Number(choice.dataset.yardPick);
         const inYard = ids.includes(id);
-        const where = inYard ? null : elsewhere.get(id);
         choice.classList.toggle('active', inYard);
-        choice.classList.toggle('elsewhere', Boolean(where));
-        choice.querySelector('.yard-choice-where').textContent = where ? where[0] : '';
-        choice.setAttribute('aria-label', where ? `${pokemonName(id)}, ${where.join('·')}에 있어요` : pokemonName(id));
         choice.setAttribute('aria-pressed', String(inYard));
         choice.classList.toggle('locked', full && !inYard);
         if (full && !inYard) choice.setAttribute('aria-disabled', 'true');
@@ -1474,6 +1471,6 @@
 
   global.YardScene = Object.freeze({
     LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
-    otherYardNames, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
+    pickableIds, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);

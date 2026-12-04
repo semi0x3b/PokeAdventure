@@ -10,15 +10,19 @@ const Y = context.window.YardScene;
 const plain = value => JSON.parse(JSON.stringify(value));
 const range = n => Array.from({ length: n }, (_, i) => i + 1);
 
-test('고르기 창 흐림: 지금 마을 말고 열린 다른 마을에 둔 포켓몬만 그 마을 이름을 단다', () => {
+test('고르기 창: 다른 열린 마을에 둔 포켓몬은 안 보이고, 지금 마을에 있거나 빼면 보인다', () => {
   const state = { caught: range(30), yard: [1, 2], yards: { snow: [2, 3], robot: [4], car: [5] }, yardsOpen: ['robot'] };
-  const inSnow = Y.otherYardNames(state, 'snow');
-  assert.deepEqual(plain(Object.fromEntries(inSnow)), { 1: ['풀밭 마당'], 2: ['풀밭 마당'], 4: ['로봇 마을'] });
-  // 잠긴 자동차 마을(yardsOpen 에 없음)의 옛 기록은 세지 않는다.
-  assert.equal(inSnow.has(5), false);
-  assert.deepEqual(plain(Object.fromEntries(Y.otherYardNames(state, 'meadow'))), { 2: ['눈의 마을'], 3: ['눈의 마을'], 4: ['로봇 마을'] });
+  const inSnow = plain(Y.pickableIds(state, 'snow'));
+  // 풀밭 마당의 1·로봇 마을의 4 는 숨김, 지금 마을(눈)에도 있는 2 는 보임, 잠긴 자동차 마을(yardsOpen 에 없음)의 옛 기록 5 는 세지 않는다.
+  assert.deepEqual(inSnow.slice(0, 3), [2, 3, 5]);
+  assert.equal(inSnow.length, 30 - 2);
+  // 로봇 마을에서 빼면 다시 보인다.
+  assert.ok(Y.pickableIds({ ...state, yards: { ...state.yards, robot: [] } }, 'snow').includes(4));
+  assert.deepEqual(plain(Y.pickableIds(state, 'meadow')).slice(0, 3), [1, 2, 5]);
   // 풀밭 마당을 고른 적 없으면 기본으로 보이는 10마리가 풀밭 마당에 있는 것으로 센다.
-  assert.equal(Y.otherYardNames({ caught: range(12), yards: { snow: [] } }, 'snow').size, 10);
+  assert.equal(Y.pickableIds({ caught: range(12), yards: { snow: [] } }, 'snow').length, 2);
+  // 잡은 포켓몬이 모두 다른 마을에 있으면 빈 목록(창은 안내 한 줄).
+  assert.equal(Y.pickableIds({ caught: [1, 2], yard: [1, 2], yards: { snow: [] } }, 'snow').length, 0);
 });
 
 test('마을 판 그림 늘이기: 둘레는 두 끝에 그대로, 안쪽은 가운데 원본 + 양 끝 주기 반복, 작으면 가운데를 자른다', () => {

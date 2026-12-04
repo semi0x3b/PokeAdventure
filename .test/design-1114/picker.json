@@ -1,0 +1,186 @@
+{
+ "768x1024": {
+  "1 풀밭": {
+   "shown": 41,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "10 / 10",
+   "locked": 31,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "2 로봇에서 뺀 뒤": {
+   "shown": 42,
+   "hidden": [
+    11,
+    12,
+    13
+   ],
+   "count": "10 / 10",
+   "locked": 32,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "3 모두 다른 마을": {
+   "shown": 0,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "0 / 10",
+   "locked": 0,
+   "active": 0,
+   "empty": "친구들이 모두 다른 마을에 있어요.",
+   "where": 0,
+   "page": 0
+  }
+ },
+ "1024x768": {
+  "1 풀밭": {
+   "shown": 41,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "10 / 10",
+   "locked": 31,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "2 로봇에서 뺀 뒤": {
+   "shown": 42,
+   "hidden": [
+    11,
+    12,
+    13
+   ],
+   "count": "10 / 10",
+   "locked": 32,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "3 모두 다른 마을": {
+   "shown": 0,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "0 / 10",
+   "locked": 0,
+   "active": 0,
+   "empty": "친구들이 모두 다른 마을에 있어요.",
+   "where": 0,
+   "page": 0
+  }
+ },
+ "390x844": {
+  "1 풀밭": {
+   "shown": 41,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "10 / 10",
+   "locked": 31,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "2 로봇에서 뺀 뒤": {
+   "shown": 42,
+   "hidden": [
+    11,
+    12,
+    13
+   ],
+   "count": "10 / 10",
+   "locked": 32,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "3 모두 다른 마을": {
+   "shown": 0,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "0 / 10",
+   "locked": 0,
+   "active": 0,
+   "empty": "친구들이 모두 다른 마을에 있어요.",
+   "where": 0,
+   "page": 0
+  }
+ },
+ "844x390": {
+  "1 풀밭": {
+   "shown": 41,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "10 / 10",
+   "locked": 31,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "2 로봇에서 뺀 뒤": {
+   "shown": 42,
+   "hidden": [
+    11,
+    12,
+    13
+   ],
+   "count": "10 / 10",
+   "locked": 32,
+   "active": 10,
+   "empty": null,
+   "where": 0,
+   "page": 0
+  },
+  "3 모두 다른 마을": {
+   "shown": 0,
+   "hidden": [
+    11,
+    12,
+    13,
+    14
+   ],
+   "count": "0 / 10",
+   "locked": 0,
+   "active": 0,
+   "empty": "친구들이 모두 다른 마을에 있어요.",
+   "where": 0,
+   "page": 0
+  }
+ }
+}

@@ -382,7 +382,6 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-area .ui-icon { width: 24px; height: 24px; }
 .gb-area .gb-tag-ball { width: 28px; height: 28px; }
 .gb-area.gb-read-question { width: var(--touch); height: var(--touch); padding: 0; background: var(--c-blue); box-shadow: var(--press); cursor: pointer; }
-.gb-read-question:disabled { opacity: .45; cursor: default; }
 .gb-read-question:active { transform: translateY(3px); box-shadow: var(--press-down); }
 .gb-area:has(.icon-math) { background: var(--c-primary); color: var(--c-on-primary); }
 .gb-area:has(.icon-korean) { background: var(--c-blue); color: var(--c-on-primary); }
@@ -682,7 +681,7 @@ body[data-screen=battle] .page-footer { display: none; }
   margin: 0;
   padding: var(--gap-s) var(--gap-l);
   border: var(--border);
-  border-radius: var(--r-pill);
+  border-radius: var(--r-s);
   background: var(--c-primary);
   box-shadow: var(--press);
   color: var(--c-on-primary);
@@ -1075,7 +1074,7 @@ body[data-screen=battle] .page-footer { display: none; }
   /* 위 여백은 왼쪽 위 번호(6px + 24px) 아래부터 그림이 시작하게: 꼬리·귀가 긴 포켓몬도 번호에 가리지 않는다. */
   padding: calc(6px + 24px + 4px) var(--gap-s) var(--gap-m);
   border: var(--border-strong);
-  border-radius: var(--r-m);
+  border-radius: var(--r-s);
   background: var(--c-surface);
   box-shadow: var(--press-strong);
   color: var(--c-ink);
