@@ -141,7 +141,7 @@ test('튜토리얼 건너뛰기: 카드/캐릭터 선택에서 피카츄 한 번
     await h.advance(2000);
     assert.equal(h.game.screen, 'placement', '나이를 고르면 시작 진단');
     const [top, popup] = h.main.innerHTML.split('class="gb-card');
-    assert.ok(top.includes('class="placement-top"') && top.includes('placement-skip') && !popup.includes('placement-skip'), '건너뛰기는 문제 창 밖 위쪽 줄(1.11.2)');
+    assert.ok(!top.includes('placement-skip') && /class="gb-run-away"[^>]*data-action="placement-skip"/.test(popup), '건너뛰기는 문제 창 왼쪽 아래 작은 글씨(1.11.3, 배틀 도망가기와 같은 자리)');
     await h.click('[data-action]', { action: 'placement-skip' });
     await h.advance(2000);
     assert.equal(h.game.screen, 'regions', '건너뛰면 지역 고르기');

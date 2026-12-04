@@ -268,23 +268,15 @@ body[data-screen="startLevel"] .topbar { display: none; }
 /* ---------- 시작 진단(1.11.0, game.js placement·placementResult) ----------
    진단: 들판 배경 위에 배틀과 같은 문제 창(.gb-popup, 어두운 막 없이). 맨 위는 과목 넷 진행 칸(지금 과목 강조, 끝난 과목은 흐리게).
    결과: 제목 한 줄, 과목 넷 「− 7세 +」 카드, 주 버튼 「이대로 시작」(다시 진단이면 보조 「바꾸지 않기」). 둘 다 이전·☰ 없음(배틀처럼).
-   건너뛰기(다시 진단이면 그만하기)는 ☰ 이 빠진 위 오른쪽(1.11.2). 그림자 없는 흰 칸이라 문제 보기와 겨루지 않는다. */
+   건너뛰기(다시 진단이면 그만하기)는 배틀 도망가기와 같은 문제 창 왼쪽 아래 작은 글씨(1.11.2 에 위 오른쪽으로 옮겼다가 1.11.3 에 되돌림). */
 body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topbar { display: none; }
 .gb-placement { --gb-speech-band: calc(var(--touch) + var(--gap-s)); background: var(--c-sky); }
 .gb-placement .gb-popup { background: none; animation: none; }
-.placement-top {
+.placement-steps {
   position: absolute; z-index: 21; top: calc(var(--safe-top) + var(--gap-s)); left: 0; right: 0;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--gap-s);
-  padding: 0 calc(var(--safe-right) + var(--gap-s)) 0 calc(var(--safe-left) + var(--gap-s));
+  display: flex; justify-content: center; gap: var(--gap-s);
+  margin: 0; padding: 0 var(--gap-s); list-style: none;
 }
-.placement-steps { grid-column: 2; display: flex; justify-content: center; gap: var(--gap-s); margin: 0; padding: 0; list-style: none; }
-.placement-skip {
-  grid-column: 3; justify-self: end;
-  min-height: 44px; padding: 0 var(--gap-m);
-  border-radius: var(--r-s); box-shadow: none;
-  color: var(--c-ink-soft); font-size: var(--fs-m); font-weight: var(--fw-bold); white-space: nowrap;
-}
-.placement-skip:active { transform: none; box-shadow: none; color: var(--c-ink); }
 .placement-step {
   --icon-size: 24px;
   display: inline-flex; align-items: center; gap: 4px;
@@ -300,10 +292,6 @@ body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topb
 @media (max-width: 520px) {
   .placement-step { padding: 0 var(--gap-s); }
   .placement-step:not(.is-now) span:last-child { display: none; }
-  /* 좁은 폰은 진행 칸을 왼쪽에 붙여 건너뛰기 자리를 남긴다. */
-  .placement-top { grid-template-columns: minmax(0, 1fr) auto; }
-  .placement-steps { grid-column: 1; justify-content: flex-start; }
-  .placement-skip { grid-column: 2; }
 }
 [data-guide="placement"] .tutorial-pick { grid-template-rows: auto auto auto; align-content: center; align-items: center; }
 [data-guide="placement"] .tutorial-actions { grid-area: auto; }
