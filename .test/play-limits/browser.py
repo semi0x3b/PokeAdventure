@@ -1,0 +1,330 @@
+"""localhost의 메모리 저장 서버에서 보호자 놀이 한도를 WebKit으로 확인한다."""
+import json
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:4181/'
+assert urlsplit(URL).hostname in ('localhost', '127.0.0.1')
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+AUTH = '#auth-form'
+CASES = []
+
+
+def report(name):
+    CASES.append(name)
+    print(f'통과 {len(CASES)} · {name}', flush=True)
+
+
+def screen(page, name):
+    expect(page.locator('body')).to_have_attribute('data-screen', name, timeout=12000)
+
+
+def click(page, action):
+    page.locator(f'[data-action="{action}"]:visible').first.click()
+
+
+def pin(page, number='2468'):
+    for digit in number:
+        page.locator(f'{AUTH} [data-pin-key="{digit}"]').click()
+
+
+def open_device(browser, width=390, height=844, trace_pass=False):
+    context = browser.new_context(viewport={'width': width, 'height': height}, service_workers='block', reduced_motion='reduce', has_touch=True)
+    context.add_init_script('''(() => {
+      let seed = 81267;
+      Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    })()''')
+    page = context.new_page()
+    if trace_pass:
+        # 낱말의 획 채점은 별도 회귀에서 검증한다. 여기서는 결과·도장·선물·다음 낱말의 경계만 검사한다.
+        page.route('**/js/guided-tracing.js', lambda route: route.fulfill(
+            response=route.fetch(), body=Path('js/guided-tracing.js').read_text() +
+            '\nwindow.GuidedTracingPad = {create: () => ({strokes: 1, score: () => ({pass: true}), clear(){}, destroy(){}, replay(){}, resize(){}})};'))
+    page.goto(URL)
+    click(page, 'account')
+    page.locator('#auth-name').fill('시험수첩')
+    pin(page)
+    page.locator(f'{AUTH} [type="submit"]').click()
+    screen(page, 'tutorial')
+    page.evaluate('''() => {
+        GameStorage.update({ caught: [25, 13], companions: [25, 13], companion: 25,
+          seen: ['toured', 'stamps', 'wordbook', 'yard', 'settings'],
+          settings: { ...GameRules.ageSettings(6), sound: false, area: 'math' } }, true);
+        localStorage.setItem('pokemon-adventure:stamp-board:' + GameStorage.user.name, GameStorage.state.stamps.at(-1));
+        localStorage.setItem('pokemon-adventure:party-guide:' + GameStorage.user.name, '1');
+    }''')
+    page.reload()
+    screen(page, 'title')
+    return context, page
+
+
+def usage(page):
+    return page.evaluate('GameRules.playLimitUsed(GameStorage.state.playLimit)')
+
+
+def begin_edit(page, at_rest=False):
+    if not at_rest:
+        click(page, 'settings')
+    click(page, 'play-limit-open')
+    expect(page.locator('.modal--play-parent')).to_be_visible()
+
+
+def edit(page, mode, amount='', at_rest=False, wrong_first=False):
+    begin_edit(page, at_rest)
+    submit = page.locator(f'{AUTH} [type="submit"]')
+    if wrong_first:
+        pin(page, '0000')
+        submit.click()
+        expect(page.locator('#auth-error')).to_have_text('이름 또는 비밀번호가 맞지 않아요.')
+        assert page.locator('.play-limit-form').count() == 0
+    pin(page)
+    # 같은 제출 버튼에 빠르게 두 번 입력해도 PIN 확인과 저장 화면은 한 번 열린다.
+    submit.evaluate('(button) => { button.click(); button.click(); }')
+    expect(page.locator('.play-limit-form')).to_be_visible()
+    page.locator(f'[data-play-mode="{mode}"]').click()
+    if mode != 'none':
+        page.locator('#play-limit-number').fill(amount)
+
+
+def save(page):
+    page.locator('.play-limit-form [type="submit"]').evaluate('(button) => { button.click(); button.click(); }')
+    expect(page.locator('.play-limit-form')).to_have_count(0)
+
+
+def near_time_limit(page, left=400):
+    page.evaluate('''left => {
+        const limit = GameStorage.state.playLimit;
+        GameStorage.addPlayTime(limit.id, GameRules.playTimeLeft(limit) - left);
+    }''', left)
+
+
+def field(page):
+    click(page, 'start')
+    screen(page, 'regions')
+    page.locator('button[data-region="forest"]').click()
+    screen(page, 'field')
+    page.evaluate('GameField.setGrassEncounters(false)')
+
+
+def start_battle(page):
+    red = page.locator('[data-field-ball][data-gold="false"]:visible').first
+    red.wait_for(state='visible', timeout=8000)
+    red.click()
+    expect(page.locator('.gb-art-silhouette')).to_be_visible(timeout=16000)
+    name = page.locator('.gb-art-silhouette').evaluate(r'''image => {
+      const match = (image.dataset.assetSource || image.src).match(/\/(\d+)\.[a-z]+(?:\?|$)/);
+      return POKEMON.find(pokemon => pokemon.id === Number(match[1])).name;
+    }''')
+    page.locator('.gb-answer').filter(has=page.locator('.gb-answer-label', has_text=name)).first.click()
+    page.locator('[data-method="feed"]').click(timeout=12000)
+
+
+def correct_answer(page):
+    prompt = page.locator('.gb-popup:not(.is-closing) [data-question-id]')
+    qid = prompt.get_attribute('data-question-id')
+    answer = page.evaluate('id => String(QUESTIONS.find(question => question.id === id).answer)', qid)
+    for button in page.locator('.gb-popup:not(.is-closing) .gb-answer').all():
+        if button.locator('.gb-answer-label').text_content() == answer:
+            return qid, button
+    raise AssertionError(f'정답 보기가 없는 문제 {qid}')
+
+
+def set_visible(page, visible):
+    # 실제 경과 시간을 쓰되 브라우저의 가시성 수명 주기만 재현한다.
+    page.evaluate('''visible => {
+      Object.defineProperty(document, 'hidden', {configurable: true, get: () => !visible});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }''', visible)
+
+
+with sync_playwright() as playwright:
+    browser = playwright.webkit.launch()
+    ctx, phone = open_device(browser)
+    assert phone.evaluate('GameStorage.state.playLimit == null')
+    click(phone, 'settings')
+    expect(phone.locator('[data-action="play-limit-open"]')).to_have_text('놀이 한도 제한 없음')
+    click(phone, 'close-modal')
+    report('기존 방식으로 연 수첩이 제한 없음으로 시작')
+
+    edit(phone, 'catches', '0', wrong_first=True)
+    phone.locator('.play-limit-form [type="submit"]').click()
+    expect(phone.locator('.play-limit-form [role="alert"]')).to_contain_text('493')
+    phone.locator('#play-limit-number').fill(' ３ ')
+    save(phone)
+    assert phone.evaluate('GameStorage.state.playLimit.amount') == 3 and usage(phone) == 0
+    report('틀린 PIN·잘못된 수량 거절, 빠른 재입력과 전각 숫자 3 저장')
+
+    field(phone)
+    for i in range(3):
+        start_battle(phone)
+        before = usage(phone)
+        for step in range(2):
+            qid, answer = correct_answer(phone)
+            answer.click()
+            if step == 0:
+                expect(phone.locator('.gb-popup:not(.is-closing) [data-question-id]')).not_to_have_attribute('data-question-id', qid)
+                assert usage(phone) == before
+        expect(phone.locator('.go-battle')).to_have_attribute('data-phase', 'caught', timeout=18000)
+        assert usage(phone) == i + 1
+        if i < 2:
+            click(phone, 'regions')
+            screen(phone, 'regions')
+            phone.locator('button[data-region="forest"]').click()
+            screen(phone, 'field')
+        else:
+            assert phone.locator('.gb-result-actions [data-action="back-field"]').count() == 0
+            expect(phone.locator('[data-action="play-rest"]')).to_have_count(1)
+    screen(phone, 'rest')
+    expect(phone.locator('.topbar')).to_be_hidden()
+    assert phone.evaluate('GameStorage.state.caught.length') == 5
+    report('필드에서 세 번 실제 포획. 정답만 맞힐 때는 그대로이며 세 번째 카드와 기록 뒤 쉼')
+
+    phone.reload()
+    screen(phone, 'rest')
+    assert usage(phone) == 3
+    edit(phone, 'time', '10', at_rest=True)
+    click(phone, 'close-modal')
+    screen(phone, 'rest')
+    assert usage(phone) == 3
+    report('새로고침과 보호자 편집 취소 후에도 같은 쉼 화면')
+
+    edit(phone, 'time', '10', at_rest=True)
+    save(phone)
+    screen(phone, 'title')
+    phone.wait_for_timeout(1150)
+    assert usage(phone) > 0
+    set_visible(phone, False)
+    frozen = usage(phone)
+    phone.wait_for_timeout(1400)
+    assert usage(phone) == frozen
+    set_visible(phone, True)
+    begin_edit(phone)
+    paused = usage(phone)
+    phone.wait_for_timeout(1250)
+    assert usage(phone) == paused
+    click(phone, 'close-modal')
+    phone.reload()
+    screen(phone, 'title')
+    assert usage(phone) >= paused
+    report('전경에선 사용량 증가. 숨김과 부모 확인은 정지하며 새로고침 뒤 이어 셈')
+
+    click(phone, 'settings')
+    phone.locator('summary', has_text='수첩·안내').click()
+    click(phone, 'logout')
+    screen(phone, 'locked')
+    locked = phone.evaluate('GameRules.playLimitUsed(JSON.parse(localStorage.getItem("poke-adventure:device-save:v1")).state.playLimit)')
+    phone.wait_for_timeout(1150)
+    click(phone, 'account')
+    pin(phone)
+    phone.locator(f'{AUTH} [type="submit"]').click()
+    screen(phone, 'title')
+    assert usage(phone) == locked
+    report('로그아웃으로 잠근 동안은 시간이 늘지 않고 같은 PIN으로 열어 이어 놂')
+
+    field(phone)
+    near_time_limit(phone)
+    screen(phone, 'rest')
+    assert usage(phone) == 600000
+    assert phone.locator('#field-canvas').count() == 0
+    report('10분 도달 시 필드에서 다음 움직임과 만남을 막음')
+
+    edit(phone, 'time', '10', at_rest=True)
+    save(phone)
+    click(phone, 'settings')
+    phone.locator('summary', has_text='과목별로 다르게').click()
+    click(phone, 'placement-open')
+    screen(phone, 'placement')
+    expect(phone.locator('.gb-placement .gb-answer').first).to_be_visible()
+    near_time_limit(phone)
+    phone.wait_for_timeout(580)
+    assert usage(phone) == 600000
+    screen(phone, 'placement')
+    phone.locator('.gb-placement .gb-answer').first.click()
+    expect(phone.locator('.gb-answer.is-chosen, .gb-answer.is-right')).to_be_visible()
+    screen(phone, 'rest')
+    report('진단에서 도달 후 이미 보이던 보기의 결과만 표시하고 다음 문제 없이 쉼')
+
+    edit(phone, 'time', '10', at_rest=True)
+    save(phone)
+    field(phone)
+    start_battle(phone)
+    _, answer = correct_answer(phone)
+    near_time_limit(phone)
+    phone.wait_for_timeout(550)
+    assert usage(phone) == 600000
+    screen(phone, 'battle')
+    answer.click()
+    expect(phone.locator('.gb-answer.is-right')).to_be_visible()
+    screen(phone, 'rest')
+    assert phone.evaluate('JSON.parse(localStorage.getItem("pokemon-adventure:subject-results:" + GameStorage.user.name)).math.at(-1)') == 1
+    report('배틀에서 도달 후 현재 정답 표시와 채점 기록을 저장하고 다음 문제 없이 쉼')
+
+    pad_ctx, pad = open_device(browser, 768, 1024, trace_pass=True)
+    edit(pad, 'time', '10')
+    save(pad)
+    pad.evaluate('GameStorage.update({wordsWritten: 4})')
+    click(pad, 'wordbook')
+    screen(pad, 'wordbook')
+    word = pad.locator('.wordbook').get_attribute('data-word-id')
+    near_time_limit(pad)
+    pad.wait_for_timeout(550)
+    pad.locator('[data-wordbook-action="complete"]').click()
+    expect(pad.locator('.wordbook-stamp')).to_be_visible()
+    expect(pad.locator('.gift-scene')).to_be_visible(timeout=6000)
+    expect(pad.locator('.wordbook')).to_have_attribute('data-word-id', word)
+    assert pad.evaluate('GameStorage.state.wordsWritten') == 5 and pad.evaluate('GameStorage.state.wordRewards') == 1
+    screen(pad, 'rest')
+    report('글자 쓰기에서 도달 후 도장과 선물을 마치고 새 낱말 없이 쉼')
+
+    edit(phone, 'time', '10', at_rest=True)
+    save(phone)
+    click(phone, 'settings')
+    click(phone, 'sync-open')
+    click(phone, 'sync-code')
+    code = phone.locator('.sync-code').inner_text(timeout=10000)
+    click(phone, 'close-modal')
+    phone.wait_for_timeout(1500)
+    set_visible(phone, False)
+    prior = usage(phone)
+    edit(pad, 'none', at_rest=True)
+    save(pad)
+    click(pad, 'settings')
+    click(pad, 'sync-open')
+    pad.locator('#sync-join [name="code"]').fill(code)
+    pad.locator('#sync-join [type="submit"]').click()
+    screen(pad, 'title')
+    # 두 수첩에 따로 설정했던 한도 중 가장 최근 보호자 설정을 이어 받는다.
+    set_visible(phone, True)
+    edit(phone, 'time', '10')
+    save(phone)
+    phone.wait_for_timeout(1500)
+    set_visible(phone, False)
+    assert usage(phone) > 0 and prior > 0
+    set_visible(pad, False)
+    set_visible(pad, True)
+    for _ in range(25):
+        if pad.evaluate('GameStorage.state.playLimit?.mode') == 'time' and usage(pad) > 0:
+            break
+        pad.wait_for_timeout(200)
+    assert usage(pad) >= usage(phone)
+    near_time_limit(pad)
+    screen(pad, 'rest')
+    set_visible(phone, True)
+    screen(phone, 'rest')
+    assert usage(phone) == usage(pad) == 600000
+    report('연결 코드로 묶은 폰·패드가 사용량과 도달 상태를 이어 받음')
+
+    edit(pad, 'none', at_rest=True)
+    save(pad)
+    screen(pad, 'title')
+    assert pad.evaluate('GameStorage.state.playLimit.mode') == 'none'
+    report('부모 재확인으로 한도 해제')
+    ctx.close()
+    pad_ctx.close()
+    browser.close()
+
+if OUT:
+    OUT.write_text(json.dumps(CASES, ensure_ascii=False, indent=2) + '\n')

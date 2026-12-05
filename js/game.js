@@ -369,6 +369,7 @@
       playClock = null;
       travelEpoch++; travelTarget = null;
       window.SceneFX?.cancel?.();
+      document.querySelector('#toast')?.classList.remove('visible');
       closeModal();
       tracingPad?.destroy(); tracingPad = null;
       placement = null; battle = null; field = null;
@@ -1891,7 +1892,8 @@
       + `<button type="button" class="pin-erase" data-pin-key="erase" aria-label="한 글자 지우기">${icon('eraser')}</button><button type="button" class="pin-zero" data-pin-key="0">0</button>`;
     const nameField = '<div class="form-field auth-name-row"><label for="auth-name">이름</label><input id="auth-name" name="name" required minlength="2" maxlength="16" autocomplete="username" enterkeyhint="done" placeholder="예: 별이탐험가"><label class="auth-remember"><input type="checkbox" name="rememberName" aria-label="이름 저장" checked>저장</label></div>';
     const help = '<p class="form-help">비밀번호는 부모님만 알아 두세요. 기록은 이 기기에 저장되고, 다른 기기와 같이 하기는 설정에서 해요.</p>';
-    showModal(`<h2 id="modal-title">${confirmParent ? '부모님 확인' : '나의 모험 수첩'}</h2>`, `<form id="auth-form" class="auth-form">${confirmParent ? '' : nameField}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${register ? 'new-password' : 'current-password'}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${confirmParent ? '' : help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel()}</button></form>`, confirmParent ? 'modal--form modal--play-parent' : 'modal--form');
+    const autocomplete = confirmParent ? 'off' : register ? 'new-password' : 'current-password';
+    showModal(`<h2 id="modal-title">${confirmParent ? '부모님 확인' : '나의 모험 수첩'}</h2>`, `<form id="auth-form" class="auth-form">${confirmParent ? '' : nameField}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${confirmParent ? '' : help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel()}</button></form>`, confirmParent ? 'modal--form modal--play-parent' : 'modal--form');
     if (!confirmParent) window.VoiceGuide?.say('auth');
     modalRoot.authNext = next;
     const form = modalRoot.querySelector('#auth-form');
@@ -2038,6 +2040,7 @@
     return `<p class="setting-warning" role="status"><span class="ui-icon icon-hint" aria-hidden="true"></span>${escape(S.status)}</p>`;
   }
   function settingsModal() {
+    if (screen === 'rest') return;
     window.FeatureTour?.visited('settings');
     const settings = S.state.settings;
     // 아이콘이 먼저, 글자는 짧게. 글을 못 읽어도 켜짐·꺼짐과 과목을 그림으로 알아본다.
@@ -2106,7 +2109,7 @@
     return status.at ? `다른 기기와 같이 하고 있어요 · ${syncTime(status.at)}에 맞췄어요` : '다른 기기와 같이 하고 있어요';
   }
   function syncModal() {
-    if (!S.user || !window.DeviceSync) return;
+    if (!S.user || screen === 'rest' || !window.DeviceSync) return;
     const sync = window.DeviceSync;
     const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
     const codeBox = syncCode && syncCode.expiresAt > Date.now()
@@ -2147,6 +2150,7 @@
   // 머리의 X 는 「그만두기」와 같은 일이라 뺀다(한 화면에 같은 일 버튼 둘 금지). Esc·창 바깥 누르기는 「그만두기」(data-action=close-modal)를 누른다.
   // 「그만두기」는 창을 다 닫지 않고 onCancel(보던 창으로 돌아가기)을 한다. 할 일을 누르면 두 버튼을 잠그고 onConfirm 을 한 번만 부른다.
   function confirmModal({ title, notes, confirmLabel, onConfirm, onCancel }) {
+    if (screen === 'rest') return;
     const paragraphs = notes.map(note => `<p class="reset-note">${escape(note)}</p>`).join('');
     showModal(`<h2 id="modal-title">${escape(title)}</h2>`, `<div class="confirm-body">${paragraphs}<div class="reset-actions"><button type="button" class="button" data-confirm-ok>${confirmLabel}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></div>`, 'modal--form modal--confirm');
     modalRoot.querySelector('.modal-header .close-button')?.remove();
@@ -2503,7 +2507,7 @@
     yardCaughtSeen = count;
   }
   function yardUnlockCard() {
-    if (!yardUnlocks.length || !S.user || sessionLocked) return;
+    if (!yardUnlocks.length || !S.user || sessionLocked || screen === 'rest') return;
     if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
