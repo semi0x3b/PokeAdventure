@@ -6,6 +6,7 @@
 - `js/storage.js`: localStorage 정본·PBKDF2·백업/복원(복원은 합치기). 틀린 이름·PIN 은 잠그지 않고 틀린 답만 1초 늦게(`WRONG_PIN_DELAY_MS`, 기기에 횟수를 세지 않음, 1.10.1 lat.md/login-no-lockout-2026-12-03.md). 기기 삭제에 대비한 백업 안내 유지.
 - 다른 기기와 같이 하기(1.4.0, lat.md/device-sync-design-2026-11-29.md): 부모 설정에서 8글자 10분·한 번용 코드로 기기를 묶으면 `js/device-sync.js` 가 `api/sync.mjs`(Neon 무료, `lib/sync-store.mjs`, `SYNC_ENABLED=1` 일 때만)와 게임 기록만 주고받고 `GameRules.mergeState` 로 합친다. 이름·PIN 은 서버로 보내지 않는다. 쓴 낱말 수는 기기별 칸(`wordsByDevice`) 합. 서버 검사는 `lib/save-rules.mjs` 가 storage.js 검사를 그대로 쓴다. 실패는 그 창에만, 아이 화면에는 띄우지 않는다. 받아 합친 기록은 `savechange` detail.remote 라 열쇠 축하 카드를 띄우지 않고, 코드를 넣어 묶을 때는 초기화 경계를 서버 기록에 맞춰 묶기 전 「처음부터 다시」가 다른 기기 기록을 지우지 않으며, 한 번 연 마을은 열쇠 수를 넘어도 닫지 않는다(1.10.4, lat.md/device-sync-keycard-1.10.4-2026-12-03.md). 12개월 안 쓴 서버 기록 삭제, 옛 `game_records` 표는 그대로.
 - `js/game.js`: 화면·배틀·잠금·부모 설정. `js/core.js`: 순수 규칙.
+- 놀이 한도(1.11.9, lat.md/play-limits-1.11.9-2026-12-05.md): 설정에서 부모 PIN 확인 뒤 「제한 없음」「잡기 마릿수」「놀이 시간」 중 하나. 배틀 포획은 포켓몬 번호, 전경 시간은 기기별 밀리초로 합친다. 새로고침·잠금·기기 이동에도 이번 놀이를 이어 간다. 도달하면 하던 문제와 지급할 보상을 마치고 쉰다.
 - 도감은 스티커 수첩(css/dex.css): 왼쪽 세대 인덱스 탭·「친구들만」·스티커 칸(테두리=등급, 폰3열), 오른쪽 큰 스티커·이름 카드. 폰·아이패드·가로 모두 맨 위 같이 다닐 친구3칸 줄 → 바깥 스냅으로 수첩, 수첩 안 목록만 스크롤(스크롤 두 개), 「도감·친구」 색인·X 없음. 폰 세로만 한 쪽씩(lat.md/dex-sticker-notebook-2026-11-29.md, lat.md/menu-hamburger-2026-11-29.md).
 - 위쪽 막대: 왼쪽 「이전」, 오른쪽 ☰(처음 화면만 「설정」). ☰ 칸은 지금 화면·「이전」이 가는 곳과 같은 칸을 뺀다. 한 화면에 같은 곳·같은 일 버튼을 둘 두지 않는다(lat.md/menu-hamburger-2026-11-29.md).
 - 디자인 시스템: 값은 `css/tokens.css`, 쓰는 규칙(색·과목색·글자 크기·버튼·배치·코드와 어긋난 곳)은 lat.md/design-system.md. 화면을 바꾸면 이 문서도 같이 고친다.

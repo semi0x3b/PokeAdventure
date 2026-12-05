@@ -12,6 +12,10 @@
 .policy-page h2 { font-size: 23px; margin: 30px 0 12px; }
 .policy-page p, .policy-page a { font-size: 18px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; color: inherit; }
 body[data-screen="locked"] .topbar { display: none; }
+.parent-lock--rest .parent-lock-card { padding: var(--gap-l); border-radius: var(--r-l); background: var(--c-paper); }
+.parent-lock--rest h1 { margin: var(--gap-s) 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.parent-lock--rest p { font-size: var(--fs-m); line-height: 1.45; }
+.parent-lock--rest .button { margin-top: var(--gap-m); }
 @media (orientation: landscape) and (max-height: 520px) { .parent-lock { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(260px, 1.3fr); gap: 12px; } .parent-lock-logo { width: 100%; max-height: 55dvh; } .parent-lock-card { padding: 14px; } .parent-lock-card > .ui-icon { display: none; } .parent-lock-card h1 { margin: 0; font-size: 24px; } .parent-lock-card p { margin: 8px 0; font-size: 16px; } .parent-lock-links { grid-column: 1 / -1; } }
 
 .auth-remember { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-s); }

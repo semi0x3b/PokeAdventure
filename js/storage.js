@@ -12,9 +12,11 @@
   // 화면에서 비밀번호를 빠르게 맞혀 보지 못하게 한다. 기기에 아무것도 세지 않으므로 다음 시도·다른 이름에는 남지 않는다.
   // ponytail: 기기 안 확인이라 개발자 도구는 막지 못한다(이 파일 머리말). 서버 인증을 붙이면 그쪽에서 계정별로 늦춘다.
   const WRONG_PIN_DELAY_MS = 1000;
-  // 다른 기기와 맞출 때 쓴 낱말 수를 기기별로 세는 이 기기의 id(js/device-sync.js 가 처음 묶을 때 만든다).
+  // 낱말 수와 놀이 시간을 기기별로 세는 이 기기의 id. 처음 묶거나 놀이 시간을 정할 때 만든다.
   const DEVICE_KEY = 'poke-adventure:device-id:v1';
-  const STATE_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
+  const PROGRESS_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
+  const STATE_KEYS = [...PROGRESS_KEYS, 'playLimit'];
+  const DEVICE_ID = /^[a-z0-9]{8,32}$/;
   // 과목별 나이(mathAge·koreanAge·englishAge·creativeAge, 1.9.0)는 옛 값(mathMax·koreanLevel·englishLevel·difficulty)과 함께 둔다(js/core.js subjectLearning).
   const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel', 'mathAge', 'koreanAge', 'englishAge', 'creativeAge'];
   // js/yard.js THEMES 와 같은 id(풀밭 마당 meadow 는 옛 yard 칸). 열쇠로 여는 마을은 눈의 마을을 뺀 나머지.
@@ -78,6 +80,26 @@
     check(Array.isArray(value) && value.length <= maximum && value.every(id => Number.isInteger(id) && id >= 1 && id <= 493) && new Set(value).size === value.length, label + ' 기록이 올바르지 않아요.');
     return [...value];
   }
+  function validatedPlayLimit(value) {
+    check(object(value), '놀이 한도 기록이 올바르지 않아요.');
+    const { mode, amount, startedAt, id } = value;
+    const rules = root.GameRules;
+    check(rules.validPlayLimitAmount(mode, amount) && Number.isSafeInteger(startedAt) && startedAt > 0 && time(startedAt) && typeof id === 'string' && /^[a-f0-9]{20}$/.test(id), '놀이 한도 기록이 올바르지 않아요.');
+    const limit = { mode, amount, startedAt, id };
+    const keys = Object.keys(limit);
+    if (mode === 'catches') {
+      limitedKeys(value, [...keys, 'caught']);
+      return { ...limit, caught: idList(value.caught, rules.PLAY_LIMIT_MAX.catches, '포획').sort((a, b) => a - b) };
+    }
+    if (mode === 'time') {
+      limitedKeys(value, [...keys, 'elapsedByDevice']);
+      const entries = object(value.elapsedByDevice) && Object.entries(value.elapsedByDevice);
+      check(entries && entries.length <= 128 && entries.every(([device, elapsed]) => DEVICE_ID.test(device) && integer(elapsed, amount * rules.PLAY_MINUTE_MS)), '놀이 한도 시간 기록이 올바르지 않아요.');
+      return { ...limit, elapsedByDevice: Object.fromEntries(entries.sort(([a], [b]) => a < b ? -1 : 1)) };
+    }
+    limitedKeys(value, keys);
+    return limit;
+  }
   function validatedState(value, strict = true) {
     safeTree(value);
     if (strict) limitedKeys(value, STATE_KEYS);
@@ -115,7 +137,7 @@
     if (result.wordsByDevice === undefined) delete result.wordsByDevice;
     else {
       const entries = object(result.wordsByDevice) ? Object.entries(result.wordsByDevice) : null;
-      check(entries && entries.length <= 16 && entries.every(([device, count]) => /^[a-z0-9]{8,32}$/.test(device) && integer(count, 100000)), '글자 쓰기 기록이 올바르지 않아요.');
+      check(entries && entries.length <= 16 && entries.every(([device, count]) => DEVICE_ID.test(device) && integer(count, 100000)), '글자 쓰기 기록이 올바르지 않아요.');
       result.wordsByDevice = Object.fromEntries(entries.sort(([a], [b]) => a < b ? -1 : 1));
       result.wordsWritten = Math.min(100000, root.GameRules.wordsTotal(result));
     }
@@ -137,6 +159,7 @@
     }
     if (Object.hasOwn(settings, 'trainerLook')) check(['boy', 'girl'].includes(settings.trainerLook), '캐릭터 설정이 올바르지 않아요.');
     result.settings = Object.fromEntries(SETTINGS_KEYS.filter(key => Object.hasOwn(settings, key)).map(key => [key, settings[key]]));
+    if (result.playLimit !== undefined) result.playLimit = validatedPlayLimit(result.playLimit);
     check(time(result.updatedAt) && time(result.preferencesUpdatedAt) && time(result.resetAt), '기록 날짜와 기기 시간을 확인해 주세요.');
     return Object.fromEntries(STATE_KEYS.map(key => [key, result[key]]));
   }
@@ -165,7 +188,7 @@
   }
   function nextRecord(base, changes) { return { ...base, ...changes, revision: base.revision + 1 }; }
   function deviceId() {
-    try { const id = localStorage.getItem(DEVICE_KEY); return /^[a-z0-9]{8,32}$/.test(id || '') ? id : null; } catch { return null; }
+    try { const id = localStorage.getItem(DEVICE_KEY); return DEVICE_ID.test(id || '') ? id : null; } catch { return null; }
   }
   function newDeviceId() {
     const existing = deviceId();
@@ -178,7 +201,7 @@
   // 칸 합보다 큰 옛 수(칸을 모르는 창이 센 몫)는 이 기기 칸으로 옮겨 잃지 않는다.
   function withDeviceWords(patch) {
     const id = deviceId();
-    if (!id || !Object.hasOwn(patch, 'wordsWritten')) return patch;
+    if (!id || !state.wordsByDevice || !Object.hasOwn(patch, 'wordsWritten')) return patch;
     const counts = { ...(state.wordsByDevice || {}) };
     const sum = Object.values(counts).reduce((total, count) => total + count, 0);
     if (patch.wordsWritten <= sum) return patch;
@@ -242,7 +265,11 @@
       record = latest; state = mergeState(latest.state, { ...state, resetAt: latest.state.resetAt }); emit(REMOTE); return false;
     }
     if (latest.state.resetAt === state.resetAt) return false;
-    record = latest; state = copy(latest.state); pending = false; setStatus('이 기기의 새 기록으로 바뀌었어요'); resetEvent(user.name); return true;
+    const limit = root.GameRules.mergePlayLimit(latest.state.playLimit, state.playLimit);
+    record = latest; state = copy(latest.state);
+    if (limit) state.playLimit = limit;
+    pending = JSON.stringify(state.playLimit) !== JSON.stringify(latest.state.playLimit);
+    setStatus('이 기기의 새 기록으로 바뀌었어요'); resetEvent(user.name); return true;
   }
   function attendance(value) {
     const day = today();
@@ -336,18 +363,63 @@
   function update(patch, preferences = false) {
     needLogin();
     check(object(patch), '저장할 기록을 확인해 주세요.');
-    limitedKeys(patch, STATE_KEYS);
+    check(!Object.hasOwn(patch, 'playLimit'), '부모님이 놀이 한도를 다시 정해 주세요.');
+    limitedKeys(patch, PROGRESS_KEYS);
     patch = withDeviceWords(patch);
+    return updateProgress(() => ({ patch, preferences }));
+  }
+  function updateProgress(change) {
+    needLogin();
     let latest, readFailure = null;
     try { latest = freshRecord(); }
     catch (error) { if (!user) throw error; latest = record; readFailure = error; }
     if (noticeReset(latest)) return false;
-    const candidate = validatedState({ ...state, ...patch, settings: { ...state.settings, ...(patch.settings || {}) }, updatedAt: Date.now(), preferencesUpdatedAt: preferences ? Math.max(Date.now(), state.preferencesUpdatedAt + 1, latest.state.preferencesUpdatedAt + 1) : state.preferencesUpdatedAt }, false);
+    const current = mergeState(latest.state, state);
+    const changes = change(current);
+    if (!changes) { state = current; return false; }
+    const { patch, preferences } = changes;
+    const now = Date.now();
+    // 한도만 저장하는 동안에는 기분 스티커 등 다른 기록의 최신 시각이 바뀌지 않는다.
+    const updatedAt = changes.playTime ? current.updatedAt : now;
+    const candidate = validatedState({ ...current, ...patch, settings: { ...current.settings, ...patch.settings }, updatedAt, preferencesUpdatedAt: preferences ? Math.max(now, current.preferencesUpdatedAt + 1) : current.preferencesUpdatedAt }, false);
     state = mergeState(latest.state, candidate);
     // 읽을 수 없는 디스크를 오래된 메모리 사본으로 덮어쓰지 않는다. 새 진행은 백업할 수 있게 메모리에 둔다.
     if (readFailure) { pending = true; setStatus(readFailure.message); return false; }
     try { save(nextRecord(latest, { state: copy(state) })); pending = false; setStatus('이 기기에 저장했어요'); return true; }
     catch (error) { pending = true; setStatus(error.message); return false; }
+  }
+  // 배틀에서 볼이 닫힌 뒤 한 번. 포획과 자동 동행, 이 놀이의 마릿수를 한 번에 저장한다.
+  function completeCapture(id) {
+    return updateProgress(current => root.GameRules.captureProgress(current, id));
+  }
+  function addPlayTime(playId, elapsed) {
+    return updateProgress(current => {
+      const limit = current.playLimit;
+      if (limit?.mode !== 'time' || limit.id !== playId) return null;
+      const next = root.GameRules.recordPlayTime(limit, newDeviceId(), elapsed);
+      return next === limit ? null : { patch: { playLimit: next }, playTime: true };
+    });
+  }
+  // 기존 PIN 대조로 확인한 뒤 열린 설정 창에서 한 번만 새 놀이를 저장할 수 있다.
+  async function confirmPlayLimit(pin) {
+    needLogin();
+    const epoch = accountEpoch;
+    await verified(pin, user.name, epoch);
+    let used = false;
+    return (mode, amount) => {
+      needLogin();
+      check(!used && epoch === accountEpoch && !idle(), '부모님이 다시 확인해 주세요.');
+      check(root.GameRules.validPlayLimitAmount(mode, amount), '놀이 한도는 범위 안의 숫자로 정해 주세요.');
+      const latest = freshRecord();
+      const current = mergeState(latest.state, state);
+      const startedAt = Math.max(Date.now(), (current.playLimit?.startedAt || 0) + 1);
+      const playLimit = { mode, amount, startedAt, id: hex(root.crypto.getRandomValues(new Uint8Array(10))) };
+      if (mode === 'catches') playLimit.caught = [];
+      if (mode === 'time') { newDeviceId(); playLimit.elapsedByDevice = {}; }
+      const next = validatedState({ ...current, playLimit });
+      save(nextRecord(latest, { state: next }));
+      used = true; state = copy(next); pending = false; setStatus('이 기기에 저장했어요');
+    };
   }
   async function sync() {
     if (!user) return;
@@ -376,6 +448,8 @@
     needLogin();
     const epoch = accountEpoch, latest = await verified(pin, user.name, epoch), next = emptyState();
     next.settings = { ...latest.state.settings }; delete next.settings.trainerLook;
+    const limit = root.GameRules.mergePlayLimit(latest.state.playLimit, state.playLimit);
+    if (limit) next.playLimit = limit;
     next.resetAt = Math.max(Date.now(), latest.state.resetAt + 1);
     next.updatedAt = next.resetAt; next.preferencesUpdatedAt = next.resetAt; next.stamps = [today()];
     save(nextRecord(latest, { state: next }));
@@ -392,12 +466,13 @@
     try { backup = JSON.parse(raw); } catch { throw new Error('백업 파일을 읽지 못했어요. JSON 파일을 골라 주세요.'); }
     safeTree(backup); limitedKeys(backup, ['format', 'version', 'exportedAt', 'state']);
     check(backup.format === 'poke-adventure-device-backup' && backup.version === VERSION && time(backup.exportedAt), '백업 파일 버전과 날짜를 확인해 주세요.');
-    check(object(backup.state) && STATE_KEYS.every(key=>key==='yards'||key==='yardsOpen'||key==='moods'||key==='wordsByDevice'||Object.hasOwn(backup.state,key)), '백업에 필요한 진행 기록이 빠져 있어요. 원래 백업 파일을 골라 주세요.');
+    check(object(backup.state) && PROGRESS_KEYS.every(key=>key==='yards'||key==='yardsOpen'||key==='moods'||key==='wordsByDevice'||Object.hasOwn(backup.state,key)), '백업에 필요한 진행 기록이 빠져 있어요. 원래 백업 파일을 골라 주세요.');
     // 지금 기록과 합친다(2026-11-29 결정): 잡은 포켓몬·도장·기분은 더하고 설정·친구·마당은 나중에 바꾼 쪽.
     // 백업이 예전 「처음부터 다시」 앞의 것이어도 버려지지 않게 초기화 경계를 지금 기록에 맞춘다.
     const incoming = validatedState(backup.state), latest = freshRecord();
     const current = mergeState(latest.state, state);
     incoming.resetAt = current.resetAt;
+    delete incoming.playLimit; // 백업은 게임 기록을 합치는 용도다. 지금 놀이를 바꾸려면 부모 확인이 필요하다.
     const next = mergeState(current, incoming);
     next.updatedAt = Math.max(Date.now(), current.updatedAt + 1);
     save(nextRecord(latest, { state: next }));
@@ -454,7 +529,7 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS,
+  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, completeCapture, addPlayTime,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
