@@ -70,7 +70,8 @@
 
   // onPass(entry): 통과할 때마다 부른다. 선물이 생겼으면 별 도장이 끝난 뒤 부를 함수를 돌려준다.
   // giftProgress(): 다음 선물까지 채운 칸 { filled, total }. 없거나 null 이면(게스트) 피카츄 도장 칸을 두지 않는다.
-  function mount(container, { onFeedback, onRead, canRead = () => true, onPass, giftProgress, owner = null } = {}) {
+  function mount(container, { onFeedback, onRead, canRead = () => true, onPass, giftProgress, owner = null,
+    playLimitReached = () => false, onPlayLimit } = {}) {
     if (!container || !container.ownerDocument || typeof container.replaceChildren !== 'function') {
       throw new TypeError('단어집을 표시할 화면 요소가 필요합니다.');
     }
@@ -391,9 +392,18 @@
         stage.classList.add('wordbook-stage--shake');
       }
       // 다음 낱말로 자연스럽게: 지금 낱말(그림·안내 글자·쓴 획)이 스르르 사라진 뒤 새 낱말이 스르르 나타난다(연습장은 움직이지 않고 투명도만, 2026-11-13 사용자).
+      function stopAfterResult() {
+        if (!playLimitReached()) return false;
+        onPlayLimit?.();
+        return true;
+      }
       const nextWord = () => {
+        if (stopAfterResult()) return;
         content.classList.add('wordbook-content--leaving');
-        later(() => { state.wordId = randomWordId(list, entry.id); render(); }, LEAVE_MS);
+        later(() => {
+          if (stopAfterResult()) return;
+          state.wordId = randomWordId(list, entry.id); render();
+        }, LEAVE_MS);
       };
       listen(showList, 'click', () => { state.view = 'list'; render(); });
 
@@ -456,17 +466,19 @@
           if (typeof onFeedback === 'function') onFeedback('correct');
           complete.disabled = true;
           clear.disabled = true;
-          later(nextWord, NEXT_WORD_DELAY);
           if (gift) {
             browser.clearTimeout(revealTimer);
             revealTimer = browser.setTimeout(reveal, NEXT_WORD_DELAY);
           }
+          later(nextWord, NEXT_WORD_DELAY);
           return;
         }
         say(pickMessage('retry'), 'wrong');
         shake();
         if (typeof onFeedback === 'function') onFeedback('wrong');
-        later(() => pad.clear(), RETRY_DELAY / 2);
+        const reached = playLimitReached();
+        if (reached) complete.disabled = true;
+        later(() => { if (!stopAfterResult()) pad.clear(); }, reached ? RETRY_DELAY : RETRY_DELAY / 2);
       }
       // 화면 크기가 바뀌면 연습장을 새 크기로 다시 그린다(쓰던 획은 상대 위치로 옮겨 그대로 둔다).
       if (pad && typeof browser.ResizeObserver === 'function') {
@@ -495,6 +507,7 @@
     container.append(intro);
     const introTimer = browser.setTimeout(() => { intro.remove(); introFinished = true; readCurrentWord(); }, INTRO_MS);
     return {
+      get questionOpen() { return !destroyed && state.view === 'write' && Boolean(root.dataset.wordId); },
       // 목록을 보는 중이면 쓰기 화면으로 돌아가고 true, 쓰기 화면이면 false(바깥 화면이 처음으로 보낸다).
       back() {
         if (destroyed || state.view !== 'list') return false;

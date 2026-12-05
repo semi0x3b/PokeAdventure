@@ -43,6 +43,10 @@ function harness(caught = [], { sound = false, extra = {}, companions = null, lo
   const storage = {
     user: { name: '새친구' }, state: { caught: [...caught], stamps: [], companion: null, ...(companions ? { companions: [...companions], companion: companions[0] ?? null } : {}), settings: { sound, area: 'mixed', difficulty: 1, ...extra } },
     update(patch, preferences) { writes.push({ patch, preferences }); this.state = { ...this.state, ...patch, settings: { ...this.state.settings, ...(patch.settings || {}) } }; },
+    completeCapture(id) {
+      const change = window.GameRules.captureProgress(this.state, id);
+      if (change) this.update(change.patch, change.preferences);
+    },
     touch() {}, idle() { return false; },
   };
   const quiz = [

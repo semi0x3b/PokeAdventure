@@ -11,9 +11,10 @@ function server(options = {}) {
   let now = START, enabled = options.enabled ?? true;
   const store = memoryStore(() => now);
   const handler = createHandler(() => store, () => enabled);
-  async function call(method, body, key, raw) {
+  async function call(method, body, key, raw, format) {
     const headers = { 'content-type': 'application/json' };
     if (key) headers.authorization = 'Bearer ' + key;
+    if (format) headers['x-save-format'] = format;
     const text = raw ?? (body === undefined ? '' : JSON.stringify(body));
     headers['content-length'] = String(Buffer.byteLength(text));
     const response = { headers: {}, setHeader(name, value) { this.headers[name] = value; }, end(value) { this.body = JSON.parse(value); } };
@@ -78,6 +79,23 @@ test('revision 이 다르면 409와 최신 기록을 돌려주고 같으면 하�
   assert.equal(stale.status, 409); assert.equal(stale.body.revision, 2); assert.deepEqual(stale.body.state.caught, [1, 25]);
   const [x, y] = await Promise.all([2, 2].map(base => s.call('PUT', { baseRevision: base, state: state({ caught: [base] }) }, key)));
   assert.deepEqual([x.status, y.status].sort(), [200, 409], '동시에 같은 번호로 올리면 하나만 성공');
+});
+
+test('서버는 앞 놀이와 옛 앱이 올린 상태로 새 놀이 한도를 덮지 않는다', async () => {
+  const s = server();
+  const key = await linked(s);
+  const playLimit = { mode: 'catches', amount: 3, startedAt: START + 2, id: 'a'.repeat(20), caught: [1, 4, 7] };
+  const updated = state({ caught: [1, 4, 7, 25], playLimit });
+  assert.equal((await s.call('PUT', { baseRevision: 1, state: updated }, key)).status, 200);
+  const prior = await s.call('GET', undefined, key, undefined, 'subject-age');
+  assert.equal(Object.hasOwn(prior.body.state, 'playLimit'), false);
+  await s.call('PUT', { baseRevision: 2, state: prior.body.state }, key, undefined, 'subject-age');
+  const stale = state({ playLimit: { ...playLimit, startedAt: START, caught: [] } });
+  const retried = await s.call('PUT', { baseRevision: 3, state: stale }, key, undefined, 'play-limit');
+  assert.equal(retried.status, 200);
+  assert.deepEqual(retried.body.playLimit, playLimit);
+  const read = await s.call('GET', undefined, key, undefined, 'play-limit');
+  assert.deepEqual(read.body.state.playLimit, playLimit);
 });
 
 test('이름·비밀번호·모르는 필드·잘못된 기록·64KB 넘는 요청·잘못된 열쇠는 거절한다', async () => {

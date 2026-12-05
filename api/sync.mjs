@@ -63,8 +63,13 @@ async function deviceOf(req, store) {
 }
 const newKey = () => randomBytes(32).toString('base64url');
 const rules = () => globalThis.window.GameRules;
-// 과목 나이(1.9.0)를 아는 앱만 나이가 든 기록을 받는다. 옛 앱(1.8.0 까지)은 모르는 설정 키가 있으면 맞추기를 거절해서 빼고 보낸다.
-const forClient = (req, state) => req.headers?.['x-save-format'] === 'subject-age' ? state : rules().withoutSubjectAges(state);
+// 앱이 읽을 수 있는 필드만 내려 보낸다. 옛 앱이 올린 기록도 서버의 놀이 한도와 과목별 나이를 보존한다.
+const supportsPlayLimit = req => req.headers?.['x-save-format'] === 'play-limit';
+function forClient(req, state) {
+  if (supportsPlayLimit(req)) return state;
+  const { playLimit, ...progress } = state;
+  return req.headers?.['x-save-format'] === 'subject-age' ? progress : rules().withoutSubjectAges(progress);
+}
 
 export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED === '1') {
   return async function sync(req, res) {
@@ -82,10 +87,12 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
         if (!Number.isSafeInteger(body.baseRevision) || body.baseRevision < 1) refuse(400, '기록 번호가 올바르지 않아요.');
         const checked = checkedState(body.state);
         const device = await deviceOf(req, store);
+        if (body.baseRevision !== device.revision) return send(res, 409, { revision: device.revision, state: forClient(req, device.state) });
         // 옛 앱이 나이 없이 올려도 저장된 과목 나이를 지우지 않는다(기록 번호가 같을 때만 쓰므로 device.state 가 덮을 기록이다).
-        const state = { ...checked, settings: rules().keepSubjectAges(checked.settings, device.state?.settings) };
+        const playLimit = rules().mergePlayLimit(device.state?.playLimit, checked.playLimit);
+        const state = { ...checked, settings: rules().keepSubjectAges(checked.settings, device.state?.settings), playLimit };
         const result = await store.writeRecord(device.recordId, state, body.baseRevision);
-        if (result.ok) return send(res, 200, { revision: result.revision });
+        if (result.ok) return send(res, 200, { revision: result.revision, playLimit: supportsPlayLimit(req) ? playLimit : undefined });
         if (result.gone) refuse(401, '이 기기 연결을 찾지 못했어요.');
         return send(res, 409, { revision: result.revision, state: forClient(req, result.state) });
       }

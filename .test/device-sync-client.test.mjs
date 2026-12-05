@@ -16,6 +16,7 @@ const NAME = '부모수첩', PIN = '2468';
 function backend() {
   const store = memoryStore();
   let enabled = true, requests = 0;
+  let paused = null;
   const handler = createHandler(() => store, () => enabled);
   async function fetch(url, options = {}) {
     requests++;
@@ -23,9 +24,23 @@ function backend() {
     if (options.body) headers['content-length'] = String(Buffer.byteLength(options.body));
     const response = { headers: {}, setHeader() {}, end(value) { this.body = JSON.parse(value); } };
     await handler({ method: options.method || 'GET', headers, body: options.body }, response);
+    if (paused && paused.method === options.method) {
+      const wait = paused;
+      paused = null;
+      wait.arrived();
+      await wait.release;
+    }
     return { status: response.statusCode, json: async () => response.body };
   }
-  return { store, fetch, setEnabled(value) { enabled = value; }, get requests() { return requests; } };
+  return { store, fetch, setEnabled(value) { enabled = value; }, get requests() { return requests; },
+    pauseNext(method) {
+      let arrived, respond;
+      const ready = new Promise(resolve => { arrived = resolve; });
+      const release = new Promise(resolve => { respond = resolve; });
+      paused = { method, arrived, release };
+      return { ready, respond };
+    }
+  };
 }
 
 // values: 기기 하나의 localStorage(같은 기기의 두 창은 같은 Map 을 쓴다).
@@ -67,6 +82,10 @@ async function pair(server, a, b) {
   assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/); assert.ok(expiresAt > Date.now());
   await b.sync.join(code);
   await a.sync.syncNow();
+}
+async function setPlayLimit(device, mode, amount) {
+  const save = await device.storage.confirmPlayLimit(PIN);
+  save(mode, amount);
 }
 
 test('따로 하던 두 기기를 코드로 묶으면 잡은 포켓몬·도장은 합치고 쓴 낱말 수는 더한다', async () => {
@@ -241,4 +260,61 @@ test('다른 기기에서 받은 기록은 savechange 에 remote 로 알린다(�
   pad.events.length = 0;
   pad.storage.update({ caught: [...pad.caught(), 151] });
   assert.ok(pad.events.some(event => event.type === 'savechange' && !event.detail?.remote), '직접 잡은 것은 remote 아님');
+});
+
+test('다른 기기에서 이어 잡고 오프라인에서 중복 포획해도 한도 도달을 한 번만 맞춘다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: [25] });
+  const pad = await opened(server);
+  await setPlayLimit(phone, 'catches', 3);
+  await pair(server, phone, pad);
+  phone.storage.completeCapture(4);
+  await phone.sync.syncNow();
+  await pad.sync.syncNow();
+  assert.deepEqual(plain(pad.storage.state.playLimit.caught), [4]);
+  phone.setOffline(true);
+  phone.storage.completeCapture(7);
+  pad.storage.completeCapture(7);
+  pad.storage.completeCapture(1);
+  await pad.sync.syncNow();
+  phone.setOffline(false);
+  await phone.runTimers();
+  for (const device of [phone, pad]) assert.deepEqual(plain(device.storage.state.playLimit.caught), [1, 4, 7]);
+  assert.deepEqual([...server.store.records.values()][0].state.playLimit.caught, [1, 4, 7]);
+});
+
+test('시간은 폰을 닫으며 올리고 패드가 이어 사용한다. 늦게 온 앞 창의 GET은 현재 기록 번호를 당기지 않는다', async () => {
+  const server = backend();
+  const phone = await opened(server);
+  const pad = await opened(server);
+  await setPlayLimit(phone, 'time', 10);
+  await pair(server, phone, pad);
+  const original = phone.storage.state.playLimit.id;
+  phone.storage.addPlayTime(original, 599000);
+  phone.fire('pagehide');
+  await phone.sync.syncNow();
+  await pad.sync.syncNow();
+  pad.storage.addPlayTime(original, 1000);
+  await pad.sync.syncNow();
+  await phone.sync.syncNow();
+  assert.equal(Object.values(phone.storage.state.playLimit.elapsedByDevice).reduce((a, b) => a + b), 600000);
+
+  const late = server.pauseNext('GET');
+  const polling = phone.sync.syncNow();
+  await late.ready;
+  try {
+    await setPlayLimit(pad, 'none', 0);
+    await pad.sync.syncNow();
+    const tab = await opened(server, {}, phone.values);
+    assert.equal(tab.storage.state.playLimit.mode, 'none');
+    const linkKey = 'poke-adventure:sync-link:v1';
+    const updated = phone.values.get(linkKey);
+    late.respond();
+    await polling;
+    assert.equal(phone.values.get(linkKey), updated);
+    assert.equal(phone.storage.syncState().playLimit.mode, 'none');
+  } finally {
+    late.respond();
+    await polling;
+  }
 });

@@ -40,8 +40,8 @@
     return next;
   }
   async function call(method, body, key, keepalive = false) {
-    // 과목 나이(1.9.0)를 아는 앱이라고 알린다. 없으면 서버가 옛 앱으로 보고 나이를 빼고 보낸다(api/sync.mjs).
-    const headers = { 'X-Save-Format': 'subject-age' };
+    // 놀이 한도와 과목별 나이를 아는 앱으로 알린다(api/sync.mjs).
+    const headers = { 'X-Save-Format': 'play-limit' };
     if (body) headers['Content-Type'] = 'application/json';
     if (key) headers.Authorization = 'Bearer ' + key;
     const response = await root.fetch('/api/sync', { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit', cache: 'no-store', keepalive });
@@ -57,6 +57,13 @@
   }
   function offline() { setStatus('offline', '인터넷에 연결되면 다른 기기와 맞춰요. 이 기기에는 그대로 저장돼요.'); }
 
+  // 요청을 기다리는 동안 다른 창이 이미 맞췄거나 연결이 바뀌면 뒤늦은 응답으로 되돌리지 않는다.
+  function currentResponse(link, result) {
+    const current = readLink();
+    if (!S()?.user || current?.key !== link.key) return false;
+    return (result.data.revision ?? link.revision) >= current.revision;
+  }
+
   // 서버에 올린다. 그사이 다른 기기가 올렸으면(409) 받아서 합친 뒤 다시 올린다.
   async function push(keepalive = false) {
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -65,7 +72,12 @@
       const local = S().syncState();
       if (stable(local) === lastSynced) return;
       const result = await call('PUT', { baseRevision: link.revision, state: local }, link.key, keepalive);
-      if (result.status === 200) { writeLink({ ...link, revision: result.data.revision }); lastSynced = stable(local); setStatus('synced'); return; }
+      if (!currentResponse(link, result)) return;
+      if (result.status === 200) {
+        const synced = result.data.playLimit ? { ...local, playLimit: result.data.playLimit } : local;
+        if (stable(synced.playLimit) !== stable(local.playLimit)) S().applyRemote(synced);
+        writeLink({ ...link, revision: result.data.revision }); lastSynced = stable(synced); setStatus('synced'); return;
+      }
       if (result.status !== 409) return failed(result);
       S().applyRemote(result.data.state);
       writeLink({ ...link, revision: result.data.revision });
@@ -77,6 +89,7 @@
     const link = readLink();
     if (!link || !S()?.user) return;
     const result = await call('GET', null, link.key);
+    if (!currentResponse(link, result)) return;
     if (result.status !== 200) return failed(result);
     if (result.data.revision !== link.revision) {
       S().applyRemote(result.data.state);
@@ -100,9 +113,9 @@
     if (pushTimer || !readLink() || !S()?.user) return;
     pushTimer = setTimeout(() => { pushTimer = null; void guarded(() => push()); }, PUSH_DELAY);
   }
-  function flush() {
+  function flush(keepalive = false) {
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
-    if (readLink() && S()?.user) void guarded(() => push(true));
+    if (readLink() && S()?.user) void guarded(() => push(keepalive));
   }
 
   // 부모 설정에서 쓰는 동작. 성공·실패를 문구로 돌려주고, 같은 동작을 두 번 눌러도 한 번만 한다.
@@ -171,12 +184,12 @@
     if (user && readLink() && S().syncState && stable(S().state) !== lastSynced) schedulePush();
   });
   root.addEventListener('online', () => void syncNow());
-  root.addEventListener('pagehide', flush);
-  root.document?.addEventListener('visibilitychange', () => { if (root.document.hidden) flush(); else void syncNow(); });
+  root.addEventListener('pagehide', () => flush(true));
+  root.document?.addEventListener('visibilitychange', () => { if (root.document.hidden) flush(true); else void syncNow(); });
   root.setInterval?.(() => { if (!root.document?.hidden && readLink() && S()?.user) void syncNow(); }, PULL_EVERY);
 
   root.DeviceSync = {
-    createCode, join, syncNow,
+    createCode, join, syncNow, flush,
     unlinkDevice: () => unlink('device'),
     eraseServer: () => unlink('all'),
     get linked() { return Boolean(readLink()); },

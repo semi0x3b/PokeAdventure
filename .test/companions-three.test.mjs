@@ -19,7 +19,7 @@ function storageHarness(values = new Map()) {
   return { storage: window.GameStorage, values };
 }
 
-function gameHarness(count, companions = [1, 2]) {
+function gameHarness(count, companions = [1, 2], liveStorage = null) {
   const nodes = new Map();
   function element() {
     return { innerHTML: '', textContent: '', dataset: {}, isConnected: true, attributes: {}, style: { setProperty() {}, removeProperty() {} },
@@ -35,7 +35,7 @@ function gameHarness(count, companions = [1, 2]) {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, scrollTo() {} };
   // 포획 연출의 시간만 생략한다. 저장·대표 선택·배틀 출력은 실제 게임 코드를 실행한다.
   window.AdventureMotion = { cancel() {}, sequence: async () => true, burst() {} };
-  const storage = { user: { name: '동행시험' }, state: { caught: caught(count), companions, companion: companions[0], settings: { sound: false }, stamps: [] },
+  const storage = liveStorage || { user: { name: '동행시험' }, state: { caught: caught(count), companions, companion: companions[0], settings: { sound: false }, stamps: [] },
     update(patch) { this.state = { ...this.state, ...patch }; } };
   const context = vm.createContext({ window, document, GameStorage: storage, navigator: {}, performance: { now: () => 0 }, setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame: () => 0, Image: class {},
     getComputedStyle: () => ({ display: 'block', opacity: '1' }), DexHint: { say: () => '' }, QuestionBank: { levels: {} } });
@@ -131,7 +131,11 @@ test('필드와 배에서 세 번째 동행도 갱신하며 서로 다른 좌석
 
 test('50번째 포획은 새 동행 칸을 자동으로 채우며 배틀에는 첫 대표 한 마리만 나간다', async () => {
   for (const [count, id, expected] of [[48, 49, [1, 2]], [49, 50, [1, 2, 50]]]) {
-    const env = gameHarness(count);
+    const { storage } = storageHarness();
+    await storage.init();
+    await storage.authenticate('register', '동행시험', '2468');
+    storage.update({ caught: caught(count), companions: [1, 2], companion: 1, settings: { sound: false } }, true);
+    const env = gameHarness(count, [1, 2], storage);
     const pokemon = env.context.POKEMON.find(item => item.id === id);
     env.party.battle = { ...rules.newBattle(pokemon, false), phase: 'capture', missed: true };
     env.party.screen = 'battle';

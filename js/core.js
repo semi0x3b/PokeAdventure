@@ -134,6 +134,58 @@
   function startQuestions(battle) { if (battle.phase === 'reveal') battle.phase = 'question'; }
   // 출석 선물: 열린 세대의 못 만난 포켓몬 중 선물 등급 비율(GIFT_GRADE_WEIGHTS)로 하나. 다 모은 등급은 빼고 다시 나눈다.
   function stampGift(all, caught, random = Math.random) { return pickByGrade(unlocked(all, caught), random, GIFT_GRADE_WEIGHTS); }
+  const PLAY_LIMIT_MAX = Object.freeze({ catches: 493, time: 24 * 60 });
+  const PLAY_MINUTE_MS = 60 * 1000;
+  function validPlayLimitAmount(mode, amount) {
+    return mode === 'none' ? amount === 0 : Object.hasOwn(PLAY_LIMIT_MAX, mode) && Number.isInteger(amount) && amount > 0 && amount <= PLAY_LIMIT_MAX[mode];
+  }
+  function playLimitUsed(limit) {
+    if (limit?.mode === 'catches') return limit.caught.length;
+    if (limit?.mode === 'time') return Object.values(limit.elapsedByDevice).reduce((total, elapsed) => total + elapsed, 0);
+    return 0;
+  }
+  function playLimitReached(limit) {
+    if (limit?.mode === 'catches') return playLimitUsed(limit) >= limit.amount;
+    return limit?.mode === 'time' && playTimeLeft(limit) === 0;
+  }
+  function playTimeLeft(limit) { return Math.max(0, limit.amount * PLAY_MINUTE_MS - playLimitUsed(limit)); }
+  // 프레임이 끊긴 동안은 브라우저가 멈춰 있었을 수 있다. 숨김 경계에서도 마지막으로 보인 프레임부터만 센다.
+  function playTimeDelta(previous, now) {
+    const elapsed = Math.floor(now) - Math.floor(previous);
+    return elapsed >= 0 && elapsed <= 2000 ? elapsed : 0;
+  }
+  function recordPlayCatch(limit, id) {
+    if (limit?.mode !== 'catches' || limit.caught.includes(id)) return limit;
+    return { ...limit, caught: [...limit.caught, id].sort((a, b) => a - b) };
+  }
+  function captureProgress(state, id) {
+    if (state.caught.includes(id)) return null;
+    const caught = [...state.caught, id];
+    const companions = [...(state.companions || (state.companion ? [state.companion] : []))];
+    const partyChanged = companions.length < companionCapacity(caught);
+    if (partyChanged) companions.push(id);
+    return { patch: { caught, companions, companion: companions[0] ?? null, playLimit: recordPlayCatch(state.playLimit, id) }, preferences: partyChanged };
+  }
+  function recordPlayTime(limit, device, elapsed) {
+    if (limit?.mode !== 'time' || !Number.isSafeInteger(elapsed) || elapsed <= 0) return limit;
+    const used = Math.min(elapsed, playTimeLeft(limit));
+    if (!used) return limit;
+    return { ...limit, elapsedByDevice: { ...limit.elapsedByDevice, [device]: (limit.elapsedByDevice[device] || 0) + used } };
+  }
+  function copyPlayLimit(limit) {
+    if (limit?.mode === 'catches') return { ...limit, caught: [...limit.caught] };
+    if (limit?.mode === 'time') return { ...limit, elapsedByDevice: { ...limit.elapsedByDevice } };
+    return limit && { ...limit };
+  }
+  // 부모가 다시 시작할 때만 놀이 경계가 바뀐다. 같은 놀이의 포획은 합집합, 시간은 기기별 큰 값의 합이다.
+  function mergePlayLimit(a, b) {
+    if (!a || !b) return copyPlayLimit(a || b);
+    const order = a.startedAt - b.startedAt || a.id.localeCompare(b.id) || a.mode.localeCompare(b.mode) || a.amount - b.amount;
+    if (order) return copyPlayLimit(order > 0 ? a : b);
+    if (a.mode === 'catches') return { ...a, caught: [...new Set([...a.caught, ...b.caught])].sort((left, right) => left - right) };
+    if (a.mode === 'time') return { ...a, elapsedByDevice: mergeDeviceCounts(a.elapsedByDevice, b.elapsedByDevice) };
+    return { ...a };
+  }
   function copyYards(yards) { return Object.fromEntries(Object.entries(yards).map(([key, ids]) => [key, [...ids]])); }
   // 기록 한 벌을 그대로 옮겨 담는다(배열·설정은 새로).
   function copyState(state) {
@@ -157,9 +209,9 @@
     const sum = counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;
     return Math.max(state.wordsWritten || 0, sum);
   }
-  function mergeWordsByDevice(server, local) {
-    const merged = { ...wordsByDeviceOf(server) };
-    for (const [device, count] of Object.entries(wordsByDeviceOf(local) || {})) merged[device] = Math.max(merged[device] || 0, count);
+  function mergeDeviceCounts(server, local) {
+    const merged = { ...server };
+    for (const [device, count] of Object.entries(local || {})) merged[device] = Math.max(merged[device] || 0, count);
     return merged;
   }
   // 하루 기분 스티커(출석 도장 창). 날짜(한국시간) → 기분 id. 보상과는 상관없다.
@@ -168,7 +220,9 @@
   function mergeState(server, local) {
     // 처음부터 다시 하기(서버가 매긴 resetAt): 두 쪽 초기화 시각이 다르면 나중에 초기화한 쪽을 통째로 쓴다(앞선 쪽 기록은 섞지 않는다).
     const serverReset = server.resetAt || 0, localReset = local.resetAt || 0;
-    if (serverReset !== localReset) return copyState(serverReset > localReset ? server : local);
+    const limit = mergePlayLimit(server.playLimit, local.playLimit);
+    const play = limit ? { playLimit: limit } : {};
+    if (serverReset !== localReset) return { ...copyState(serverReset > localReset ? server : local), ...play };
     // 내 마당은 설정처럼 나중에 바꾼 쪽(preferencesUpdatedAt)을 따른다. 그쪽에 마당 기록이 없으면 다른 쪽 것을 쓴다.
     const [newer, older] = (local.preferencesUpdatedAt || 0) > (server.preferencesUpdatedAt || 0) ? [local, server] : [server, local];
     const yard = Array.isArray(newer.yard) ? newer.yard : older.yard;
@@ -180,10 +234,11 @@
     // 기분 스티커는 날짜별 합집합. 같은 날을 두 쪽이 다르게 골랐으면 나중에 저장한(updatedAt) 쪽. 두 쪽 다 없으면 넣지 않는다.
     const [moodNewer, moodOlder] = (local.updatedAt || 0) >= (server.updatedAt || 0) ? [local, server] : [server, local];
     const moods = moodsOf(server) || moodsOf(local) ? { ...moodsOf(moodOlder), ...moodsOf(moodNewer) } : null;
+    const wordsByDevice = mergeDeviceCounts(wordsByDeviceOf(server), wordsByDeviceOf(local));
     return {
       ...server, ...local,
       stampRewards: Math.max(server.stampRewards || 0, local.stampRewards || 0),
-      wordsWritten: Math.max(wordsTotal(server), wordsTotal(local), wordsTotal({ wordsByDevice: mergeWordsByDevice(server, local) })),
+      wordsWritten: Math.max(wordsTotal(server), wordsTotal(local), wordsTotal({ wordsByDevice })),
       wordRewards: Math.max(server.wordRewards || 0, local.wordRewards || 0),
       caught: [...new Set([...(server.caught || []), ...(local.caught || [])])].sort((a,b) => a-b),
       stamps: [...new Set([...(server.stamps || []), ...(local.stamps || [])])].sort(),
@@ -193,7 +248,8 @@
       ...(opened.length ? { yardsOpen: [...new Set(opened.flat())].sort() } : {}),
       ...(seenLists.length ? { seen: [...new Set(seenLists.flat())].sort() } : {}),
       ...(moods ? { moods } : {}),
-      ...(wordsByDeviceOf(server) || wordsByDeviceOf(local) ? { wordsByDevice: mergeWordsByDevice(server, local) } : {})
+      ...(wordsByDeviceOf(server) || wordsByDeviceOf(local) ? { wordsByDevice } : {}),
+      ...play
     };
   }
   function shuffle(items, random = Math.random) {
@@ -360,4 +416,5 @@
     return harder ? { subject: harder, step: 1 } : null;
   }
   root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  Object.assign(root.GameRules, { PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
 })(window);
