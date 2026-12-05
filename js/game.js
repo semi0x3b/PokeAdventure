@@ -2270,14 +2270,20 @@
     window.FeatureTour?.visited('wordbook');
     window.VoiceGuide?.say('wordbook');
   }
-  // 내 마당(js/yard.js): 잡은 포켓몬을 10마리까지 풀어 두고 노는 화면. 입구는 타이틀 메뉴 하나다.
-  // 마을 고르기(YardScene.mountList): 타일 목록에서 마을 하나를 고르면 그 마당(yardTheme)으로 간다. 열쇠가 있으면 잠긴 마을을 골라 연다.
+  // 마을 목록·상세의 화살표·눈의 마을 축하 카드에서 열린 마당으로 들어간다.
+  function goYard(id, focusTitle = false) {
+    if (!YardScene.themeOpen(id, S.state)) return;
+    yardTheme = id;
+    const onArrive = focusTitle ? () => main.querySelector('#yard-title')?.focus({ preventScroll: true }) : null;
+    void travelTo('yard', 'travel', YardScene.themeName(id), '', onArrive);
+  }
+  // 마을 고르기(YardScene.mountList): 마을 타일을 골라 들어가거나 열쇠로 잠긴 마을을 연다.
   function yardsScreen() {
     yardSession?.destroy();
     yardSession = YardScene.mountList(main, {
       storage: S, sound,
       read: text => readAloud('yard-list-' + text, text),
-      onPick: id => { yardTheme = id; void travelTo('yard', 'travel', YardScene.themeName(id)); },
+      onPick: goYard,
       // open 이 null 이면 열쇠가 모자란 경우: 같은 창에 0개와 더 잡을 수를 보여 주고 닫기 버튼 하나만 둔다.
       confirmOpen: (id, open) => {
         const name = YardScene.themeName(id);
@@ -2329,7 +2335,7 @@
     readAloud('yard-unlock-' + event, title + ' ' + text);
     modalRoot.querySelector('[data-yard-unlock="go"]')?.addEventListener('click', () => {
       closeModal();
-      if (snow) { yardTheme = 'snow'; void travelTo('yard', 'travel', '눈의 마을'); }
+      if (snow) goYard('snow');
       else void travelTo('yards', 'travel', '마을 고르기');
     });
     modalRoot.querySelector('[data-yard-unlock="later"]')?.addEventListener('click', () => closeModal());
@@ -2337,7 +2343,7 @@
   function yardScreen() {
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
-    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme });
+    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard });
     window.FeatureTour?.visited('yard');
     window.VoiceGuide?.say('yard');
   }

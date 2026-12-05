@@ -77,3 +77,21 @@ test('마을 목록은 열린 마을이 위, 잠긴 마을이 아래(각 무리 
   assert.deepEqual(sorted.slice(0, 3), ['meadow', 'snow', later]);
   assert.deepEqual(sorted.slice(3), all.filter(id => !['meadow', 'snow', later].includes(id)));
 });
+
+test('옆 마당은 목록 순서대로 열린 마당만 찾고 처음·끝에서 멈춘다', () => {
+  const neighbors = (state, id) => {
+    const { previous, next } = Y.adjacentThemes(state, id);
+    return [previous?.id, next?.id];
+  };
+  const one = { caught: range(9) };
+  assert.deepEqual(neighbors(one, 'meadow'), [undefined, undefined]);
+  const two = { caught: range(10) };
+  assert.deepEqual(neighbors(two, 'meadow'), [undefined, 'snow']);
+  assert.deepEqual(neighbors(two, 'snow'), ['meadow', undefined]);
+
+  const several = { caught: range(40), yardsOpen: ['car', 'forest'] };
+  assert.deepEqual(neighbors(several, 'snow'), ['meadow', 'forest']);
+  assert.deepEqual(neighbors(several, 'forest'), ['snow', 'car']);
+  assert.deepEqual(neighbors(several, 'car'), ['forest', undefined]);
+  assert.deepEqual(neighbors(several, 'sea'), [undefined, undefined]);
+});

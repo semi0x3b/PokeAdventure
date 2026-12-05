@@ -36,6 +36,36 @@
   pointer-events: none;
 }
 
+.yard-heading {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--safe-top) + var(--gap-s));
+  right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-s));
+  left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-s));
+  display: grid;
+  grid-template-columns: var(--touch) minmax(0, max-content) var(--touch);
+  justify-content: center;
+  align-items: center;
+  gap: var(--gap-s);
+  min-height: var(--touch);
+  pointer-events: none;
+}
+.yard-title {
+  grid-area: 1 / 2;
+  color: var(--c-surface);
+  font-size: var(--fs-m);
+  font-weight: var(--fw-heavy);
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: var(--text-outline);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.yard-arrow { grid-area: 1 / 1; pointer-events: auto; }
+.yard-arrow[hidden] { display: none; }
+.yard-arrow[data-yard-direction="next"] { grid-column: 3; }
+.yard-arrow[data-yard-direction="next"] .ui-icon { scale: -1 1; }
+
 /* ---------- 바람: 흔들리는 데이지·풀, 날아가는 나뭇잎, 지나가는 구름 그림자 ---------- */
 .yard-daisy, .yard-tuft, .yard-leaf {
   position: absolute;
