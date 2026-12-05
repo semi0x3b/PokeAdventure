@@ -326,24 +326,36 @@
 @keyframes yard-call { 50% { transform: translateY(-6px); } }
 
 /* ---------- 고르기 창 ---------- */
+.yard-picker-modal { display: flex; flex-direction: column; overflow: hidden; }
+.yard-picker-modal > .modal-header { flex: none; }
 .yard-picker-title { display: inline-flex; align-items: center; gap: var(--gap-s); }
 .yard-picker-title img { width: 32px; height: 32px; }
 .yard-count { font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
 .yard-count.full { color: var(--c-primary-press); }
 /* 「모두 빼기」: 목록 위 오른쪽에 두어 친구가 많아도 스크롤 없이 보인다. */
-.yard-picker-tools { display: flex; justify-content: flex-end; margin-bottom: var(--gap-s); }
+.yard-picker-tools { display: flex; flex: none; justify-content: flex-end; }
 .yard-picker-tools .button { gap: 6px; }
 .yard-picker {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: var(--gap-s);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: var(--gap-s);
+  margin-inline: calc(var(--gap-s) * -1);
+  padding: var(--gap-s);
 }
 .yard-choice {
   position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
   padding: var(--gap-s);
   border: var(--border);
   border-radius: var(--r-m);
@@ -351,12 +363,23 @@
   box-shadow: var(--press);
   transition: transform .1s ease, box-shadow .1s ease;
 }
-.yard-choice:active { transform: translateY(3px); box-shadow: var(--press-down); }
-.yard-choice img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.yard-choice:not(.elsewhere):active { transform: translateY(3px); box-shadow: var(--press-down); }
+.yard-choice img { flex: none; width: 100%; height: calc(var(--touch) + var(--gap-s)); object-fit: contain; pointer-events: none; }
 .yard-choice.active { background: var(--c-right-bg); }
-.yard-choice.locked { background: var(--c-disabled); box-shadow: none; }
+.yard-choice.locked, .yard-choice.elsewhere { background: var(--c-disabled); box-shadow: none; }
 .yard-choice.locked img { opacity: .45; }
-/* 다른 마을에 풀어 둔 친구는 고르기 창에 아예 나오지 않는다(js/yard.js pickableIds). 모두 다른 마을에 있으면 안내 한 줄. */
+.yard-choice.elsewhere { cursor: default; }
+.yard-choice.elsewhere img { opacity: .4; filter: grayscale(1); }
+.yard-choice-where {
+  max-width: 100%;
+  margin-top: 4px;
+  font-size: var(--fs-s);
+  font-weight: var(--fw-bold);
+  line-height: 1.2;
+  text-align: center;
+}
+.yard-choice-where:empty { display: none; }
+.yard-choice-where > span { display: block; white-space: nowrap; }
 .yard-picker-empty { grid-column: 1 / -1; margin: 0; padding: var(--gap-l) var(--gap-s); text-align: center; font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-ink-soft); }
 .yard-choice-mark {
   position: absolute;
