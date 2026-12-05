@@ -142,6 +142,17 @@
     return { ids, choices };
   }
 
+  function pickerPokemon(pokemonList, choices) {
+    const available = [];
+    const elsewhere = [];
+    for (const pokemon of pokemonList) {
+      const choice = choices.get(pokemon.id);
+      if (!choice) continue;
+      (choice.elsewhere ? elsewhere : available).push(pokemon);
+    }
+    return [...available, ...elsewhere];
+  }
+
   // 다른 마당에만 있는 친구는 그 자리에서 빼고 와야 이 마당에 넣을 수 있다.
   function toggleYard(state, themeId, id) {
     const { ids, choices } = pickerState(state, themeId);
@@ -1198,33 +1209,73 @@
       showModal(pickerTitle(currentIds().length), '<div class="yard-picker-tools"><button type="button" class="button secondary small yard-clear" data-yard-action="clear"><span class="ui-icon icon-eraser" aria-hidden="true"></span>모두 빼기</button></div><div class="yard-picker"></div>', 'modal--wide yard-picker-modal');
       updatePicker();
     }
+    function createPickerCard(pokemon) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'yard-choice';
+      card.dataset.yardPick = pokemon.id;
+      card.innerHTML = `<img src="${global.PokemonAssets.image(pokemon.id, 'thumb')}" alt="" loading="lazy"><span class="yard-choice-mark" aria-hidden="true"></span><span class="yard-choice-where" aria-hidden="true"></span>`;
+      return card;
+    }
+    function layoutPicker(picker) {
+      const scrollTop = picker.scrollTop;
+      picker.style.gridTemplateRows = '';
+      const height = picker.clientHeight;
+      const lastCard = picker.lastElementChild;
+      if (lastCard && lastCard.offsetTop + lastCard.offsetHeight > height) {
+        // 실제 줄 높이를 재고 첫 화면의 온전한 줄들에 여유를 나눠, 다음 줄의 윗부분만 드러낸다.
+        const peek = 14;
+        const rows = [];
+        for (const card of picker.children) {
+          const top = card.offsetTop;
+          if (top + peek > height) break;
+          if (top !== rows.at(-1)?.top) rows.push({ top, height: card.offsetHeight });
+        }
+        const next = rows.pop();
+        if (rows.length) {
+          const extra = (height - peek - next.top) / rows.length;
+          picker.style.gridTemplateRows = rows.map(row => `minmax(${row.height + extra}px, max-content)`).join(' ');
+        }
+      }
+      picker.scrollTop = scrollTop;
+    }
     function updatePicker() {
       const picker = document.querySelector('.yard-picker');
       if (!picker) return;
       const { ids, choices } = pickerState(storage?.state, themeId);
       const full = ids.length >= LIMIT;
+      const shown = pickerPokemon(pokemonList, choices);
       let cards = [...picker.querySelectorAll('[data-yard-pick]')];
-      // 잡은 목록이 바뀔 때만 카드를 다시 만든다. 배치가 바뀌면 보던 위치와 카드 초점을 유지한다.
-      if (!picker.firstChild || cards.length !== choices.size || cards.some(card => !choices.has(Number(card.dataset.yardPick)))) {
-        const focusedId = document.activeElement?.dataset.yardPick;
-        const shown = pokemonList.filter(pokemon => choices.has(pokemon.id));
-        picker.innerHTML = shown.length ? shown.map(pokemon =>
-          `<button type="button" class="yard-choice" data-yard-pick="${pokemon.id}"><img src="${global.PokemonAssets.image(pokemon.id, 'thumb')}" alt="" loading="lazy"><span class="yard-choice-mark" aria-hidden="true"></span><span class="yard-choice-where" aria-hidden="true"></span></button>`
-        ).join('') : '<p class="yard-picker-empty">포켓몬을 잡아서 데려오자!</p>';
-        cards = [...picker.querySelectorAll('[data-yard-pick]')];
-        if (focusedId) cards.find(card => card.dataset.yardPick === focusedId)?.focus({ preventScroll: true });
+      const focusedCard = picker.contains(document.activeElement) ? document.activeElement : null;
+      const scrollTop = picker.scrollTop;
+      const focusWasVisible = focusedCard && focusedCard.offsetTop + focusedCard.offsetHeight > scrollTop &&
+        focusedCard.offsetTop < scrollTop + picker.clientHeight;
+      const orderChanged = cards.length !== shown.length || shown.some((pokemon, index) => Number(cards[index].dataset.yardPick) !== pokemon.id);
+      let layoutChanged = orderChanged || !picker.firstChild;
+      if (layoutChanged) {
+        const existing = new Map(cards.map(card => [Number(card.dataset.yardPick), card]));
+        cards = shown.map(pokemon => existing.get(pokemon.id) || createPickerCard(pokemon));
+        if (cards.length) picker.replaceChildren(...cards);
+        else picker.innerHTML = '<p class="yard-picker-empty">포켓몬을 잡아서 데려오자!</p>';
       }
       // 「모두 빼기」는 마당에 한 마리라도 있을 때만 누를 수 있다.
       const clear = document.querySelector('.yard-picker-tools [data-yard-action="clear"]');
       if (clear) clear.disabled = ids.length === 0;
-      for (const card of cards) {
-        const id = Number(card.dataset.yardPick);
+      for (const [index, card] of cards.entries()) {
+        const { id, name } = shown[index];
         const { inYard, where, elsewhere } = choices.get(id);
         const locked = full && !inYard && !elsewhere;
         const location = where.join(', ');
-        const name = pokemonName(id);
         const label = card.querySelector('.yard-choice-where');
-        if (label.textContent !== location) label.textContent = location;
+        const linesChanged = label.childElementCount !== where.length;
+        if (linesChanged || where.some((name, index) => label.children[index].textContent !== name)) {
+          if (linesChanged) layoutChanged = true;
+          label.replaceChildren(...where.map(name => {
+            const line = document.createElement('span');
+            line.textContent = name;
+            return line;
+          }));
+        }
         card.classList.toggle('active', inYard);
         card.classList.toggle('elsewhere', elsewhere);
         card.classList.toggle('locked', locked);
@@ -1239,6 +1290,12 @@
         const count = title.querySelector('.yard-count');
         count.textContent = `${ids.length} / ${LIMIT}`;
         count.classList.toggle('full', full);
+      }
+      if (layoutChanged) layoutPicker(picker);
+      if (orderChanged) picker.scrollTop = scrollTop;
+      if (focusedCard && picker.contains(focusedCard)) {
+        if (document.activeElement !== focusedCard) focusedCard.focus({ preventScroll: true });
+        if (layoutChanged && focusWasVisible) focusedCard.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     }
     function pick(id, choice) {
@@ -1306,7 +1363,11 @@
       reconcile(false);
       updatePicker();
     });
-    listen(browser, 'resize', () => { if (relayout()) draw(); });
+    listen(browser, 'resize', () => {
+      if (relayout()) draw();
+      const picker = document.querySelector('.yard-picker');
+      if (picker) layoutPicker(picker);
+    });
     listen(document, 'visibilitychange', () => {
       if (document.hidden) stop();
       else start();
@@ -1530,6 +1591,6 @@
 
   global.YardScene = Object.freeze({
     LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
-    pickerState, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
+    pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);

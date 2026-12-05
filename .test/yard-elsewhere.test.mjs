@@ -22,6 +22,20 @@ test('고르기 창에 잡은 친구 모두와 열린 마당의 이름을 표시
   assert.deepEqual(plain(Y.pickerState(state, 'forest').choices.get(4)), { inYard: true, where: ['숲 마을'], elsewhere: false });
 });
 
+test('마당 친구는 각 무리 안에서 도감 순서를 지키고 배치가 바뀌면 무리를 옮긴다', () => {
+  const pokemon = [3, 7, 1, 6, 5, 2, 4, 8].map(id => ({ id }));
+  const state = { caught: [7, 2, 6, 4, 3, 5, 1], yard: [3, 7, 5], yards: { forest: [2, 7], snow: [] }, yardsOpen: ['forest'] };
+  const order = input => plain(Y.pickerPokemon(pokemon, Y.pickerState(input, 'forest').choices)).map(friend => friend.id);
+  assert.deepEqual(order(state), [7, 1, 6, 2, 4, 3, 5]);
+
+  const change = Y.toggleYard(state, 'forest', 7);
+  assert.equal(change.result, 'removed');
+  assert.deepEqual(order({ ...state, ...Y.yardPatch(state, 'forest', change.ids) }), [1, 6, 2, 4, 3, 7, 5]);
+
+  const synced = { ...state, yard: [1, 7, 5] };
+  assert.deepEqual(order(synced), [3, 7, 6, 2, 4, 1, 5]);
+});
+
 test('고르기 창에서 뺐다 넣어도 지금 마당만 갱신하고 다른 마당 친구의 입력은 무시한다', () => {
   let state = { caught: range(30), yard: [1, 2], yards: { snow: [2, 3], forest: [4] }, yardsOpen: ['forest'] };
   for (const id of [1, 4, 31]) assert.deepEqual(plain(Y.toggleYard(state, 'snow', id)), { ids: [2, 3], result: 'invalid' });
