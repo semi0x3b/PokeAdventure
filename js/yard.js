@@ -75,9 +75,19 @@
     const line = have === 1 ? '이 열쇠가 마지막이에요.' : `열면 열쇠 ${have - 1}개가 남아요.`;
     return { have, canOpen: true, line };
   }
+  function openThemes(state) {
+    return THEMES.filter(item => themeOpen(item.id, state));
+  }
   // 마을 목록 순서: 열린 마을을 위로, 잠긴 마을을 아래로(각 무리 안은 THEMES 순서 그대로).
   function sortedThemes(state) {
-    return [...THEMES.filter(item => themeOpen(item.id, state)), ...THEMES.filter(item => !themeOpen(item.id, state))];
+    const opened = openThemes(state);
+    return [...opened, ...THEMES.filter(item => !opened.includes(item))];
+  }
+  function adjacentThemes(state, id) {
+    const opened = openThemes(state);
+    const index = opened.findIndex(item => item.id === id);
+    if (index < 0) return { previous: null, next: null };
+    return { previous: opened[index - 1] ?? null, next: opened[index + 1] ?? null };
   }
   // 열쇠로 마을 하나 열기. 열쇠가 없거나 고를 수 없는 마을이면 그대로.
   function openTheme(state, id) {
@@ -671,12 +681,17 @@
     const root = document.createElement('section');
     root.className = 'yard-screen yard-screen--' + themeId;
     root.dataset.yardTheme = themeId;
-    root.setAttribute('aria-label', themeName);
+    root.setAttribute('aria-labelledby', 'yard-title');
     root.innerHTML = `<canvas class="yard-ground" aria-hidden="true"></canvas>
 <div class="yard-decor" aria-hidden="true"></div>
 <div class="yard-field"></div>
 <div class="yard-clouds" aria-hidden="true"><i></i><i></i></div>
 <span class="yard-safe" aria-hidden="true"></span>
+<header class="yard-heading">
+  <button class="corner-button yard-arrow" type="button" data-yard-direction="previous" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button>
+  <h1 class="yard-title" id="yard-title" tabindex="-1">${escapeHtml(themeName)}</h1>
+  <button class="corner-button yard-arrow" type="button" data-yard-direction="next" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button>
+</header>
 <p class="yard-line" role="status" aria-live="polite"></p>
 <div class="yard-empty" hidden></div>
 <button class="corner-button yard-feed-button" type="button" data-yard-action="feed" aria-label="먹이 주기" aria-pressed="false"><img src="${escapeHtml(global.PokemonAssets?.berry?.() || '')}" alt="" draggable="false"></button>
@@ -690,6 +705,19 @@
     const partyButton = root.querySelector('.yard-party-button');
     const feedButton = root.querySelector('.yard-feed-button');
     const safeProbe = root.querySelector('.yard-safe');
+    const yardArrows = root.querySelectorAll('[data-yard-direction]');
+
+    function updateArrows() {
+      const neighbors = adjacentThemes(storage?.state, themeId);
+      for (const arrow of yardArrows) {
+        const direction = arrow.dataset.yardDirection;
+        const destination = neighbors[direction];
+        arrow.hidden = !destination;
+        if (!destination) continue;
+        const side = direction === 'previous' ? '왼쪽' : '오른쪽';
+        arrow.setAttribute('aria-label', `${destination.name}, ${side} 마당으로 이동`);
+      }
+    }
 
     function listen(target, event, handler, listenerOptions) {
       target.addEventListener(event, handler, listenerOptions);
@@ -1228,6 +1256,12 @@
       else callTo(point);
     });
     listen(root, 'click', event => {
+      const arrow = event.target.closest('[data-yard-direction]');
+      if (arrow && !arrow.hidden) {
+        const destination = adjacentThemes(storage?.state, themeId)[arrow.dataset.yardDirection];
+        if (destination) options.onPick?.(destination.id, event.detail === 0);
+        return;
+      }
       const pokemonButton = event.target.closest('[data-yard-id]');
       if (pokemonButton) {
         const actor = actors.find(item => item.id === Number(pokemonButton.dataset.yardId) && !item.leaving);
@@ -1245,6 +1279,7 @@
     });
     listen(browser, 'savechange', () => {
       if (destroyed) return;
+      updateArrows();
       reconcile(false);
       updatePicker();
     });
@@ -1307,6 +1342,7 @@
     }
 
     // ---- 시작 ----
+    updateArrows();
     relayout();
     let loaded = 0;
     for (const [name, source] of Object.entries(groundSources)) {
@@ -1470,7 +1506,7 @@
   function themeName(id) { return theme(id).name; }
 
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
     pickableIds, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);
