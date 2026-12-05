@@ -473,7 +473,17 @@
   }
   function playRestScreen() {
     updateHeader();
-    main.innerHTML = `<section class="parent-lock parent-lock--rest"><img class="parent-lock-logo" src="img/ui-art/adventure-logo.webp" alt="두근두근 모험"><div class="parent-lock-card"><span class="ui-icon icon-lock" aria-hidden="true"></span><h1>잠깐 쉬어요</h1><p>부모님이 정한 놀이 한도에 닿았어요.</p>${button('부모님과 다시 열기', 'play-limit-open')}</div></section>`;
+    main.innerHTML = `<section class="title-scene play-rest">
+      <div class="title-backdrop" aria-hidden="true"></div>
+      <div class="play-rest-card">
+        <span class="play-rest-sticker" aria-hidden="true"></span>
+        <div class="play-rest-greeting">
+          <h1>조금 쉬고 다시 만나자!</h1>
+          <p>같이 모험해서 즐거웠어.</p>
+        </div>
+        ${button('부모님과 다시 열기', 'play-limit-open', true)}
+      </div>
+    </section>`;
     main.querySelector('[data-action="play-limit-open"]')?.focus({ preventScroll: true });
   }
   async function lockSession() {
@@ -2772,7 +2782,7 @@
     if (sessionLocked || !S.user || !playLimitReached()) return true;
     enforcePlayLimit();
     if (!target.isConnected) return false;
-    if (screen === 'rest') return Boolean(target.closest('.parent-lock--rest, #modal-root'));
+    if (screen === 'rest') return Boolean(target.closest('.play-rest, #modal-root'));
     if (target.closest('[data-action="close-modal"]')) return true;
     if (document.querySelector('.gift-scene')) return Boolean(target.closest('[data-action="gift-close"]'));
     if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"]'));

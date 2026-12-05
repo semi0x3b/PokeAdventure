@@ -22,6 +22,17 @@ def screen(page, name):
     expect(page.locator('body')).to_have_attribute('data-screen', name, timeout=12000)
 
 
+def rest_screen(page):
+    screen(page, 'rest')
+    heading = page.get_by_role('heading', name='조금 쉬고 다시 만나자!', exact=True)
+    expect(heading).to_be_visible()
+    expect(page.get_by_text('같이 모험해서 즐거웠어.', exact=True)).to_be_visible()
+    buttons = page.locator('main button:visible')
+    expect(buttons).to_have_count(1)
+    expect(buttons).to_have_text('부모님과 다시 열기')
+    expect(page.locator('.topbar')).to_be_hidden()
+
+
 def click(page, action):
     page.locator(f'[data-action="{action}"]:visible').first.click()
 
@@ -177,17 +188,20 @@ with sync_playwright() as playwright:
         else:
             assert phone.locator('.gb-result-actions [data-action="back-field"]').count() == 0
             expect(phone.locator('[data-action="play-rest"]')).to_have_count(1)
-    screen(phone, 'rest')
-    expect(phone.locator('.topbar')).to_be_hidden()
+            click(phone, 'play-rest')
+    rest_screen(phone)
     assert phone.evaluate('GameStorage.state.caught.length') == 5
-    report('필드에서 세 번 실제 포획. 정답만 맞힐 때는 그대로이며 세 번째 카드와 기록 뒤 쉼')
+    edit(phone, 'time', '10', at_rest=True, wrong_first=True)
+    click(phone, 'close-modal')
+    rest_screen(phone)
+    report('세 번 실제 포획. 세 번째 결과 뒤 인사를 보고 보호자 PIN을 확인')
 
     phone.reload()
-    screen(phone, 'rest')
+    rest_screen(phone)
     assert usage(phone) == 3
     edit(phone, 'time', '10', at_rest=True)
     click(phone, 'close-modal')
-    screen(phone, 'rest')
+    rest_screen(phone)
     assert usage(phone) == 3
     report('새로고침과 보호자 편집 취소 후에도 같은 쉼 화면')
 
@@ -226,12 +240,11 @@ with sync_playwright() as playwright:
 
     field(phone)
     near_time_limit(phone)
-    screen(phone, 'rest')
+    rest_screen(phone)
     assert usage(phone) == 600000
     assert phone.locator('#field-canvas').count() == 0
-    report('10분 도달 시 필드에서 다음 움직임과 만남을 막음')
-
     edit(phone, 'time', '10', at_rest=True)
+    report('필드에서 10분 도달로 인사를 보고 보호자 PIN을 확인')
     save(phone)
     click(phone, 'settings')
     phone.locator('summary', has_text='과목별로 다르게').click()
@@ -244,7 +257,7 @@ with sync_playwright() as playwright:
     screen(phone, 'placement')
     phone.locator('.gb-placement .gb-answer').first.click()
     expect(phone.locator('.gb-answer.is-chosen, .gb-answer.is-right')).to_be_visible()
-    screen(phone, 'rest')
+    rest_screen(phone)
     report('진단에서 도달 후 이미 보이던 보기의 결과만 표시하고 다음 문제 없이 쉼')
 
     edit(phone, 'time', '10', at_rest=True)
@@ -258,7 +271,7 @@ with sync_playwright() as playwright:
     screen(phone, 'battle')
     answer.click()
     expect(phone.locator('.gb-answer.is-right')).to_be_visible()
-    screen(phone, 'rest')
+    rest_screen(phone)
     assert phone.evaluate('JSON.parse(localStorage.getItem("pokemon-adventure:subject-results:" + GameStorage.user.name)).math.at(-1)') == 1
     report('배틀에서 도달 후 현재 정답 표시와 채점 기록을 저장하고 다음 문제 없이 쉼')
 
@@ -276,7 +289,7 @@ with sync_playwright() as playwright:
     expect(pad.locator('.gift-scene')).to_be_visible(timeout=6000)
     expect(pad.locator('.wordbook')).to_have_attribute('data-word-id', word)
     assert pad.evaluate('GameStorage.state.wordsWritten') == 5 and pad.evaluate('GameStorage.state.wordRewards') == 1
-    screen(pad, 'rest')
+    rest_screen(pad)
     report('글자 쓰기에서 도달 후 도장과 선물을 마치고 새 낱말 없이 쉼')
 
     edit(phone, 'time', '10', at_rest=True)
@@ -311,9 +324,9 @@ with sync_playwright() as playwright:
         pad.wait_for_timeout(200)
     assert usage(pad) >= usage(phone)
     near_time_limit(pad)
-    screen(pad, 'rest')
+    rest_screen(pad)
     set_visible(phone, True)
-    screen(phone, 'rest')
+    rest_screen(phone)
     assert usage(phone) == usage(pad) == 600000
     report('연결 코드로 묶은 폰·패드가 사용량과 도달 상태를 이어 받음')
 
