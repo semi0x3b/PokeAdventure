@@ -13,6 +13,9 @@
         master = ctx.createGain();
         master.gain.value = on ? 0.7 : 0;
         master.connect(ctx.destination);
+        ctx.addEventListener('statechange', () => {
+          if (ctx.state === 'running') syncMusic(ctx);
+        });
       } catch (e) { ctx = null; return null; }
     }
     // iOS 는 전화·다른 앱 소리 뒤 'interrupted' 로 둔다. 두 경우 모두 다시 열어 본다(첫 누름 전이면 브라우저가 막고, 다음 누름에서 열린다).
@@ -21,19 +24,25 @@
   }
 
   // iOS/iPadOS 는 첫 터치 때 소리를 열어 줘야 한다. 무음 스위치가 켜져 있어도 나게 'playback' 으로 지정.
-  // 첫 누름 전에는 브라우저가 소리를 막으므로 음악 파일도 받지 않는다. 첫 누름에서 소리가 열리면 지금 화면 곡을 받는다.
-  function unlock() {
-    if (unlocked) { ensure(); return; }
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 무시 */ }
+  // 허용된 입력과 오디오 시작이 모두 끝난 뒤 지금 화면 곡을 받는다. 시작이 늦으면 statechange 로 이어 간다.
+  function unlock(event) {
+    if (event && (!event.isTrusted || event.repeat || navigator.userActivation?.isActive === false)) return;
+    if (!unlocked) {
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 무시 */ }
+    }
     const c = ensure();
     if (!c) return;
-    try {
-      const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource();
-      s.buffer = b; s.connect(c.destination); s.start(0);
-    } catch (e) { /* 무시 */ }
-    unlocked = true;
-    loadJingles();
-    syncMusic();
+    if (!unlocked || c.state !== 'running') {
+      try {
+        const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource();
+        s.buffer = b; s.connect(c.destination); s.start(0);
+      } catch (e) { /* 무시 */ }
+    }
+    if (!unlocked) {
+      unlocked = true;
+      loadJingles();
+    }
+    if (on && wanted) syncMusic(c);
   }
   ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
 
@@ -118,7 +127,7 @@
   ['pointerdown', 'touchend', 'keydown', 'click'].forEach(ev => window.addEventListener(ev, unlockCry, { passive: true }));
 
   // ---------- 배경 음악: 장면마다 곡 하나(sounds/music, Ninja Adventure CC0 — 기존 포켓몬 게임 음악은 넣지 않는다) ----------
-  // 받기: 지금 화면 곡만, 소리가 켜져 있고 첫 누름으로 소리가 열린 뒤에 받는다(첫 화면 로딩을 막지 않는다). 못 받으면 음악 없이 간다.
+  // 받기: 소리가 켜져 있고 첫 누름으로 소리가 열린 뒤 지금 화면 곡만 받는다. 못 받으면 다음 입력에서 다시 시도한다.
   // 반복: 디코드한 버퍼를 AudioBufferSourceNode 로 끊김 없이 돌린다. 파일 앞뒤에 곡 끝·곡 처음 PAD 를 덧붙여 두었으므로(tools/make-music.mjs)
   //   [PAD, PAD + 곡 길이] 를 돌면 디코더가 앞에 지연을 넣든 빼든 이음새가 곡 그대로 이어진다.
   // 메모리: 풀어 둔 곡은 지금 곡 하나만(모노 Float32: 48kHz 에서 1분에 약 11.5MB, 가장 긴 36 Village 105초 약 20MB). 곡을 바꾸면
@@ -179,9 +188,9 @@
       }));
   }
   // 지금 소리 설정·화면 곡·첫 누름·탭 보임에 맞춘다. 같은 곡이면 그대로 이어서(숨김에서 돌아오면 멈춘 자리부터) 튼다.
-  function syncMusic() {
+  function syncMusic(c) {
     if (!on || !wanted) { stopMusic(on ? STOP_FADE : CUT_FADE); return; }
-    if (!unlocked || hidden() || !ensure()) return; // 첫 누름 뒤·탭이 다시 보일 때 다시 온다
+    if (!unlocked || hidden() || (c || ensure())?.state !== 'running') return;
     if (current && current.name === wanted) { if (!current.source) startSource(current, RESUME_FADE); return; }
     if (loading !== wanted) load(wanted);
   }
@@ -197,20 +206,24 @@
       if (!hidden()) startSource(current, previous && previous.source ? CROSSFADE : STOP_FADE);
       if (previous) release(previous, CROSSFADE);
     }, () => {
-      // 못 받으면 음악 없이(지난 화면 곡을 이 화면에 남기지 않고, 옛 합성 곡으로 돌아가지도 않는다).
+      // 지금 화면 곡을 못 받으면 다음 입력에서 다시 받는다. 이미 떠난 화면의 실패는 현재 곡에 영향이 없다.
       if (mine !== token) return;
       loading = null;
-      if (current) { release(current, STOP_FADE); current = null; }
+      if (wanted === name && current) { release(current, STOP_FADE); current = null; }
     });
   }
   function startSource(track, fade) {
-    const c = ensure(), out = bus(); if (!c || !out || !track.buffer) return;
+    const c = ctx;
+    if (c?.state !== 'running' || !track.buffer) return;
+    const out = bus();
     const source = c.createBufferSource(), gain = c.createGain(), t = c.currentTime;
     source.buffer = track.buffer; source.loop = true;
     source.loopStart = loopStart(); source.loopEnd = loopEnd(track.name);
     gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fade);
     source.connect(gain); gain.connect(out);
-    try { source.start(t, track.offset); } catch (e) { return; }
+    try { source.start(t, track.offset); } catch (e) {
+      source.disconnect(); gain.disconnect(); return;
+    }
     track.source = source; track.gain = gain; track.startedAt = t;
     watchDuck();
   }
