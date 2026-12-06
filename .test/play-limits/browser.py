@@ -376,31 +376,48 @@ with sync_playwright() as playwright:
     report('연결 코드로 묶은 폰·패드가 사용량과 도달 상태를 이어 받음')
 
     edit(pad, 'catches', '3', at_rest=True)
-    with pad.expect_response(lambda response: response.request.method == 'PUT' and response.url.endswith('/api/sync')):
-        save(pad)
+    save(pad)
     display(pad, '0/3', 0)
-    phone.evaluate('DeviceSync.syncNow()')
+    expect(phone.locator('.play-limit-value')).to_have_text('0/3', timeout=62000)
     screen(phone, 'title')
     display(phone, '0/3', 0)
-    with pad.expect_response(lambda response: response.request.method == 'PUT' and response.url.endswith('/api/sync')):
-        pad.evaluate('''() => {
-            if (!GameStorage.completeCapture(200) || GameStorage.completeCapture(200)) throw new Error('포획 중복');
-            DeviceSync.flush();
-        }''')
-    phone.evaluate('DeviceSync.syncNow()')
+    click(phone, 'dex')
+    screen(phone, 'dex')
+    target = phone.evaluate('POKEMON.find(p => p.gen === 1 && !GameStorage.state.caught.includes(p.id)).id')
+    entry = phone.locator(f'.dex-entry[data-pokemon="{target}"]')
+    expect(entry).to_have_class('dex-entry unknown')
+    entry.focus()
+    progress = phone.locator('.dex-progress b')
+    old_count = int(progress.text_content())
+    assert pad.evaluate('id => GameStorage.completeCapture(id) && !GameStorage.completeCapture(id)', target)
+    expect(progress).to_have_text(str(old_count + 1), timeout=62000)
+    expect(entry).not_to_have_class('dex-entry unknown')
+    expect(entry).to_be_focused()
+    expect(entry.locator('.dex-new')).to_have_count(0)
     display(phone, '1/3', 1 / 3)
-    report('연결된 기기의 새 포획은 숫자와 막대를 갱신하고 같은 포획은 한 번만 센다')
+    report('자동 도착한 포획으로 열린 도감의 수와 카드, 한도 막대가 바뀌고 초점이 유지됨')
 
+    total = pad.evaluate('GameStorage.state.caught.length')
+    click(pad, 'dex')
+    click(pad, 'nav-back')
+    screen(pad, 'title')
+    home_count = pad.locator('.title-trainer > span')
+    expect(home_count).to_have_text(f'{total}마리와 모험 중')
+    assert phone.evaluate('GameStorage.completeCapture(200)')
+    expect(home_count).to_have_text(f'{total + 1}마리와 모험 중', timeout=62000)
+    display(pad, '2/3', 2 / 3)
+    report('반대 방향 포획도 자동 도착해 열린 처음 화면의 마릿수와 한도 막대를 바꿈')
+
+    click(phone, 'nav-back')
+    screen(phone, 'title')
     field(phone)
     start_battle(phone)
     _, answer = correct_answer(phone)
-    with pad.expect_response(lambda response: response.request.method == 'PUT' and response.url.endswith('/api/sync')):
-        pad.evaluate('''() => {
-            for (const id of [201, 202, 203]) GameStorage.completeCapture(id);
-            DeviceSync.flush();
-        }''')
+    pad.evaluate('''() => {
+        for (const id of [201, 202]) GameStorage.completeCapture(id);
+    }''')
     rest_screen(pad)
-    phone.evaluate('DeviceSync.syncNow()')
+    expect(phone.locator('.play-limit-value')).to_have_text('4/3', timeout=62000)
     display(phone, '4/3', 1)
     answer.click()
     expect(phone.locator('.gb-answer.is-right')).to_be_visible()
