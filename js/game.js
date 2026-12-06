@@ -27,6 +27,7 @@
   let dexSelected = null;
   let dexPage = 'list';
   const dexScroll = {};
+  let caughtAtLastSave = S.state.caught;
   let returnScreen = 'title';
   let toastTimer;
   let previousTime = 0;
@@ -1780,13 +1781,13 @@
   // 도감은 「트레이너 스티커 수첩」(2026-11-29 사용자 「인스타 릴스 도감처럼, 다만 우리 게임에 맞게」): 왼쪽 쪽은 세대 탭·「친구들만」(잡은 포켓몬만, 2026-11-29 사용자 「잡은 것만-> 친구들만」)·모은 수·6열 스티커 칸,
   // 오른쪽 쪽은 고른 포켓몬 큰 스티커와 이름 카드. 폰 세로는 한 쪽씩 넘겨 본다(dexPage).
   // 맨 위 친구 줄과 바깥·안 두 스크롤은 폰·아이패드·가로 모두 같다(2026-11-29 사용자 「폰이랑 똑같이 맞춰」). 수첩 옆 「도감·친구」 색인은 없다 — 친구는 맨 위 줄.
-  function dexScreen(animate = true) {
+  function dexScreen({ animate = true, remote = false } = {}) {
     const oldGrid = main.querySelector?.('.dex-grid');
-    if (oldGrid) dexScroll[oldGrid.dataset.scrollGen] = oldGrid.scrollTop;
+    if (oldGrid?.clientHeight) dexScroll[oldGrid.dataset.scrollGen] = oldGrid.scrollTop;
     const normalGen = R.generation(POKEMON, S.state.caught, false);
     const legendGen = R.generation(POKEMON, S.state.caught, true);
     const caught = new Set(S.state.caught);
-    if (lastCaughtId) { newBadgeId = lastCaughtId; dexSelected = lastCaughtId; }
+    if (!remote && lastCaughtId) { newBadgeId = lastCaughtId; dexSelected = lastCaughtId; }
     if (!caught.has(dexSelected)) dexSelected = partyIds()[0] ?? S.state.caught[0] ?? null;
     const entries = POKEMON.filter(p => p.gen === dexGen && (dexFilter !== 'caught' || caught.has(p.id)));
     const genAll = POKEMON.filter(p => p.gen === dexGen);
@@ -1817,6 +1818,37 @@
     watchDexPreview();
     if (entering) window.VoiceGuide?.say(partyGuideSlot == null ? 'dex' : 'partySlot');
   }
+  function refreshCaughtDisplay(event) {
+    const previous = caughtAtLastSave;
+    const caught = S.state.caught;
+    caughtAtLastSave = caught;
+    if (!event.detail?.remote || sessionLocked || !S.user) return;
+    // 저장소는 포획 번호를 정렬한다. 다른 진행만 들어온 저장에서는 도감을 그대로 둔다.
+    if (caught.length === previous.length && caught.every((id, index) => id === previous[index])) return;
+    if (screen === 'title') {
+      const count = main.querySelector('.title-trainer > span');
+      const label = TitlePoster.caughtText(caught.length);
+      if (count && count.textContent !== label) count.textContent = label;
+      return;
+    }
+    if (screen !== 'dex') return;
+    const dex = main.querySelector('.dex-screen');
+    if (!dex) return;
+
+    // 열린 창의 입력은 그대로 두고, 창을 닫을 때 돌아갈 버튼도 새 도감에서 찾는다.
+    const modalOpen = Boolean(modalRoot.firstChild);
+    const focused = modalOpen ? modalRoot.restoreFocus : document.activeElement;
+    const focusKey = focused && dex.contains(focused)
+      ? ['data-gen', 'data-filter', 'data-pokemon', 'data-party-slot', 'data-dex-page', 'data-cry', 'data-action'].find(key => focused.hasAttribute(key))
+      : null;
+    const detailScroll = dex.querySelector('.dex-page--right').scrollTop;
+    dexScreen({ animate: false, remote: true });
+    main.querySelector('.dex-page--right').scrollTop = detailScroll;
+    if (!focusKey) return;
+    const replacement = main.querySelector(`button[${focusKey}="${CSS.escape(focused.getAttribute(focusKey))}"]`);
+    if (modalOpen) modalRoot.restoreFocus = replacement;
+    else replacement?.focus({ preventScroll: true });
+  }
   // 오른쪽 쪽 내용: 고른 포켓몬 상세(잡은 포켓몬이 없으면 안내 한 줄). 폰 세로에서는 아래 「목록으로」로 왼쪽 쪽에 돌아간다.
   function dexRightContent() {
     const back = '<button class="dex-page-back" data-dex-page="list"><span class="ui-icon icon-back" aria-hidden="true"></span>목록으로</button>';
@@ -1833,7 +1865,11 @@
   function renderDexRight() {
     const page = main.querySelector('.dex-page--right');
     if (!page) return;
+    const grid = main.querySelector('.dex-grid');
+    const gridVisible = grid.clientHeight > 0;
+    if (gridVisible) dexScroll[dexGen] = grid.scrollTop;
     main.querySelector('.dex-screen').dataset.page = dexPage;
+    if (!gridVisible) grid.scrollTop = dexScroll[dexGen] || 0;
     main.querySelectorAll('.dex-entry.is-selected').forEach(entry => { entry.classList.remove('is-selected'); entry.setAttribute('aria-pressed', 'false'); });
     const selected = main.querySelector(`.dex-entry[data-pokemon="${dexSelected}"]`);
     if (selected) { selected.classList.add('is-selected'); selected.setAttribute('aria-pressed', 'true'); }
@@ -2853,7 +2889,7 @@
       partyGuideSlot = null;
       setPartner(slot, id); closeModal();
       // 필드 가방에서 바꿨으면 필드에 그대로 남아 동행만 바뀐다. 도감에서 바꿨으면 도감을 다시 그린다.
-      if (screen === 'dex') { dexScreen(false); popPartySlot(partyIds().indexOf(id), id); } else cry(id);
+      if (screen === 'dex') { dexScreen({ animate: false }); popPartySlot(partyIds().indexOf(id), id); } else cry(id);
       toast(DexHint.say('partnerSet', POKEMON.find(p => p.id === id).name));
       return;
     }
@@ -2938,7 +2974,7 @@
       case 'dex': goDex(); break;
       case 'map': goMap(); break;
       case 'caught-dex': goDex(true); break;
-      case 'party-clear': clearPartner(partySlot); closeModal(); if (screen === 'dex') dexScreen(false); toast(DexHint.say('partnerClear')); break;
+      case 'party-clear': clearPartner(partySlot); closeModal(); if (screen === 'dex') dexScreen({ animate: false }); toast(DexHint.say('partnerClear')); break;
       case 'back-field': backToField(); break;
       case 'run-away': void runAway(); break;
       case 'questions': R.startQuestions(battle); battleScreen(); break;
@@ -3028,6 +3064,7 @@
   }, true);
   window.addEventListener('savechange', updateHeader);
   window.addEventListener('savechange', noteYardUnlocks);
+  window.addEventListener('savechange', refreshCaughtDisplay);
   window.addEventListener('savechange', () => { if (!S.user && !sessionLocked) void lockSession(); });
   // 로그인·로그아웃·다른 기기에서 바꾼 캐릭터도 바로 전투 뒷모습에 맞춘다.
   window.addEventListener('savechange', applyTrainerLook);
