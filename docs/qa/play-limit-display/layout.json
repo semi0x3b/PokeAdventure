@@ -1,0 +1,1306 @@
+{
+  "1024x768": {
+    "screens": {
+      "title": {
+        "bar": [
+          860,
+          8,
+          956,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "field": {
+        "bar": [
+          860,
+          8,
+          956,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 3,
+        "countAfter": 3,
+        "overlaps": []
+      },
+      "battle": {
+        "bar": [
+          920,
+          8,
+          1016,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "wordbook": {
+        "bar": [
+          68,
+          8,
+          164,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 10,
+        "countAfter": 10,
+        "overlaps": []
+      },
+      "placement": {
+        "bar": [
+          920,
+          8,
+          1016,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "placement-result": {
+        "bar": [
+          920,
+          8,
+          1016,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 7,
+        "countAfter": 7,
+        "overlaps": []
+      },
+      "yard": {
+        "bar": [
+          860,
+          8,
+          956,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 8,
+        "countAfter": 8,
+        "overlaps": []
+      },
+      "regions": {
+        "bar": [
+          860,
+          8,
+          956,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "silhouette": {
+        "bar": [
+          920,
+          8,
+          1016,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "yards": {
+        "bar": [
+          845,
+          8,
+          941,
+          60
+        ],
+        "scrollBefore": [
+          -15,
+          675
+        ],
+        "scrollAfter": [
+          -15,
+          675
+        ],
+        "countBefore": 17,
+        "countAfter": 17,
+        "overlaps": []
+      },
+      "dex": {
+        "bar": [
+          860,
+          8,
+          956,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      },
+      "dex-book": {
+        "bar": [
+          860,
+          8,
+          956,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      }
+    },
+    "menusBefore": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    },
+    "menusAfter": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    }
+  },
+  "768x1024": {
+    "screens": {
+      "title": {
+        "bar": [
+          604,
+          8,
+          700,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "field": {
+        "bar": [
+          604,
+          8,
+          700,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 3,
+        "countAfter": 3,
+        "overlaps": []
+      },
+      "battle": {
+        "bar": [
+          664,
+          8,
+          760,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "wordbook": {
+        "bar": [
+          68,
+          8,
+          164,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 10,
+        "countAfter": 10,
+        "overlaps": []
+      },
+      "placement": {
+        "bar": [
+          664,
+          8,
+          760,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "placement-result": {
+        "bar": [
+          664,
+          8,
+          760,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 7,
+        "countAfter": 7,
+        "overlaps": []
+      },
+      "yard": {
+        "bar": [
+          604,
+          8,
+          700,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 8,
+        "countAfter": 8,
+        "overlaps": []
+      },
+      "regions": {
+        "bar": [
+          604,
+          8,
+          700,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "silhouette": {
+        "bar": [
+          664,
+          8,
+          760,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "yards": {
+        "bar": [
+          589,
+          8,
+          685,
+          60
+        ],
+        "scrollBefore": [
+          -15,
+          757
+        ],
+        "scrollAfter": [
+          -15,
+          757
+        ],
+        "countBefore": 17,
+        "countAfter": 17,
+        "overlaps": []
+      },
+      "dex": {
+        "bar": [
+          604,
+          8,
+          700,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      },
+      "dex-book": {
+        "bar": [
+          604,
+          8,
+          700,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      }
+    },
+    "menusBefore": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    },
+    "menusAfter": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    }
+  },
+  "390x844": {
+    "screens": {
+      "title": {
+        "bar": [
+          226,
+          8,
+          322,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "field": {
+        "bar": [
+          226,
+          8,
+          322,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 3,
+        "countAfter": 3,
+        "overlaps": []
+      },
+      "battle": {
+        "bar": [
+          286,
+          8,
+          382,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "wordbook": {
+        "bar": [
+          226,
+          8,
+          322,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 10,
+        "countAfter": 10,
+        "overlaps": []
+      },
+      "placement": {
+        "bar": [
+          286,
+          8,
+          382,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "placement-result": {
+        "bar": [
+          286,
+          8,
+          382,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 7,
+        "countAfter": 7,
+        "overlaps": []
+      },
+      "yard": {
+        "bar": [
+          147,
+          68,
+          243,
+          120
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 8,
+        "countAfter": 8,
+        "overlaps": []
+      },
+      "regions": {
+        "bar": [
+          226,
+          8,
+          322,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "silhouette": {
+        "bar": [
+          286,
+          8,
+          382,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "yards": {
+        "bar": [
+          211,
+          8,
+          307,
+          60
+        ],
+        "scrollBefore": [
+          -15,
+          946
+        ],
+        "scrollAfter": [
+          -15,
+          946
+        ],
+        "countBefore": 17,
+        "countAfter": 17,
+        "overlaps": []
+      },
+      "dex": {
+        "bar": [
+          226,
+          8,
+          322,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      },
+      "dex-book": {
+        "bar": [
+          226,
+          8,
+          322,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      }
+    },
+    "menusBefore": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    },
+    "menusAfter": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    }
+  },
+  "844x390": {
+    "screens": {
+      "title": {
+        "bar": [
+          680,
+          8,
+          776,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "field": {
+        "bar": [
+          680,
+          8,
+          776,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 3,
+        "countAfter": 3,
+        "overlaps": []
+      },
+      "battle": {
+        "bar": [
+          740,
+          8,
+          836,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "wordbook": {
+        "bar": [
+          68,
+          8,
+          164,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 10,
+        "countAfter": 10,
+        "overlaps": []
+      },
+      "placement": {
+        "bar": [
+          740,
+          8,
+          836,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "placement-result": {
+        "bar": [
+          740,
+          8,
+          836,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 7,
+        "countAfter": 7,
+        "overlaps": []
+      },
+      "yard": {
+        "bar": [
+          680,
+          8,
+          776,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 8,
+        "countAfter": 8,
+        "overlaps": []
+      },
+      "regions": {
+        "bar": [
+          680,
+          8,
+          776,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 6,
+        "countAfter": 6,
+        "overlaps": []
+      },
+      "silhouette": {
+        "bar": [
+          740,
+          8,
+          836,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 5,
+        "countAfter": 5,
+        "overlaps": []
+      },
+      "yards": {
+        "bar": [
+          665,
+          8,
+          761,
+          60
+        ],
+        "scrollBefore": [
+          -15,
+          748
+        ],
+        "scrollAfter": [
+          -15,
+          748
+        ],
+        "countBefore": 17,
+        "countAfter": 17,
+        "overlaps": []
+      },
+      "dex": {
+        "bar": [
+          680,
+          8,
+          776,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      },
+      "dex-book": {
+        "bar": [
+          680,
+          8,
+          776,
+          60
+        ],
+        "scrollBefore": [
+          0,
+          0
+        ],
+        "scrollAfter": [
+          0,
+          0
+        ],
+        "countBefore": 160,
+        "countAfter": 160,
+        "overlaps": []
+      }
+    },
+    "menusBefore": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    },
+    "menusAfter": {
+      "regions": [
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "field": [
+        "home",
+        "yard",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "wordbook": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "writing-to-yard": [
+        "regions",
+        "yard",
+        "dex",
+        "settings"
+      ],
+      "yards": [
+        "home",
+        "regions",
+        "dex",
+        "settings"
+      ],
+      "yard": [
+        "home",
+        "regions",
+        "dex",
+        "wordbook",
+        "settings"
+      ],
+      "dex": [
+        "home",
+        "regions",
+        "yard",
+        "wordbook",
+        "settings"
+      ]
+    }
+  }
+}
