@@ -27,7 +27,7 @@
   let dexSelected = null;
   let dexPage = 'list';
   const dexScroll = {};
-  let dexCaught = new Set();
+  let caughtAtLastSave = S.state.caught;
   let returnScreen = 'title';
   let toastTimer;
   let previousTime = 0;
@@ -1815,22 +1815,25 @@
     main.innerHTML = `<section class="dex-screen${animate ? ' is-entering' : ''}" data-page="${dexPage}">${friends}<h2 class="dex-book-title">포켓몬 도감</h2><div class="dex-book"><div class="dex-page dex-page--left"><div class="dex-tabs generation-tabs">${tabs}</div><div class="dex-tools">${caughtToggle}<p class="dex-progress" aria-label="${dexGen}세대 ${genAll.length}마리 중 ${genCaught}마리"><img src="img/art/balls/ball-red-small.png" alt=""><b>${genCaught}</b> / ${genAll.length}</p></div><div class="dex-grid" data-scroll-gen="${dexGen}">${grid}</div></div><div class="dex-spine" aria-hidden="true"></div><div class="dex-page dex-page--right" aria-live="polite">${dexRightContent()}</div></div></section>`;
     main.querySelector('.dex-grid').scrollTop = dexScroll[dexGen] || 0;
     if (screenScroll) main.querySelector('.dex-screen').scrollTop = screenScroll;
-    dexCaught = caught;
     watchDexPreview();
     if (entering) window.VoiceGuide?.say(partyGuideSlot == null ? 'dex' : 'partySlot');
   }
   function refreshCaughtDisplay(event) {
+    const previous = caughtAtLastSave;
+    const caught = S.state.caught;
+    caughtAtLastSave = caught;
     if (!event.detail?.remote || sessionLocked || !S.user) return;
+    // 저장소는 포획 번호를 정렬한다. 다른 진행만 들어온 저장에서는 도감을 그대로 둔다.
+    if (caught.length === previous.length && caught.every((id, index) => id === previous[index])) return;
     if (screen === 'title') {
       const count = main.querySelector('.title-trainer > span');
-      const label = TitlePoster.caughtText(S.state.caught.length);
+      const label = TitlePoster.caughtText(caught.length);
       if (count && count.textContent !== label) count.textContent = label;
       return;
     }
     if (screen !== 'dex') return;
     const dex = main.querySelector('.dex-screen');
-    const caught = S.state.caught;
-    if (!dex || (caught.length === dexCaught.size && caught.every(id => dexCaught.has(id)))) return;
+    if (!dex) return;
 
     // 열린 창의 입력은 그대로 두고, 창을 닫을 때 돌아갈 버튼도 새 도감에서 찾는다.
     const modalOpen = Boolean(modalRoot.firstChild);
