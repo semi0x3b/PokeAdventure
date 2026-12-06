@@ -421,6 +421,7 @@
       if (levelGuideFirst(next)) { levelGuideReturn = next; levelGuideSlot = partyGuideSlot; next = 'levelGuide'; }
     }
     if (next !== 'dex') partyGuideSlot = null;
+    countingResize?.disconnect();
     wordbookSession?.destroy();wordbookSession=null;
     yardSession?.destroy();yardSession=null;
     answerMotionId++;
@@ -1267,7 +1268,8 @@
   function visualPicture(visual) {
     const html = LearningArt.html(visual);
     const shape = html.includes('learning-vertical') ? ' is-vertical' : html.includes('learning-picture') ? '' : ' is-letter';
-    return `<div class="gb-visual${shape}"><span>${html}</span></div>`;
+    const letterLength = shape === ' is-letter' ? ` style="--letter-length:${Math.max(1, [...visual].length)}"` : '';
+    return `<div class="gb-visual${shape}"${letterLength}><span>${html}</span></div>`;
   }
   // 아이콘 + 짧은 글자 버튼. 아이콘은 공통 부품(.ui-icon .icon-이름).
   function battleButton(label, action, iconName, secondary = false) {
@@ -1334,7 +1336,7 @@
     // 획 순서 시범은 팝업이 새로 뜰 때(통통 커진 뒤)와 힌트와 함께 남는 오답 뒤(traceDemo)에만. 화면을 돌려 다시 그릴 때(stay)는 쓰던 것만 잇는다.
     if (popup && phase === 'question' && trace) traceWhenSettled(currentQuestion().trace, !options.stay || options.traceDemo === true);
     else { tracingPad?.destroy(); tracingPad = null; }
-    if (popup) fitCounting();
+    observeCounting();
     // 튜토리얼 그림자 문제: 안내 글 대신 그림자가 두근거리고 보기 버튼이 차례로 톡톡 반짝인다(2026-11-13 사용자: 글로 말고 화면으로).
     if (popup && battle.tutorial && phase === 'silhouette') document.querySelector('.go-battle .gb-popup')?.classList?.add('gb-guide');
     // 피카츄 그림은 꼬리를 제외한 몸통 축을 가운데로 맞춘 투명 여백을 갖는다.
@@ -1443,15 +1445,13 @@
   }
   // 셈 그림을 팝업 그림 칸에 꼭 맞춘다. 묶음을 몇 줄로 쌓을지(--columns)와 볼 하나 크기(--ball)를 바꿔 보며
   // 칸을 넘지 않는 가장 큰 볼을 고른다. 묶음 수는 그대로라 10개 한 묶음은 지켜진다.
-  function fitCounting() {
-    const art = document.querySelector('.go-battle .gb-art');
-    const picture = art?.querySelector?.('.gb-count');
-    if (!picture?.style) return;
+  function fitCounting(art) {
+    const picture = art.querySelector('.gb-count');
     const packs = [...picture.querySelectorAll('.gb-count-packs')];
     const most = Math.max(1, ...packs.map(node => node.children.length));
     const fits = () => picture.offsetWidth <= art.clientWidth && picture.offsetHeight <= art.clientHeight;
     const largest = () => {
-      let small = 4, large = 64;
+      let small = 0, large = 64;
       for (let step = 0; step < 8; step++) {
         const size = (small + large) / 2;
         picture.style.setProperty('--ball', size + 'px');
@@ -1478,6 +1478,17 @@
     }
     layout(best);
     picture.style.setProperty('--ball', best.size + 'px');
+  }
+  // 그림 칸만 본다. 문장 줄바꿈·글꼴 로드·회전으로 칸이 달라지면 배틀과 진단의 셈 그림을 다시 맞춘다.
+  const countingResize = typeof window.ResizeObserver === 'function' ? new window.ResizeObserver(entries => {
+    for (const { target } of entries) if (target.isConnected) fitCounting(target);
+  }) : null;
+  function observeCounting() {
+    countingResize?.disconnect();
+    const art = main.querySelector('.gb-art:has(.gb-count)');
+    if (!art) return;
+    if (countingResize) countingResize.observe(art);
+    else fitCounting(art);
   }
   function hintFor(question) {
     if (!question) {
@@ -1701,9 +1712,10 @@
     window.VoiceGuide?.say('battle', { text: message, guard: () => !modalRoot.firstChild && (!options.guard || options.guard()) });
     return Promise.resolve(false);
   }
-  // 가로세로가 바뀌면 열린 팝업을 새 크기로 다시 그린다(높이만 바뀌는 사파리 도구막대 변화에는 그림 크기만 맞춘다).
+  // 가로세로가 바뀌면 열린 배틀 팝업을 다시 그린다(따라 쓰기 칸 등). 높이 변화에 맞춘 셈 그림은 관찰 콜백이 담당한다.
   let battleViewportWidth = window.innerWidth, battleResizeTimer;
   window.addEventListener('resize', () => {
+    if (!countingResize && (screen === 'placement' || (screen === 'battle' && battlePopup))) observeCounting();
     if (screen !== 'battle' || !battle) return;
     clearTimeout(battleResizeTimer);
     battleResizeTimer = setTimeout(() => {
@@ -1711,7 +1723,6 @@
       const widthChanged = window.innerWidth !== battleViewportWidth;
       battleViewportWidth = window.innerWidth;
       if (widthChanged && battlePopup && !busy) battleScreen({ stay: true });
-      else if (battlePopup) fitCounting();
     }, 180);
   });
   async function throwBall() {
@@ -2741,7 +2752,7 @@
     main.innerHTML = '<section class="go-battle gb-placement" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>' +
       `<ol class="placement-steps" aria-label="과목 진행">${steps}</ol>` +
       BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
-    fitCounting();
+    observeCounting();
     readQuestion(question);
     musicForScreen();
     updateHeader();
