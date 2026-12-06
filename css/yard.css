@@ -77,10 +77,6 @@
   .app-shell:has(> .play-limit-status:not([hidden])) .yard-line {
     top: calc(var(--safe-top) + 2 * var(--touch) + 3 * var(--gap-s));
   }
-  .app-shell:has(> .play-limit-status:not([hidden])) .yard-list-head {
-    padding-left: calc(var(--safe-left) + var(--touch) + var(--gap-m));
-    padding-right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 3 * var(--gap-s));
-  }
 }
 
 /* ---------- 바람: 흔들리는 데이지·풀, 날아가는 나뭇잎, 지나가는 구름 그림자 ---------- */
@@ -516,12 +512,30 @@
 @media (prefers-reduced-motion: reduce) { .yard-star { animation: none; } }
 
 /* ---------- 마을 고르기: 머리(제목·열쇠 수)와 칸 ---------- */
-/* 머리 줄은 화면 폭 띠로 위에 붙고(하늘색 바탕이 아래로 지나가는 칸을 가림), 글씨는 양쪽 모서리 버튼 자리를 비운다. */
-.yard-list-head { position: sticky; top: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap-s); min-height: var(--touch); margin: 0 calc(-1 * var(--gap-m)) var(--gap-s); padding: calc(var(--safe-top) + var(--gap-m)) calc(2 * var(--touch) + 2 * var(--gap-m)) var(--gap-s) calc(var(--touch) + 2 * var(--gap-m)); background: var(--c-sky); }
-.yard-list-head .yard-list-title { margin: 0; font-size: var(--fs-l); line-height: 1.15; text-align: center; }
+/* 조작 버튼과 안전영역을 피하면서 제목은 앱 가운데에 둔다. */
+.yard-list-head {
+  --yard-list-controls-height: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s));
+  --yard-list-side-space: calc(var(--touch) + 2 * var(--gap-s));
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-s);
+  min-height: var(--yard-list-controls-height);
+  margin: 0 calc(-1 * var(--gap-m)) var(--gap-s);
+  padding: calc(var(--safe-top) + var(--gap-m)) calc(max(var(--safe-left), var(--safe-right)) + var(--yard-list-side-space)) var(--gap-s);
+  background: var(--c-sky);
+}
+.app-shell:has(> .play-limit-status:not([hidden])) .yard-list-head {
+  --yard-list-side-space: calc(var(--touch) + var(--play-limit-width) + 3 * var(--gap-s));
+}
+.yard-list-head .yard-list-title { margin: 0; max-width: 100%; font-size: var(--fs-l); line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
 .yard-key-count { margin: 0; padding: 2px var(--gap-m); border-radius: var(--r-pill); background: var(--c-surface); box-shadow: var(--shadow-1); font-size: var(--fs-l); font-weight: var(--fw-heavy); white-space: nowrap; }
 .yard-list-screen { position: relative; }
-.yard-list-line { position: fixed; z-index: 5; top: calc(var(--safe-top) + 110px); left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--gap-m)); margin: 0; padding: var(--gap-s) var(--gap-m); border-radius: var(--r-pill); background: var(--c-surface); box-shadow: var(--shadow-2); pointer-events: none; text-align: center; font-size: var(--fs-m); font-weight: var(--fw-bold); opacity: 0; transition: opacity .2s; }
+.yard-list-line { position: absolute; top: calc(100% + var(--gap-s)); left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 2 * var(--gap-m)); margin: 0; padding: var(--gap-s) var(--gap-m); border-radius: var(--r-pill); background: var(--c-surface); box-shadow: var(--shadow-2); pointer-events: none; text-align: center; font-size: var(--fs-m); font-weight: var(--fw-bold); opacity: 0; transition: opacity .2s; }
 .yard-list-line.visible { opacity: 1; }
 .yard-tile { min-height: 0; overflow: hidden; animation: yard-tile-in .35s ease-out backwards; animation-delay: calc(var(--order) * 30ms); }
 @keyframes yard-tile-in { from { transform: scale(.85); opacity: 0; } }
@@ -571,10 +585,31 @@
 }
 /* 폰 가로: 3열(2열이면 카드가 화면보다 커짐), 제목·열쇠 수를 한 줄로 해 머리 띠를 낮춘다. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .yard-list-head { flex-direction: row; padding-top: calc(var(--safe-top) + var(--gap-s)); }
   .yard-list {
     grid-auto-rows: max(170px, calc((100vh - 80px) / 1.55));
     grid-auto-rows: max(170px, calc((100dvh - 80px) / 1.55));
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
+  .yard-list-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
+    padding-top: calc(var(--safe-top) + var(--gap-s));
+  }
+  .yard-list-title { grid-column: 2; }
+  .yard-key-count { grid-column: 3; justify-self: start; }
+}
+/* 놀이 한도 옆에 가운데 제목을 두기 어려우면 상단 조작 버튼 줄 아래를 쓴다. */
+@media (max-width: 620px), (orientation: landscape) and (max-height: 520px) and (max-width: 820px) {
+  .app-shell:has(> .play-limit-status:not([hidden])) .yard-list-head {
+    --yard-list-side-space: var(--gap-m);
+    padding-top: var(--yard-list-controls-height);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) and (max-width: 620px) {
+  .yard-list-head {
+    --yard-list-side-space: var(--gap-m);
+    padding-top: var(--yard-list-controls-height);
   }
 }
 

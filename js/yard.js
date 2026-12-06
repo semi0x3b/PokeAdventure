@@ -1496,7 +1496,7 @@
         return `<button type="button" class="${classes}" style="--order:${index}" data-yard-theme="${item.id}" aria-label="${escapeHtml(label)}">${body}</button>`;
       }).join('');
       const keyBadge = `<p class="yard-key-count" aria-label="마당 열쇠 ${keys}개"><i class="yard-key-art" aria-hidden="true"></i> ${keys}</p>`;
-      root.innerHTML = `<header class="yard-list-head"><h1 class="yard-list-title">어느 마을에 갈까?</h1>${keyBadge}</header><p class="yard-list-line" role="status" aria-live="polite"></p><div class="yard-list">${tiles}</div>`;
+      root.innerHTML = `<header class="yard-list-head"><h1 class="yard-list-title">어느 마을에 갈까?</h1>${keyBadge}<p class="yard-list-line" role="status" aria-live="polite"></p></header><div class="yard-list">${tiles}</div>`;
       if (ready()) paint();
     }
     function paint() {
