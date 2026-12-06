@@ -24,7 +24,7 @@ def click(page, action):
     page.locator(f'[data-action="{action}"]:visible').first.tap()
 
 
-def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=False):
+def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=False, *, with_ages=True):
     assert urlsplit(url).hostname in ('localhost', '127.0.0.1')
     width, height = size
     context = browser.new_context(viewport={'width': width, 'height': height}, has_touch=True,
@@ -42,8 +42,9 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
         page.locator(f'#auth-form [data-pin-key="{digit}"]').tap()
     page.locator('#auth-form [type="submit"]').tap()
     screen(page, 'tutorial')
-    page.evaluate('''([target, age]) => {
-      const setup = { settings: { ...GameRules.ageSettings(8), englishAge: age, sound: false, area: 'english' } };
+    page.evaluate('''([target, age, withAges]) => {
+      const ages = withAges ? { ...GameRules.ageSettings(8), englishAge: age } : {};
+      const setup = { settings: { ...ages, sound: false, area: 'english' } };
       if (target) Object.assign(setup, {
         caught: POKEMON.filter(p => p.id !== target).map(p => p.id), companions: [25, 13], companion: 25,
         seen: ['toured', 'stamps', 'wordbook', 'yard', 'settings']
@@ -51,7 +52,7 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
       GameStorage.update(setup, true);
       localStorage.setItem('pokemon-adventure:stamp-board:' + GameStorage.user.name, GameStorage.state.stamps.at(-1));
       localStorage.setItem('pokemon-adventure:party-guide:' + GameStorage.user.name, '1');
-    }''', [target, age])
+    }''', [target, age, with_ages])
     if limit:
         page.evaluate('''async ([pin, mode, amount]) => (await GameStorage.confirmPlayLimit(pin))(mode, amount)''', [pin, *limit])
     if target:

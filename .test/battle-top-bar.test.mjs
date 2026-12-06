@@ -50,6 +50,15 @@ test('도망가기 모양: 테두리·바탕·그림자 없는 작은 글씨', (
   assert.match(rule, /font-size: var\(--fs-s\)/);
 });
 
+test('배틀과 진단에서 질문·예시·힌트만 같은 칸에 놓고 듣기와 보기를 따로 둔다', () => {
+  const heading = '잘 듣고,<br>맨 앞에서 들리는 영어 글자를 골라 보자. ‘apple’';
+  const popup = view.questionPopup({ heading, artwork: '<span>사과 그림</span>', hint: '처음 나는 소리를 찾아보자!',
+    controls: '<button>보기</button>', questionId: 'english-103', soundEnabled: false });
+  assert.match(popup, /gb-question-card.*gb-ask-head.*data-action="read-question"[^>]+disabled.*<div class="gb-prompt">/);
+  assert.match(popup, /gb-question is-long" data-question-id="english-103">잘 듣고,<br>맨 앞에서 들리는 영어 글자를 골라 보자\. ‘apple’<\/h1>/);
+  assert.match(popup, /<div class="gb-art"><span>사과 그림<\/span><\/div><p class="gb-hint"[^>]*>.*처음 나는 소리를 찾아보자!<\/span><\/p><\/div><\/div><div class="gb-choices"><button>보기<\/button>/);
+});
+
 for (const pointsByAnswer of [[0, 60, 120, 180, 240, 300], [0, 50, 100, 150, 200, 250, 300], [0, 43, 86, 129, 171, 214, 257, 300]]) {
   const total = pointsByAnswer.length - 1;
   test(`${total}문제 배틀에서 마지막 답까지 HP와 마음 막대가 같은 정답 수를 반영한다`, () => {

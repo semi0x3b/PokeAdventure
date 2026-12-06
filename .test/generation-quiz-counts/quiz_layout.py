@@ -1,0 +1,341 @@
+"""로컬 시험 수첩으로 배틀·시작 진단의 문제 창과 회전 전후를 WebKit에서 검사한다."""
+import argparse
+import json
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+import browser as flows
+
+SIZES = [*flows.SIZES, (390, 690), (375, 667), (375, 620), (320, 568), (852, 343)]
+CASES = ['creative-565', 'creative-177', 'math-4202', 'korean-342', 'korean-503', 'english-103',
+         'math-5953', 'korean-1046', 'english-376', 'creative-200', 'english-052', 'math-4430',
+         'creative-076', 'math-4154', 'korean-630', 'placement']
+ONE_SCREEN = {f'{w}x{h}' for w, h in flows.SIZES} | {'390x844-safe'}
+
+MEASURE = r'''() => {
+  const rect = element => {
+    if (!element || !element.getClientRects().length || getComputedStyle(element).visibility === 'hidden') return null;
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return [x, y, width, height].map(value => Math.round(value * 100) / 100);
+  };
+  const card = document.querySelector('.gb-card');
+  const node = selector => card.querySelector(selector);
+  const selectors = { card: '.gb-card', ask: '.gb-ask', prompt: '.gb-prompt', read: '.gb-read-question', question: '.gb-question',
+    art: '.gb-art', hint: '.gb-hint', choices: '.gb-choices', footer: '.gb-run-away', enemy: '.gb-status--enemy',
+    own: '.gb-status--own', limit: '#play-limit-status', bubble: '.gb-speech', steps: '.placement-steps' };
+  const boxes = Object.fromEntries(Object.entries(selectors).map(([key, selector]) => [key, rect(document.querySelector(selector))]));
+  const range = element => { const range = document.createRange(); range.selectNodeContents(element); return [...range.getClientRects()].map(item => [item.x, item.y, item.width, item.height]); };
+  const answers = [...card.querySelectorAll('.gb-answer')].map(button => {
+    const box = rect(button);
+    const point = document.elementFromPoint(box[0] + box[2] / 2, box[1] + box[3] / 2);
+    const label = button.querySelector('.gb-answer-label');
+    const image = button.querySelector('img');
+    return { box, hit: !!point && button.contains(point), disabled: button.disabled,
+      label: rect(label), labelText: label.hidden ? [] : range(label), picture: rect(image), loaded: !image || image.naturalWidth > 0,
+      value: label.textContent, no: button.querySelector('.gb-answer-no').textContent, shortcut: button.getAttribute('aria-keyshortcuts') };
+  });
+  const visual = [...card.querySelectorAll('.gb-art-silhouette, .gb-visual, .gb-visual.is-letter > span, .learning-picture, .learning-blank, .learning-vertical, .gb-count')].map(el => ({
+    kind: el.getAttribute('class'), box: rect(el), loaded: el.tagName !== 'IMG' || el.naturalWidth > 0
+  }));
+  const scrolling = selector => { const el = node(selector); return el ? [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight] : null; };
+  return { boxes, visual, answers, cardScroll: [card.scrollWidth - card.clientWidth, card.scrollHeight - card.clientHeight],
+    askScroll: scrolling('.gb-ask'), promptScroll: scrolling('.gb-prompt'),
+    documentScroll: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight],
+    heading: node('.gb-question').textContent, hint: node('.gb-hint')?.textContent || '',
+    pixels: [getComputedStyle(node('.gb-question')).fontSize, node('.gb-answer') && getComputedStyle(node('.gb-answer')).fontSize],
+    listenDisabled: node('.gb-read-question').disabled,
+    actions: [...card.querySelectorAll('[data-action]')].map(el => el.dataset.action),
+    corners: [...document.querySelectorAll('.topbar button, .gb-corner')].map(rect).filter(Boolean),
+    trace: rect(node('#trace-canvas')), traceActions: [...card.querySelectorAll('.gb-trace-buttons button')].map(rect),
+    traceReady: Boolean(window.qaTrace?.canvas?.isConnected) };
+}'''
+
+
+def geometry(page, size, safe):
+    width, height = size
+    page.set_viewport_size({'width': width, 'height': height})
+    page.evaluate('''([top, right, bottom, left]) => {
+      const root = document.documentElement;
+      for (const [side, css] of Object.entries({top, right, bottom, left})) root.style.setProperty('--safe-' + side, css + 'px');
+    }''', safe)
+    page.wait_for_timeout(270)
+
+
+def geometry_cases():
+    for w, h in SIZES:
+        safe = (0, 44, 21, 44) if w > h and h < 521 else (0, 0, 0, 0)
+        yield f'{w}x{h}', (w, h), safe
+    yield '390x844-safe', (390, 844), (47, 0, 34, 0)
+    yield '375x620-safe', (375, 620), (44, 0, 34, 0)
+    yield '390x667-safe', (390, 667), (59, 0, 34, 0)
+    yield '320x568-safe', (320, 568), (47, 0, 34, 0)
+
+
+def capture(page, size, safe, img=None):
+    geometry(page, size, safe)
+    page.evaluate('document.fonts.ready.then(() => true)')
+    page.wait_for_function('''() => Array.from(document.querySelectorAll('.gb-card img'))
+        .every(image => image.complete && image.naturalWidth > 0)''', timeout=16000)
+    if img:
+        page.screenshot(path=img, animations='disabled')
+    return page.evaluate(MEASURE)
+
+
+def inside(box, boundary):
+    x, y, w, h = box
+    left, top, width, height = boundary
+    return x >= left - 1 and y >= top - 1 and x + w <= left + width + 1 and y + h <= top + height + 1
+
+
+def visible_part(box, viewport):
+    x, y, w, h = box
+    left, top, width, height = viewport
+    return [x, max(y, top), w, max(0, min(y + h, top + height) - max(y, top))]
+
+
+def verify(measured, label, size, safe):
+    boxes = measured['boxes']
+    card, prompt = boxes['card'], boxes['prompt']
+    found = (label, measured['heading'])
+    w, h = size
+    top, right, bottom, left = safe
+    assert inside(card, [left, top, w - left - right, h - top - bottom]), found
+    assert max(measured['documentScroll'] + measured['cardScroll']) <= 1, found
+    assert measured['promptScroll'][0] <= 1 and prompt[3] > 1, (found, prompt, measured['promptScroll'])
+    assert not measured['corners'], found
+    if label in ONE_SCREEN:
+        assert measured['promptScroll'][1] <= 1, (found, measured['promptScroll'])
+    for name in ('enemy', 'limit', 'steps', 'bubble'):
+        if boxes[name]:
+            assert not flows.overlap(boxes[name], card), (found, name, boxes[name], card)
+    if boxes['enemy'] and boxes['limit']:
+        assert not flows.overlap(boxes['enemy'], boxes['limit']), found
+    if boxes['steps'] and boxes['limit']:
+        assert not flows.overlap(boxes['steps'], boxes['limit']), found
+
+    controls = [boxes[name] for name in ('read', 'choices', 'footer') if boxes[name]]
+    for box in controls:
+        assert inside(box, card), (found, box, card)
+    assert len(measured['actions']) == len(set(measured['actions'])), found
+    assert measured['actions'].count('read-question') == 1, found
+    assert sum(action in ['placement-skip', 'run-away'] for action in measured['actions']) == 1, found
+    layers = controls + [visible_part(boxes[name], prompt) for name in ('question', 'art', 'hint') if boxes[name]]
+    for i, layer in enumerate(layers):
+        assert not any(flows.overlap(layer, other) for other in layers[i + 1:]), (found, layers)
+
+    for art in measured['visual']:
+        assert art['loaded'] and inside(art['box'], boxes['art']), (found, art, boxes['art'])
+    if measured['trace']:
+        assert measured['traceReady'] and inside(measured['trace'], boxes['choices']), found
+        assert all(inside(button, boxes['choices']) for button in measured['traceActions']), found
+        assert not any(flows.overlap(measured['trace'], button) for button in measured['traceActions']), found
+        return
+    assert len(measured['answers']) == 4, found
+    for index, answer in enumerate(measured['answers'], 1):
+        assert answer['no'] == answer['shortcut'] == str(index), found
+        assert answer['disabled'] or answer['hit'], (found, index, answer['box'])
+        assert answer['loaded'] and inside(answer['box'], boxes['choices']), (found, index, answer['box'])
+        assert answer['box'][3] >= (44 if w > h else 52) - 1, (found, index, answer['box'])
+        children = [answer[name] for name in ('label', 'picture') if answer[name]] + answer['labelText']
+        assert all(inside(child, answer['box']) for child in children), (found, index, answer['box'], children)
+        if answer['label'] and answer['picture']:
+            assert not flows.overlap(answer['label'], answer['picture']), (found, index)
+
+
+def capture_sizes(page, prefix, directory, regression):
+    cases = {}
+    for label, size, safe in geometry_cases():
+        img = directory / f'{prefix}-{label}.png' if directory else None
+        measured = capture(page, size, safe, img)
+        if regression:
+            verify(measured, label, size, safe)
+        cases[label] = measured
+    return cases
+
+
+def scroll_hint(page, image=None):
+    geometry(page, (320, 568), (47, 0, 34, 0))
+    prompt = page.locator('.gb-prompt')
+    box = prompt.bounding_box()
+    fixed = ['read', 'choices', 'footer']
+    before = page.evaluate(MEASURE)['boxes']
+    assert prompt.evaluate('el => el.scrollHeight > el.clientHeight && el.scrollTop === 0')
+    page.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    page.mouse.wheel(0, 300)
+    page.wait_for_function('''() => {
+      const prompt = document.querySelector('.gb-prompt');
+      const hint = document.querySelector('.gb-hint');
+      return prompt.scrollTop > 0 && hint.getBoundingClientRect().bottom <= prompt.getBoundingClientRect().bottom + 1;
+    }''')
+    after = page.evaluate(MEASURE)['boxes']
+    assert all(before[name] == after[name] for name in fixed)
+    if image:
+        page.screenshot(path=image, animations='disabled')
+
+
+def choose(page, ids, audio):
+    page.evaluate('''([ids, speech]) => {
+      const bank = QuestionBank;
+      // 실제 데이터와 렌더 경로를 쓰고 출제 순서만 고정한다.
+      window.QuestionBank = { ...bank, pick: () => ids.map(id => QUESTIONS.find(q => q.id === id)) };
+      const shuffle = GameRules.shuffle;
+      GameRules.shuffle = items => shuffle(items, () => .31);
+      if (speech) {
+        // 헤드리스에는 기기 음성이 없어 브라우저 음성 API의 호출만 확인한다.
+        window.qaSpoken = [];
+        const voices = [{lang: 'en-US', name: 'QA English'}, {lang: 'ko-KR', name: 'QA Korean'}];
+        window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: {
+          getVoices: () => voices, cancel() {}, speaking: false, pending: false,
+          speak(utterance) {
+            qaSpoken.push({ text: utterance.text, lang: utterance.lang });
+            utterance.onstart?.();
+            queueMicrotask(() => utterance.onend?.());
+          }
+        } });
+        GameStorage.update({ settings: { ...GameStorage.state.settings, sound: true } }, true);
+      }
+    }''', [ids, audio])
+
+
+def battle(browser, url, qid, directory, *, audio=False, regression=True):
+    target = 10
+    initial = (390, 844)
+    second = 'math-4202' if qid != 'math-4202' else 'creative-177'
+    context, page = flows.sign_in(browser, url, initial, 81267, target, 8, ('catches', 3))
+    try:
+        choose(page, [qid, second], audio)
+        flows.encounter(page, target, False)
+        measurements = {}
+        if qid == 'creative-565':
+            measurements['shadow'] = capture_sizes(page, 'shadow', directory, regression)
+            geometry(page, initial, (0,0,0,0))
+        flows.answer_shadow(page, target)
+        page.locator('[data-method="attack"]').tap(timeout=18000)
+        problem = flows.question(page)
+        assert problem['id'] == qid, problem
+        if audio:
+            speaker = page.get_by_role('button', name='문제 다시 듣기')
+            expect(speaker).to_be_enabled()
+            spoken_count = page.evaluate('qaSpoken.length')
+            speaker.tap()
+            page.wait_for_function('count => qaSpoken.length > count', arg=spoken_count)
+            if problem.get('listen'):
+                assert problem['listen'] not in page.locator('.gb-question').inner_text()
+                lang = 'en-US' if problem['area'] == 'english' else 'ko-KR'
+                page.wait_for_function("([word, lang]) => qaSpoken.some(u => u.text.trim().replace(/[.!?]$/, '').endsWith(word) && u.lang === lang)",
+                                       arg=[problem['listen'], lang])
+        else:
+            expect(page.get_by_role('button', name='문제 다시 듣기')).to_be_disabled()
+            if problem.get('listen'):
+                assert problem['listen'] in page.locator('.gb-question').inner_text()
+        if qid == 'creative-565':
+            measurements['question'] = {'390x844': capture(page, initial, (0,0,0,0))}
+        if not problem.get('trace'):
+            page.evaluate('''() => {
+              document.addEventListener('click', () => {
+                const clickAt = performance.now();
+                const hint = new MutationObserver(() => {
+                  if (!document.querySelector('.gb-hint')) return;
+                  window.qaHintMs = performance.now() - clickAt;
+                  hint.disconnect();
+                });
+                hint.observe(document.querySelector('#main'), { childList: true, subtree: true });
+              }, { capture: true, once: true });
+            }''')
+            flows.answer_button(page, problem, wrong=True).tap()
+            expect(page.locator('.gb-hint')).to_be_visible()
+            expect(page.locator('.gb-answer:disabled')).to_have_count(1)
+            if regression:
+                page.wait_for_function('''() => Array.from(document.querySelectorAll('.gb-card img'))
+                    .every(image => image.complete && image.naturalWidth > 0)''', timeout=16000)
+                verify(page.evaluate(MEASURE), '390x844', initial, (0,0,0,0))
+            expect(page.locator('#battle-speech')).not_to_be_visible(timeout=4000)
+            measurements['hintMs'] = page.evaluate('qaHintMs')
+        key = 'trace' if problem.get('trace') else 'hint'
+        measurements[key] = capture_sizes(page, f'{qid}-{"on" if audio else "off"}', directory, regression)
+        if regression and qid in ['creative-565', 'creative-200']:
+            scroll_hint(page, directory / f'{qid}-scrolled-320x568-safe.png' if directory else None)
+        # 짧은 세로에서 맞히고 가로로 돌린 다음 실제 도망가기까지 한다.
+        geometry(page, (375, 620), (0,0,0,0))
+        if problem.get('trace'):
+            eraser = page.locator('[data-action="eraser-trace"]')
+            flows.click(page, 'eraser-trace')
+            expect(eraser).to_have_attribute('aria-pressed', 'true')
+            flows.click(page, 'eraser-trace')
+            expect(eraser).to_have_attribute('aria-pressed', 'false')
+        flows.answer(page, problem)
+        assert flows.question(page, previous=qid)['id'] == second
+        geometry(page, (844, 390), (0,44,21,44))
+        flows.click(page, 'run-away')
+        flows.screen(page, 'field')
+        return measurements
+    finally:
+        context.close()
+
+
+def placement(browser, url, directory, regression):
+    size = (390, 844)
+    context, page = flows.sign_in(browser, url, size, 81267, with_ages=False)
+    try:
+        page.evaluate('''() => GameStorage.update({ caught: [25], companion: 25, companions: [25],
+            seen: ['toured', 'stamps', 'wordbook', 'yard', 'settings'], settings: { sound: false } }, true)''')
+        page.reload()
+        flows.screen(page, 'startLevel')
+        page.evaluate('''() => {
+          const bank = QuestionBank;
+          const ids = { math: ['math-4202', 'math-5953'], korean: ['korean-342', 'korean-503'],
+            english: ['english-103', 'english-376'], creative: ['creative-565', 'creative-200'] };
+          window.QuestionBank = { ...bank, placement: ({area, used}) => ids[area].map(id => QUESTIONS.find(q => q.id === id))
+            .find(q => !used.includes(bank.patternKey(q))) };
+        }''')
+        page.locator('[data-start-age="7"]').tap()
+        flows.screen(page, 'placement')
+        results = {}
+        previous = None
+        for i in range(8):
+            asked = flows.question(page, previous)
+            if asked['area'] not in results:
+                results[asked['area']] = capture_sizes(page, f'placement-{asked["area"]}', directory, regression)
+            if len(results) == 4:
+                flows.click(page, 'placement-skip')
+                flows.screen(page, 'title')
+                assert page.evaluate('GameStorage.state.settings.mathAge') == 7
+                return results
+            if i == 0:
+                key = flows.answer_button(page, asked).get_attribute('aria-keyshortcuts')
+                page.keyboard.press(key)
+            else:
+                flows.answer_button(page, asked, wrong=bool(i % 2)).tap()
+            previous = asked['id']
+        raise AssertionError(results.keys())
+    finally:
+        context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('url')
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--cases', nargs='+', default=CASES, choices=CASES)
+    parser.add_argument('--capture', action='store_true')
+    parser.add_argument('--audio', action='store_true')
+    parser.add_argument('--baseline', action='store_true', help='수정 전 화면을 기록하고 겹침 검사는 생략한다')
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as pw:
+        browser = pw.webkit.launch()
+        for name in args.cases:
+            directory = args.output if args.capture else None
+            if name == 'placement':
+                result = placement(browser, args.url, directory, not args.baseline)
+            else:
+                result = battle(browser, args.url, name, directory, audio=args.audio, regression=not args.baseline)
+            tag = '-on' if args.audio else ''
+            (args.output / f'{name}{tag}.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+            print(name, flush=True)
+
+
+if __name__ == '__main__':
+    main()
