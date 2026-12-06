@@ -2436,8 +2436,8 @@
   // 패턴(문제 틀, question.pattern) 기록 값. 영역마다 이름이 겹칠 수 있어(따라 쓰기 등) 영역을 붙인다.
   const patternKey = question => `${question.area}:${question.pattern}`;
   // 반복 막기(2026-12-01 세미 님 「문제 단위가 아니라 패턴 단위로」, lat.md/math-patterns-1.7.0-2026-12-01.md):
-  // recentPatterns 는 최근에 낸 패턴(오래된 것부터, patternKey). 한 판 안에서는 패턴이 겹치지 않고, 나올 수 있는 패턴을 한 바퀴 다 내기 전에는
-  // 같은 패턴을 다시 내지 않는다(안 낸 패턴 먼저, 다 냈으면 가장 오래전에 낸 패턴). 셈 절반·그 밖 절반은 그대로라 두 묶음이 따로 돈다.
+  // recentPatterns 는 최근에 낸 패턴(오래된 것부터, patternKey). 과목마다 나올 수 있는 패턴을 한 바퀴씩 쓰고
+  // 새 바퀴에서는 직전 패턴을 피한다. 셈과 그 밖의 묶음 안에서는 안 낸 패턴, 가장 오래전에 낸 패턴 순으로 고른다.
   // exclude 는 최근에 낸 문제 id(오래된 것부터)로, 고른 패턴 안에서 최근에 낸 숫자·낱말 조합을 피한다(다 봤으면 가장 오래전 것).
   // review 는 다시 풀 문제 id(처음 고른 답이 틀렸던 문제, 오래된 것부터, game.js 가 기기에 계정별로 둔다, GameRules.updateReview).
   // 한 판에 하나만, 지금 과목·단계에 맞고 최근 REVIEW_GAP 문제(약 다섯 판) 안에 내지 않은 것 중 가장 오래된 것을 먼저 낸다(review: true).
@@ -2451,26 +2451,37 @@
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
     const picked = [];
+    const usedPatterns = new Set();
+    let lastPattern = recentPatterns.at(-1);
+    const remember = question => {
+      picked.push(question);
+      lastPattern = patternKey(question);
+      usedPatterns.add(lastPattern);
+      patternSeenAt.set(lastPattern, recentPatterns.length + picked.length - 1);
+    };
     const tooSoon = new Set(exclude.slice(-REVIEW_GAP));
     const due = wanted ? review.map(id => pools.flat().find(question => question.id === id)).find(question => question && !tooSoon.has(question.id)) : null;
-    if (due) picked.push(due);
+    if (due) remember(due);
     const choose = list => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
     // 영역마다 문항 수가 크게 달라도 골고루 나오도록 영역을 돌아가며 한 문제씩 고른다.
     for (let slot = 0; picked.length < wanted && slot < wanted * pools.length; slot++) {
       const pool = pools[slot % pools.length].filter(question => !picked.includes(question));
       if (!pool.length) continue;
-      const usedPatterns = new Set(picked.map(patternKey));
       const firstOf = new Map();
       for (const question of pool) if (!firstOf.has(patternKey(question))) firstOf.set(patternKey(question), question);
       const patterns = [...firstOf.keys()];
+      let unused = patterns.filter(key => !usedPatterns.has(key));
+      if (!unused.length) {
+        for (const key of patterns) usedPatterns.delete(key);
+        unused = patterns;
+      }
+      const different = unused.filter(key => key !== lastPattern);
+      if (different.length) unused = different;
       // 수학은 절반을 셈, 나머지 절반을 다른 패턴에서 고른다(2026-11-13 사용자: 계산 문제가 잘 안 나온다).
       // 창의력도 절반은 기존 문제, 절반은 사고력 여섯 유형. 한글·영어는 모두 바탕이라 묶음 하나.
-      const bases = patterns.filter(key => isBaseKind(firstOf.get(key).kind)), others = patterns.filter(key => !isBaseKind(firstOf.get(key).kind));
-      const group = bases.length && others.length ? (random() < .5 ? bases : others) : patterns;
-      // 고른 쪽 패턴을 이 판에서 다 썼으면 아직 안 나온 다른 패턴으로(한 판 안에서 패턴은 겹치지 않는다).
-      let candidates = group.filter(key => !usedPatterns.has(key));
-      if (!candidates.length) candidates = patterns.filter(key => !usedPatterns.has(key));
-      if (!candidates.length) candidates = patterns;
+      const bases = unused.filter(key => isBaseKind(firstOf.get(key).kind));
+      const others = unused.filter(key => !isBaseKind(firstOf.get(key).kind));
+      const candidates = bases.length && others.length ? (random() < .5 ? bases : others) : unused;
       // 한 바퀴: 안 낸 패턴이 먼저, 다 냈으면 가장 오래전에 낸 패턴.
       const neverShown = candidates.filter(key => !patternSeenAt.has(key));
       const patternKeyPicked = neverShown.length
@@ -2478,7 +2489,7 @@
         : candidates.reduce((best, key) => patternSeenAt.get(key) < patternSeenAt.get(best) ? key : best);
       const samePattern = pool.filter(question => patternKey(question) === patternKeyPicked);
       const fresh = samePattern.filter(question => !seenAt.has(question.id));
-      picked.push(fresh.length ? choose(fresh) : oldest(samePattern));
+      remember(fresh.length ? choose(fresh) : oldest(samePattern));
     }
     return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}), options: shuffle(question.options, random) }));
   }

@@ -275,8 +275,12 @@
   }
   function rememberPatterns(keys) {
     if (!S.user) return;
-    const recent = recentPatterns().filter(key => !keys.includes(key));
-    writeLocal(recentPatternsKey(), JSON.stringify([...recent, ...keys].slice(-RECENT_PATTERNS)));
+    const recent = new Set(recentPatterns());
+    for (const key of keys) {
+      recent.delete(key);
+      recent.add(key);
+    }
+    writeLocal(recentPatternsKey(), JSON.stringify([...recent].slice(-RECENT_PATTERNS)));
   }
   // 틀린 문제 다시 풀기(1.10.0, GameRules.updateReview): 처음 고른 답이 틀린 문제 id 를 계정별로 이 기기에만 둔다(서버·기기 같이 하기로 보내지 않음,
   // 아이패드·아이폰 기기마다 따로). 다음 배틀들에서 QuestionBank.pick 이 하나씩 먼저 다시 낸다.
@@ -1179,7 +1183,7 @@
     const decoys = R.shuffle(POKEMON.filter(p => p.id !== selected.id && p.gen <= Math.max(1, selected.gen))).slice(0, 3);
     nameOptions = R.shuffle([selected.name, ...decoys.map(p => p.name)]);
     for(const pokemon of [selected,...decoys])spriteImage(modelImagePath(pokemon.id));
-    // 금색 볼도 부모가 고른 단계의 문제를 낸다(개수만 4개). 최근에 낸 문제(recentQuestions)는 되도록 다시 내지 않는다.
+    // 문제 수는 만난 포켓몬의 세대와 볼로 정한다. 최근에 낸 문제는 되도록 다시 내지 않는다.
     // 과목마다 그 과목 나이의 단계·난이도로 고른다(GameRules.learning).
     const plan = R.learning(S.state.settings);
     questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns(), review: reviewQuestions() });

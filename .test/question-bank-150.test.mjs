@@ -8,9 +8,10 @@ const root = new URL('..', import.meta.url);
 const scope = { window: {} };
 vm.createContext(scope);
 for (const file of ['learn-pictures', 'words', 'questions']) vm.runInContext(fs.readFileSync(new URL(`js/data/${file}.js`, root), 'utf8'), scope);
+vm.runInContext(fs.readFileSync(new URL('js/core.js', root), 'utf8'), scope);
 scope.window.PokemonAssets = { image: id => `pokemon/${id}.png` };
 vm.runInContext(fs.readFileSync(new URL('js/learning-art.js', root), 'utf8'), scope);
-const { QUESTIONS, QuestionBank, LearningArt, LEARN_PICTURES, WORDBOOK_WORDS } = scope.window;
+const { QUESTIONS, QuestionBank, GameRules, LearningArt, LEARN_PICTURES, WORDBOOK_WORDS } = scope.window;
 
 // 늘 같은 결과가 나오는 난수(시뮬레이션 기준치가 흔들리지 않게).
 function seeded(seed) {
@@ -130,6 +131,42 @@ test('패턴을 다 냈으면 가장 오래전에 낸 패턴에서, 그 안의 �
   const [picked] = QuestionBank.pick({ area: 'korean', levels: { korean: 1 }, count: 1, exclude: order, recentPatterns, random: seeded(3) });
   assert.equal(QuestionBank.patternKey(picked), recentPatterns[0]);
   assert.equal(picked.id, order[0]);
+});
+
+for (const [age, patternCount] of [[5, 5], [6, 4]]) {
+  test(`${age}세 영어 7문제는 문제 틀 ${patternCount}개를 한 바퀴씩 돌고 문항을 재사용하지 않는다`, () => {
+    const plan = GameRules.learning(GameRules.ageSettings(age));
+    const bank = QUESTIONS.filter(question => question.area === 'english' && question.level === plan.levels.english);
+    const keys = Array.from(new Set(bank.map(QuestionBank.patternKey)));
+    assert.equal(keys.length, patternCount);
+    const review = bank.find(question => QuestionBank.patternKey(question) === keys[0]);
+    for (const history of [[], keys.slice(0, -1), keys]) {
+      for (const due of [[], [review.id]]) {
+        const picked = QuestionBank.pick({ area: 'english', ...plan, count: 7, recentPatterns: history, review: due, random: () => 0 });
+        const patterns = picked.map(QuestionBank.patternKey);
+        assert.equal(new Set(picked.map(question => question.id)).size, 7);
+        assert.equal(new Set(patterns.slice(0, patternCount)).size, patternCount);
+        assert.equal(new Set(patterns.slice(patternCount)).size, 7 - patternCount);
+        assert.notEqual(patterns[patternCount - 1], patterns[patternCount]);
+        if (due.length) assert.ok(picked[0].id === review.id && picked[0].review);
+        else if (history.length) assert.notEqual(patterns[0], history.at(-1));
+      }
+    }
+  });
+}
+
+test('나이·과목 60개 표본에서 7문항을 고르고, 틀이 충분하면 모두 다른 틀을 낸다', () => {
+  for (const { age } of GameRules.AGE_LEVELS) {
+    const plan = GameRules.learning(GameRules.ageSettings(age));
+    for (const area of ['mixed', ...QuestionBank.areas]) {
+      for (const seed of [7, 11, 21]) {
+        const picked = QuestionBank.pick({ area, ...plan, count: 7, random: seeded(seed) });
+        assert.equal(new Set(picked.map(question => question.id)).size, 7, `${age}세 ${area}`);
+        if (area === 'english' && age < 7) continue;
+        assert.equal(new Set(picked.map(QuestionBank.patternKey)).size, 7, `${age}세 ${area}`);
+      }
+    }
+  }
 });
 
 test('최근 문제를 기억하면 기본 설정 일주일(하루 배틀 10번) 동안 본 문제가 다시 나오지 않는다', () => {

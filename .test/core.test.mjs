@@ -45,7 +45,8 @@ test('그림자·문제1·문제2에서 각각 두 번씩 틀리면 HP 0이 되�
  assert.equal(battle.index,1);
 });
 test('튜토리얼 배틀(battle.tutorial)은 단계마다 보기 셋을 다 틀려도 HP를 잃지 않아 도망가지 않고 포획까지 간다',()=>{
- const battle = R.newBattle(all[0],false); battle.tutorial = true;
+ const battle = R.newBattle(all.find(pokemon => pokemon.id === 25),false); battle.tutorial = true;
+ assert.equal(battle.total,2);
  for (const stage of ['silhouette','question','question']) {
   for (const wrong of ['가','나','다']) assert.equal(R.answer(battle,wrong,'정답'),false);
   assert.equal(battle.hearts,3,stage+' 오답 세 번에도 HP 그대로');
@@ -64,16 +65,31 @@ test('금색 볼도 문제마다 같은 규칙: 한 번씩만 틀리면 HP를 �
  assert.equal(battle.hearts,3);
  assert.equal(battle.phase,'capture');
 });
-test('실루엣 정답 뒤 공개되고 일반 2문제 금색 4문제 뒤 포획한다',()=>{
- for(const gold of [false,true]) {
-  const b=R.newBattle(all[0],gold);
-  assert.equal(b.total,gold?4:2);
-  R.answer(b,'이상해씨','이상해씨'); assert.equal(b.phase,'reveal');
-  R.startQuestions(b);
-  for(let i=0;i<b.total;i++) { R.answer(b,'정답','정답'); }
-  assert.equal(b.phase,'capture');
- }
-});
+for (const [gen, normalTotal, goldTotal] of [[1, 2, 4], [2, 3, 5], [3, 4, 6], [4, 5, 7]]) {
+  for (const [gold, total] of [[false, normalTotal], [true, goldTotal]]) {
+    test(`${gen}세대 ${gold ? '금색' : '일반'} 볼은 그림자 뒤 ${total}문제를 맞히면 포획한다`, () => {
+      const pokemon = all.find(candidate => candidate.gen === gen && (!gold || candidate.tier === 'legend'));
+      for (const method of ['attack', 'feed']) {
+        const battle = R.newBattle(pokemon, gold);
+        battle.method = method;
+        assert.equal(battle.total, total);
+        assert.equal(R.answer(battle, pokemon.name, pokemon.name), true);
+        assert.equal(battle.phase, 'reveal');
+        assert.equal(battle.index, 0);
+        R.startQuestions(battle);
+        for (let index = 1; index <= total; index++) {
+          assert.equal(R.answer(battle, '오답', '정답'), false);
+          assert.equal(battle.index, index - 1);
+          assert.equal(R.answer(battle, '정답', '정답'), true);
+          assert.equal(battle.index, index);
+          assert.equal(battle.phase, index === total ? 'capture' : 'question');
+        }
+        assert.equal(R.answer(battle, '정답', '정답'), false);
+        assert.equal(battle.hearts, 3);
+      }
+    });
+  }
+}
 test('각 지역은 자신의 타입을 뽑고 포획한 포켓몬을 제외한다',()=>{
  for(const region of Object.keys(R.REGIONS)) {
   const pool=R.pool(all,[],region,false);
