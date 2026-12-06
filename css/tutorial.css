@@ -292,6 +292,14 @@ body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topb
 @media (max-width: 520px) {
   .placement-step { padding: 0 var(--gap-s); }
   .placement-step:not(.is-now) span:last-child { display: none; }
+  .app-shell:has(> .play-limit-status:not([hidden])) .placement-steps {
+    left: var(--safe-left);
+    right: calc(var(--safe-right) + var(--play-limit-width) + var(--gap-s));
+  }
+}
+@media (max-width: 375px) {
+  .app-shell:has(> .play-limit-status:not([hidden])) .placement-steps { gap: 4px; }
+  .app-shell:has(> .play-limit-status:not([hidden])) .placement-step { padding: 0 4px; font-size: var(--fs-s); }
 }
 [data-guide="placement"] .tutorial-pick { grid-template-rows: auto auto auto; align-content: center; align-items: center; }
 [data-guide="placement"] .tutorial-actions { grid-area: auto; }

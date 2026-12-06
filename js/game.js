@@ -5,6 +5,7 @@
   let sessionLocked = !S.user;
   const main = document.querySelector('#main');
   const modalRoot = document.querySelector('#modal-root');
+  const playLimitStatus = document.querySelector('#play-limit-status');
   const images = new Map();
   const keys = new Set();
   let screen = 'title';
@@ -208,6 +209,7 @@
     const toTitle = backDestination() === 'title';
     if (back?.setAttribute) back.setAttribute('aria-label', toTitle ? '처음 화면' : '뒤로');
     back?.querySelector?.('.ui-icon')?.setAttribute?.('class', 'ui-icon ' + (toTitle ? 'icon-home' : 'icon-back'));
+    updatePlayLimitStatus();
     syncAudio();
   }
   function tutorialFirst(next) {
@@ -309,6 +311,38 @@
   function partyGuideFirst(next) { return screen === 'battle' && battle?.phase === 'caught' && next !== 'battle' && partyGuideDue(); }
   const PARENT_MODALS = '.modal--settings, .modal--form, .modal--play-limit, .modal--confirm';
   const PLAY_CHECKPOINT_MS = 1000;
+  function updatePlayLimitStatus() {
+    if (!playLimitStatus) return;
+    const limit = S.state.playLimit;
+    const time = limit?.mode === 'time';
+    playLimitStatus.hidden = sessionLocked || !S.user || screen === 'rest' ||
+      (!time && limit?.mode !== 'catches') || Boolean(modalRoot.querySelector(PARENT_MODALS));
+    if (playLimitStatus.hidden) return;
+
+    let label, value, description, ratio;
+    if (time) {
+      const left = R.playTimeLeft(limit);
+      const seconds = Math.ceil(left / 1000);
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor(seconds / 60) % 60;
+      const remainder = seconds % 60;
+      const clock = `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
+      label = '남은 시간';
+      value = hours ? `${hours}:${clock}` : clock;
+      description = `${label} ${hours ? `${hours}시간 ` : ''}${minutes}분 ${remainder}초`;
+      ratio = left / (limit.amount * R.PLAY_MINUTE_MS);
+    } else {
+      const caught = R.playLimitUsed(limit);
+      label = '잡은 수';
+      value = `${caught}/${limit.amount}`;
+      description = `${label} ${caught}마리, 목표 ${limit.amount}마리`;
+      ratio = Math.min(1, caught / limit.amount);
+    }
+    playLimitStatus.querySelector('.play-limit-label').textContent = label;
+    playLimitStatus.querySelector('.play-limit-value').textContent = value;
+    playLimitStatus.querySelector('.play-limit-description').textContent = description;
+    playLimitStatus.style.setProperty('--play-limit-ratio', ratio);
+  }
   function playLimitReached() { return R.playLimitReached(S.state.playLimit); }
   // 보이고 초점이 있는 게임 프레임만 센다. 숨김·잠금·부모 창 경계에서는 남은 구간도 바로 저장한다.
   function checkpointPlayTime(pauseClock = false) {
@@ -712,15 +746,15 @@
     field.camera = centeredCamera(view);
     field.framed = view.width + 'x' + view.height;
   }
-  // 화면 위 버튼(처음으로·도감·설정)과 지역 이름표, 아래 구석 미니맵 자리(화면 px, 둘레 16px 여유 포함). 볼 단추가 이 밑에 있으면 아이가 볼을
-  // 누를 때 버튼이 대신 눌려 다른 화면으로 나간다. 필드 화면이 그려진 뒤 화면 크기가 바뀔 때만 다시 잰다.
+  const FIELD_TOP_HUD = '.topbar button, .field-place, .play-limit-status';
+  // 볼 단추와 출구 이름에는 위쪽 버튼·표시와 미니맵 둘레에 16px 여유를 준다.
   let hudCache = { key: '', rects: [] };
   function hudRects(view) {
-    const key = view.width + 'x' + view.height;
+    const key = view.width + 'x' + view.height + ':' + region + ':' + playLimitStatus?.hidden;
     if (hudCache.key === key) return hudCache.rects;
     const rects = [];
     if (!window.getComputedStyle) return rects;
-    for (const node of document.querySelectorAll('.topbar button, .field-place, .field-mini')) {
+    for (const node of document.querySelectorAll(FIELD_TOP_HUD + ', .field-mini')) {
       const style = getComputedStyle(node);
       if (style.display === 'none' || style.visibility === 'hidden') continue;
       const box = node.getBoundingClientRect();
@@ -1851,6 +1885,7 @@
     const replacing = Boolean(modalRoot.firstChild);
     modalRoot.innerHTML = `<div class="modal-backdrop${replacing ? ' is-replacing' : ''}"><section class="modal${variant ? ' ' + variant : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-header">${title}<button class="close-button" data-action="close-modal" aria-label="닫기"><span class="ui-icon icon-close" aria-hidden="true"></span></button></div>${content}</section></div>`;
     checkpointPlayTime();
+    updatePlayLimitStatus();
     const dialog = modalRoot.querySelector('.modal');
     dialog.querySelector('input,button,select')?.focus({ preventScroll: true });
     dialog.addEventListener('keydown', event => {
@@ -1877,6 +1912,7 @@
   function closeModal() {
     document.body.classList.remove('modal-open');modalRoot.innerHTML = ''; modalRoot.restoreFocus?.focus({ preventScroll:true });
     checkpointPlayTime();
+    updatePlayLimitStatus();
     if (screen === 'battle' || afterModal.length) setTimeout(resumeBattle, 0);
   }
   function deferBattleStep(step) {
@@ -4007,14 +4043,14 @@
     // 도트 배율은 지도의 1.5배를 정수로 반올림(3배 지도에서 4.5배면 도트 굵기가 들쭉날쭉해진다).
     if (showing) { mark.style.setProperty('--alert-px', String(Math.round(sizes.tile / 16 * 1.5))); mark.style.transform = 'translate(' + Math.round(player.x) + 'px,' + Math.round(player.y - sizes.trainer - 2) + 'px)'; }
   }
-  // 말풍선이 밑으로 들어가면 안 되는 위쪽 것: 모서리 버튼·지역 이름(화면 px). 화면 크기·지역(이름 폭)이 바뀔 때만 다시 잰다.
+  // 말풍선도 위쪽 버튼·표시 아래에서 읽히도록 자리를 잡는다.
   let topHudCache = { key: '', rects: [] };
   function topHudRects(view) {
-    const key = view.width + 'x' + view.height + ':' + region;
+    const key = view.width + 'x' + view.height + ':' + region + ':' + playLimitStatus?.hidden;
     if (topHudCache.key === key) return topHudCache.rects;
     if (!window.getComputedStyle) return [];
     const rects = [];
-    for (const node of document.querySelectorAll('.topbar button, .field-place')) {
+    for (const node of document.querySelectorAll(FIELD_TOP_HUD)) {
       const style = getComputedStyle(node);
       if (style.display === 'none' || style.visibility === 'hidden') continue;
       const box = node.getBoundingClientRect();

@@ -182,6 +182,88 @@ body[data-screen="battle"] .topbar { display: none; }
 .menu-bars { display: grid; gap: 5px; width: 26px; }
 .menu-bars i { display: block; height: 4px; border-radius: 2px; background: var(--c-surface); box-shadow: 0 0 0 1.5px var(--c-ink); }
 
+/* 놀이 한도는 모서리 버튼 줄의 높이를 쓰는 읽기 전용 표시다. */
+.app-shell { --play-limit-width: calc(var(--touch) + 2 * var(--gap-l)); }
+.play-limit-status {
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--safe-top) + var(--gap-s));
+  right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-s));
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  width: var(--play-limit-width);
+  height: var(--touch);
+  padding: 0 var(--gap-s);
+  border-radius: var(--r-s);
+  background: var(--c-glass);
+  color: var(--c-ink);
+  text-align: center;
+  line-height: 1.1;
+  pointer-events: none;
+}
+.play-limit-status[hidden] { display: none; }
+.play-limit-label { font-size: var(--fs-s); font-weight: var(--fw-bold); }
+.play-limit-value { font-size: var(--fs-m); font-weight: var(--fw-heavy); font-variant-numeric: tabular-nums; }
+.play-limit-track {
+  height: calc(var(--gap-s) / 2);
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--c-line);
+}
+.play-limit-track::before {
+  content: "";
+  display: block;
+  width: calc(var(--play-limit-ratio, 0) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-blue-press);
+}
+.play-limit-description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+body:is([data-screen="battle"], [data-screen="startLevel"], [data-screen="placement"], [data-screen="placementResult"]) .play-limit-status {
+  right: calc(var(--safe-right) + var(--gap-s));
+}
+body:is([data-screen="tutorial"], [data-screen="wordbook"]) .play-limit-status {
+  left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-s));
+  right: auto;
+}
+body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
+  right: calc(var(--safe-right) + var(--play-limit-width) + 2 * var(--gap-s));
+}
+@media (max-width: 520px) {
+  body[data-screen="wordbook"] .play-limit-status {
+    left: auto;
+    right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-s));
+  }
+  .app-shell:has(> .play-limit-status:not([hidden])) .region-screen .screen-title {
+    padding-left: calc(var(--touch) + 2 * var(--gap-s) - var(--gap-l));
+    padding-right: calc(var(--touch) + var(--play-limit-width) + 3 * var(--gap-s) - var(--gap-l));
+  }
+  .app-shell:has(> .play-limit-status:not([hidden])) :is(.dex-friends h3, .dex-book-title) {
+    padding-left: var(--touch);
+    padding-right: calc(var(--touch) + var(--play-limit-width) + 2 * var(--gap-s));
+    font-size: var(--fs-l);
+  }
+  .app-shell:has(> .play-limit-status:not([hidden])) .wordbook-title {
+    justify-self: start;
+    margin-left: calc(var(--touch) + 2 * var(--gap-s) - var(--gap-l));
+  }
+  .app-shell:has(> .play-limit-status:not([hidden])) .wordbook-pencil {
+    position: static;
+    margin-right: var(--gap-s);
+  }
+}
+@media (max-width: 360px) {
+  .app-shell:has(> .play-limit-status:not([hidden])) .wordbook-pencil { display: none; }
+}
+
 /* ☰ 창: 게임의 모든 기능으로 바로 가는 큰 그림+글자 칸(2열, 한 칸 최소 높이 88px). 지금 있는 화면 칸은 빼고, 홀수면 마지막 칸이 한 줄을 다 쓴다. */
 .menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s); }
 .menu-tile {
