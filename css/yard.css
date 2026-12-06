@@ -66,6 +66,23 @@
 .yard-arrow[data-yard-direction="next"] { grid-column: 3; }
 .yard-arrow[data-yard-direction="next"] .ui-icon { scale: -1 1; }
 
+/* 두 화살표가 모두 있는 마당에서는 좁은 화면의 이름 줄 아래를 쓴다. */
+@media (max-width: 520px) {
+  body[data-screen="yard"] .play-limit-status {
+    top: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s));
+    left: var(--safe-left);
+    right: var(--safe-right);
+    margin-inline: auto;
+  }
+  .app-shell:has(> .play-limit-status:not([hidden])) .yard-line {
+    top: calc(var(--safe-top) + 2 * var(--touch) + 3 * var(--gap-s));
+  }
+  .app-shell:has(> .play-limit-status:not([hidden])) .yard-list-head {
+    padding-left: calc(var(--safe-left) + var(--touch) + var(--gap-m));
+    padding-right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 3 * var(--gap-s));
+  }
+}
+
 /* ---------- 바람: 흔들리는 데이지·풀, 날아가는 나뭇잎, 지나가는 구름 그림자 ---------- */
 .yard-daisy, .yard-tuft, .yard-leaf {
   position: absolute;
