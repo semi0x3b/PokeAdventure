@@ -49,3 +49,19 @@ test('도망가기 모양: 테두리·바탕·그림자 없는 작은 글씨', (
   assert.match(rule, /border: 0; background: none; box-shadow: none;/);
   assert.match(rule, /font-size: var\(--fs-s\)/);
 });
+
+for (const pointsByAnswer of [[0, 60, 120, 180, 240, 300], [0, 50, 100, 150, 200, 250, 300], [0, 43, 86, 129, 171, 214, 257, 300]]) {
+  const total = pointsByAnswer.length - 1;
+  test(`${total}문제 배틀에서 마지막 답까지 HP와 마음 막대가 같은 정답 수를 반영한다`, () => {
+    for (const [index, heart] of pointsByAnswer.entries()) {
+      const phase = index === total ? 'capture' : 'question';
+      for (const [method, points, label] of [['attack', Math.max(1, 300 - heart), 'HP'], ['feed', heart, '마음']]) {
+        const html = render({ phase, total, index, method });
+        const meter = method === 'attack' ? 'enemy' : 'heart';
+        const scale = Number((points / 300).toFixed(4));
+        assert.match(html, new RegExp(`gb-hp--${meter}[^>]*aria-valuenow="${points}" aria-valuemax="300">` +
+          `<span class="gb-hp-fill" style="--hp-scale:${scale}"></span></div><strong class="gb-hp-number">${label} ${points}/300</strong>`));
+      }
+    }
+  });
+}

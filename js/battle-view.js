@@ -129,14 +129,13 @@
     const camera = CAMERAS.includes(input.camera) ? input.camera : 'wide';
     const id = bounded(pokemon.id, 1, 493, 1);
     const hearts = bounded(battle.hearts, 0, 3, 3);
-    const total = bounded(battle.total, 1, 4, 2);
+    const total = bounded(battle.total, 1, Infinity, 2);
     const index = bounded(battle.index, 0, total, 0);
     const ownPoints = hearts * 100;
-    // 상대 HP는 남은 문제 비율. 다 맞혀도 1은 남겨 볼을 던질 차례임을 보인다.
-    const enemyPoints = Math.max(1, Math.round((total - index) / total * HP_MAX));
-    // 먹이 주기(battle.method 'feed')의 마음은 맞힌 문제 비율(0 에서 시작, 다 맞히면 300).
-    const feeding = battle.method === 'feed';
+    // 같은 정답 진행으로 마음을 채우고 상대 HP를 줄인다. 다 맞히면 볼을 던지기 전까지 HP 1을 남긴다.
     const heartPoints = Math.round(index / total * HP_MAX);
+    const enemyPoints = Math.max(1, HP_MAX - heartPoints);
+    const feeding = battle.method === 'feed';
     const hidden = phase === 'silhouette';
     const silhouette = hidden || (phase === 'reveal' && input.revealing === true);
     const own = input.companion && typeof input.companion === 'object' ? input.companion : null;

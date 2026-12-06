@@ -109,7 +109,8 @@
     return { walk, rest: met ? GRASS.rest : rest, met };
   }
   function newBattle(pokemon, gold) {
-    return { pokemon, gold, total: gold ? 4 : 2, hearts: 3, phase: 'silhouette', index: 0, wrong: [] };
+    const total = (pokemon?.gen ?? 1) + 1 + (gold ? 2 : 0);
+    return { pokemon, gold, total, hearts: 3, phase: 'silhouette', index: 0, wrong: [] };
   }
   // 한 문제에서 두 번째로 틀렸을 때만 하트(화면 HP 100) 하나를 잃는다. 첫 오답은 그 보기만 잠근다.
   // 오답 보기는 3개뿐이라 세 번째 오답에는 더 잃지 않는다. 다음 문제로 넘어가면 오답 기록이 비워진다.
