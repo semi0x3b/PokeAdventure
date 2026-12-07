@@ -157,3 +157,63 @@ test('한도는 부모 확인 한 번으로 한 번만 저장하고, 기록 복�
   await setLimit(storage, 'none', 0);
   assert.equal(rules.playLimitReached(storage.state.playLimit), false);
 });
+
+test('쉬는 중에 틀린 부모 비밀번호를 입력해도 저장된 한도와 수첩은 그대로다', async () => {
+  const { rules, storage, disk } = await opened();
+  await setLimit(storage, 'catches', 1);
+  storage.completeCapture(25);
+  const before = disk();
+
+  await assert.rejects(storage.restartPlayLimit('0000'), { message: '비밀번호가 맞지 않아요.' });
+
+  assert.deepEqual(disk(), before);
+  assert.equal(rules.playLimitReached(storage.state.playLimit), true);
+});
+
+for (const mode of ['catches', 'time']) {
+  test(`${mode} 한도에 도달한 수첩을 같은 비밀번호로 다시 열면 같은 한도를 처음부터 센다`, async () => {
+    const { rules, storage, values, disk } = await opened();
+    storage.update({ caught: [25], wordsWritten: 1 });
+    await setLimit(storage, mode, 2);
+    const before = storage.state.playLimit;
+    if (mode === 'catches') {
+      storage.completeCapture(4);
+      storage.completeCapture(7);
+    } else {
+      storage.addPlayTime(before.id, 120000);
+    }
+    assert.equal(rules.playLimitReached(storage.state.playLimit), true);
+    const { playLimit: previousPlay, ...progress } = disk().state;
+
+    assert.equal(await storage.restartPlayLimit(PIN), true);
+
+    const reloaded = notebook(values);
+    await reloaded.storage.init();
+    const { playLimit: newPlay, ...sameProgress } = reloaded.disk().state;
+    assert.equal(newPlay.mode, mode);
+    assert.equal(newPlay.amount, previousPlay.amount);
+    assert.notEqual(newPlay.id, previousPlay.id);
+    assert.ok(newPlay.startedAt > previousPlay.startedAt);
+    assert.equal(rules.playLimitUsed(newPlay), 0);
+    assert.equal(rules.playLimitReached(newPlay), false);
+    assert.deepEqual(sameProgress, progress);
+    assert.equal(await reloaded.storage.restartPlayLimit(PIN), false);
+    assert.equal(reloaded.disk().state.playLimit.id, newPlay.id);
+  });
+}
+
+test('비밀번호를 확인하는 동안 다른 창이 한도를 새로 정하면 그 놀이를 다시 시작하지 않는다', async () => {
+  const { storage, values, disk } = await opened();
+  await setLimit(storage, 'catches', 1);
+  storage.completeCapture(25);
+  const otherTab = notebook(values);
+  await otherTab.storage.init();
+  const changeLimit = await otherTab.storage.confirmPlayLimit(PIN);
+
+  const restarting = storage.restartPlayLimit(PIN);
+  changeLimit('time', 15);
+  const latest = disk();
+
+  assert.equal(await restarting, false);
+  assert.deepEqual(disk(), latest);
+});

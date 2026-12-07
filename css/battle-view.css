@@ -918,6 +918,7 @@ body[data-screen=battle] .page-footer { display: none; }
   scale: 1.3;
 }
 .gb-result-actions { display: flex; flex-direction: column; align-items: center; gap: var(--gap-s); }
+.gb-result-actions[hidden] { display: none; }
 /* 버튼 둘은 같은 너비, 글자는 줄바꿈 없이 한 줄. */
 .gb-result-actions { width: min(100%, 300px); margin: 0 auto; }
 .gb-result-actions .gb-button { width: 100%; white-space: nowrap; }

@@ -16,7 +16,7 @@
   let nameOptions = [];
   let busy = false;
   let finishingBattleAnswer = false;
-  let captureResultUntil = 0;
+  let captureResultPending = false;
   let giftResultUntil = 0;
   let playClock = null;
   let playPageHidden = false;
@@ -382,7 +382,12 @@
   }
   function enforcePlayLimit() {
     if (!S.user || sessionLocked) return;
-    if (!playLimitReached()) {
+    const reached = playLimitReached();
+    if (screen === 'battle' && battle?.phase === 'caught') {
+      const actions = main.querySelector('.gb-result-actions');
+      if (actions && actions.hidden !== reached) actions.hidden = reached;
+    }
+    if (!reached) {
       // 맞춘 기기의 부모님이 새 놀이를 열면 여기서도 이어 한다.
       if (screen === 'rest') setScreen('title');
       return;
@@ -394,11 +399,7 @@
     }
     if (screen === 'battle') {
       if (battleQuestionOpen() || finishingBattleAnswer || ['capture', 'throwing'].includes(battle?.phase)) return;
-      if (battle?.phase === 'caught' && performance.now() < captureResultUntil) {
-        const actions = main.querySelector('.gb-result-actions');
-        if (actions && !actions.querySelector('[data-action="play-rest"]')) actions.innerHTML = battleButton('쉬러 가기', 'play-rest', 'done');
-        return;
-      }
+      if (battle?.phase === 'caught' && captureResultPending) return;
     }
     if ((screen === 'placement' && placement?.question) || (screen === 'wordbook' && wordbookSession?.questionOpen)) return;
     enterPlayRest();
@@ -431,7 +432,7 @@
     window.AdventureMotion?.cancel();
     busy = false;
     finishingBattleAnswer = false;
-    captureResultUntil = 0;
+    captureResultPending = false;
     giftResultUntil = 0;
     document.querySelector('.gift-scene')?.remove();
     window.Narration?.cancel();
@@ -518,15 +519,53 @@
     main.innerHTML = `<section class="title-scene play-rest">
       <div class="title-backdrop" aria-hidden="true"></div>
       <div class="play-rest-card">
-        <span class="play-rest-sticker" aria-hidden="true"></span>
         <div class="play-rest-greeting">
-          <h1>조금 쉬고 다시 만나자!</h1>
+          <span class="play-rest-sticker" aria-hidden="true"></span>
+          <h1 tabindex="-1">조금 쉬고 다시 만나자!</h1>
           <p>같이 모험해서 즐거웠어.</p>
         </div>
-        ${button('부모님과 다시 열기', 'play-limit-open', true)}
+        <form class="play-rest-form">
+          <label for="play-rest-pin">부모님 비밀번호</label>
+          <div class="form-field play-rest-actions">
+            <input id="play-rest-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" enterkeyhint="go" placeholder="숫자 4자리" aria-describedby="play-rest-error">
+            <button class="button secondary" type="submit" disabled>다시 놀기</button>
+          </div>
+          <p class="form-error" id="play-rest-error" role="alert"></p>
+        </form>
       </div>
     </section>`;
-    main.querySelector('[data-action="play-limit-open"]')?.focus({ preventScroll: true });
+    main.querySelector('.play-rest h1').focus({ preventScroll: true });
+    const form = main.querySelector('.play-rest-form');
+    const pin = form.querySelector('#play-rest-pin');
+    const submit = form.querySelector('[type="submit"]');
+    const errorLine = form.querySelector('.form-error');
+    pin.addEventListener('input', () => {
+      pin.value = pin.value.normalize('NFKC').replace(/\D/g, '').slice(0, 4);
+      submit.disabled = pin.readOnly || pin.value.length !== 4;
+      errorLine.textContent = '';
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled || !form.isConnected || document.hidden) return;
+      submit.disabled = true;
+      submit.textContent = '확인 중…';
+      pin.readOnly = true;
+      try {
+        if (await S.restartPlayLimit(pin.value)) {
+          window.DeviceSync?.flush();
+          enforcePlayLimit();
+        } else {
+          errorLine.textContent = '놀이가 바뀌었어요. 비밀번호를 다시 입력해 주세요.';
+        }
+      } catch (error) {
+        errorLine.textContent = error.message;
+      } finally {
+        pin.value = '';
+        pin.readOnly = false;
+        submit.textContent = '다시 놀기';
+        if (form.isConnected) pin.focus({ preventScroll: true });
+      }
+    });
   }
   async function lockSession() {
     checkpointPlayTime(true);
@@ -1129,7 +1168,8 @@
   const REVEAL_SUSPENSE_MS = 1200;
   const REVEAL_HOLD_MS = 1800;
   const RUN_AWAY_MS = 1400;
-  const CAUGHT_READ_MS = 2600; // 잡은 뒤 울음소리(0.9초에 시작)가 끝난 다음
+  const CAUGHT_READ_MS = 2600; // 카드 등장과 포켓몬 점프, 징글·울음소리 뒤에 읽는다.
+  const CAUGHT_CRY_WAIT_MS = 2300; // 울음소리가 남았을 때 더 기다릴 최대 시간.
   const ENCOUNTER_READ_MS = 1700; // 그림자 만남 글이 뜨는 때(css/encounter-intro.css 1.6초)
   const ENCOUNTER_CRY_MS = 4300; // 글 읽기(2.5초 안팎)가 끝난 뒤
   const FALLBACK_HINTS = { math: '그림을 하나씩 세어 보자!', korean: '글자 모양을 천천히 다시 보자!', english: '그림을 보고 소리 내어 말해 보자!', creative: '문제를 한 번 더 천천히 읽어 보자!' };
@@ -1311,10 +1351,7 @@
       heading = battleCallout;
       // 잡았다·도망 화면은 큰 버튼 하나만(도감은 필드 모서리 버튼으로 간다).
       // 튜토리얼 첫 포획 뒤에는 필드가 없으니 지역 고르기로 간다.
-      if (phase !== 'reveal') {
-        if (playLimitReached()) controls = battleButton('쉬러 가기', 'play-rest', 'done');
-        else controls = battle.tutorial ? battleButton('모험 떠나기', 'regions', 'map') : battleButton('계속', 'back-field', 'map') + battleButton('다른 마을 가기', 'regions', 'map', true);
-      }
+      if (phase !== 'reveal') controls = battle.tutorial ? battleButton('모험 떠나기', 'regions', 'map') : battleButton('계속', 'back-field', 'map') + battleButton('다른 마을 가기', 'regions', 'map', true);
     }
     const companionId = S.state.companion;
     const companionPokemon = POKEMON.find(p => p.id === companionId);
@@ -1775,7 +1812,7 @@
     const unlockedCompanion = R.companionCapacity(S.state.caught) > capacity;
     lastCaughtId = captureBattle.pokemon.id;
     battle.phase = 'caught';
-    captureResultUntil = performance.now() + CAUGHT_READ_MS + 1600;
+    captureResultPending = true;
     battleCallout = battleLine('caught');
     // 잡은 순간(2026-11-15 부모 승인): 배틀 곡을 멈추고 징글 Success3 한 번(합성 「잡았다」 효과음 대신). 잡았다 카드 동안은 음악 없이
     // 울음소리·카드 읽기만 들린다(js/audio.js trackFor 의 caught → null).
@@ -1783,12 +1820,21 @@
     jingle('caught');
     setTimeout(() => { if (guard()) cry(captureBattle.pokemon.id); }, 900);
     // 울음소리가 끝난 뒤 카드 글을 읽어 준다(카드를 닫으면 setScreen 이 읽기를 멈춘다). 그때 설정 창이 떠 있으면 창을 닫은 뒤에 읽는다.
-    const readCard = () => {
-      if (screen !== 'battle' || battle !== captureBattle || battle.phase !== 'caught') return;
-      if (deferBattleStep(readCard)) return;
+    const readCard = async () => {
+      if (!guard()) return;
+      const crying = Math.min(CAUGHT_CRY_WAIT_MS, window.Sfx?.cryLeft?.() || 0);
+      if (crying) await pause(crying, guard, true);
+      if (!guard() || deferBattleStep(readCard)) return;
       const part = selector => document.querySelector('.go-battle ' + selector)?.textContent.trim();
       const grade = part('.gb-result-grade');
-      readAloud('caught-card-' + captureBattle.pokemon.id, `${grade ? grade + ', ' : ''}${captureBattle.pokemon.name}! ${part('.gb-result-title') || ''}`.trim());
+      const message = `${grade ? grade + ', ' : ''}${captureBattle.pokemon.name}! ${part('.gb-result-title') || ''}`.trim();
+      // 읽기 완료·실패 신호 또는 readAndWait의 12초 상한까지 이 카드를 유지한다.
+      try {
+        await window.Narration?.readAndWait({ id: 'caught-card-' + captureBattle.pokemon.id, prompt: message, options: [] }, { repeat: true, enabled: soundOn() });
+      } catch { /* 읽기에 실패해도 결과를 마치고 쉰다. */ }
+      if (!guard()) return;
+      captureResultPending = false;
+      enforcePlayLimit();
     };
     setTimeout(readCard, CAUGHT_READ_MS);
     busy = false;
@@ -1796,6 +1842,7 @@
     // 볼에 붙어 있던 카메라에서 줌아웃하며 어두워진 장면 위에 잡은 포켓몬 카드가 뜬다.
     battleCamera = 'ball';
     battleScreen();
+    enforcePlayLimit();
     void document.querySelector('.go-battle')?.offsetWidth;
     setCamera('wide');
     window.VoiceGuide?.say('caught', { text: battleCallout, guard: () => guard() && screen === 'battle' && battle.phase === 'caught' && !modalRoot.firstChild });
@@ -2128,8 +2175,7 @@
         save(mode, amount);
         window.DeviceSync?.flush();
         closeModal();
-        if (screen === 'rest') setScreen('title');
-        else toast('놀이 한도를 저장했어요.');
+        toast('놀이 한도를 저장했어요.');
       } catch (error) {
         errorLine.textContent = error.message;
         submit.disabled = false;
@@ -2938,7 +2984,7 @@
     if (document.querySelector('.gift-scene')) return Boolean(target.closest('[data-action="gift-close"]'));
     if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"]'));
     if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
-    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="eraser-trace"], [data-action="read-question"], [data-action="run-away"], [data-action="play-rest"]'));
+    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="eraser-trace"], [data-action="read-question"], [data-action="run-away"]'));
   }
   document.addEventListener('click', event => {
     if (playClickAllowed(event.target)) return;
@@ -3046,7 +3092,6 @@
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
       case 'play-limit-open': authModal(false, playLimitModal, true); break;
-      case 'play-rest': enterPlayRest(); break;
       case 'wordbook': openWordbook(); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
       case 'regions': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
@@ -3165,7 +3210,7 @@
     const gift = document.querySelector('.gift-scene');
     if (gift) return gift.classList.contains('revealed') ? ready(gift.querySelector('[data-action="gift-close"]')) : null;
     if (modalRoot.firstChild) return ready(modalRoot.querySelector('[data-action="stamp-gift-open"], #auth-form [type="submit"]'));
-    if (screen === 'rest') return ready(main.querySelector('[data-action="play-limit-open"]'));
+    if (screen === 'rest') return ready(main.querySelector('.play-rest-form [type="submit"]'));
     if (screen === 'title') return ready(main.querySelector('.title-menu [data-action="start"]'));
     if (['tutorial', 'partyGuide', 'levelGuide'].includes(screen)) return ready(main.querySelector('[data-tutorial-next], [data-level-yes]'));
     if (screen === 'wordbook') return ready(main.querySelector('[data-wordbook-action="complete"]'));

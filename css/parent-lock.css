@@ -36,9 +36,40 @@ body:is([data-screen="locked"], [data-screen="rest"]) .topbar { display: none; }
   aspect-ratio: 1;
   background: url('../img/art/moods/calm.webp') center / contain no-repeat;
 }
-.play-rest-greeting { display: grid; gap: var(--gap-s); }
-.play-rest h1 { font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
-.play-rest p { font-size: var(--fs-m); }
+.play-rest-greeting { display: grid; justify-items: center; gap: var(--gap-s); }
+.play-rest h1 { font-size: var(--fs-xl); font-weight: var(--fw-heavy); word-break: keep-all; }
+.play-rest h1:focus { outline: none; }
+.play-rest-greeting p { font-size: var(--fs-m); }
+.play-rest-form {
+  display: grid;
+  gap: var(--gap-s);
+  width: min(100%, 320px);
+  padding-top: var(--gap-m);
+  border-top: 1px solid var(--c-line);
+  text-align: left;
+  font-size: var(--fs-m);
+  font-weight: var(--fw-bold);
+}
+.play-rest-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.play-rest-form .play-rest-actions input { min-width: 0; border-radius: var(--r-s); background: var(--c-surface); }
+.play-rest-actions input::placeholder { font-size: var(--fs-m); }
+.play-rest-actions .button { padding-inline: var(--gap-s); white-space: nowrap; }
+.play-rest-form .form-error { min-height: 1.4em; color: var(--c-primary-press); }
+.play-rest-form .form-error:empty { display: block; }
+@media (orientation: portrait) and (max-width: 720px) {
+  .play-rest-card { padding: var(--gap-m); gap: var(--gap-m); }
+  .play-rest-sticker { width: calc(var(--touch) + var(--gap-m)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .play-rest-card {
+    width: min(100%, 680px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    padding: var(--gap-m);
+  }
+  .play-rest-sticker { width: var(--touch); }
+  .play-rest-form { padding-top: 0; border-top: 0; }
+}
 
 .auth-remember { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-s); }
 .auth-remember input { width: 22px; height: 22px; margin: 0; accent-color: var(--c-blue); flex-shrink: 0; }
