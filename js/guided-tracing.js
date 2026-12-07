@@ -223,10 +223,8 @@
     return { pixels, owners: Int16Array.from(owners), amounts: Float32Array.from(amounts), image: layer(width, height), mask: null, key: null };
   }
 
-  let carried = null;
   function create(canvas, options = {}) {
     const text = String(options.text || '');
-    const owner = options.owner || null;
     const glyphs = [...text].map(character => root.StrokeLetters.glyph(character));
     const style = root.getComputedStyle?.(canvas);
     const color = (name, fallback) => style?.getPropertyValue(name).trim() || fallback;
@@ -238,15 +236,9 @@
     const ratio = Math.min(root.devicePixelRatio || 1, 2);
     const originalTouchAction = canvas.style.touchAction;
     let width = 1, height = 1, scale = 1, bold = 1, origin = { x: 0, y: 0 }, guideWidth = 12, area, paths = [], tracker;
-    let ink, wide, guide, fontOutline, fill = null, strokeList = [], checkpoints = [], judged = false, eraser = false;
+    let ink, wide, guide, fontOutline, fill = null, strokeList = [], checkpoints = [], eraser = false;
     let drawing = false, pointerId = null, last = null, destroyed = false;
     let frame = null, replayStarted = null, replayState = null;
-    let initialProgress = null;
-    if (carried && carried.text === text && carried.owner === owner && Date.now() - carried.at < 3000) {
-      ({ strokeList, checkpoints } = carried);
-      initialProgress = carried.progress;
-    }
-    carried = null;
 
     function notify() { options.onProgress?.(tracker.progress); }
     function resolveArea() {
@@ -266,7 +258,7 @@
 
     function layout() {
       if (destroyed) return;
-      const saved = tracker?.progress || initialProgress;
+      const saved = tracker?.progress;
       const bounds = canvas.getBoundingClientRect();
       width = Math.max(1, Math.round(bounds.width));
       height = Math.max(1, Math.round(bounds.height));
@@ -519,7 +511,6 @@
       cancelReplay();
       drawing = true;
       pointerId = event.pointerId;
-      judged = false;
       last = point(event);
       strokeList.push({ erase: eraser, points: [] });
       remember(last);
@@ -535,8 +526,12 @@
     function move(event) {
       if (!drawing || event.pointerId !== pointerId) return;
       const samples = event.getCoalescedEvents?.() || [];
-      for (const sample of samples.length ? samples : [event]) follow(point(sample));
-      paint();
+      for (const sample of samples.length ? samples : [event]) {
+        follow(point(sample));
+        // 마지막 획 알림을 받은 배틀이 이 연습장을 닫으면 남은 입력점도 버린다.
+        if (!drawing) break;
+      }
+      if (!destroyed) paint();
     }
     function follow(next) {
       drawSegment(last, next, eraser);
@@ -595,10 +590,9 @@
       get strokes() { return strokeList.filter(stroke => !stroke.erase).length && alphaOf(ink.ctx, width, height).some(value => value > 40) ? strokeList.filter(stroke => !stroke.erase).length : 0; },
       get eraser() { return eraser; },
       setEraser(on) { up(); eraser = Boolean(on); },
-      clear() { up(); cancelReplay(); strokeList = []; checkpoints = []; judged = false; tracker.reset(); layout(); notify(); },
+      clear() { up(); cancelReplay(); strokeList = []; checkpoints = []; tracker.reset(); layout(); notify(); },
       resize() { up(); cancelReplay(); layout(); },
       score(gradeOptions) {
-        judged = true;
         const result = root.TracingPad.grade(alphaOf(guide.ctx, width, height), alphaOf(ink.ctx, width, height), alphaOf(wide.ctx, width, height), gradeOptions);
         // 실제 입력으로 모든 획을 순서대로 마쳤다면, 허용한 손떨림 때문에 다시 오답으로 만들지 않는다.
         return { ...result, pass: result.pass || paths.length > 0 && tracker.progress.complete && strokeList.some(stroke => !stroke.erase) };
@@ -615,10 +609,9 @@
       replay,
       destroy() {
         if (destroyed) return;
+        destroyed = true;
         up();
         cancelReplay();
-        carried = strokeList.length && !judged ? { text, owner, strokeList, checkpoints, progress: tracker.progress, at: Date.now() } : null;
-        destroyed = true;
         canvas.removeEventListener('pointerdown', down);
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerup', up);

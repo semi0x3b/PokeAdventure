@@ -111,14 +111,24 @@
       return element;
     }
     // 그림: ARASAAC 픽토그램(LEARN_PICTURES)이 있으면 그것, 없으면 LearningArt 그림. 영어 낱말은 짝인 한글 낱말로 찾는다.
-    function pictureOf(entry) {
+    function pictureOf(entry, loading = 'eager') {
       const picture = node('span', 'wordbook-picture');
       if (entry.pokemonId) {
+        picture.classList.add('wordbook-picture--pokemon');
+        const fallback = node('span', 'wordbook-picture-fallback', '?');
+        fallback.setAttribute('aria-hidden', 'true');
         const image = node('img');
-        image.src = global.PokemonAssets.image(entry.pokemonId);
         image.alt = '';
         image.draggable = false;
-        picture.append(image);
+        image.crossOrigin = 'anonymous';
+        image.loading = loading;
+        image.fetchPriority = loading === 'eager' ? 'high' : 'low';
+        image.addEventListener('load', () => { picture.dataset.loaded = 'true'; });
+        image.addEventListener('error', () => { delete picture.dataset.loaded; });
+        picture.append(fallback, image);
+        // 도감과 같은 번호의 정지 그림을 쓴다. 원본을 못 받으면 공통 그림 로더가 CDN에서 다시 받는다.
+        const source = global.PokemonAssets?.image(entry.pokemonId, 'artwork');
+        if (source) image.src = source;
         return picture;
       }
       const number = global.LEARN_PICTURES?.[entry.language === 'ko' ? entry.word : entry.translation];
@@ -208,7 +218,7 @@
         card.style.setProperty('--i', String(Math.min(index, 14)));
         card.setAttribute('aria-label', entry.word + (done.has(entry.id) ? ', 다 썼어요' : ''));
         if (done.has(entry.id)) card.dataset.done = 'true';
-        card.append(pictureOf(entry), wordOf(entry));
+        card.append(pictureOf(entry, 'lazy'), wordOf(entry));
         listen(card, 'click', () => { state.view = 'write'; state.wordId = entry.id; render(); });
         grid.append(card);
       });
@@ -416,8 +426,10 @@
 
       const guided = Boolean(global.GuidedTracingPad && global.StrokeLetters?.supports(entry.word));
       root.dataset.guided = String(guided);
+      let acceptingInput = true;
+      let autoFinish = false;
       function showProgress(progress) {
-        if (!progress) return;
+        if (!acceptingInput || !progress) return;
         const index = Math.min([...entry.word].length - 1, progress.glyphIndex || 0);
         for (const [i, letter] of [...wordLabel.children].entries()) {
           letter.classList.toggle('is-current', !progress.complete && i === index);
@@ -430,17 +442,21 @@
         if (progress.complete && pad && !autoFinish) {
           autoFinish = true;
           // 그사이 지우개로 지워 끝까지 쓴 상태가 아니면 넘기지 않는다(그때는 다시 다 쓰면 또 예약).
-          later(() => { autoFinish = false; if (pad.progress.complete) finish(); }, AUTO_FINISH_MS);
+          later(() => { autoFinish = false; if (acceptingInput && pad.progress.complete) finish(); }, AUTO_FINISH_MS);
         }
       }
-      let autoFinish = false;
       const factory = guided ? global.GuidedTracingPad : global.TracingPad;
-      const pad = factory ? factory.create(canvas, { text: entry.word, owner, onProgress: showProgress }) : null;
+      const pad = factory ? factory.create(canvas, { text: entry.word, onProgress: showProgress }) : null;
       showProgress(pad?.progress);
       replay.disabled = !guided;
-      cleanups.push(() => pad?.destroy());
+      function stopWriting() {
+        if (!acceptingInput) return;
+        acceptingInput = false;
+        pad?.destroy();
+      }
+      cleanups.push(stopWriting);
       listen(replay, 'click', () => {
-        if (!pad?.replay) return;
+        if (!acceptingInput || !pad?.replay) return;
         pad.setEraser(false);
         clear.classList.remove('is-on');
         clear.setAttribute('aria-pressed', 'false');
@@ -448,7 +464,7 @@
         pad.replay();
       });
       listen(clear, 'click', () => {
-        if (!pad) return;
+        if (!acceptingInput || !pad) return;
         // 지우개 켜기/끄기: 켜면 문지른 곳의 획만 지워진다(2026-11-13 사용자: 통째 지우기 말고 지우개).
         pad.setEraser(!pad.eraser);
         clear.classList.toggle('is-on', pad.eraser);
@@ -456,11 +472,13 @@
         say('');
       });
       listen(complete, 'click', () => finish());
-      // 「다 썼어요」와 자동 진행이 함께 쓴다. 통과하면 버튼을 잠그므로 둘이 겹쳐도 한 번만 처리한다.
+      // 「다 썼어요」와 자동 진행이 함께 쓴다. 기록이나 도장에 손대기 전에 한 번만 통과시키고 연습장의 입력도 끝낸다.
       function finish() {
-        if (!pad || complete.disabled) return;
+        if (!acceptingInput || !pad || complete.disabled) return;
         if (!pad.strokes) { say(pickMessage('empty'), 'hint'); return; }
         if (pad.score().pass) {
+          stopWriting();
+          complete.disabled = clear.disabled = replay.disabled = true;
           if (!done.has(entry.id)) { done.add(entry.id); saveDone(browser, done, owner); }
           // onPass 는 { counted, capped, reveal } 를 돌려준다(옛 방식: 선물 장면 함수 하나). 세지 않은 통과(오늘 쓴 낱말·오늘 선물 끝)는 칸을 그대로 둔다.
           const result = typeof onPass === 'function' ? onPass(entry) : null;
@@ -471,8 +489,6 @@
           say(pickMessage(gift ? 'reward' : result?.capped ? 'rest' : 'praise'), 'correct', true);
           stamp(counted, cleanups);
           if (typeof onFeedback === 'function') onFeedback('correct');
-          complete.disabled = true;
-          clear.disabled = true;
           if (gift) {
             browser.clearTimeout(revealTimer);
             revealTimer = browser.setTimeout(reveal, NEXT_WORD_DELAY);
@@ -485,13 +501,14 @@
         if (typeof onFeedback === 'function') onFeedback('wrong');
         const reached = playLimitReached();
         if (reached) complete.disabled = true;
-        later(() => { if (!stopAfterResult()) pad.clear(); }, reached ? RETRY_DELAY : RETRY_DELAY / 2);
+        later(() => { if (acceptingInput && !stopAfterResult()) pad.clear(); }, reached ? RETRY_DELAY : RETRY_DELAY / 2);
       }
       // 화면 크기가 바뀌면 연습장을 새 크기로 다시 그린다(쓰던 획은 상대 위치로 옮겨 그대로 둔다).
       if (pad && typeof browser.ResizeObserver === 'function') {
         const first = canvas.getBoundingClientRect();
         let width = first.width, height = first.height;
         const observer = new browser.ResizeObserver(() => {
+          if (!acceptingInput) return;
           const bounds = canvas.getBoundingClientRect();
           if (Math.abs(bounds.width - width) < 2 && Math.abs(bounds.height - height) < 2) return;
           width = bounds.width; height = bounds.height;
