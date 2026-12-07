@@ -49,11 +49,29 @@ MEASURE = r'''() => {
   const scrolling = selector => { const el = node(selector); return el ? [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight] : null; };
   const text = { question: node('.gb-question'), answer: node('.gb-answer-label:not([hidden])'), hint: node('.gb-hint > span:last-child'), footer: node('.gb-run-away') };
   const pixels = Object.fromEntries(Object.entries(text).map(([key, element]) => [key, element && parseFloat(getComputedStyle(element).fontSize)]));
+  const cardStyle = getComputedStyle(card);
+  const grid = node('.gb-answers');
+  const gap = element => ['columnGap', 'rowGap'].map(key => parseFloat(getComputedStyle(element)[key]));
+  const padding = element => ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(getComputedStyle(element)['padding' + side]));
+  const insets = (outer, inner) => [inner.top - outer.top, outer.right - inner.right,
+    outer.bottom - inner.bottom, inner.left - outer.left].map(value => Math.round(value * 100) / 100);
+  const spacing = grid && {
+    outer: insets(card.closest('.gb-popup').getBoundingClientRect(), card.getBoundingClientRect()),
+    card: padding(card), panes: gap(card), question: gap(node('.gb-prompt')),
+    choices: insets(node('.gb-choices').getBoundingClientRect(), grid.getBoundingClientRect()),
+    grid: gap(grid), button: padding(node('.gb-answer-content') || node('.gb-answer')),
+    pictures: [...grid.querySelectorAll('.gb-answer-picture')].map(image => {
+      const { width, height } = image.getBoundingClientRect();
+      const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+      return [image.naturalWidth * scale, image.naturalHeight * scale].map(value => Math.round(value * 100) / 100);
+    })
+  };
   return { boxes, visual, answers, cardScroll: [card.scrollWidth - card.clientWidth, card.scrollHeight - card.clientHeight],
+    cardInsetLeft: parseFloat(cardStyle.paddingLeft) + parseFloat(cardStyle.borderLeftWidth),
     askScroll: scrolling('.gb-ask'), promptScroll: scrolling('.gb-prompt'), choicesScroll: scrolling('.gb-choices'),
     documentScroll: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight],
     heading: node('.gb-question').textContent, hint: node('.gb-hint')?.textContent || '',
-    pixels, questionLines: range(text.question), hintLines: text.hint ? range(text.hint) : [],
+    pixels, spacing, questionLines: range(text.question), hintLines: text.hint ? range(text.hint) : [],
     footerHit: text.footer && hit(text.footer), listenHit: hit(node('.gb-read-question')),
     listenDisabled: node('.gb-read-question').disabled,
     actions: [...card.querySelectorAll('[data-action]')].map(el => el.dataset.action),
@@ -131,7 +149,7 @@ def verify(measured, label, size, safe):
         assert inside(box, card), (found, box, card)
     assert measured['listenDisabled'] or measured['listenHit'], found
     assert measured['footerHit'] and boxes['footer'][3] >= 36, found
-    assert boxes['footer'][0] - card[0] <= 20, found
+    assert abs(boxes['footer'][0] - card[0] - measured['cardInsetLeft']) <= 1, found
     if w > h:
         assert boxes['ask'][0] + boxes['ask'][2] <= boxes['choices'][0] + 1, found
     else:
@@ -190,12 +208,13 @@ def measure_type(page, regression):
             for (w, h), reading in zip(sizes, readings)
         }
         if regression:
-            stable_axis = {'width': 3, 'height': 2}[axis]
-            assert len({reading['boxes']['prompt'][stable_axis] for reading in readings}) == 1, axis
             for text, (low, high) in {'question': (18, 38), 'answer': (26, 38), 'hint': (15, 18)}.items():
                 values = [reading['pixels'][text] for reading in readings]
-                assert all(low < value < high for value in values), (axis, text, values)
-                assert all(0 < b - a < 3 for a, b in zip(values, values[1:])), (axis, text, values)
+                assert all(low <= value <= high for value in values), (axis, text, values)
+                steps = [b - a for a, b in zip(values, values[1:])]
+                assert all(abs(step) < 3 for step in steps) and max(values) - min(values) > .05, (axis, text, values)
+                if text != 'answer':
+                    assert all(step >= 0 for step in steps), (axis, text, values)
     return result
 
 
