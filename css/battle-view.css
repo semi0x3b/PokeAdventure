@@ -55,7 +55,6 @@ body[data-screen=battle] .page-footer { display: none; }
   /* 던지는 몬스터볼 크기. 예전 크기(기본 180·세로 폰 150·작은 가로 120px)보다 작아지지 않는다. */
   --gb-ball: 180px;
   --gb-bar: 12px;
-  --gb-picture: 64px;
   /* 몬스터볼 그림: game.js(useBallArt)가 새 그림(img/art/balls/)을 찾으면 --gb-ball-*-art 를 채운다. 없으면 같은 새 그림을 바로 쓴다. */
   --gb-ball-img: var(--gb-ball-red-art, url('../img/art/balls/ball-red.png'));
   --gb-ball-open-img: var(--gb-ball-red-open-art, var(--gb-ball-img));
@@ -100,15 +99,14 @@ body[data-screen=battle] .page-footer { display: none; }
 /* 우리 편 포켓몬 뒷모습: 1:1 칸, 아래 22%만 잘라 머리·등이 보이게(맞힘 장면은 카메라가 당겨 더 잘리므로 트레이너보다 조금만). */
 .go-battle:has(.gb-own-pokemon) { --gb-own-h: calc(min(46%, 66vw) * var(--gb-own-near)); --gb-own-ratio: 1; --gb-own-cut: .22; }
 @media (orientation: landscape) { .go-battle:has(.gb-own-pokemon) { --gb-own-h: calc(min(70%, 40vw) * var(--gb-own-near)); } }
-@media (orientation: landscape) and (max-height: 600px) { .go-battle { --gb-ball: 120px; --gb-bar: 10px; --gb-picture: 48px; } }
+@media (orientation: landscape) and (max-height: 600px) { .go-battle { --gb-ball: 120px; --gb-bar: 10px; } }
 /* HP 칸 높이(테두리·안쪽 여백·이름 한 줄·HP 한 줄·깔린 그림자). 말풍선을 HP 칸과 겹치지 않게 놓는 데 쓴다. */
 .go-battle,
 .gb-speech { --gb-status-h: calc(6px + var(--gap-s) * 2.5 + var(--fs-m) * 1.2 + var(--fs-s) * 1.2 + 4px); }
 @media (orientation: portrait) {
   .go-battle { --gb-speech-band: calc(var(--gb-status-h) + var(--gap-s) + var(--fs-l) * 1.3 + var(--gap-s) * 4); }
 }
-/* 키 작은 세로 폰은 말풍선 자리가 늘어난 만큼 보기 그림·영역 표시를 조금 줄인다. */
-@media (orientation: portrait) and (max-height: 700px) { .go-battle { --gb-picture: 50px; } .go-battle .gb-trace-box { min-height: 112px; } }
+@media (orientation: portrait) and (max-height: 700px) { .go-battle .gb-trace-box { min-height: 112px; } }
 /* 등장(공개) 순간: HP 칸 없이 포켓몬을 화면 가운데 크게(가장 큰 포켓몬이 세로는 폭의 70%, 가로는 높이의 58%, 큰 화면은 최대치).
    여기에도 키 배율을 곱해 디그다·피카츄는 롱스톤보다 작게 나온다. */
 .go-battle[data-phase=reveal] { --gb-enemy-x: 50%; --gb-enemy-y: 72%; --gb-enemy-w: calc(min(70%, 460px) * var(--gb-enemy-size)); --gb-enemy-h: calc(48% * var(--gb-enemy-size)); }
@@ -467,7 +465,7 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-hint .ui-icon { width: 1.2em; height: 1.2em; color: var(--c-gold-press); }
 .gb-hint > :last-child { min-width: 0; }
 .gb-choices { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; }
-.gb-card.is-trace .gb-choices { flex: 1 1 auto; }
+.gb-card.is-trace .gb-choices { flex: 1 0 auto; }
 
 /* 그림: 그림자 퀴즈의 그림자, 학습 그림(그림판 한 칸), 큰 글자. */
 .gb-art-silhouette { width: 100cqw; height: 100cqh; object-fit: contain; filter: brightness(0); }
@@ -579,42 +577,47 @@ body[data-screen=battle] .page-footer { display: none; }
   image-rendering: pixelated;
 }
 
-/* 보기: 흰 바탕·남색 테두리·아래 깔린 그림자. 누르면 내려앉는다. 정답은 연두로 톡, 오답은 흔들린 뒤 회색으로 내려앉고 X 표시. */
-.gb-answers {
-  /* 높이는 보기 영역에서 받는다. 칸 안 글씨는 버튼의 안쪽 폭과 한 줄에 배정된 높이로 계산한다. */
+/* 보기 칸을 실제 너비와 높이에 맞춰 나눈다. 두 보기는 한 줄, 셋째 보기만 남으면 같은 크기로 가운데에 놓는다. */
+.gb-choices:has(> .gb-answers) {
   --gb-answer-rows: 2;
-  --gb-answer-min: 26px;
-  --gb-answer-size: calc(var(--fs-m) + 2.4cqw + 8.5cqh / var(--gb-answer-rows));
+  --gb-answer-row-min: var(--touch);
+  --gb-answer-shadow: 6px;
   container-type: size;
-  display: grid;
-  flex: 1 1 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(var(--gb-answer-rows), minmax(min-content, 1fr));
-  gap: var(--gap-s);
-  min-height: 0;
-  padding-bottom: 6px;
 }
-.gb-answers--list {
-  --gb-answer-rows: 4;
-  --gb-answer-min: var(--fs-m);
-  /* 아주 짧은 창에서 긴 보기가 두 열로 바뀌면 한 줄에 들어가는 글자 수도 줄어든다. */
-  --gb-answer-size: min(calc(2.4cqw + 32cqh / var(--gb-answer-rows) - var(--gap-s)), calc(7cqw + var(--fs-s) * .6));
-  grid-template-columns: minmax(0, 1fr);
+.gb-choices:has(> .gb-answers):not(:has(.gb-answer:nth-child(3))) { --gb-answer-rows: 1; }
+.gb-choices:has(> .gb-answers--multiline) {
+  --gb-answer-row-min: calc(var(--fs-m) * 4.5);
+}
+.gb-answers {
+  /* 누른 칸이 내려앉는 자리까지 높이에 포함한다. */
+  --gb-answer-gap: clamp(var(--gb-answer-shadow), calc(var(--gb-space-ratio) * min(100cqw, 100cqh)), var(--gap-l));
+  --gb-answer-half: calc((100cqw - var(--gb-answer-gap)) / 2);
+  --gb-answer-height: max(var(--touch), min(var(--gb-answer-half),
+    calc((100cqh - var(--gb-answer-shadow) - (var(--gb-answer-rows) - 1) * var(--gb-answer-gap)) / var(--gb-answer-rows))));
+  --gb-answer-width: min(var(--gb-answer-half), calc(var(--gb-answer-height) * 1.6));
+  display: grid;
+  align-self: center;
+  flex: none;
+  grid-template-columns: repeat(2, var(--gb-answer-width));
+  grid-template-rows: repeat(var(--gb-answer-rows), var(--gb-answer-height));
+  gap: var(--gb-answer-gap);
+  padding-bottom: var(--gb-answer-shadow);
+}
+.gb-answer:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: var(--gb-answer-width);
 }
 .gb-answer {
-  container-type: inline-size;
+  container-type: size;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--gap-s) / 2);
-  min-width: 0;
+  display: grid;
+  min-width: var(--touch);
   min-height: var(--touch);
   margin: 0;
-  padding: var(--gap-s);
+  padding: 0;
   border: var(--border-strong);
-  border-radius: var(--r-m);
+  border-radius: var(--r-s);
   background: var(--c-surface);
   box-shadow: var(--press-strong);
   color: var(--c-ink);
@@ -627,38 +630,46 @@ body[data-screen=battle] .page-footer { display: none; }
   touch-action: manipulation;
   transition: transform .08s ease, box-shadow .08s ease, background-color .15s ease;
 }
-.gb-answers--list .gb-answer { flex-direction: row; justify-content: flex-start; gap: var(--gap-m); min-height: var(--touch); padding: var(--gap-s) var(--gap-m); text-align: left; }
-.gb-answers--list .gb-answer:not(.has-picture) {
+/* 글과 그림은 겉의 보기 영역이 아니라 이 버튼 안에 들어온 실제 폭·높이를 쓴다. */
+.gb-answer-content {
+  --gb-answer-inset: calc(var(--gb-space-ratio) * min(100cqw, 100cqh));
+  --gb-answer-font: clamp(26px, calc(var(--fs-m) + 2.4cqw + 8.5cqh), 38px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding-inline: clamp(var(--gap-s), calc(6cqh - 4px), var(--gap-m));
-  text-align: center;
+  gap: var(--gb-answer-inset);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--gb-answer-inset);
+}
+.gb-answers--multiline .gb-answer-content {
+  /* 줄을 바꿀 폭과 여러 줄을 읽을 높이를 모두 남긴다. */
+  --gb-answer-font: clamp(var(--fs-m), min(13cqw, 20cqh), 38px);
 }
 /* 화면에는 답만 보인다. 내부 보기 순서와 1~4키 선택은 그대로 유지한다. */
 .gb-answer-no { display: none; }
 .gb-answer-label {
+  flex: none;
   min-width: 0;
   max-width: 100%;
-  font-size: clamp(var(--gb-answer-min), var(--gb-answer-size), 38px);
+  font-size: var(--gb-answer-font);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-/* 자음·모음 하나짜리 보기: 글꼴의 낱자가 작아서 모양만 키운다(글씨 크기 단계는 그대로). */
-.gb-answer-label.is-jamo { display: inline-block; transform: scale(1.6); }
-.gb-answer-picture { flex: 0 0 auto; width: var(--gb-picture); height: var(--gb-picture); max-width: 100%; object-fit: contain; }
-/* 세로에서 그림 아래에 글씨를 놓을 때는 그림이 남은 높이에 맞춰 줄어든다. */
-@media (orientation: portrait) {
-  .gb-answers:has(.has-picture):not(.gb-answers--list) {
-    grid-template-rows: repeat(2, minmax(var(--touch), 1fr));
-  }
-  .gb-answers:not(.gb-answers--list) .gb-answer-picture { flex-shrink: 1; min-height: 0; }
-  .gb-answer-picture.is-learn { width: calc(var(--gb-picture) * 1.2); height: calc(var(--gb-picture) * 1.2); }
-  .gb-answers.is-picture-only .gb-answer-picture { width: calc(var(--gb-picture) * 1.6); height: calc(var(--gb-picture) * 1.6); }
+.gb-answers--multiline .gb-answer-label { line-height: 1.1; }
+/* 글꼴에서 작게 그려지는 자음·모음 하나를 버튼 높이 안에서 키운다. */
+.gb-answer-label.is-jamo {
+  font-size: min(calc(var(--gb-answer-font) * 1.6), 85cqw, 85cqh);
+  line-height: 1;
 }
-/* 그림만 있는 보기(수학 같다·다르다, 글자 없음)는 가로 화면에서도 2×2로 놓는다. */
-.gb-answers.is-picture-only .gb-answer { justify-content: center; }
-@media (orientation: landscape) {
-  .gb-answers.is-picture-only { --gb-answer-rows: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-  .gb-answers.is-picture-only .gb-answer-picture { width: 100%; height: 100%; min-height: 0; }
+/* 그림은 글의 줄바꿈 뒤 남은 곳에 비율을 유지해 넣는다. */
+.gb-answer-picture {
+  flex: 0 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
 }
 .gb-answer:not(:disabled):active { transform: translateY(5px); box-shadow: var(--press-down); }
 .gb-answer:disabled {
@@ -737,10 +748,6 @@ body[data-screen=battle] .page-footer { display: none; }
   .gb-art { max-height: 360px; }
   .gb-choices { flex: 1 1 0; }
   .gb-card.is-trace .gb-choices { flex: 1.1 1 0; }
-  /* 오른쪽 칸 높이를 보기 4개가 나눠 쓴다(큰 화면은 너무 길어지지 않게 최대 높이만). */
-  .gb-answers { --gb-answer-rows: 4; grid-template-columns: minmax(0, 1fr); max-height: 480px; }
-  .gb-answer { flex-direction: row; gap: var(--gap-m); min-height: var(--touch); padding: var(--gap-s) var(--gap-m); }
-  .gb-answer.has-picture { justify-content: flex-start; text-align: left; }
 }
 /* PC·아이패드 가로: 같은 흐름, 팝업 최대 크기만 줄여 장면과 위아래 HP 칸이 보이게. */
 @media (orientation: landscape) and (min-height: 601px) {
@@ -989,7 +996,6 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 /* 세로 태블릿: 문제창·잡았다 카드가 폰 크기(560·420px)로 넓은 화면 가운데 작게 떠 있었다 → 한 단계 넓히고 그림을 크게. */
 @media (orientation: portrait) and (min-width: 721px) {
-  .go-battle { --gb-picture: 80px; }
   .gb-card { max-width: 680px; }
   .gb-result-card { width: min(540px, 100%); }
   .gb-result-art { height: clamp(160px, 44cqh, 440px); }
@@ -1008,7 +1014,6 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 /* 큰 가로 화면(1366×1024·1440×900·1920×1080): 문제창을 화면에 맞게 조금 더 크게(장면과 HP 칸은 계속 보이게 높이 68%까지). */
 @media (orientation: landscape) and (min-width: 1300px) and (min-height: 850px) {
-  .go-battle { --gb-picture: 72px; }
   .gb-card { max-width: 1040px; max-height: min(760px, 68vh); max-height: min(760px, 68dvh); }
 }
 /* 창 맨 위 줄: 가운데에 다시 듣기·볼 표시 하나(양옆 빈칸으로 창 가운데에 둔다). */
@@ -1032,7 +1037,6 @@ body[data-screen=battle] .page-footer { display: none; }
   .gb-method-card .gb-ask > :last-child { margin-bottom: auto; }
   /* 도망가기는 왼쪽(문제) 칸 아래 모서리. 그 칸 아래에 글씨 한 줄 자리를 비워 둔다. */
   .gb-method-card:has(> .gb-run-away) > .gb-ask { padding-bottom: 32px; }
-  .gb-question-card:has(> .gb-run-away) > .gb-ask { margin-bottom: 36px; }
   .gb-card > .gb-run-away { position: absolute; left: var(--gap-m); bottom: 6px; margin: 0; }
 }
 
@@ -1218,9 +1222,9 @@ body[data-screen=battle] .page-footer { display: none; }
   .go-battle[data-phase=reveal] { --gb-enemy-w: calc(64% * var(--gb-enemy-k)); --gb-enemy-h: calc(min(58%, 460px) * var(--gb-enemy-k)); }
 }
 
-/* 가로 폰은 창을 화면 아래쪽에 두어 위쪽 상태와 말풍선 자리를 비운다. 짧은 보기와 그림만 있는 보기는 2×2, 긴 보기와 그림+글 보기는 네 줄이다. */
+/* 가로 폰은 창을 화면 아래쪽에 두어 위쪽 상태와 말풍선 자리를 비운다. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .go-battle { --gb-speech-band: var(--gb-status-h); --gb-picture: 40px; }
+  .go-battle { --gb-speech-band: var(--gb-status-h); }
   .gb-popup { align-items: flex-end; }
   .gb-card { height: auto; max-height: 100%; }
   .gb-card.is-trace { height: 100%; }
@@ -1232,71 +1236,49 @@ body[data-screen=battle] .page-footer { display: none; }
     --gb-vertical-size: calc(var(--fs-question) * .85);
   }
   .gb-art:has(.gb-count) { --gb-art-height: 140px; --gb-art-min: calc(var(--touch) + var(--gap-s)); }
-  .gb-answers { gap: 6px; }
-  .gb-answer,
-  .gb-answers--list .gb-answer { min-height: calc(var(--touch) - var(--gap-s)); padding-block: 0; }
-  .gb-answer.has-picture .gb-answer-label { line-height: 1.05; }
-  /* 2×2 짧은 글자 보기 */
-  .gb-answers:not(.gb-answers--list, .is-picture-only, :has(.has-picture)) {
-    --gb-answer-rows: 2;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--gap-s);
-  }
-  .gb-answers:not(.gb-answers--list):not(.is-picture-only):not(:has(.has-picture)) .gb-answer {
-    flex-direction: column;
-    justify-content: center;
-    padding: var(--gap-s) var(--gap-m);
-  }
 }
 /* 팝업의 콘텐츠 높이에는 기기 안전 영역과 HP·말풍선 또는 진단 진행 줄이 이미 빠져 있다.
    질문과 보기 영역의 높이는 내용의 글씨 크기와 별개로 정해, 줄바꿈이 다시 글씨 크기를 바꾸지 않게 한다. */
-.gb-popup:has(> .gb-question-card) { height: 100dvh; }
-.gb-question-card {
-  --gb-prompt-gap: clamp(4px, calc(2cqh - 2px), var(--gap-s));
-  height: 100%;
+.gb-popup:has(> .gb-question-card) {
+  --gb-space-ratio: .035;
+  --gb-free-width: calc(100dvw - var(--safe-left) - var(--safe-right));
+  --gb-free-height: calc(100dvh - var(--safe-top) - var(--gb-speech-band) - var(--safe-bottom));
+  --gb-outer-space: clamp(6px, calc(var(--gb-space-ratio) * min(var(--gb-free-width), var(--gb-free-height))), var(--gap-l));
+  height: 100dvh;
+  padding: calc(var(--safe-top) + var(--gb-speech-band) + var(--gb-outer-space))
+    calc(var(--safe-right) + var(--gb-outer-space))
+    calc(var(--safe-bottom) + var(--gb-outer-space) + 6px)
+    calc(var(--safe-left) + var(--gb-outer-space));
 }
-.gb-question-card .gb-ask,
-.gb-prompt { gap: var(--gb-prompt-gap); }
+.gb-question-card {
+  --gb-card-space: clamp(6px, calc(var(--gb-space-ratio) * min(100cqw, 100cqh)), var(--gap-l));
+  height: 100%;
+  padding: var(--gb-card-space);
+  gap: var(--gb-card-space);
+}
+.gb-question-card .gb-ask {
+  container-type: size;
+  gap: var(--gb-card-space);
+}
+.gb-prompt { gap: clamp(4px, calc(var(--gb-space-ratio) * min(100cqw, 100cqh)), var(--gap-m)); }
+.gb-question-card > .gb-run-away { margin: 0; padding-inline: 0; }
 @media (orientation: portrait) {
   .go-battle:not(.gb-placement):has(.gb-question-card) {
     --gb-speech-band: calc(var(--gb-status-h) + var(--fs-l) * 1.3 + clamp(2 * var(--gap-s), 8dvh - 35px, 4 * var(--gap-s)));
   }
   .gb-question-card {
-    padding-block: clamp(var(--gap-s), calc(4cqh - 12px), var(--gap-m));
-    padding-inline: clamp(var(--gap-s), calc(5cqw - 6px), var(--gap-m));
-    gap: clamp(var(--gap-s), calc(4cqh - 12px), var(--gap-m));
+    max-width: min(720px, calc(80cqw + 84px));
   }
-  .gb-question-card:not(.is-trace, :has(.gb-art, .gb-answers--list)) {
-    height: min(100%, calc(55cqh + 180px));
+  .gb-choices:has(> .gb-answers) {
+    /* 위 칸은 질문·예시를 담고, 아래 칸은 실제 필요한 행 수만큼 높이를 받는다. */
+    flex: 0 0 max(calc(21% * var(--gb-answer-rows)),
+      calc(var(--gb-answer-row-min) * var(--gb-answer-rows) + var(--gb-card-space) + var(--gb-answer-shadow)));
   }
-  .gb-question-card:not(.is-trace) .gb-choices {
-    flex-basis: clamp(120px, 24cqh, 170px);
-  }
-  .gb-question-card:not(.is-trace) .gb-choices:has(.has-picture) {
-    flex-basis: clamp(164px, 39cqh, 332px);
-  }
-  .gb-question-card:not(.is-trace) .gb-choices:has(.gb-answers--list) {
-    flex-basis: clamp(240px, calc(46cqh + 8px), 348px);
-  }
-  .gb-answers--list .gb-answer { padding-block: clamp(4px, 1.6cqh, var(--gap-s)); }
   .gb-card.is-trace .gb-ask {
     flex: 0 1 clamp(96px, calc(22cqh + 34px), 222px);
   }
   @container gb-popup (max-height: 540px) {
     .gb-art { --gb-art-min: var(--touch); }
-    .gb-answer { min-height: var(--touch); padding-block: 4px; }
-    .gb-answers--list .gb-answer { padding-block: 4px; }
-    .gb-answers.is-picture-only .gb-answer-picture { width: var(--gb-picture); height: var(--gb-picture); }
-  }
-  @container gb-popup (max-height: 435px) {
-    .gb-answers--list .gb-answer-picture { width: calc(var(--touch) - var(--gap-s)); height: calc(var(--touch) - var(--gap-s)); }
-  }
-  /* 안전 영역을 빼고 높이가 매우 낮으면 긴 보기의 네 줄도 두 줄로 놓아 질문을 읽을 칸을 확보한다. */
-  @container gb-popup (max-height: 370px) {
-    .gb-question-card:not(.is-trace) .gb-choices:has(.gb-answers--list) {
-      flex-basis: clamp(182px, 50cqh, 196px);
-    }
-    .gb-answers--list { --gb-answer-rows: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 }
 @media (orientation: portrait) and (max-height: 640px) {
@@ -1306,8 +1288,10 @@ body[data-screen=battle] .page-footer { display: none; }
   .go-battle:not(.gb-placement):has(.gb-question-card) { --gb-speech-band: var(--gb-status-h); }
   .gb-question-card {
     max-width: clamp(860px, 80cqw, 1040px);
-    max-height: min(100%, calc(44cqh + 170px), 620px);
+    max-height: min(100%, calc(52cqh + 150px), 620px);
   }
+  .gb-question-card:has(> .gb-run-away) > .gb-ask { margin-bottom: 36px; }
+  .gb-question-card > .gb-run-away { left: var(--gb-card-space); bottom: var(--gb-card-space); }
 }
 /* 잡았다 카드(가로 폰): 오른쪽 칸(등급·이름·축하 줄·버튼 둘)이 키 343 화면(사파리 가로, 아래 안전 영역 21px)에서 카드를 넘어
    「다른 마을 가기」가 아래 빨강 띠에 걸렸다(734×343 도 2px). 줄 사이 14px 칸(위아래 빈 줄 포함 넷)을 축하 줄 위아래 6px 로, 카드 위아래 안쪽 여백을
@@ -1325,11 +1309,8 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   @container gb-popup (max-height: 245px) {
-    .gb-question-card { padding-top: 4px; }
     .gb-art { --gb-art-min: calc(var(--touch) - var(--gap-s) / 2); }
     .gb-art:has(.gb-count):not(:has(.gb-count-part)) { --gb-art-min: var(--touch); }
     .gb-art:has(.is-vertical) { --gb-art-min: calc(var(--fs-s) * 4.1); }
-    .gb-answers--list, .gb-answers:has(.has-picture):not(.is-picture-only) { row-gap: 6px; }
-    .gb-answers:not(.is-picture-only) .gb-answer-picture { width: calc(var(--touch) - var(--gap-m)); height: calc(var(--touch) - var(--gap-m)); }
   }
 }

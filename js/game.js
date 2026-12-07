@@ -1391,29 +1391,27 @@
     musicForScreen();
     updateHeader();
   }
-  // showPokemon: 그림자 퀴즈(보기마다 3D 앞모습). withPictures: 보기 낱말이 물건·동물 등이면 네 보기 모두 그림이 있을 때만 그림+낱말.
+  // showPokemon: 그림자 퀴즈(보기마다 3D 앞모습). withPictures: 모든 보기에 그림이 있을 때만 그림+낱말.
   // question·wrong: 지금 문제와 잠긴 오답(기본은 배틀, 시작 진단은 진단 문제·잠금 없음).
   function answerButtons(options, showPokemon = false, withPictures = false, question = currentQuestion(), wrong = battle?.wrong || []) {
-    // 그림만 있는 보기(같다·다르다의 ‘pokemon:25#1’ 등): 글자 없이 그림만 크게, 2×2.
+    // 그림만 있는 보기(같다·다르다의 ‘pokemon:25#1’ 등)는 이름을 가린다.
     const pictureOnly = !showPokemon && options.every(option => window.LearningArt?.tokenPicture?.(option));
-    // 긴 보기(영어 낱말·긴 이름)가 있으면 2×2 대신 한 줄에 하나씩 놓아 잘리지 않게 한다.
-    const list = !pictureOnly && options.some(option => labelWidth(option) > 4.8) ? ' gb-answers--list' : '';
     // 문제에 그림이 이미 있으면 낱말 그림은 빼고, 도형 보기(‘빨간 세모’ 등)만 그림으로 고른다.
     // 단, 그림 줄 규칙 문제(‘사과, 바나나, ?’)는 줄에 보기 그림이 이미 보여 답을 알려 주지 않으니 보기도 그림으로.
     const pictureRow = !showPokemon && /, \?$/.test(question?.visual || '');
     const learned = showPokemon ? null : window.LearningArt?.optionPictures?.(options, { shapesOnly: !withPictures && !pictureRow }) || null;
-    return `<div class="gb-answers${list}${learned ? ' has-pictures' : ''}${pictureOnly ? ' is-picture-only' : ''}">${options.map((option, index) => {
+    // 긴 글이나 그림과 이름을 함께 놓을 때는 줄바꿈과 그림을 위한 높이를 확보한다.
+    const multiline = !pictureOnly && (showPokemon || learned || options.some(option => labelWidth(option) > 4.8));
+    return `<div class="gb-answers${multiline ? ' gb-answers--multiline' : ''}">${options.map((option, index) => {
       const pokemon = showPokemon ? POKEMON.find(item => item.name === option) : null;
       const locked = wrong.includes(option);
       const picture = pokemon ? `<img class="gb-answer-picture" src="${modelImagePath(pokemon.id)}" alt="" draggable="false">`
-        : learned ? `<img class="gb-answer-picture is-learn${LearningArt.isSmall(option) ? ' learning-small' : ''}" src="${learned[index]}" alt="" draggable="false">` : '';
-      // 틀린 보기는 흐리게만 한다(X 표시 없음, 2026-11-13 사용자).
-      const mark = '';
+        : learned ? `<img class="gb-answer-picture${LearningArt.isSmall(option) ? ' learning-small' : ''}" src="${learned[index]}" alt="" draggable="false">` : '';
       // 그림만 있는 보기도 값은 숨긴 글자로 남긴다(화면·읽기에는 안 나오고, 브라우저 시험이 보기 값으로 답을 찾는다).
       const label = `<span class="gb-answer-label${JAMO_ONLY.test(option) ? ' is-jamo' : ''}"${pictureOnly ? ' hidden' : ''}>${escape(option)}</span>`;
-      // 보기 번호(2026-11-14 「보기에 번호가 안 써져 있다. 읽어 주긴 하는데」): 읽어 주는 「N번」(narration.js)·키보드 N·aria-keyshortcuts 와 같은 index + 1.
-      // 보기를 읽지 않는 문제(silentOptions)에도 늘 보인다: 번호는 자리일 뿐 답을 알려 주지 않고, 키보드 1~4 와 맞고 화면이 한결같다. 화면 읽기에는 글자만(aria-hidden).
-      return `<button class="gb-answer${picture ? ' has-picture' : ''}${locked && option === battleLastWrong ? ' just-locked' : ''}" data-answer="${index}" aria-keyshortcuts="${index + 1}"${pictureOnly ? ` aria-label="그림 ${index + 1}"` : ''}${locked || busy ? ' disabled' : ''}><span class="gb-answer-no" aria-hidden="true">${index + 1}</span>${picture}${label}${mark}</button>`;
+      // 화면에서 숨긴 번호는 다시 읽는 보기 순서·키보드 번호와 같다.
+      return `<button class="gb-answer${locked && option === battleLastWrong ? ' just-locked' : ''}" data-answer="${index}" aria-keyshortcuts="${index + 1}"${pictureOnly ? ` aria-label="그림 ${index + 1}"` : ''}${locked || busy ? ' disabled' : ''}>` +
+        `<span class="gb-answer-no" aria-hidden="true">${index + 1}</span><span class="gb-answer-content">${picture}${label}</span></button>`;
     }).join('')}</div>`;
   }
   // 자음·모음 하나(ㄱ·ㅏ 등 호환 자모)는 글꼴이 글자보다 훨씬 작게 그려서 따로 키운다.
