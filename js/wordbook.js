@@ -107,14 +107,24 @@
       return element;
     }
     // 그림: ARASAAC 픽토그램(LEARN_PICTURES)이 있으면 그것, 없으면 LearningArt 그림. 영어 낱말은 짝인 한글 낱말로 찾는다.
-    function pictureOf(entry) {
+    function pictureOf(entry, loading = 'eager') {
       const picture = node('span', 'wordbook-picture');
       if (entry.pokemonId) {
+        picture.classList.add('wordbook-picture--pokemon');
+        const fallback = node('span', 'wordbook-picture-fallback', '?');
+        fallback.setAttribute('aria-hidden', 'true');
         const image = node('img');
-        image.src = global.PokemonAssets.image(entry.pokemonId);
         image.alt = '';
         image.draggable = false;
-        picture.append(image);
+        image.crossOrigin = 'anonymous';
+        image.loading = loading;
+        image.fetchPriority = loading === 'eager' ? 'high' : 'low';
+        image.addEventListener('load', () => { picture.dataset.loaded = 'true'; });
+        image.addEventListener('error', () => { delete picture.dataset.loaded; });
+        picture.append(fallback, image);
+        // 도감과 같은 번호의 정지 그림을 쓴다. 원본을 못 받으면 공통 그림 로더가 CDN에서 다시 받는다.
+        const source = global.PokemonAssets?.image(entry.pokemonId, 'artwork');
+        if (source) image.src = source;
         return picture;
       }
       const number = global.LEARN_PICTURES?.[entry.language === 'ko' ? entry.word : entry.translation];
@@ -204,7 +214,7 @@
         card.style.setProperty('--i', String(Math.min(index, 14)));
         card.setAttribute('aria-label', entry.word + (done.has(entry.id) ? ', 다 썼어요' : ''));
         if (done.has(entry.id)) card.dataset.done = 'true';
-        card.append(pictureOf(entry), wordOf(entry));
+        card.append(pictureOf(entry, 'lazy'), wordOf(entry));
         listen(card, 'click', () => { state.view = 'write'; state.wordId = entry.id; render(); });
         grid.append(card);
       });
