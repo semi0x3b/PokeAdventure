@@ -1,6 +1,6 @@
 # 보호자 비밀번호로 다시 놀기
 
-왼쪽은 1.11.16(`0707c05`), 오른쪽은 1.11.18 보호 미리보기다. 같은 시험 수첩이 잡기 한도 `3/3`에 도달한 쉬는 화면을 비교했다. 화면 크기는 CSS 픽셀 기준이다. [보호 미리보기](https://pokemon-quiz-6c9lu6h34-businesssemik-gmailcoms-projects.vercel.app)
+왼쪽은 1.11.16(`0707c05`), 오른쪽은 수정한 보호 미리보기다. 같은 시험 수첩이 잡기 한도 `3/3`에 도달한 쉬는 화면을 비교했다. 화면 크기는 CSS 픽셀 기준이다. [보호 미리보기](https://pokemon-quiz-6c9lu6h34-businesssemik-gmailcoms-projects.vercel.app)
 
 | 화면 | 쉬는 화면 전후 |
 | --- | --- |

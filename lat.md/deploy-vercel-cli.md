@@ -6,6 +6,6 @@ main 에 머지해도 운영(pokemon-quiz-bay.vercel.app, Vercel 프로젝트 `p
 2. PR 을 머지한다(merge commit).
 3. 머지 커밋만 깨끗이 꺼낸다: `git archive <머지 커밋> | tar -x -C <빈 폴더>`. 그다음 `.vercel/project.json` 을 `~/workspace/PokeAdventure/.vercel/` 에서 복사한다(프로젝트 id 만 있고 토큰은 없다). 작업 중인 체크아웃에서 바로 내지 않는다(커밋 안 된 파일이 섞인다).
 4. 그 폴더에서 `CI=1 npx vercel@68 deploy --prod --yes < /dev/null` 를 실행한다. 빌드는 Vercel 이 `npm run build`(vercel.json)로 한다. 로그인이 안 돼 있으면 멈추고 알린다. 토큰·환경변수 값은 출력하지 않는다.
-5. 운영 `APP_REVISION` 이 머지 커밋 빌드 값과 같아졌는지 본다. curl 은 Vercel 보안 확인(403)에 막히니 브라우저(Aside)에서 `fetch('/precache-manifest.js', {cache: 'no-store'})` 로 확인한다. 운영에서는 로그인하거나 기록을 만들지 않는다.
+5. 운영 `/precache-manifest.js`의 `APP_REVISION`과 `APP_VERSION`이 머지 커밋의 빌드 리비전과 버전에 각각 일치하는지 본다. 로그인 없이 정적 응답을 읽고, curl이 Vercel 보안 확인(403)으로 막히면 Aside에서 같은 경로를 요청한다. 운영에서는 로그인하거나 기록을 만들지 않는다.
 
 - npx 가 처음 받을 때 몇 분 걸리고 입력을 기다리며 멈출 수 있다. 그럴 때는 `< /dev/null` 와 `CI=1` 을 붙인다. 이미 받아 둔 CLI 는 `~/.npm/_npx/*/node_modules/vercel/dist/vc.js` 에 있다.
