@@ -26,6 +26,8 @@
   // 폰 세로에서 보이는 쪽(list 왼쪽·right 오른쪽), 세대 탭마다 목록 스크롤 위치.
   let dexSelected = null;
   let dexPage = 'list';
+  // 도감에서 출발한 목표는 잡거나 수첩을 닫을 때까지 이 페이지에서만 기억한다.
+  let encounterTargetId = null;
   const dexScroll = {};
   let caughtAtLastSave = S.state.caught;
   let returnScreen = 'title';
@@ -529,6 +531,7 @@
   async function lockSession() {
     checkpointPlayTime(true);
     sessionLocked = true;
+    encounterTargetId = null;
     answerMotionId++;travelEpoch++;
     window.SceneFX?.cancel?.();window.EncounterIntro?.clear();window.AdventureMotion?.cancel();
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
@@ -1162,10 +1165,13 @@
     return true;
   }
   function battleLine(kind, name) { return window.BattleView?.line ? BattleView.line(kind, name) : ''; }
+  function chooseEncounter(gold, types = null) {
+    return R.choose(POKEMON, S.state.caught, region, gold, R.topDifficulty(S.state.settings), Math.random, types, encounterTargetId);
+  }
   // tutorialPokemon: 튜토리얼 첫 배틀(필드 없이 정해 둔 포켓몬). 도망가지 않고(core.js) 그림자 팝업은 글 대신 보기가 차례로 톡톡 반짝여 누를 곳을 알려 준다.
   function encounter(gold, tutorialPokemon = null, picked = null) {
     if (enterPlayRest()) return;
-    const selected = tutorialPokemon || picked || R.choose(POKEMON, S.state.caught, region, gold, R.topDifficulty(S.state.settings));
+    const selected = tutorialPokemon || picked || chooseEncounter(gold);
     if (!selected) {
       fieldSay('done');
       field.cooldown = 3;
@@ -1838,6 +1844,7 @@
   function refreshCaughtDisplay(event) {
     const previous = caughtAtLastSave;
     const caught = S.state.caught;
+    if (encounterTargetId !== null && caught.includes(encounterTargetId)) encounterTargetId = null;
     caughtAtLastSave = caught;
     if (!event.detail?.remote || sessionLocked || !S.user) return;
     // 저장소는 포획 번호를 정렬한다. 다른 진행만 들어온 저장에서는 도감을 그대로 둔다.
@@ -2060,7 +2067,7 @@
         sessionLocked = false;
         pin.value = '';
         closeModal();
-        if(previousAccount && previousAccount !== S.user?.name) { battle=null; field=null; setScreen('regions'); return; }
+        if(previousAccount && previousAccount !== S.user?.name) { encounterTargetId=null; battle=null; field=null; setScreen('regions'); return; }
         toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
         if (next) next(); else render();
       } catch (error) {
@@ -2362,6 +2369,7 @@
     window.Wordbook?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
+    encounterTargetId = null;
     dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
@@ -3003,7 +3011,14 @@
       case 'run-away': void runAway(); break;
       case 'questions': R.startQuestions(battle); battleScreen(); break;
       case 'throw': void throwBall(); break;
-      case 'hint-regions': closeModal();void travelTo('regions','travel','어디로 갈까?');break;
+      case 'hint-regions': {
+        const id = Number(actionElement.dataset.targetPokemon);
+        closeModal();
+        void travelTo('regions', 'travel', '어디로 갈까?', '', () => {
+          encounterTargetId = Number.isSafeInteger(id) && id > 0 && !S.state.caught.includes(id) ? id : null;
+        });
+        break;
+      }
       case 'close-modal': closeModal(); break;
       case 'auth-login': authModal(false, modalRoot.authNext); break;
       case 'auth-register': authModal(true, modalRoot.authNext); break;
@@ -4247,7 +4262,7 @@
       if (grassEncounter(map, sizes, moved)) {
         field.target = null; field.chase = null; field.drag = null; field.cooldown = 2;
         // 배 위에서 만나면 물 타입(열린 물 타입이 없으면 지역 전체)
-        encounter(false, null, field.riding ? R.choose(POKEMON, S.state.caught, region, false, R.topDifficulty(S.state.settings), Math.random, ['water']) : null);
+        encounter(false, null, field.riding ? chooseEncounter(false, ['water']) : null);
       }
       return;
     }

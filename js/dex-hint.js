@@ -34,7 +34,8 @@
     const challenge = hint.gold ? '<small>문제 4개를 맞히면 친구가 돼!</small>' : '';
     const action = hint.locked ? 'close-modal' : 'hint-regions';
     const label = hint.locked ? '알겠어!' : '모험하러 가기';
-    return `<section class="dex-hint${hint.locked ? ' is-locked' : ''}" aria-label="어디서 만날까?"><div class="dex-hint-portrait">${portrait}</div><div class="dex-hint-content"><ul class="dex-hint-regions">${regions}</ul>${condition}</div><div class="dex-hint-ball"><img src="img/art/${ball}.png" alt=""><span>${ballText}${challenge}</span></div><button class="button dex-hint-go" data-action="${action}">${label}</button></section>`;
+    const target = !hint.locked && id !== null ? ` data-target-pokemon="${id}"` : '';
+    return `<section class="dex-hint${hint.locked ? ' is-locked' : ''}" aria-label="어디서 만날까?"><div class="dex-hint-portrait">${portrait}</div><div class="dex-hint-content"><ul class="dex-hint-regions">${regions}</ul>${condition}</div><div class="dex-hint-ball"><img src="img/art/${ball}.png" alt=""><span>${ballText}${challenge}</span></div><button class="button dex-hint-go" data-action="${action}"${target}>${label}</button></section>`;
   }
   async function shake(node, guard = () => true) {
     if (!node || node.isConnected === false || typeof root.AdventureMotion?.sequence !== 'function') return false;

@@ -233,6 +233,68 @@ test('인기 포켓몬(이상해씨·파이리·꼬부기·피카츄·이브이)
   for (let i = 0; i < 200; i++) assert.ok(['rare', 'legend'].includes(R.choose(all, [25], 'forest', true, 1).tier));
 });
 
+function encounterSample({ caught = [25], region, gold = false, difficulty = 1, types = null }, size, targetId) {
+  let seed = 12345;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  return Array.from({ length: size }, () => R.choose(all, caught, region, gold, difficulty, random, types, targetId)?.id);
+}
+
+test('도감 목표의 만남 비율은 빨간 볼·금색 볼·배 위에서 약 30%이고 나머지 후보들의 상대 비율은 그대로다', t => {
+  const caughtWater = all.filter(p => p.gen === 1 && p.types.includes('water')).map(p => p.id);
+  const cases = [
+    { name: '숲의 캐터피', region: 'forest', targetId: 10, before: 0.0104 },
+    { name: '숲의 이상해씨', region: 'forest', targetId: 1, before: 0.1604 },
+    { name: '도시의 금색 볼 뮤츠(쉬움)', region: 'city', gold: true, targetId: 150, before: 1 / 30 },
+    { name: '도시의 금색 볼 뮤츠(도전)', region: 'city', gold: true, difficulty: 2, targetId: 150, before: 1 / 12 },
+    { name: '도시의 전설이 없는 금색 볼 잠만보', region: 'city', gold: true, caught: [25, 145, 150, 151], targetId: 143, before: 0.25 },
+    { name: '바다의 배 위 어니부기', region: 'sea', types: ['water'], targetId: 8, before: 0.0088 },
+    { name: '물 타입을 다 잡은 배 위 프리져', region: 'sea', types: ['water'], caught: caughtWater, targetId: 144, before: 0.0003 },
+  ];
+  const size = 10000;
+  for (const options of cases) {
+    const { name, targetId, before } = options;
+    const ordinary = encounterSample(options, size);
+    const targeted = encounterSample(options, size, targetId);
+    const frequency = sample => sample.filter(id => id === targetId).length / size;
+    const beforeRate = frequency(ordinary), afterRate = frequency(targeted);
+    t.diagnostic(`${name} ${size}회씩 ${(beforeRate * 100).toFixed(2)}% → ${(afterRate * 100).toFixed(2)}%`);
+    assert.ok(Math.abs(beforeRate - before) < 0.015, `${name}의 기본 비율 ${beforeRate}`);
+    assert.ok(Math.abs(afterRate - 0.3) < 0.02, `${name}의 목표 비율 ${afterRate}`);
+    // 기존 인기 포켓몬 또는 희귀 포켓몬이 목표 외 만남에서 차지하는 비중은 바뀌지 않는다.
+    const otherIds = options.gold ? [132, 133, 137, 143] : [1, 4, 7, 133];
+    const otherRatio = sample => {
+      const others = sample.filter(id => id !== targetId);
+      return others.filter(id => otherIds.includes(id)).length / others.length;
+    };
+    assert.ok(Math.abs(otherRatio(ordinary) - otherRatio(targeted)) < 0.03, `${name}의 나머지 후보 비중`);
+  }
+});
+
+test('이미 30% 이상인 도감 목표와 출현할 수 없는 도감 목표는 기존 만남을 바꾸지 않는다', () => {
+  const cases = [
+    { region: 'sea', caught: [1, 4, 25, 133], targetId: 7, expected: 0.6171 }, // 인기 포켓몬이 꼬부기만 남음
+    { region: 'forest', gold: true, caught: [25, 130, 149], targetId: 142, expected: 0.9 }, // 금색 볼의 유일한 희귀
+    { region: 'forest', gold: true, caught: [25, 130], targetId: 142, expected: 0.45 }, // 금색 볼의 희귀 둘만 남음
+    { region: 'forest', gold: true, targetId: 142, expected: 0.3 }, // 기존 확률이 목표와 같음
+    { region: 'city', targetId: 10, expected: 'absent' }, // 숲 타입만
+    { region: 'forest', targetId: 4, expected: 'present' }, // 다른 지역의 인기 포켓몬은 기존 규칙으로만 나옴
+    { region: 'forest', targetId: 152, expected: 'absent' }, // 일반 2세대 잠김
+    { region: 'forest', gold: true, targetId: 249, expected: 'absent' }, // 전설 2세대 잠김
+    { region: 'forest', gold: true, targetId: 10, expected: 'absent' }, // 금색 볼의 등급 제한
+    { region: 'sea', types: ['water'], targetId: 144, expected: 'absent' }, // 배 위의 타입 제한
+    { region: 'forest', caught: [25, 10], targetId: 10, expected: 'absent' }, // 이미 잡음
+  ];
+  for (const options of cases) {
+    const ordinary = encounterSample(options, 500);
+    const targeted = encounterSample(options, 500, options.targetId);
+    assert.equal(targeted.findIndex((id, index) => id !== ordinary[index]), -1, `도감 목표 ${options.targetId}의 만남 순서`);
+    const count = ordinary.filter(id => id === options.targetId).length;
+    if (typeof options.expected === 'number') assert.ok(Math.abs(count / 500 - options.expected) < 0.05);
+    if (options.expected === 'absent') assert.equal(count, 0);
+    if (options.expected === 'present') assert.ok(count > 0);
+  }
+});
+
 test('지역마다 만나는 칸: 풀숲 3%·꽃밭 4%·물가 4%·맨 모래 1.5%·배 위 3%, 평균 만남 간격 10~20초', () => {
   assert.deepEqual({ ...R.GRASS.chance }, { grass: 0.03, garden: 0.04, shore: 0.04, sand: 0.015, boat: 0.03 });
   // 그 칸만 계속 걸을 때 평균 간격(초) = (쉼 20칸 + 1/확률) ÷ 4.5칸/초(game.js trainerSpeed)
