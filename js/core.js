@@ -91,8 +91,14 @@
     const choices = preferred.length ? preferred : available;
     return choices[Math.floor(random() * choices.length)];
   }
-  // 글자 쓰기 선물: 열린 세대의 못 잡은 포켓몬(모든 지역) 중 등급 비율로 하나.
-  function wordGift(all, caught, random = Math.random) { return pickByGrade(unlocked(all, caught), random); }
+  // 이름을 쓰는 포켓몬이 뽑혔으면 같은 등급에서 다시 고른다. 같은 등급이 비었을 때만 나머지 등급에서 고른다.
+  function wordGift(all, caught, random = Math.random, redraw = null) {
+    const open = unlocked(all, caught);
+    if (!redraw) return pickByGrade(open, random);
+    const alternatives = open.filter(pokemon => pokemon.id !== redraw.id);
+    const sameGrade = alternatives.filter(pokemon => grade(pokemon) === grade(redraw));
+    return pickByGrade(sameGrade.length ? sameGrade : alternatives, random);
+  }
   // 풀숲 만나기: 풀숲에서 tiles 칸 걸었을 때. 한 칸마다 chance 확률, 처음엔 first 칸·만난 뒤엔 rest 칸 쉰다. state 는 { walk, rest }.
   // 평균 약 12초 걸어야 한 번(걷기 1초 4.5칸 기준: 쉬는 20칸 4.4초 + 평균 33칸 7.4초). 2026-11-13: 5%·8칸은 6초마다라 잦았다.
   // 걷다가 만나는 칸은 지역마다 다르다(2026-11-13 사용자 「지역마다 다르게」, 칸 종류는 js/field-map.js FieldWorld.encounterAt):

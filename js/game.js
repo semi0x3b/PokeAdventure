@@ -2528,15 +2528,16 @@
     const claimed = S.state.wordRewards || 0;
     const due = Math.floor(written / WORDS_PER_GIFT) > claimed;
     const gift = due ? R.wordGift(POKEMON, S.state.caught) : null;
-    if (!gift) { S.update({ wordsWritten: written }); save(); return { counted: true, capped: false, reveal: null }; }
+    const reward = gift && gift.id === entry?.pokemonId ? R.wordGift(POKEMON, S.state.caught, Math.random, gift) : gift;
+    if (!reward) { S.update({ wordsWritten: written }); save(); return { counted: true, capped: false, reveal: null }; }
     day.gifts++;
     save();
-    S.update({ wordsWritten: written, wordRewards: claimed + 1, caught: [...S.state.caught, gift.id] });
-    lastCaughtId = gift.id;
+    S.update({ wordsWritten: written, wordRewards: claimed + 1, caught: [...S.state.caught, reward.id] });
+    lastCaughtId = reward.id;
     const owner = S.user.name;
     return { counted: true, capped: false, reveal: () => {
       if (screen !== 'wordbook' || S.user?.name !== owner || document.querySelector('.gift-scene')) return;
-      giftScene(gift, '글자 쓰기 선물');
+      giftScene(reward, '글자 쓰기 선물');
     } };
   }
   function wordbookScreen() {
