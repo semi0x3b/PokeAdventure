@@ -475,12 +475,18 @@
     desert: { border: [0, 30, 0, 10], period: [32, 11] },
     autumn: { border: [18, 20, 18, 10], period: [8, 8] },
     flower: { border: [22, 32, 22, 10], period: [32, 38] },
-    pond: { border: [0, 102, 0, 40], period: [16, 12] },
-    harbor: { border: [0, 142, 0, 45], period: [16, 8] },
-    train: { border: [0, 108, 0, 83], period: [16, 8] },
-    cloud: { border: [0, 69, 0, 64], period: [16, 12] }
+    pond: { border: [0, 118, 0, 44], period: [16, 16] },
+    harbor: { border: [0, 146, 0, 36], period: [16, 16] },
+    train: { border: [0, 124, 0, 28], period: [16, 16] },
+    cloud: { border: [0, 85, 0, 80], period: [16, 16] }
   };
   function boardSheet(themeId) { return BOARDS[theme(themeId).id] ? `img/yard/board-${theme(themeId).id}.png` : ''; }
+  function boardPixelScale(layout, ratio, themeId) {
+    const unit = Math.max(1, Math.round(layout.scale * ratio));
+    if (!Object.hasOwn(rules.NEW_YARD_KEY_COSTS, themeId)) return unit;
+    const [, top, , bottom] = BOARDS[themeId].border;
+    return Math.max(1, Math.min(unit, Math.floor(layout.height * ratio / (top + bottom))));
+  }
   // 한 축의 그리기 조각 [원본 시작, 길이, 화면 시작](도트). 둘레는 그대로 두 끝에, 안쪽은 원본을 가운데 두고
   // 모자라면 가운데를 자르고, 남으면 안쪽 양 끝 주기만큼을 바깥으로 되풀이한다.
   function boardSpans(sourceLength, screenLength, before, after, period) {
@@ -595,15 +601,17 @@
       const [left, top, right, bottom] = board.border;
       // 새 판의 부두·승강장처럼 위쪽에 있는 그림은 낮은 가로 화면에서도 온전히 보인다.
       const newBoard = Object.hasOwn(rules.NEW_YARD_KEY_COSTS, themeId);
-      const boardUnit = newBoard
-        ? Math.max(1, Math.min(unit, Math.floor(pixelHeight / (top + bottom))))
-        : unit;
+      const boardUnit = boardPixelScale(layout, ratio, themeId);
       const width = Math.ceil(pixelWidth / boardUnit);
+      const height = Math.ceil(pixelHeight / boardUnit);
       // 새 판 양옆에 마련한 바닥 무늬를 넓히고, 좁은 화면에서는 그 여백부터 자른다.
       const across = newBoard && width < images.board.width
         ? [[Math.floor((images.board.width - width) / 2), width, 0]]
         : boardSpans(images.board.width, width, left, right, board.period[0]);
-      const down = boardSpans(images.board.height, Math.ceil(pixelHeight / boardUnit), top, bottom, board.period[1]);
+      // 세로 화면의 남는 높이도 가장자리의 바닥 무늬로 채운다. 낮은 화면에선 위아래 그림을 살린다.
+      const down = newBoard && height >= images.board.height
+        ? boardSpans(images.board.height, height, 0, 0, board.period[1])
+        : boardSpans(images.board.height, height, top, bottom, board.period[1]);
       for (const [sx, sw, dx] of across) {
         for (const [sy, sh, dy] of down) context.drawImage(images.board, sx, sy, sw, sh, dx * boardUnit, dy * boardUnit, sw * boardUnit, sh * boardUnit);
       }
@@ -836,6 +844,14 @@
       const previous = layout;
       layoutKey = key;
       layout = yardLayout(width, height, safe);
+      if (themeId === 'cloud') {
+        const ratio = Math.max(1, Math.min(3, browser.devicePixelRatio || 1));
+        const dot = boardPixelScale(layout, ratio, themeId) / ratio;
+        layout.walk.left = Math.max(layout.walk.left, Math.round(width / 2 - 29 * dot));
+        layout.walk.right = Math.min(layout.walk.right, Math.round(width / 2 + 29 * dot));
+        layout.walk.top = Math.max(layout.walk.top, Math.round(height / 2 - 56 * dot));
+        layout.walk.bottom = Math.min(layout.walk.bottom, Math.round(height / 2 + 60 * dot));
+      }
       root.style.setProperty('--yard-scale', String(layout.scale));
       root.style.setProperty('--yard-tile', layout.tile + 'px');
       paintGround();
