@@ -270,8 +270,12 @@ body[data-screen="startLevel"] .topbar { display: none; }
    결과: 제목 한 줄, 과목 넷 「− 7세 +」 카드, 주 버튼 「이대로 시작」(다시 진단이면 보조 「바꾸지 않기」). 둘 다 이전·☰ 없음(배틀처럼).
    건너뛰기(다시 진단이면 그만하기)는 배틀 도망가기와 같은 문제 창 왼쪽 아래 작은 글씨(1.11.2 에 위 오른쪽으로 옮겼다가 1.11.3 에 되돌림). */
 body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topbar { display: none; }
-.gb-placement { --gb-speech-band: calc(var(--touch) + var(--gap-s)); background: var(--c-sky); }
-.gb-placement .gb-popup { background: none; animation: none; }
+.gb-placement { background: var(--c-sky); }
+.gb-placement .gb-popup {
+  --gb-speech-band: calc(var(--touch) + var(--gap-s));
+  background: none;
+  animation: none;
+}
 .placement-steps {
   position: absolute; z-index: 21; top: calc(var(--safe-top) + var(--gap-s)); left: 0; right: 0;
   display: flex; justify-content: center; gap: var(--gap-s);
