@@ -47,7 +47,7 @@
 | 768×1024 | 35.33 → 36 | 318 × 159 | 0 | [비교](placement-768x1024.jpg) |
 | 1024×768 | 34 → 33.19 | 198.5 × 210.9 | 0 | [비교](placement-1024x768.jpg) |
 
-진단은 키보드 번호와 터치로 다음 문제에 진입하고 건너뛰기로 처음 화면에 돌아왔다. 배틀에서 짧은 산수·긴 한글 문장·그림만 있는 보기·그림과 낱말을 함께 놓는 보기·세로셈을 확인했다. 영어·한글 듣기는 소리를 끄면 낱말이 질문에 표시되고, 소리를 켜고 다시 듣기를 누르면 해당 언어와 낱말로 브라우저 음성 호출이 들어갔다. 따라 쓰기는 지우개를 켰다 끄고 획을 따라 써서 다음 문제로 갔다.
+진단은 키보드 번호와 터치로 다음 문제에 진입하고 건너뛰기로 처음 화면에 돌아왔다. 배틀에서 짧은 산수·긴 한글 문장·그림만 있는 보기·그림과 낱말을 함께 놓는 보기·세로셈을 확인했다. 듣기에서 소리를 끄면 낱말이 질문에 표시되고, 영어 문장 `english-452`는 안전 여백이 있는 375×620과 852×343에서 두 줄에 들어갔다. 다시 듣기는 낱말과 문장 모두 해당 언어의 브라우저 음성 호출로 이어졌다. 따라 쓰기는 지우개를 켰다 끄고 획을 따라 써서 다음 문제로 갔다.
 
 ## 사용성 점검
 
@@ -66,7 +66,7 @@
 
 ```sh
 python3 .test/generation-quiz-counts/quiz_layout.py http://127.0.0.1:4173/ .data/quiz-type/after --capture
-python3 .test/generation-quiz-counts/quiz_layout.py http://127.0.0.1:4173/ .data/quiz-type/audio --audio --cases english-103 korean-630
+python3 .test/generation-quiz-counts/quiz_layout.py http://127.0.0.1:4173/ .data/quiz-type/audio --audio --cases english-103 korean-630 english-452
 python3 .test/generation-quiz-counts/quiz_layout.py http://127.0.0.1:4173/ .data/quiz-type/touch --touch-matrix
 python3 .test/generation-quiz-counts/quiz_layout.py http://127.0.0.1:4174/ .data/quiz-type/before --baseline --capture --cases creative-177 placement
 ```

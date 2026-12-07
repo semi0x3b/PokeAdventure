@@ -10,7 +10,7 @@ import browser as flows
 SIZES = [*flows.SIZES, (390, 690), (375, 667), (375, 620), (320, 568), (844, 343), (852, 343)]
 CASES = ['creative-565', 'creative-177', 'math-4202', 'korean-342', 'korean-503', 'english-103',
          'math-5953', 'korean-1046', 'english-376', 'creative-200', 'english-052', 'math-4430',
-         'creative-076', 'math-4154', 'korean-630', 'placement']
+         'creative-076', 'math-4154', 'korean-630', 'english-452', 'placement']
 ONE_SCREEN = {f'{w}x{h}' for w, h in flows.SIZES} | {'390x844-safe'}
 TOUCH_SCREENS = ONE_SCREEN - {'390x844-safe'} | {'375x620-safe', '852x343'}
 TYPE_SWEEPS = {
@@ -272,8 +272,10 @@ def battle(browser, url, qid, directory, *, audio=False, regression=True, touch_
             if problem.get('listen'):
                 assert problem['listen'] not in page.locator('.gb-question').inner_text()
                 lang = 'en-US' if problem['area'] == 'english' else 'ko-KR'
-                page.wait_for_function("([word, lang]) => qaSpoken.some(u => u.text.trim().replace(/[.!?]$/, '').endsWith(word) && u.lang === lang)",
-                                       arg=[problem['listen'], lang])
+                page.wait_for_function('''([word, lang]) => {
+                    const withoutPunctuation = text => text.trim().replace(/[.!?]+$/, '');
+                    return qaSpoken.some(u => u.lang === lang && withoutPunctuation(u.text).endsWith(withoutPunctuation(word)));
+                }''', arg=[problem['listen'], lang])
         else:
             expect(page.get_by_role('button', name='문제 다시 듣기')).to_be_disabled()
             if problem.get('listen'):
@@ -308,6 +310,10 @@ def battle(browser, url, qid, directory, *, audio=False, regression=True, touch_
             verify(measurements[key], label, size, safe)
         else:
             measurements[key] = capture_sizes(page, f'{qid}-{"on" if audio else "off"}', directory, regression)
+            if regression and qid == 'english-452' and not audio:
+                for short in ('375x620-safe', '852x343'):
+                    lines = {line[1] for line in measurements[key][short]['questionLines']}
+                    assert len(lines) >= 2, (short, lines)
             if qid == 'creative-177':
                 measurements['typeSweeps'] = measure_type(page, regression)
             if regression and qid in ['creative-565', 'creative-200']:
