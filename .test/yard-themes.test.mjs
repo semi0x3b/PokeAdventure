@@ -30,7 +30,7 @@ test('눈의 마을은 10마리에 저절로 열리고, 그 뒤 10마리마다 �
   assert.equal(Y.openTheme({ caught: range(19) }, 'robot'), null);
   const twenty = { caught: range(20) };
   assert.equal(Y.keysLeft(twenty), 1);
-  assert.deepEqual(plain(Y.openTheme(twenty, 'robot')), { yardsOpen: ['robot'] });
+  assert.deepEqual(plain(Y.openTheme(twenty, 'robot')), { yardsOpen: ['robot'], yardKeySpent: { robot: 1 } });
   const opened = { caught: range(20), yardsOpen: ['robot'] };
   assert.equal(Y.themeOpen('robot', opened), true);
   assert.equal(Y.themeOpen('doll', opened), false);
@@ -48,10 +48,17 @@ test('축하 카드: 10마리를 넘으면 눈의 마을, 그 뒤 10마리마다
   assert.deepEqual(plain(Y.unlocksBetween(8, 31)), ['snow', 'key', 'key']);
 });
 
-test('마을은 10개 넘게 있고, 열쇠 마을은 모두 저장 검사(js/storage.js)와 같은 id', () => {
-  assert.ok(Y.THEMES.length >= 12);
-  const storage = fs.readFileSync('js/storage.js', 'utf8');
-  for (const id of Y.CHOOSABLE) assert.match(storage, new RegExp(`'${id}'`));
+test('C안의 마을별 가격과 19곳·열쇠 상한 27개를 지킨다', () => {
+  assert.equal(Y.THEMES.length, 19);
+  assert.deepEqual(plain(R.YARD_KEY_COSTS), {
+    forest: 1, sea: 1, doll: 1, robot: 1, car: 1, dino: 2, sweets: 2, cherry: 1,
+    space: 3, gem: 2, desert: 2, autumn: 2, flower: 1, pond: 1, harbor: 1, train: 2, cloud: 3
+  });
+  assert.deepEqual(plain(Y.CHOOSABLE).sort(), Object.keys(R.YARD_KEY_COSTS).sort());
+  assert.equal(Y.keysEarned({ caught: range(279) }), 26);
+  assert.equal(Y.keysEarned({ caught: range(280) }), 27);
+  assert.equal(Y.keysEarned({ caught: range(493) }), 27);
+  assert.deepEqual(plain(Y.unlocksBetween(279, 290)), ['key']);
   for (const name of ['인형 마을', '로봇 마을', '자동차 마을', '공룡 마을', '숲 마을', '바다 마을']) assert.ok(Y.THEMES.some(item => item.name === name), name);
 });
 
@@ -63,19 +70,31 @@ test('기록을 합칠 때 yards 도 나중에 바꾼 쪽을 따른다', () => {
 });
 
 test('「열까?」 창 열쇠 수: 가진 수와 열면 남는 수, 모자라면 더 잡을 수', () => {
-  assert.deepEqual(plain(Y.keyStatus({ caught: range(40) })), { have: 3, canOpen: true, line: '열면 열쇠 2개가 남아요.' });
-  assert.deepEqual(plain(Y.keyStatus({ caught: range(20) })), { have: 1, canOpen: true, line: '이 열쇠가 마지막이에요.' });
-  assert.deepEqual(plain(Y.keyStatus({ caught: range(23), yardsOpen: ['robot'] })), { have: 0, canOpen: false, line: '포켓몬 7마리 더 잡으면 열쇠를 받아요.' });
+  assert.deepEqual(plain(Y.keyStatus({ caught: range(40) }, 'train')), { have: 3, need: 2, remaining: 1, missing: 0, more: 0 });
+  assert.deepEqual(plain(Y.keyStatus({ caught: range(26) }, 'cloud')), { have: 1, need: 3, remaining: 0, missing: 2, more: 14 });
+  const state = { caught: range(40), yardsOpen: ['space', 'train'], yardKeySpent: { space: 3, train: 2 } };
+  assert.equal(Y.keysLeft(state), 0);
+  assert.equal(Y.keyStatus(state, 'forest').more, 30, '동시 개방으로 생긴 지출도 먼저 충당');
+  assert.equal(Y.openTheme(state, 'forest'), null);
+  assert.deepEqual(plain(Y.openTheme({ ...state, caught: range(70) }, 'forest')),
+    { yardsOpen: ['space', 'train', 'forest'], yardKeySpent: { space: 3, train: 2, forest: 1 } });
 });
 
-test('마을 목록은 열린 마을이 위, 잠긴 마을이 아래(각 무리 안은 원래 순서)', () => {
+test('마을 목록은 열린 마을이 위, 잠긴 마을은 가격 묶음 끝에 새 마을', () => {
   const ids = state => plain(Y.sortedThemes(state)).map(item => item.id);
-  const all = plain(Y.THEMES).map(item => item.id);
+  const all = ['meadow', 'snow', 'forest', 'sea', 'doll', 'robot', 'car', 'cherry', 'flower', 'pond', 'harbor', 'dino', 'sweets', 'gem', 'desert', 'autumn', 'train', 'space', 'cloud'];
   assert.deepEqual(ids({ caught: range(5) }), all);
-  const later = Y.CHOOSABLE.at(-1);
+  const later = 'space';
   const sorted = ids({ caught: range(30), yardsOpen: [later] });
   assert.deepEqual(sorted.slice(0, 3), ['meadow', 'snow', later]);
   assert.deepEqual(sorted.slice(3), all.filter(id => !['meadow', 'snow', later].includes(id)));
+});
+
+test('이전 수첩의 개방은 각 1개로 세고 140종 이후 열쇠도 지급한다', () => {
+  const seventy = { caught: range(70), yardsOpen: ['forest', 'sweets', 'space'] };
+  assert.equal(Y.keysLeft(seventy), 3);
+  assert.deepEqual(plain(Y.openTheme(seventy, 'train')).yardKeySpent, { forest: 1, sweets: 1, space: 1, train: 2 });
+  assert.equal(Y.keysLeft({ caught: range(160), yardsOpen: Y.CHOOSABLE.slice(0, 13) }), 2);
 });
 
 test('옆 마당은 목록 순서대로 열린 마당만 찾고 처음·끝에서 멈춘다', () => {

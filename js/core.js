@@ -230,6 +230,43 @@
     return { ...a };
   }
   function copyYards(yards) { return Object.fromEntries(Object.entries(yards).map(([key, ids]) => [key, [...ids]])); }
+  const NEW_YARD_KEY_COSTS = Object.freeze({ pond: 1, harbor: 1, train: 2, cloud: 3 });
+  const YARD_KEY_COSTS = Object.freeze({
+    forest: 1, sea: 1, doll: 1, robot: 1, car: 1, dino: 2, sweets: 2, cherry: 1,
+    space: 3, gem: 2, desert: 2, autumn: 2, flower: 1, ...NEW_YARD_KEY_COSTS
+  });
+  const YARD_SNOW_AT = 10;
+  const YARD_KEY_EVERY = 10;
+  const YARD_KEY_MAX = Object.values(YARD_KEY_COSTS).reduce((sum, cost) => sum + cost, 0);
+  function yardKeysEarned(count) {
+    return Math.min(YARD_KEY_MAX, Math.max(0, Math.floor((count - YARD_SNOW_AT) / YARD_KEY_EVERY)));
+  }
+  function yardKeySpending(state) {
+    const opened = Array.isArray(state?.yardsOpen) ? state.yardsOpen : [];
+    return Object.fromEntries(opened.map(id => [id, state.yardKeySpent?.[id] ?? 1]));
+  }
+  function yardKeysSpent(state) {
+    return Object.values(yardKeySpending(state)).reduce((sum, cost) => sum + cost, 0);
+  }
+  function openYard(state, id) {
+    const cost = Object.hasOwn(YARD_KEY_COSTS, id) ? YARD_KEY_COSTS[id] : 0;
+    const opened = state?.yardsOpen || [];
+    if (!cost || opened.includes(id) || yardKeysEarned(state?.caught?.length || 0) - yardKeysSpent(state) < cost) return null;
+    return { yardsOpen: [...opened, id], yardKeySpent: { ...yardKeySpending(state), [id]: cost } };
+  }
+  // 같은 수첩의 개방을 합친다. 이미 열린 같은 마을의 지출은 저장된 쪽(동기화에서는 서버)을 우선한다.
+  // 다른 기기에 없던 마을의 배치는 남긴다. 같은 마을의 배치는 기존 설정 시각을 따르고 빈 배열도 반영한다.
+  function mergeYardProgress(saved, incoming) {
+    const [newer, older] = (incoming.preferencesUpdatedAt || 0) > (saved.preferencesUpdatedAt || 0) ? [incoming, saved] : [saved, incoming];
+    const progress = {};
+    if (newer.yards || older.yards) progress.yards = copyYards({ ...older.yards, ...newer.yards });
+    if (saved.yardsOpen || incoming.yardsOpen) {
+      const spent = { ...yardKeySpending(incoming), ...yardKeySpending(saved) };
+      progress.yardsOpen = Object.keys(spent).sort();
+      if (progress.yardsOpen.length) progress.yardKeySpent = Object.fromEntries(progress.yardsOpen.map(id => [id, spent[id]]));
+    }
+    return progress;
+  }
   // 기록 한 벌을 그대로 옮겨 담는다(배열·설정은 새로).
   function copyState(state) {
     return {
@@ -239,6 +276,7 @@
       ...(Array.isArray(state.yard) ? { yard: [...state.yard] } : {}),
       ...(state.yards && typeof state.yards === 'object' ? { yards: copyYards(state.yards) } : {}),
       ...(Array.isArray(state.yardsOpen) ? { yardsOpen: [...state.yardsOpen] } : {}),
+      ...(state.yardKeySpent ? { yardKeySpent: { ...state.yardKeySpent } } : {}),
       ...(Array.isArray(state.seen) ? { seen: [...state.seen] } : {}),
       ...(moodsOf(state) ? { moods: { ...state.moods } } : {}),
       ...(wordsByDeviceOf(state) ? { wordsByDevice: { ...state.wordsByDevice } } : {})
@@ -269,9 +307,6 @@
     // 내 마당은 설정처럼 나중에 바꾼 쪽(preferencesUpdatedAt)을 따른다. 그쪽에 마당 기록이 없으면 다른 쪽 것을 쓴다.
     const [newer, older] = (local.preferencesUpdatedAt || 0) > (server.preferencesUpdatedAt || 0) ? [local, server] : [server, local];
     const yard = Array.isArray(newer.yard) ? newer.yard : older.yard;
-    const yards = newer.yards && typeof newer.yards === 'object' ? newer.yards : older.yards;
-    // 연 마을은 두 쪽 합집합(두 기기가 같은 순서가 되게 정렬). 한 번 연 마을은 열쇠 수를 넘어도 닫지 않는다(storage.js validatedState).
-    const opened = [server.yardsOpen, local.yardsOpen].filter(Array.isArray);
     // 처음 화면 안내를 본 기록(seen: 소개를 본 것·들어가 본 메뉴)은 서버처럼 합집합. 두 쪽 다 없으면 넣지 않는다.
     const seenLists = [server.seen, local.seen].filter(Array.isArray);
     // 기분 스티커는 날짜별 합집합. 같은 날을 두 쪽이 다르게 골랐으면 나중에 저장한(updatedAt) 쪽. 두 쪽 다 없으면 넣지 않는다.
@@ -287,8 +322,7 @@
       stamps: [...new Set([...(server.stamps || []), ...(local.stamps || [])])].sort(),
       settings: { ...server.settings, ...local.settings },
       ...(Array.isArray(yard) ? { yard: [...yard] } : {}),
-      ...(yards && typeof yards === 'object' ? { yards: copyYards(yards) } : {}),
-      ...(opened.length ? { yardsOpen: [...new Set(opened.flat())].sort() } : {}),
+      ...mergeYardProgress(server, local),
       ...(seenLists.length ? { seen: [...new Set(seenLists.flat())].sort() } : {}),
       ...(moods ? { moods } : {}),
       ...(wordsByDeviceOf(server) || wordsByDeviceOf(local) ? { wordsByDevice } : {}),
@@ -458,6 +492,7 @@
     const harder = full.find(subject => misses(subject) === 0 && stepSubject(settings, subject, 1));
     return harder ? { subject: harder, step: 1 } : null;
   }
-  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5 };
+  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
+    NEW_YARD_KEY_COSTS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress };
   Object.assign(root.GameRules, { PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
 })(window);

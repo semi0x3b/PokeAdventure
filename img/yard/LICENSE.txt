@@ -31,6 +31,10 @@
   그림체 참고로 주고 마을마다 한 장씩 만들게 한 뒤(docs/art/yard-boards-*), tools/pixel-board.py 로 블록 최빈색 도트 격자에 되돌렸다.
   다른 게임 그림·로고·글자·캐릭터는 넣지 않았다.
 
+- board-pond.png, board-harbor.png, board-train.png, board-cloud.png (2026-12-07)
+  160×224 도트. 연못과 항구는 img/field-tiles 의 Ninja Adventure 물·바닥·널빤지·나무와 이 프로젝트의 boat-big.png 를 재배치했다.
+  기차·철길·승강장과 구름 섬·산책로는 새로 그렸다. 기차 마을의 돌바닥·집과 구름 마을 둘레의 작은 구름은 Ninja Adventure 자료를 썼다.
+
 bubble-tail.png(말풍선 꼬리 8×5)는 이 묶음이 아니다: Codex 이미지 생성으로 이 게임 전용으로 그린 것(2026-11-13, docs/ASSETS.md).
 포켓몬 그림은 이 묶음이 아니다: 픽셀 걷기는 img/field/<id>(SpriteCollab, js/data/field-sprites.js 에 포켓몬별 출처), 대체 그림은 img/model/front(PokeAPI).
 

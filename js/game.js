@@ -2627,52 +2627,57 @@
     };
     void travelTo('yard', 'travel', YardScene.themeName(id), '', onArrive);
   }
-
-  // 마을 목록과 마당 친구 고르기에서 같은 열쇠 수와 열기 안내를 쓴다.
-  function confirmYardOpen(id, open, { pokemonName = '', onCancel = closeModal } = {}) {
+  // 마을 목록과 다른 마당 친구 고르기에서 같은 개방 규칙을 쓴다.
+  function confirmYardOpen(id, open, options = {}) {
+    const { pokemonName = '', onCancel = closeModal, onOpened } = options;
     const name = YardScene.themeName(id);
-    const keys = YardScene.keyStatus(S.state);
-    const canOpen = Boolean(open) && id !== 'snow' && keys.canOpen;
-    const title = canOpen ? `${name}을 열까?` : `${name}은 잠겨 있어`;
-    const backLabel = canOpen ? (pokemonName ? '아니' : '다른 마을 볼래') : '알겠어!';
-    const openButton = canOpen ? '<button class="button" type="button" data-yard-confirm="open">열기!</button>' : '';
-    const backButton = `<button class="button${canOpen ? ' secondary' : ''}" type="button" data-yard-confirm="back" data-action="close-modal">${backLabel}</button>`;
-    const short = canOpen || id === 'snow' ? '' : '열쇠가 모자라요!';
-    const line = id === 'snow' ? `포켓몬 ${YardScene.nextUnlockIn(S.state)}마리 더 잡으면 ${name}이 열려요.` : keys.line;
+    const snow = id === 'snow';
+    const title = snow ? '눈의 마을은 잠겨 있어' : '열쇠로 열까?';
+    const keys = snow ? null : YardScene.keyStatus(S.state, id);
+    const canOpen = Boolean(keys && !keys.missing);
+    const more = snow ? YardScene.nextUnlockIn(S.state) : keys.more;
+    const hint = canOpen ? '' : `포켓몬 ${more}마리 더 만나면 열 수 있어요`;
     const friend = pokemonName ? `${PokemonText.josa(pokemonName, '이/가')} 기다리고 있어!` : '';
-    const heading = `<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${escape(title)}</h2>`;
-    showModal(heading, `<div class="yard-confirm">
-      <i class="yard-confirm-art" aria-hidden="true" style="background-image:url('${YardScene.propSheet(id)}')"></i>
-      ${friend ? `<p>${escape(friend)}</p>` : ''}
-      ${yardKeyBadge(keys.have)}
-      ${short ? `<p class="yard-confirm-short">${short}</p>` : ''}
-      <p>${escape(line)}</p>
-      <div class="yard-confirm-actions">${openButton}${backButton}</div>
-    </div>`, 'yard-confirm-modal');
-    modalRoot.querySelector('.modal-header .close-button')?.remove();
+    const balance = !keys ? '' : keys.missing ? `${keys.missing}개 더 필요해요` : `열고 나면 ${keys.remaining}개`;
+    const numbers = keys ? `<div class="yard-confirm-balance">
+      <p>지금 <b>${keys.have}개</b></p><p>필요 <b>${keys.need}개</b></p>
+      <p class="${keys.missing ? 'yard-confirm-short' : ''}">${escape(balance)}</p>
+    </div>` : '';
+    const confirmButton = canOpen ? '<button class="button" type="button" data-yard-confirm="open">열기!</button>' : '';
+    const backLabel = canOpen ? (pokemonName ? '아니' : '다른 마을 볼래') : '알겠어!';
+    const dismiss = `<button class="button${canOpen ? ' secondary' : ''}" type="button" data-yard-confirm="back" data-action="close-modal">${backLabel}</button>`;
+    showModal(`<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${title}</h2>`,
+      `<div class="yard-confirm">
+        <div class="yard-confirm-place"><img src="${YardScene.boardSheet(id)}" alt="">${snow ? '' : `<strong>${escape(name)}</strong>`}</div>
+        <div class="yard-confirm-details">
+          ${friend ? `<p class="yard-confirm-hint">${escape(friend)}</p>` : ''}
+          ${numbers}
+          ${hint ? `<p class="yard-confirm-hint">${hint}</p>` : ''}
+        </div>
+        <div class="yard-confirm-actions">${confirmButton}${dismiss}</div>
+      </div>`, 'yard-confirm-modal');
+    modalRoot.querySelector('.modal-header .close-button').remove();
     const back = modalRoot.querySelector('[data-yard-confirm="back"]');
-    back.addEventListener('click', event => {
-      event.stopPropagation();
-      onCancel();
-    });
+    back.addEventListener('click', event => { event.stopPropagation(); onCancel(); });
     back.focus({ preventScroll: true });
-    modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => { closeModal(); open(); });
-    readAloud('yard-confirm-' + id + '-' + keys.have, `${title}${canOpen ? '' : '.'} ${friend} 지금 열쇠 ${keys.have}개. ${short} ${line}`);
+    const amounts = keys ? `지금 ${keys.have}개. 필요 ${keys.need}개. ${balance}.` : '';
+    readAloud(`yard-confirm-${id}-${keys?.have}-${more}`, `${name}. ${title} ${friend} ${amounts} ${hint}`);
+    modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => {
+      if (!open()) { confirmYardOpen(id, open, options); return; }
+      if (screen === 'yards') modalRoot.restoreFocus = main.querySelector(`[data-yard-theme="${id}"]`);
+      closeModal();
+      onOpened?.();
+    });
   }
 
   function confirmYardVisit(id, pokemonId, pokemonName, onCancel) {
     const name = YardScene.themeName(id);
     if (!YardScene.themeOpen(id, S.state)) {
       const open = () => {
-        if (!YardScene.themeOpen(id, S.state)) {
-          const patch = YardScene.openTheme(S.state, id);
-          if (!patch) { confirmYardOpen(id, null, { pokemonName, onCancel }); return; }
-          S.update(patch, true);
-          jingle('gift');
-        }
-        goYard(id, false, pokemonId);
+        if (S.openYard(id)) jingle('gift');
+        return YardScene.themeOpen(id, S.state);
       };
-      confirmYardOpen(id, open, { pokemonName, onCancel });
+      confirmYardOpen(id, open, { pokemonName, onCancel, onOpened: () => goYard(id, false, pokemonId) });
       return;
     }
     const title = `${PokemonText.josa(name, '으로/로')} 갈까?`;
@@ -2695,7 +2700,7 @@
       celebrate: () => { jingle('gift'); }
     });
   }
-  // 열쇠 수 표시(마을 열기 창·열쇠 받은 카드 공통): 아이가 한눈에 보도록 열쇠 그림과 큰 숫자.
+  // 열쇠 받은 카드의 보유 수.
   function yardKeyBadge(keys) {
     return `<p class="yard-confirm-keys${keys ? '' : ' is-empty'}"><i class="yard-key-art" aria-hidden="true"></i><span>지금 열쇠 <b>${keys}</b>개</span></p>`;
   }
@@ -2708,7 +2713,10 @@
   function noteYardUnlocks(event) {
     if (!S.user || !window.YardScene) { yardCaughtSeen = null; yardUnlocks.length = 0; return; }
     const count = S.state.caught.length;
-    if (yardCaughtSeen !== null && count > yardCaughtSeen && !event?.detail?.remote) yardUnlocks.push(...YardScene.unlocksBetween(yardCaughtSeen, count));
+    if (yardCaughtSeen !== null && !event?.detail?.remote) {
+      const before = Math.max(yardCaughtSeen, event?.detail?.caughtBefore ?? 0);
+      if (count > before) yardUnlocks.push(...YardScene.unlocksBetween(before, count));
+    }
     yardCaughtSeen = count;
   }
   function yardUnlockCard() {

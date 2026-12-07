@@ -23,8 +23,8 @@ function server(options = {}) {
   }
   return { store, call, setTime(value) { now = value; }, setEnabled(value) { enabled = value; } };
 }
-async function linked(s) {
-  const created = await s.call('POST', { action: 'create', state: state() });
+async function linked(s, initial = state()) {
+  const created = await s.call('POST', { action: 'create', state: initial });
   assert.equal(created.status, 201);
   return created.body.key;
 }
@@ -96,6 +96,38 @@ test('서버는 앞 놀이와 옛 앱이 올린 상태로 새 놀이 한도를 �
   assert.deepEqual(retried.body.playLimit, playLimit);
   const read = await s.call('GET', undefined, key, undefined, 'play-limit');
   assert.deepEqual(read.body.state.playLimit, playLimit);
+});
+
+test('옛 앱의 조회와 409에는 아는 마을만 내려 주고 교차 저장에서 서버 지출을 유지한다', async () => {
+  const s = server();
+  const caught = Array.from({ length: 80 }, (_, i) => i + 1);
+  const key = await linked(s, state({
+    caught, yardsOpen: ['cloud', 'space'], yardKeySpent: { cloud: 3, space: 3 },
+    yards: { cloud: [7], space: [25] }, settings: { sound: true, area: 'mixed', difficulty: 1, mathAge: 7 }
+  }));
+  for (const format of [undefined, 'subject-age', 'play-limit']) {
+    const read = await s.call('GET', undefined, key, undefined, format);
+    const conflict = await s.call('PUT', { baseRevision: 2, state: read.body.state }, key, undefined, format);
+    assert.equal(conflict.status, 409);
+    for (const { body } of [read, conflict]) {
+      assert.deepEqual(body.state.yardsOpen, ['space']);
+      assert.deepEqual(body.state.yards, { space: [25] });
+      assert.equal(body.state.yardKeySpent, undefined);
+    }
+  }
+  const legacy = state({ caught, yardsOpen: ['gem', 'space'], yards: { gem: [4] }, preferencesUpdatedAt: START });
+  const written = await s.call('PUT', { baseRevision: 1, state: legacy }, key, undefined, 'play-limit');
+  assert.equal(written.status, 200);
+  const now = await s.call('GET', undefined, key, undefined, 'yard-keys');
+  assert.deepEqual(now.body.state.yardKeySpent, { cloud: 3, gem: 1, space: 3 });
+  assert.deepEqual(now.body.state.yards, { cloud: [7], gem: [4], space: [25] });
+  assert.equal(now.body.state.settings.mathAge, 7);
+  const reset = await s.call('PUT', { baseRevision: now.body.revision, state: state({ resetAt: START + 1 }) }, key, undefined, 'yard-keys');
+  assert.equal(reset.status, 200);
+  assert.equal(reset.body.state.yardKeySpent, undefined);
+  const delayed = await s.call('PUT', { baseRevision: reset.body.revision, state: legacy }, key, undefined, 'play-limit');
+  assert.equal(delayed.status, 409);
+  assert.equal(delayed.body.state.yardsOpen, undefined, '초기화 이전에 열었던 마을을 다시 붙이지 않는다');
 });
 
 test('이름·비밀번호·모르는 필드·잘못된 기록·64KB 넘는 요청·잘못된 열쇠는 거절한다', async () => {
