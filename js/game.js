@@ -16,7 +16,7 @@
   let nameOptions = [];
   let busy = false;
   let finishingBattleAnswer = false;
-  let captureResultUntil = 0;
+  let captureResultPending = false;
   let giftResultUntil = 0;
   let playClock = null;
   let playPageHidden = false;
@@ -26,6 +26,8 @@
   // 폰 세로에서 보이는 쪽(list 왼쪽·right 오른쪽), 세대 탭마다 목록 스크롤 위치.
   let dexSelected = null;
   let dexPage = 'list';
+  // 도감에서 출발한 목표는 잡거나 수첩을 닫을 때까지 이 페이지에서만 기억한다.
+  let encounterTargetId = null;
   const dexScroll = {};
   let caughtAtLastSave = S.state.caught;
   let returnScreen = 'title';
@@ -380,7 +382,12 @@
   }
   function enforcePlayLimit() {
     if (!S.user || sessionLocked) return;
-    if (!playLimitReached()) {
+    const reached = playLimitReached();
+    if (screen === 'battle' && battle?.phase === 'caught') {
+      const actions = main.querySelector('.gb-result-actions');
+      if (actions && actions.hidden !== reached) actions.hidden = reached;
+    }
+    if (!reached) {
       // 맞춘 기기의 부모님이 새 놀이를 열면 여기서도 이어 한다.
       if (screen === 'rest') setScreen('title');
       return;
@@ -392,11 +399,7 @@
     }
     if (screen === 'battle') {
       if (battleQuestionOpen() || finishingBattleAnswer || ['capture', 'throwing'].includes(battle?.phase)) return;
-      if (battle?.phase === 'caught' && performance.now() < captureResultUntil) {
-        const actions = main.querySelector('.gb-result-actions');
-        if (actions && !actions.querySelector('[data-action="play-rest"]')) actions.innerHTML = battleButton('쉬러 가기', 'play-rest', 'done');
-        return;
-      }
+      if (battle?.phase === 'caught' && captureResultPending) return;
     }
     if ((screen === 'placement' && placement?.question) || (screen === 'wordbook' && wordbookSession?.questionOpen)) return;
     enterPlayRest();
@@ -429,7 +432,7 @@
     window.AdventureMotion?.cancel();
     busy = false;
     finishingBattleAnswer = false;
-    captureResultUntil = 0;
+    captureResultPending = false;
     giftResultUntil = 0;
     document.querySelector('.gift-scene')?.remove();
     window.Narration?.cancel();
@@ -516,19 +519,58 @@
     main.innerHTML = `<section class="title-scene play-rest">
       <div class="title-backdrop" aria-hidden="true"></div>
       <div class="play-rest-card">
-        <span class="play-rest-sticker" aria-hidden="true"></span>
         <div class="play-rest-greeting">
-          <h1>조금 쉬고 다시 만나자!</h1>
+          <span class="play-rest-sticker" aria-hidden="true"></span>
+          <h1 tabindex="-1">조금 쉬고 다시 만나자!</h1>
           <p>같이 모험해서 즐거웠어.</p>
         </div>
-        ${button('부모님과 다시 열기', 'play-limit-open', true)}
+        <form class="play-rest-form">
+          <label for="play-rest-pin">부모님 비밀번호</label>
+          <div class="form-field play-rest-actions">
+            <input id="play-rest-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" enterkeyhint="go" placeholder="숫자 4자리" aria-describedby="play-rest-error">
+            <button class="button secondary" type="submit" disabled>다시 놀기</button>
+          </div>
+          <p class="form-error" id="play-rest-error" role="alert"></p>
+        </form>
       </div>
     </section>`;
-    main.querySelector('[data-action="play-limit-open"]')?.focus({ preventScroll: true });
+    main.querySelector('.play-rest h1').focus({ preventScroll: true });
+    const form = main.querySelector('.play-rest-form');
+    const pin = form.querySelector('#play-rest-pin');
+    const submit = form.querySelector('[type="submit"]');
+    const errorLine = form.querySelector('.form-error');
+    pin.addEventListener('input', () => {
+      pin.value = pin.value.normalize('NFKC').replace(/\D/g, '').slice(0, 4);
+      submit.disabled = pin.readOnly || pin.value.length !== 4;
+      errorLine.textContent = '';
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled || !form.isConnected || document.hidden) return;
+      submit.disabled = true;
+      submit.textContent = '확인 중…';
+      pin.readOnly = true;
+      try {
+        if (await S.restartPlayLimit(pin.value)) {
+          window.DeviceSync?.flush();
+          enforcePlayLimit();
+        } else {
+          errorLine.textContent = '놀이가 바뀌었어요. 비밀번호를 다시 입력해 주세요.';
+        }
+      } catch (error) {
+        errorLine.textContent = error.message;
+      } finally {
+        pin.value = '';
+        pin.readOnly = false;
+        submit.textContent = '다시 놀기';
+        if (form.isConnected) pin.focus({ preventScroll: true });
+      }
+    });
   }
   async function lockSession() {
     checkpointPlayTime(true);
     sessionLocked = true;
+    encounterTargetId = null;
     answerMotionId++;travelEpoch++;
     window.SceneFX?.cancel?.();window.EncounterIntro?.clear();window.AdventureMotion?.cancel();
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
@@ -1126,7 +1168,8 @@
   const REVEAL_SUSPENSE_MS = 1200;
   const REVEAL_HOLD_MS = 1800;
   const RUN_AWAY_MS = 1400;
-  const CAUGHT_READ_MS = 2600; // 잡은 뒤 울음소리(0.9초에 시작)가 끝난 다음
+  const CAUGHT_READ_MS = 2600; // 카드 등장과 포켓몬 점프, 징글·울음소리 뒤에 읽는다.
+  const CAUGHT_CRY_WAIT_MS = 2300; // 울음소리가 남았을 때 더 기다릴 최대 시간.
   const ENCOUNTER_READ_MS = 1700; // 그림자 만남 글이 뜨는 때(css/encounter-intro.css 1.6초)
   const ENCOUNTER_CRY_MS = 4300; // 글 읽기(2.5초 안팎)가 끝난 뒤
   const FALLBACK_HINTS = { math: '그림을 하나씩 세어 보자!', korean: '글자 모양을 천천히 다시 보자!', english: '그림을 보고 소리 내어 말해 보자!', creative: '문제를 한 번 더 천천히 읽어 보자!' };
@@ -1162,10 +1205,13 @@
     return true;
   }
   function battleLine(kind, name) { return window.BattleView?.line ? BattleView.line(kind, name) : ''; }
+  function chooseEncounter(gold, types = null) {
+    return R.choose(POKEMON, S.state.caught, region, gold, R.topDifficulty(S.state.settings), Math.random, types, encounterTargetId);
+  }
   // tutorialPokemon: 튜토리얼 첫 배틀(필드 없이 정해 둔 포켓몬). 도망가지 않고(core.js) 그림자 팝업은 글 대신 보기가 차례로 톡톡 반짝여 누를 곳을 알려 준다.
   function encounter(gold, tutorialPokemon = null, picked = null) {
     if (enterPlayRest()) return;
-    const selected = tutorialPokemon || picked || R.choose(POKEMON, S.state.caught, region, gold, R.topDifficulty(S.state.settings));
+    const selected = tutorialPokemon || picked || chooseEncounter(gold);
     if (!selected) {
       fieldSay('done');
       field.cooldown = 3;
@@ -1305,10 +1351,7 @@
       heading = battleCallout;
       // 잡았다·도망 화면은 큰 버튼 하나만(도감은 필드 모서리 버튼으로 간다).
       // 튜토리얼 첫 포획 뒤에는 필드가 없으니 지역 고르기로 간다.
-      if (phase !== 'reveal') {
-        if (playLimitReached()) controls = battleButton('쉬러 가기', 'play-rest', 'done');
-        else controls = battle.tutorial ? battleButton('모험 떠나기', 'regions', 'map') : battleButton('계속', 'back-field', 'map') + battleButton('다른 마을 가기', 'regions', 'map', true);
-      }
+      if (phase !== 'reveal') controls = battle.tutorial ? battleButton('모험 떠나기', 'regions', 'map') : battleButton('계속', 'back-field', 'map') + battleButton('다른 마을 가기', 'regions', 'map', true);
     }
     const companionId = S.state.companion;
     const companionPokemon = POKEMON.find(p => p.id === companionId);
@@ -1710,7 +1753,7 @@
     window.VoiceGuide?.say('battle', { text: message, guard: () => !modalRoot.firstChild && (!options.guard || options.guard()) });
     return Promise.resolve(false);
   }
-  // 가로세로가 바뀌면 열린 배틀 팝업을 다시 그린다(따라 쓰기 칸 등). 높이 변화에 맞춘 셈 그림은 관찰 콜백이 담당한다.
+  // 가로세로가 바뀌면 쓰던 연습장의 크기만 바꾼다. 그 밖의 열린 팝업은 다시 그린다.
   let battleViewportWidth = window.innerWidth, battleResizeTimer;
   window.addEventListener('resize', () => {
     if (!countingResize && (screen === 'placement' || (screen === 'battle' && battlePopup))) observeCounting();
@@ -1720,7 +1763,9 @@
       if (screen !== 'battle' || !battle) return;
       const widthChanged = window.innerWidth !== battleViewportWidth;
       battleViewportWidth = window.innerWidth;
-      if (widthChanged && battlePopup && !busy) battleScreen({ stay: true });
+      if (!widthChanged || !battlePopup || busy) return;
+      if (tracingPad) tracingPad.resize();
+      else battleScreen({ stay: true });
     }, 180);
   });
   async function throwBall() {
@@ -1765,7 +1810,7 @@
     const unlockedCompanion = R.companionCapacity(S.state.caught) > capacity;
     lastCaughtId = captureBattle.pokemon.id;
     battle.phase = 'caught';
-    captureResultUntil = performance.now() + CAUGHT_READ_MS + 1600;
+    captureResultPending = true;
     battleCallout = battleLine('caught');
     // 잡은 순간(2026-11-15 부모 승인): 배틀 곡을 멈추고 징글 Success3 한 번(합성 「잡았다」 효과음 대신). 잡았다 카드 동안은 음악 없이
     // 울음소리·카드 읽기만 들린다(js/audio.js trackFor 의 caught → null).
@@ -1773,12 +1818,21 @@
     jingle('caught');
     setTimeout(() => { if (guard()) cry(captureBattle.pokemon.id); }, 900);
     // 울음소리가 끝난 뒤 카드 글을 읽어 준다(카드를 닫으면 setScreen 이 읽기를 멈춘다). 그때 설정 창이 떠 있으면 창을 닫은 뒤에 읽는다.
-    const readCard = () => {
-      if (screen !== 'battle' || battle !== captureBattle || battle.phase !== 'caught') return;
-      if (deferBattleStep(readCard)) return;
+    const readCard = async () => {
+      if (!guard()) return;
+      const crying = Math.min(CAUGHT_CRY_WAIT_MS, window.Sfx?.cryLeft?.() || 0);
+      if (crying) await pause(crying, guard, true);
+      if (!guard() || deferBattleStep(readCard)) return;
       const part = selector => document.querySelector('.go-battle ' + selector)?.textContent.trim();
       const grade = part('.gb-result-grade');
-      readAloud('caught-card-' + captureBattle.pokemon.id, `${grade ? grade + ', ' : ''}${captureBattle.pokemon.name}! ${part('.gb-result-title') || ''}`.trim());
+      const message = `${grade ? grade + ', ' : ''}${captureBattle.pokemon.name}! ${part('.gb-result-title') || ''}`.trim();
+      // 읽기 완료·실패 신호 또는 readAndWait의 12초 상한까지 이 카드를 유지한다.
+      try {
+        await window.Narration?.readAndWait({ id: 'caught-card-' + captureBattle.pokemon.id, prompt: message, options: [] }, { repeat: true, enabled: soundOn() });
+      } catch { /* 읽기에 실패해도 결과를 마치고 쉰다. */ }
+      if (!guard()) return;
+      captureResultPending = false;
+      enforcePlayLimit();
     };
     setTimeout(readCard, CAUGHT_READ_MS);
     busy = false;
@@ -1786,6 +1840,7 @@
     // 볼에 붙어 있던 카메라에서 줌아웃하며 어두워진 장면 위에 잡은 포켓몬 카드가 뜬다.
     battleCamera = 'ball';
     battleScreen();
+    enforcePlayLimit();
     void document.querySelector('.go-battle')?.offsetWidth;
     setCamera('wide');
     window.VoiceGuide?.say('caught', { text: battleCallout, guard: () => guard() && screen === 'battle' && battle.phase === 'caught' && !modalRoot.firstChild });
@@ -1834,6 +1889,7 @@
   function refreshCaughtDisplay(event) {
     const previous = caughtAtLastSave;
     const caught = S.state.caught;
+    if (encounterTargetId !== null && caught.includes(encounterTargetId)) encounterTargetId = null;
     caughtAtLastSave = caught;
     if (!event.detail?.remote || sessionLocked || !S.user) return;
     // 저장소는 포획 번호를 정렬한다. 다른 진행만 들어온 저장에서는 도감을 그대로 둔다.
@@ -2056,7 +2112,7 @@
         sessionLocked = false;
         pin.value = '';
         closeModal();
-        if(previousAccount && previousAccount !== S.user?.name) { battle=null; field=null; setScreen('regions'); return; }
+        if(previousAccount && previousAccount !== S.user?.name) { encounterTargetId=null; battle=null; field=null; setScreen('regions'); return; }
         toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
         if (next) next(); else render();
       } catch (error) {
@@ -2117,8 +2173,7 @@
         save(mode, amount);
         window.DeviceSync?.flush();
         closeModal();
-        if (screen === 'rest') setScreen('title');
-        else toast('놀이 한도를 저장했어요.');
+        toast('놀이 한도를 저장했어요.');
       } catch (error) {
         errorLine.textContent = error.message;
         submit.disabled = false;
@@ -2244,10 +2299,10 @@
   // 확인 창(브라우저 기본 확인 창 대신 게임 창 — 같은 글씨·버튼, 부모 안내라 존댓말): 할 일 버튼 하나와 「그만두기」 하나.
   // 머리의 X 는 「그만두기」와 같은 일이라 뺀다(한 화면에 같은 일 버튼 둘 금지). Esc·창 바깥 누르기는 「그만두기」(data-action=close-modal)를 누른다.
   // 「그만두기」는 창을 다 닫지 않고 onCancel(보던 창으로 돌아가기)을 한다. 할 일을 누르면 두 버튼을 잠그고 onConfirm 을 한 번만 부른다.
-  function confirmModal({ title, notes, confirmLabel, onConfirm, onCancel }) {
+  function confirmModal({ title, notes, confirmLabel, cancelLabel = '그만두기', variant = '', onConfirm, onCancel }) {
     if (screen === 'rest') return;
     const paragraphs = notes.map(note => `<p class="reset-note">${escape(note)}</p>`).join('');
-    showModal(`<h2 id="modal-title">${escape(title)}</h2>`, `<div class="confirm-body">${paragraphs}<div class="reset-actions"><button type="button" class="button" data-confirm-ok>${confirmLabel}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></div>`, 'modal--form modal--confirm');
+    showModal(`<h2 id="modal-title">${escape(title)}</h2>`, `<div class="confirm-body">${paragraphs}<div class="reset-actions"><button type="button" class="button" data-confirm-ok>${confirmLabel}</button><button type="button" class="button secondary" data-action="close-modal">${escape(cancelLabel)}</button></div></div>`, ['modal--form modal--confirm', variant].filter(Boolean).join(' '));
     modalRoot.querySelector('.modal-header .close-button')?.remove();
     const ok = modalRoot.querySelector('[data-confirm-ok]');
     const cancel = modalRoot.querySelector('.confirm-body [data-action=close-modal]');
@@ -2358,6 +2413,7 @@
     window.Wordbook?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
+    encounterTargetId = null;
     dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
@@ -2481,19 +2537,25 @@
     const factory = guided ? window.GuidedTracingPad : window.TracingPad;
     if (!canvas || !factory) return;
     // 획 순서대로 끝까지 따라 쓰면(진행기 complete) 그 자리에서 채점한다. complete 면 채점은 늘 통과라 초록이 되고 바로 공격한다.
-    // 한 번만: 첫 판정에서 busy 가 서서 뒤따르는 알림·「다 썼어요」는 checkTrace 가 막는다.
+    // 뒤늦은 알림은 자신이 만든 연습장이 현재 문제에 붙어 있을 때만 확인한다.
     const onProgress = progress => { if (progress?.complete && tracingPad === pad) checkTrace(TRACE_DONE_MARK_MS); };
-    const pad = tracingPad = factory.create(canvas, { text: letter, owner: S.user?.name || null, onProgress });
+    const pad = tracingPad = factory.create(canvas, { text: letter, onProgress });
     if (!demo || !guided || motionPreference?.matches) return;
     const play = () => { if (tracingPad === pad) pad.replay(); };
     if (!deferBattleStep(play)) play();
   }
   // 다 썼어요: 쓴 획의 절반 이상이 글자 안에 들어오면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
   function checkTrace(markMs = ANSWER_MARK_MS) {
-    if (busy || !battleQuestionOpen() || battle.phase !== 'question' || !currentQuestion().trace || !tracingPad) return;
-    if (!tracingPad.strokes) { battleSpeech('글자를 따라 먼저 써 보자!', 'info'); return; }
+    const pad = tracingPad;
+    if (!pad || busy || !battleQuestionOpen() || battle.phase !== 'question' || !currentQuestion().trace) return;
+    if (!pad.strokes) { battleSpeech('글자를 따라 먼저 써 보자!', 'info'); return; }
     const question = currentQuestion();
-    const result = tracingPad.score();
+    const result = pad.score();
+    if (result.pass) {
+      tracingPad = null;
+      pad.destroy();
+      for (const control of main.querySelectorAll('.gb-trace-buttons button')) control.disabled = true;
+    }
     // 오답 기록은 보기 이름으로 겹침을 막으므로, 따라 쓰기 오답은 시도마다 다른 이름을 준다.
     judgeAnswer(result.pass ? question.answer : `따라쓰기-${battle.wrong.length + 1}`, question.answer, null, markMs);
   }
@@ -2524,17 +2586,19 @@
     if (entry?.id) day.words.push(entry.id);
     const written = (S.state.wordsWritten || 0) + 1;
     const claimed = S.state.wordRewards || 0;
-    const due = Math.floor(written / WORDS_PER_GIFT) > claimed;
+    // 기기 기록을 합치면 낱말 수와 수령 수가 다른 속도로 늘어난다. 이번 낱말로 도장 칸을 채웠을 때만 준다.
+    const due = written % WORDS_PER_GIFT === 0;
     const gift = due ? R.wordGift(POKEMON, S.state.caught) : null;
-    if (!gift) { S.update({ wordsWritten: written }); save(); return { counted: true, capped: false, reveal: null }; }
+    const reward = gift && gift.id === entry?.pokemonId ? R.wordGift(POKEMON, S.state.caught, Math.random, gift) : gift;
+    if (!reward) { S.update({ wordsWritten: written }); save(); return { counted: true, capped: false, reveal: null }; }
     day.gifts++;
     save();
-    S.update({ wordsWritten: written, wordRewards: claimed + 1, caught: [...S.state.caught, gift.id] });
-    lastCaughtId = gift.id;
+    S.update({ wordsWritten: written, wordRewards: claimed + 1, caught: [...S.state.caught, reward.id] });
+    lastCaughtId = reward.id;
     const owner = S.user.name;
     return { counted: true, capped: false, reveal: () => {
       if (screen !== 'wordbook' || S.user?.name !== owner || document.querySelector('.gift-scene')) return;
-      giftScene(gift, '글자 쓰기 선물');
+      giftScene(reward, '글자 쓰기 선물');
     } };
   }
   function wordbookScreen() {
@@ -2553,13 +2617,73 @@
     window.FeatureTour?.visited('wordbook');
     window.VoiceGuide?.say('wordbook');
   }
-  // 마을 목록·상세의 화살표·눈의 마을 축하 카드에서 열린 마당으로 들어간다.
-  function goYard(id, focusTitle = false) {
+  // 마을 목록·화살표·친구 고르기·축하 카드에서 열린 마당으로 들어간다.
+  function goYard(id, focusTitle = false, pokemonId = null) {
     if (!YardScene.themeOpen(id, S.state)) return;
     yardTheme = id;
-    const onArrive = focusTitle ? () => main.querySelector('#yard-title')?.focus({ preventScroll: true }) : null;
+    const onArrive = () => {
+      if (pokemonId) yardSession?.highlight(pokemonId);
+      else if (focusTitle) main.querySelector('#yard-title')?.focus({ preventScroll: true });
+    };
     void travelTo('yard', 'travel', YardScene.themeName(id), '', onArrive);
   }
+
+  // 마을 목록과 마당 친구 고르기에서 같은 열쇠 수와 열기 안내를 쓴다.
+  function confirmYardOpen(id, open, { pokemonName = '', onCancel = closeModal } = {}) {
+    const name = YardScene.themeName(id);
+    const keys = YardScene.keyStatus(S.state);
+    const canOpen = Boolean(open) && id !== 'snow' && keys.canOpen;
+    const title = canOpen ? `${name}을 열까?` : `${name}은 잠겨 있어`;
+    const backLabel = canOpen ? (pokemonName ? '아니' : '다른 마을 볼래') : '알겠어!';
+    const openButton = canOpen ? '<button class="button" type="button" data-yard-confirm="open">열기!</button>' : '';
+    const backButton = `<button class="button${canOpen ? ' secondary' : ''}" type="button" data-yard-confirm="back" data-action="close-modal">${backLabel}</button>`;
+    const short = canOpen || id === 'snow' ? '' : '열쇠가 모자라요!';
+    const line = id === 'snow' ? `포켓몬 ${YardScene.nextUnlockIn(S.state)}마리 더 잡으면 ${name}이 열려요.` : keys.line;
+    const friend = pokemonName ? `${PokemonText.josa(pokemonName, '이/가')} 기다리고 있어!` : '';
+    const heading = `<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${escape(title)}</h2>`;
+    showModal(heading, `<div class="yard-confirm">
+      <i class="yard-confirm-art" aria-hidden="true" style="background-image:url('${YardScene.propSheet(id)}')"></i>
+      ${friend ? `<p>${escape(friend)}</p>` : ''}
+      ${yardKeyBadge(keys.have)}
+      ${short ? `<p class="yard-confirm-short">${short}</p>` : ''}
+      <p>${escape(line)}</p>
+      <div class="yard-confirm-actions">${openButton}${backButton}</div>
+    </div>`, 'yard-confirm-modal');
+    modalRoot.querySelector('.modal-header .close-button')?.remove();
+    const back = modalRoot.querySelector('[data-yard-confirm="back"]');
+    back.addEventListener('click', event => {
+      event.stopPropagation();
+      onCancel();
+    });
+    back.focus({ preventScroll: true });
+    modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => { closeModal(); open(); });
+    readAloud('yard-confirm-' + id + '-' + keys.have, `${title}${canOpen ? '' : '.'} ${friend} 지금 열쇠 ${keys.have}개. ${short} ${line}`);
+  }
+
+  function confirmYardVisit(id, pokemonId, pokemonName, onCancel) {
+    const name = YardScene.themeName(id);
+    if (!YardScene.themeOpen(id, S.state)) {
+      const open = () => {
+        if (!YardScene.themeOpen(id, S.state)) {
+          const patch = YardScene.openTheme(S.state, id);
+          if (!patch) { confirmYardOpen(id, null, { pokemonName, onCancel }); return; }
+          S.update(patch, true);
+          jingle('gift');
+        }
+        goYard(id, false, pokemonId);
+      };
+      confirmYardOpen(id, open, { pokemonName, onCancel });
+      return;
+    }
+    const title = `${PokemonText.josa(name, '으로/로')} 갈까?`;
+    const note = `${PokemonText.josa(pokemonName, '이/가')} 기다리고 있어!`;
+    confirmModal({
+      title, notes: [note], confirmLabel: '갈래', cancelLabel: '아니', variant: 'yard-visit-modal', onCancel,
+      onConfirm: () => { closeModal(); goYard(id, false, pokemonId); }
+    });
+    readAloud('yard-visit-' + id + '-' + pokemonId, `${note} ${title}`);
+  }
+
   // 마을 고르기(YardScene.mountList): 마을 타일을 골라 들어가거나 열쇠로 잠긴 마을을 연다.
   function yardsScreen() {
     yardSession?.destroy();
@@ -2567,21 +2691,7 @@
       storage: S, sound,
       read: text => readAloud('yard-list-' + text, text),
       onPick: goYard,
-      // open 이 null 이면 열쇠가 모자란 경우: 같은 창에 0개와 더 잡을 수를 보여 주고 닫기 버튼 하나만 둔다.
-      confirmOpen: (id, open) => {
-        const name = YardScene.themeName(id);
-        const keys = YardScene.keyStatus(S.state);
-        const canOpen = Boolean(open) && keys.canOpen;
-        const title = canOpen ? `${name}을 열까?` : `${name}은 잠겨 있어`;
-        const actions = canOpen
-          ? '<button class="button" type="button" data-yard-confirm="open">열기!</button><button class="button secondary" type="button" data-yard-confirm="back">다른 마을 볼래</button>'
-          : '<button class="button" type="button" data-yard-confirm="back">알겠어!</button>';
-        const short = canOpen ? '' : '<p class="yard-confirm-short">열쇠가 모자라요!</p>';
-        showModal(`<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${escape(title)}</h2>`, `<div class="yard-confirm"><i class="yard-confirm-art" aria-hidden="true" style="background-image:url('${YardScene.propSheet(id)}')"></i>${yardKeyBadge(keys.have)}${short}<p>${escape(keys.line)}</p><div class="yard-confirm-actions">${actions}</div></div>`, 'yard-confirm-modal');
-        readAloud('yard-confirm-' + id + '-' + keys.have, `${title}${canOpen ? '?' : '.'} 지금 열쇠 ${keys.have}개. ${canOpen ? '' : '열쇠가 모자라요. '}${keys.line}`);
-        modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => { closeModal(); open(); });
-        modalRoot.querySelector('[data-yard-confirm="back"]')?.addEventListener('click', () => closeModal());
-      },
+      confirmOpen: confirmYardOpen,
       celebrate: () => { jingle('gift'); }
     });
   }
@@ -2626,7 +2736,7 @@
   function yardScreen() {
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
-    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard });
+    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard, onVisit: confirmYardVisit });
     window.FeatureTour?.visited('yard');
     window.VoiceGuide?.say('yard');
   }
@@ -2872,7 +2982,7 @@
     if (document.querySelector('.gift-scene')) return Boolean(target.closest('[data-action="gift-close"]'));
     if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"]'));
     if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
-    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="eraser-trace"], [data-action="read-question"], [data-action="run-away"], [data-action="play-rest"]'));
+    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="eraser-trace"], [data-action="read-question"], [data-action="run-away"]'));
   }
   document.addEventListener('click', event => {
     if (playClickAllowed(event.target)) return;
@@ -2980,7 +3090,6 @@
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
       case 'play-limit-open': authModal(false, playLimitModal, true); break;
-      case 'play-rest': enterPlayRest(); break;
       case 'wordbook': openWordbook(); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
       case 'regions': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
@@ -2992,7 +3101,14 @@
       case 'run-away': void runAway(); break;
       case 'questions': R.startQuestions(battle); battleScreen(); break;
       case 'throw': void throwBall(); break;
-      case 'hint-regions': closeModal();void travelTo('regions','travel','어디로 갈까?');break;
+      case 'hint-regions': {
+        const id = Number(actionElement.dataset.targetPokemon);
+        closeModal();
+        void travelTo('regions', 'travel', '어디로 갈까?', '', () => {
+          encounterTargetId = Number.isSafeInteger(id) && id > 0 && !S.state.caught.includes(id) ? id : null;
+        });
+        break;
+      }
       case 'close-modal': closeModal(); break;
       case 'auth-login': authModal(false, modalRoot.authNext); break;
       case 'auth-register': authModal(true, modalRoot.authNext); break;
@@ -3092,7 +3208,7 @@
     const gift = document.querySelector('.gift-scene');
     if (gift) return gift.classList.contains('revealed') ? ready(gift.querySelector('[data-action="gift-close"]')) : null;
     if (modalRoot.firstChild) return ready(modalRoot.querySelector('[data-action="stamp-gift-open"], #auth-form [type="submit"]'));
-    if (screen === 'rest') return ready(main.querySelector('[data-action="play-limit-open"]'));
+    if (screen === 'rest') return ready(main.querySelector('.play-rest-form [type="submit"]'));
     if (screen === 'title') return ready(main.querySelector('.title-menu [data-action="start"]'));
     if (['tutorial', 'partyGuide', 'levelGuide'].includes(screen)) return ready(main.querySelector('[data-tutorial-next], [data-level-yes]'));
     if (screen === 'wordbook') return ready(main.querySelector('[data-wordbook-action="complete"]'));
@@ -4236,7 +4352,7 @@
       if (grassEncounter(map, sizes, moved)) {
         field.target = null; field.chase = null; field.drag = null; field.cooldown = 2;
         // 배 위에서 만나면 물 타입(열린 물 타입이 없으면 지역 전체)
-        encounter(false, null, field.riding ? R.choose(POKEMON, S.state.caught, region, false, R.topDifficulty(S.state.settings), Math.random, ['water']) : null);
+        encounter(false, null, field.riding ? chooseEncounter(false, ['water']) : null);
       }
       return;
     }

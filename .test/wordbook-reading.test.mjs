@@ -32,8 +32,8 @@ function harness({ canRead = () => true, onPass } = {}) {
     WORDBOOK_WORDS: [{ id: 'ko-apple', language: 'ko', word: '사과' }, { id: 'ko-ball', language: 'ko', word: '공' }, { id: 'en-cat', language: 'en', word: 'cat' }],
     StrokeLetters: { supports: () => true },
     GuidedTracingPad: { create(canvas, options) {
-      const pad = { canvas, options, strokes: 1, progress: { glyphIndex: 0, complete: false }, eraser: false,
-        setEraser(on) { this.eraser = on; }, score: () => ({ pass: true }), resize() {}, destroy() {}, replay() {}, clear() {} };
+      const pad = { canvas, options, strokes: 1, progress: { glyphIndex: 0, complete: false }, eraser: false, destroyed: false,
+        setEraser(on) { this.eraser = on; }, score: () => ({ pass: true }), resize() {}, destroy() { this.destroyed = true; }, replay() {}, clear() {} };
       pads.push(pad); return pad;
     } }
   };
@@ -180,4 +180,71 @@ test('획 순서대로 끝까지 쓰면 「다 썼어요」 없이 0.5초 뒤 �
   next.progress = { glyphIndex: 1, strokeIndex: 3, progress: .5, complete: false };
   erased.advance(600);
   assert.equal(passed, 1, '지우개로 완성 상태가 풀리면 넘기지 않는다');
+});
+
+test('수동 확인이 자동 완료보다 빠르면 보상 처리 전에 입력을 막고 다음 낱말에서 다시 받는다', () => {
+  const passes = [], reveals = [];
+  const env = harness({ onPass: entry => {
+    passes.push(entry.id);
+    if (passes.length === 1) env.click('complete');
+    return { counted: true, reveal: () => reveals.push(entry.id) };
+  } });
+  env.advance(2200);
+  const pad = env.pads.at(-1);
+  const done = { glyphIndex: 1, strokeIndex: 4, progress: 1, complete: true };
+  pad.progress = done;
+  pad.options.onProgress(done);
+  env.click('complete');
+  assert.deepEqual(passes, ['ko-apple']);
+  assert.ok(pad.destroyed, '도장 연출 중에는 다 쓴 연습장이 입력을 받지 않는다');
+  env.click('complete');
+  pad.options.onProgress(done);
+  env.advance(2500);
+  assert.deepEqual(reveals, ['ko-apple']);
+  assert.equal(env.pads.length, 2);
+  pad.options.onProgress(done);
+  env.advance(600);
+  assert.deepEqual(passes, ['ko-apple'], '이전 연습장의 알림이 다음 낱말을 처리하지 않는다');
+  env.click('complete');
+  assert.deepEqual(passes, ['ko-apple', 'ko-ball']);
+});
+
+test('두 기기의 낱말 수를 합친 뒤에도 다음 다섯 번째 낱말에서만 선물을 준다', () => {
+  const scope = vm.createContext({ window: {}, todayKey: () => '2026-12-07' });
+  vm.runInContext(fs.readFileSync(new URL('../js/core.js', import.meta.url), 'utf8'), scope);
+  const local = new Map();
+  const rules = scope.window.GameRules;
+  const state = rules.mergeState(
+    { wordsWritten: 15, wordRewards: 3, wordsByDevice: { aaaaaaaa: 15 }, caught: [1, 4, 7] },
+    { wordsWritten: 15, wordRewards: 3, wordsByDevice: { bbbbbbbb: 15 }, caught: [16, 19, 25] }
+  );
+  Object.assign(scope, {
+    R: rules,
+    S: { user: { name: '시험수첩' }, state, update: patch => Object.assign(state, patch) },
+    POKEMON: [1, 4, 7, 16, 19, 25, 52, 74, 92, 133].map(id => ({ id, gen: 1 })),
+    readLocal: key => local.get(key),
+    writeLocal: (key, value) => local.set(key, value)
+  });
+  const game = fs.readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
+  vm.runInContext(`let lastCaughtId;\n${game.slice(game.indexOf('  const WORDS_PER_GIFT'), game.indexOf('  function wordbookScreen'))}`, scope);
+  assert.equal(state.wordsWritten, 30);
+  for (const id of ['ko-apple', 'ko-ball', 'ko-sheep', 'ko-star']) {
+    const result = scope.wordPassed({ id });
+    assert.equal(result.counted, true);
+    assert.equal(result.reveal, null, `${id}: 다섯 칸이 차기 전에는 선물 없음`);
+    assert.equal(state.wordRewards, 3);
+    assert.equal(state.caught.length, 6);
+  }
+  assert.equal(state.wordsWritten, 34);
+  assert.equal(scope.wordPassed({ id: 'ko-star' }).counted, false);
+  assert.equal(state.wordsWritten, 34);
+  assert.equal(typeof scope.wordPassed({ id: 'ko-flower' }).reveal, 'function');
+  assert.equal(scope.wordPassed({ id: 'ko-flower' }).counted, false);
+  assert.equal(state.wordsWritten, 35);
+  assert.equal(state.wordRewards, 4);
+  assert.equal(state.caught.length, 7);
+  assert.ok([1, 4, 7, 16, 19, 25].every(id => state.caught.includes(id)), '이미 받은 친구도 그대로 있다');
+  assert.equal(scope.wordPassed({ id: 'ko-rock' }).reveal, null);
+  assert.equal(state.wordsWritten, 36);
+  assert.equal(state.wordRewards, 4);
 });

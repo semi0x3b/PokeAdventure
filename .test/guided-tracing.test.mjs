@@ -255,6 +255,28 @@ test('같은 낱말이어도 계정이 달라지면 앞 아이의 잉크와 화�
   second.destroy();
 });
 
+test('완성 직후나 채점 뒤 추가 획을 써도 다시 연 같은 낱말은 빈 연습장이다', () => {
+  for (const extraStroke of [false, true]) {
+    const { env, canvas } = environment();
+    const first = env.GuidedTracingPad.create(canvas, { text: 'a', owner: 'first' });
+    const start = first.progress.marker;
+    canvas.emit('pointerdown', start);
+    for (let offset = 10; offset <= 160; offset += 10) canvas.emit('pointermove', { x: start.x + offset, y: start.y });
+    canvas.emit('pointerup', start);
+    assert.ok(first.progress.complete);
+    if (extraStroke) {
+      assert.ok(first.score().pass);
+      canvas.emit('pointerdown', start);
+      canvas.emit('pointerup', start);
+    }
+    first.destroy();
+    const second = env.GuidedTracingPad.create(env.document.createElement('canvas'), { text: 'a', owner: 'first' });
+    assert.equal(second.strokes, 0);
+    assert.equal(second.progress.complete, false);
+    second.destroy();
+  }
+});
+
 test('글씨 화면에는 안내 획만 칠하고 손가락 원본 잉크를 겹쳐 그리지 않는다', () => {
   const { env, canvas, contexts } = environment();
   const pad = env.GuidedTracingPad.create(canvas, { text: 'a' });
