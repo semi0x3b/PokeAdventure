@@ -37,12 +37,14 @@
   }
   // 출석 선물은 길에서 만나는 것보다 특별하게(전설이 금방 바닥나지 않을 만큼만): 일반 40 · 고급 40 · 희귀 15 · 전설 5.
   const GIFT_GRADE_WEIGHTS = Object.freeze({ basic: 40, advanced: 40, rare: 15, legend: 5 });
-  function pickByGrade(candidates, random = Math.random, weights = GRADE_WEIGHTS) {
+  function gradePools(candidates, weights) {
     const groups = {};
     for (const pokemon of candidates) (groups[grade(pokemon)] ||= []).push(pokemon);
     const grades = Object.keys(weights).filter(name => groups[name]);
+    return { groups, grades, total: grades.reduce((sum, name) => sum + weights[name], 0) };
+  }
+  function pickFromGrades({ groups, grades, total }, random, weights) {
     if (!grades.length) return null;
-    const total = grades.reduce((sum, name) => sum + weights[name], 0);
     let roll = random() * total;
     let chosen = grades[grades.length - 1];
     for (const name of grades) {
@@ -51,6 +53,9 @@
     }
     const list = groups[chosen];
     return list[Math.floor(random() * list.length)];
+  }
+  function pickByGrade(candidates, random = Math.random, weights = GRADE_WEIGHTS) {
+    return pickFromGrades(gradePools(candidates, weights), random, weights);
   }
   // 아직 못 잡았고 세대가 열린 포켓몬(일반·고급·희귀는 일반 세대, 전설은 전설 세대). region 이 있으면 그 지역 타입만.
   function unlocked(all, caught, region = null) {
@@ -71,28 +76,65 @@
   const EARLY_FAVORITES = Object.freeze([1, 4, 7, 25, 133]);
   const EARLY_FAVORITES_CHANCE = 0.6;
   // types(배 위 물 타입 등)가 있으면 그 타입인 인기 포켓몬만.
-  function earlyFavorite(all, caught, random, types = null) {
+  function earlyFavorites(all, caught, types) {
     const found = new Set(caught);
-    const missing = all.filter(p => EARLY_FAVORITES.includes(p.id) && !found.has(p.id) && (!types || p.types.some(type => types.includes(type))));
-    if (!missing.length || random() >= EARLY_FAVORITES_CHANCE) return null;
-    return missing[Math.floor(random() * missing.length)];
+    return all.filter(p => EARLY_FAVORITES.includes(p.id) && !found.has(p.id) && (!types || p.types.some(type => types.includes(type))));
+  }
+  const TARGET_ENCOUNTER_CHANCE = 0.3;
+  function boostTarget(selected, target, baseChance, random) {
+    if (baseChance >= TARGET_ENCOUNTER_CHANCE) return selected;
+    // 목표가 빗나간 만남에서만 보정하면 다른 후보들끼리의 출현 비율은 유지된다.
+    const chanceOnMiss = (TARGET_ENCOUNTER_CHANCE - baseChance) / (1 - baseChance);
+    return random() < chanceOnMiss ? target : selected;
+  }
+  function chooseRegular(all, caught, available, random, types, target) {
+    const favorites = earlyFavorites(all, caught, types);
+    const favoriteChance = favorites.length ? EARLY_FAVORITES_CHANCE : 0;
+    const favorite = favoriteChance && random() < favoriteChance ? favorites[Math.floor(random() * favorites.length)] : null;
+    if (favorite && (!target || favorite === target)) return favorite;
+
+    const grades = gradePools(available, GRADE_WEIGHTS);
+    const selected = favorite || pickFromGrades(grades, random, GRADE_WEIGHTS);
+    if (!target || selected === target) return selected;
+
+    const targetGrade = grade(target);
+    const chanceByGrade = GRADE_WEIGHTS[targetGrade] / grades.total / grades.groups[targetGrade].length;
+    const chanceAsFavorite = favorites.includes(target) ? favoriteChance / favorites.length : 0;
+    const baseChance = chanceAsFavorite + (1 - favoriteChance) * chanceByGrade;
+    return boostTarget(selected, target, baseChance, random);
+  }
+  function chooseGold(available, difficulty, random, target) {
+    const legends = available.filter(p => p.tier === 'legend');
+    const rare = available.filter(p => p.tier !== 'legend');
+    // 금색 볼의 전설은 쉬움 10%·도전 25%. 희귀가 다 잡혔을 때만 반드시 전설.
+    const legendChance = difficulty >= 2 ? 0.25 : 0.1;
+    const choices = legends.length && (random() < legendChance || !rare.length) ? legends : rare;
+    const selected = choices[Math.floor(random() * choices.length)];
+    if (!target || selected === target) return selected;
+
+    const isLegend = target.tier === 'legend';
+    const group = isLegend ? legends : rare;
+    const groupChance = isLegend ? legendChance : 1 - legendChance;
+    const baseChance = (legends.length && rare.length ? groupChance : 1) / group.length;
+    return boostTarget(selected, target, baseChance, random);
   }
   // types: 그 타입만(배를 타고 물 위를 지날 때 물 타입). 열린 포켓몬 중 그 타입이 하나도 없으면 지역 전체에서 고른다.
-  function choose(all, caught, region, gold, difficulty, random = Math.random, types = null) {
+  function choose(all, caught, region, gold, difficulty, random = Math.random, types = null, targetId = null) {
     const open = pool(all, caught, region, gold);
     const typed = types ? open.filter(p => p.types.some(type => types.includes(type))) : open;
     const available = typed.length ? typed : open;
     if (!available.length) return null;
-    if (!gold) return earlyFavorite(all, caught, random, types) || pickByGrade(available, random);
-    const legends = available.filter(p => p.tier === 'legend');
-    const rare = available.filter(p => p.tier !== 'legend');
-    // 금색 볼의 전설은 쉬움 10%·도전 25%. 희귀가 다 잡혔을 때만 반드시 전설.
-    const preferred = legends.length && (random() < (difficulty >= 2 ? 0.25 : 0.1) || !rare.length) ? legends : rare;
-    const choices = preferred.length ? preferred : available;
-    return choices[Math.floor(random() * choices.length)];
+    const target = targetId === null ? null : available.find(p => p.id === targetId);
+    return gold ? chooseGold(available, difficulty, random, target) : chooseRegular(all, caught, available, random, types, target);
   }
-  // 글자 쓰기 선물: 열린 세대의 못 잡은 포켓몬(모든 지역) 중 등급 비율로 하나.
-  function wordGift(all, caught, random = Math.random) { return pickByGrade(unlocked(all, caught), random); }
+  // 이름을 쓰는 포켓몬이 뽑혔으면 같은 등급에서 다시 고른다. 같은 등급이 비었을 때만 나머지 등급에서 고른다.
+  function wordGift(all, caught, random = Math.random, redraw = null) {
+    const open = unlocked(all, caught);
+    if (!redraw) return pickByGrade(open, random);
+    const alternatives = open.filter(pokemon => pokemon.id !== redraw.id);
+    const sameGrade = alternatives.filter(pokemon => grade(pokemon) === grade(redraw));
+    return pickByGrade(sameGrade.length ? sameGrade : alternatives, random);
+  }
   // 풀숲 만나기: 풀숲에서 tiles 칸 걸었을 때. 한 칸마다 chance 확률, 처음엔 first 칸·만난 뒤엔 rest 칸 쉰다. state 는 { walk, rest }.
   // 평균 약 12초 걸어야 한 번(걷기 1초 4.5칸 기준: 쉬는 20칸 4.4초 + 평균 33칸 7.4초). 2026-11-13: 5%·8칸은 6초마다라 잦았다.
   // 걷다가 만나는 칸은 지역마다 다르다(2026-11-13 사용자 「지역마다 다르게」, 칸 종류는 js/field-map.js FieldWorld.encounterAt):

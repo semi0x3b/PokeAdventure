@@ -4,7 +4,7 @@
 
   function josa(word, pair) {
     if (typeof word !== 'string' || !word.trim()) return word;
-    const pairs = { '이/가': ['이', '가'], '을/를': ['을', '를'], '은/는': ['은', '는'], '과/와': ['과', '와'] };
+    const pairs = { '이/가': ['이', '가'], '을/를': ['을', '를'], '은/는': ['은', '는'], '과/와': ['과', '와'], '으로/로': ['으로', '로'] };
     if (!Object.prototype.hasOwnProperty.call(pairs, pair)) return word;
 
     // 성별 표시와 닫는 따옴표·문장부호는 발음에 포함하지 않는다.
@@ -15,7 +15,8 @@
     const code = last.charCodeAt(0);
     let hasBatchim = false;
     if (code >= 0xAC00 && code <= 0xD7A3) {
-      hasBatchim = (code - 0xAC00) % 28 !== 0;
+      const batchim = (code - 0xAC00) % 28;
+      hasBatchim = batchim !== 0 && !(pair === '으로/로' && batchim === 8);
     } else if (code >= 0x3131 && code <= 0x3163) {
       // 낱자(ㄱ·ㅏ)는 이름으로 읽는다. 자음 이름(기역·쌍기역…)은 모두 받침이 있고 모음 이름(아·와…)은 없다(1.10.0 ‘ㄱ’을 두 번 겹쳐 쓰면).
       hasBatchim = code <= 0x314E;
