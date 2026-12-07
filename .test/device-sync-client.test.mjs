@@ -179,8 +179,8 @@ test('잘못되거나 시간이 지난 코드는 기록을 바꾸지 않는다',
 });
 
 // 1.8.0(과목 나이 전) 앱 소스. 저장소 기록에서 꺼낸다(git 이 없으면 이 시험은 건너뛴다).
-function oldSources() {
-  try { return ['js/core.js', 'js/storage.js', 'js/device-sync.js'].map(file => execFileSync('git', ['show', `1e8eb32:${file}`], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
+function oldSources(ref = '1e8eb32') {
+  try { return ['js/core.js', 'js/storage.js', 'js/device-sync.js'].map(file => execFileSync('git', ['show', `${ref}:${file}`], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
   catch { return null; }
 }
 test('과목 나이를 모르는 옛 앱(1.8.0)과 같이 해도 맞추기가 깨지지 않고, 새 앱의 과목 나이가 지워지지 않는다', async t => {
@@ -245,6 +245,64 @@ test('같은 열쇠로 두 기기가 다른 마을을 열었어도 묶은 뒤 �
   const revision = [...server.store.records.values()][0].revision;
   await pad.sync.syncNow(); await phone.sync.syncNow(); await pad.runTimers(); await phone.runTimers();
   assert.equal([...server.store.records.values()][0].revision, revision, '두 기기가 서로 마을을 번갈아 고치지 않음');
+});
+
+test('같은 마을은 한 번, 서로 다른 마을의 비용은 모두 더하고 다음 개방에 반영한다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: range(1, 50) });
+  const pad = await opened(server);
+  await pair(server, phone, pad);
+  for (const d of [phone, pad]) assert.equal(d.storage.openYard('harbor'), true);
+  assert.equal(phone.storage.openYard('space'), true);
+  assert.equal(pad.storage.openYard('train'), true);
+  phone.storage.update({ yards: { harbor: [25], space: [7] } }, true);
+  pad.storage.update({ yards: { train: [1] } }, true);
+  await Promise.all([phone.sync.syncNow(), pad.sync.syncNow()]);
+  await phone.sync.syncNow();
+  await pad.sync.syncNow();
+  for (const d of [phone, pad]) {
+    assert.deepEqual(plain(d.storage.state.yardKeySpent), { harbor: 1, space: 3, train: 2 });
+    assert.deepEqual(plain(d.storage.state.yards), { harbor: [25], space: [7], train: [1] });
+    assert.equal(d.storage.openYard('pond'), false);
+  }
+  const row = [...server.store.records.values()][0];
+  const revision = row.revision;
+  await phone.runTimers();
+  await pad.runTimers();
+  assert.equal(row.revision, revision, '동시 개방 뒤 양쪽 기록이 다시 올라가지 않음');
+  pad.storage.update({ caught: range(1, 79) });
+  assert.equal(pad.storage.openYard('pond'), false);
+  pad.storage.update({ caught: range(1, 80) });
+  assert.equal(pad.storage.openYard('pond'), true);
+  await pad.sync.syncNow();
+  await phone.sync.syncNow();
+  assert.equal(phone.storage.state.yardKeySpent.pond, 1);
+});
+
+test('마을 가격을 모르는 1.11.16 앱을 연결하고 교차 저장해도 실제 가격과 새 배치가 남는다', async t => {
+  const old = oldSources('0707c05');
+  if (!old) return t.skip('git 기록 없음');
+  const server = backend();
+  const pad = await opened(server, { caught: range(1, 90) });
+  assert.equal(pad.storage.openYard('cloud'), true);
+  assert.equal(pad.storage.openYard('space'), true);
+  pad.storage.update({ yards: { space: [4], cloud: [7] } }, true);
+  await setPlayLimit(pad, 'catches', 3);
+  const phone = await opened(server, { caught: range(1, 70), yardsOpen: ['space', 'gem'], yards: { gem: [25] } }, undefined, old);
+  await pair(server, pad, phone);
+  assert.equal(phone.sync.status.state, 'synced');
+  assert.deepEqual(plain(phone.storage.state.yardsOpen), ['gem', 'space']);
+  assert.equal(phone.storage.state.yardKeySpent, undefined);
+  // 옛 앱에서 처음 묶을 때는 그 앱의 기존 동작대로 서버에 있던 배치를 읽는다.
+  assert.deepEqual(plain(phone.storage.state.yards), { space: [4] });
+  assert.equal(phone.storage.state.playLimit.amount, 3);
+  phone.storage.update({ yardsOpen: ['gem', 'space', 'dino'], yards: { gem: [], space: [4], dino: [6] } }, true);
+  await phone.sync.syncNow();
+  await pad.sync.syncNow();
+  assert.deepEqual(plain(pad.storage.state.yardKeySpent), { space: 3, cloud: 3, gem: 1, dino: 1 });
+  assert.deepEqual(plain(pad.storage.state.yards), { space: [4], cloud: [7], gem: [], dino: [6] });
+  assert.equal(pad.storage.openYard('pond'), false, '서버와 같은 실제 지출 8개를 반영');
+  assert.equal(phone.sync.status.state, 'synced');
 });
 
 test('다른 기기에서 받은 기록은 savechange 에 remote 로 알린다(열쇠 축하 카드는 직접 잡을 때만)', async () => {

@@ -487,7 +487,6 @@
 .yard-tile-lock .ui-icon { width: 40px; height: 40px; }
 .yard-tile-name { font-size: var(--fs-m); font-weight: var(--fw-bold); }
 .yard-tile-count, .yard-tile-hint { font-size: var(--fs-s); color: var(--c-ink-soft); }
-.yard-tile.is-locked { cursor: not-allowed; }
 
 /* ---------- 마을들: 소품·별 ---------- */
 .yard-prop {
@@ -514,7 +513,7 @@
 .yard-star.big { width: calc(var(--yard-scale) * 3px); height: calc(var(--yard-scale) * 3px); background: var(--c-surface); }
 @keyframes yard-twinkle { from { opacity: .15; } to { opacity: 1; } }
 /* 우주·보석 동굴은 판 그림(js/yard.js BOARDS)이 제 색이라 예전 바닥에 쓰던 어둡게 하기 필터를 뺐다. */
-.yard-screen--space .yard-clouds, .yard-screen--robot .yard-clouds, .yard-screen--gem .yard-clouds { display: none; }
+.yard-screen--space .yard-clouds, .yard-screen--robot .yard-clouds, .yard-screen--gem .yard-clouds, .yard-screen--cloud .yard-clouds { display: none; }
 @media (prefers-reduced-motion: reduce) { .yard-star { animation: none; } }
 
 /* ---------- 마을 고르기: 머리(제목·열쇠 수)와 칸 ---------- */
@@ -546,31 +545,29 @@
 .yard-tile { min-height: 0; overflow: hidden; animation: yard-tile-in .35s ease-out backwards; animation-delay: calc(var(--order) * 30ms); }
 @keyframes yard-tile-in { from { transform: scale(.85); opacity: 0; } }
 .yard-tile-art, .yard-tile-lock { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; height: 0; }
-.yard-tile-lock { position: relative; }
+.yard-tile-lock { position: relative; overflow: hidden; }
+.yard-tile-lock img { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; opacity: .45; filter: saturate(.5); }
+:is([data-yard-theme="pond"], [data-yard-theme="harbor"], [data-yard-theme="train"]) :is(.yard-tile-lock img, img.yard-tile-art) { object-position: center 26%; }
 .yard-tile-lock .ui-icon { position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; }
-.yard-tile-peek, .yard-confirm-art, .yard-unlock-art {
+.yard-unlock-art {
   display: block;
-  width: 64px;
-  height: 64px;
+  width: 96px;
+  height: 96px;
   background-repeat: no-repeat;
   background-size: auto 100%;
   background-position: 0 0;
   image-rendering: pixelated;
 }
-.yard-tile-peek { width: auto; height: min(64px, 55%); aspect-ratio: 1; filter: grayscale(1) brightness(.55); }
-.yard-confirm-art, .yard-unlock-art { width: 96px; height: 96px; }
 .yard-key-art { display: inline-block; width: 32px; height: 32px; vertical-align: middle; background: url('../img/yard/key.png') 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 .yard-unlock-art.yard-key-art { width: 96px; height: 96px; }
 .yard-confirm-title { display: inline-flex; align-items: center; gap: var(--gap-s); }
-.yard-tile.can-open .yard-tile-peek { filter: none; }
-/* 칸이 좁으면 낱말 단위로 줄을 바꾼다(「열쇠가 / 필요해요」). */
+/* 칸이 좁으면 낱말 단위로 줄을 바꾼다. */
 .yard-tile-name, .yard-tile-count, .yard-tile-hint { flex: none; font-size: var(--fs-s); line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; }
 .yard-tile.can-open { border-color: var(--c-gold); }
-.yard-tile.can-open .yard-tile-lock { background: color-mix(in srgb, var(--c-ink) 80%, var(--c-gold)); }
-.yard-tile-key { position: absolute; right: 6px; bottom: 4px; animation: yard-call 1.2s ease-in-out infinite; }
+.yard-tile.can-open .yard-tile-lock img { opacity: .8; filter: none; }
 .yard-tile.is-opened { animation: yard-opened .7s ease-out; }
 @keyframes yard-opened { 0% { transform: scale(.6) rotate(-6deg); } 60% { transform: scale(1.1) rotate(2deg); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .yard-tile, .yard-tile-key, .yard-tile.is-opened { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .yard-tile, .yard-tile.is-opened { animation: none; } }
 /* 아이패드 세로: 3열, 1.11.4 와 같은 줄 높이(화면 높이 ÷ 2.85). */
 @media (orientation: portrait) {
   .yard-list {
@@ -589,11 +586,12 @@
     grid-auto-rows: max(170px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 110px) / 3.7));
   }
 }
-/* 폰 가로: 3열(2열이면 카드가 화면보다 커짐), 제목·열쇠 수를 한 줄로 해 머리 띠를 낮춘다. */
+/* 폰 가로: 2열. 다음 줄 윗부분이 보이게 카드 높이와 머리 띠를 낮춘다. */
 @media (orientation: landscape) and (max-height: 520px) {
   .yard-list {
-    grid-auto-rows: max(170px, calc((100vh - 80px) / 1.55));
-    grid-auto-rows: max(170px, calc((100dvh - 80px) / 1.55));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: clamp(112px, calc((100vh - var(--safe-top) - var(--safe-bottom) - 106px) / 1.5), 212px);
+    grid-auto-rows: clamp(112px, calc((100dvh - var(--safe-top) - var(--safe-bottom) - 106px) / 1.5), 212px);
   }
 }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
@@ -632,6 +630,26 @@
 }
 .yard-confirm, .yard-unlock-card { display: grid; justify-items: center; gap: var(--gap-m); text-align: center; font-size: var(--fs-l); }
 .yard-confirm p, .yard-unlock-card p { margin: 0; }
+.yard-confirm-modal .modal-header { justify-content: center; }
+.yard-confirm-place { display: grid; justify-items: center; gap: var(--gap-s); font-weight: var(--fw-heavy); }
+.yard-confirm-place img { width: 112px; height: 96px; border: var(--border); border-radius: var(--r-s); object-fit: cover; object-position: center 36%; image-rendering: pixelated; }
+.yard-confirm-details { display: grid; gap: var(--gap-s); width: 100%; }
+.yard-confirm-balance {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  align-items: center;
+  padding: var(--gap-s) 0;
+  border: var(--border);
+  border-radius: var(--r-s);
+  background: var(--c-sky);
+  font-size: var(--fs-m);
+  line-height: 1.2;
+  word-break: keep-all;
+}
+.yard-confirm-balance p { padding: var(--gap-s); }
+.yard-confirm-balance p + p { border-inline-start: 1px solid var(--c-line); }
+.yard-confirm-balance b { font-size: var(--fs-l); font-weight: var(--fw-heavy); }
+.yard-confirm-hint { font-size: var(--fs-m); word-break: keep-all; }
 .yard-confirm-keys { display: inline-flex; align-items: center; gap: var(--gap-s); padding: var(--gap-s) var(--gap-l); border-radius: var(--r-pill); background: var(--c-surface); box-shadow: var(--shadow-1); font-size: var(--fs-l); font-weight: var(--fw-heavy); }
 .yard-confirm-keys .yard-key-art { width: 40px; height: 40px; }
 .yard-confirm-keys b { font-size: var(--fs-xl); line-height: 1; }
@@ -639,4 +657,8 @@
 .yard-confirm-short { color: var(--c-primary-press); font-weight: var(--fw-heavy); }
 .yard-unlock-art { animation: yard-hop .8s ease-out 2; }
 .yard-confirm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap-m); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .yard-confirm { grid-template-columns: auto 1fr; align-items: center; }
+  .yard-confirm-actions { grid-column: 1 / -1; }
+}
 @media (prefers-reduced-motion: reduce) { .yard-unlock-art { animation: none; } }

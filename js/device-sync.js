@@ -40,8 +40,8 @@
     return next;
   }
   async function call(method, body, key, keepalive = false) {
-    // 놀이 한도와 과목별 나이를 아는 앱으로 알린다(api/sync.mjs).
-    const headers = { 'X-Save-Format': 'play-limit' };
+    // 마을 열쇠 지출을 비롯해 놀이 한도·과목별 나이를 읽을 수 있다고 알린다(api/sync.mjs).
+    const headers = { 'X-Save-Format': 'yard-keys' };
     if (body) headers['Content-Type'] = 'application/json';
     if (key) headers.Authorization = 'Bearer ' + key;
     const response = await root.fetch('/api/sync', { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit', cache: 'no-store', keepalive });
@@ -74,8 +74,8 @@
       const result = await call('PUT', { baseRevision: link.revision, state: local }, link.key, keepalive);
       if (!currentResponse(link, result)) return;
       if (result.status === 200) {
-        const synced = result.data.playLimit ? { ...local, playLimit: result.data.playLimit } : local;
-        if (stable(synced.playLimit) !== stable(local.playLimit)) S().applyRemote(synced);
+        const synced = result.data.state ?? (result.data.playLimit ? { ...local, playLimit: result.data.playLimit } : local);
+        if (stable(synced) !== stable(local)) S().applyRemote(synced);
         writeLink({ ...link, revision: result.data.revision }); lastSynced = stable(synced); setStatus('synced'); return;
       }
       if (result.status !== 409) return failed(result);

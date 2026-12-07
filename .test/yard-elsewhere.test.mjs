@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const context = { window: {} };
 vm.createContext(context);
+vm.runInContext(fs.readFileSync('js/core.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/yard.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/pokemon-text.js', 'utf8'), context);
 const Y = context.window.YardScene;
@@ -51,7 +52,7 @@ test('다른 마당 친구를 누르면 가려는 마당을 돌려주고 배치�
 test('잠긴 마당에만 남아 있는 친구도 열쇠로 열 대상 마당을 찾는다', () => {
   const state = { caught: range(30), yard: range(10), yards: { forest: [11] } };
   assert.deepEqual(plain(Y.toggleYard(state, 'meadow', 11)), { ids: range(10), result: 'visit', destination: 'forest' });
-  assert.deepEqual(plain(Y.openTheme(state, 'forest')), { yardsOpen: ['forest'] });
+  assert.deepEqual(plain(Y.openTheme(state, 'forest')), { yardsOpen: ['forest'], yardKeySpent: { forest: 1 } });
   const keyless = { ...state, caught: range(19) };
   assert.equal(Y.toggleYard(keyless, 'meadow', 11).destination, 'forest');
   assert.equal(Y.openTheme(keyless, 'forest'), null);

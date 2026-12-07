@@ -14,14 +14,15 @@
   const WRONG_PIN_DELAY_MS = 1000;
   // 낱말 수와 놀이 시간을 기기별로 세는 이 기기의 id. 처음 묶거나 놀이 시간을 정할 때 만든다.
   const DEVICE_KEY = 'poke-adventure:device-id:v1';
-  const PROGRESS_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
+  const PROGRESS_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'yardKeySpent', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
+  const OPTIONAL_PROGRESS_KEYS = ['yards', 'yardsOpen', 'yardKeySpent', 'moods', 'wordsByDevice'];
   const STATE_KEYS = [...PROGRESS_KEYS, 'playLimit'];
   const DEVICE_ID = /^[a-z0-9]{8,32}$/;
   // 과목별 나이(mathAge·koreanAge·englishAge·creativeAge, 1.9.0)는 옛 값(mathMax·koreanLevel·englishLevel·difficulty)과 함께 둔다(js/core.js subjectLearning).
   const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel', 'mathAge', 'koreanAge', 'englishAge', 'creativeAge'];
-  // js/yard.js THEMES 와 같은 id(풀밭 마당 meadow 는 옛 yard 칸). 열쇠로 여는 마을은 눈의 마을을 뺀 나머지.
-  const YARD_THEMES = ['snow', 'forest', 'sea', 'doll', 'robot', 'car', 'dino', 'sweets', 'cherry', 'space', 'gem', 'desert', 'autumn', 'flower'];
-  const YARD_KEY_THEMES = YARD_THEMES.filter(id => id !== 'snow');
+  const { YARD_KEY_COSTS, NEW_YARD_KEY_COSTS } = root.GameRules;
+  const YARD_KEY_THEMES = Object.keys(YARD_KEY_COSTS);
+  const YARD_THEMES = ['snow', ...YARD_KEY_THEMES];
   const SEEN = ['toured', 'stamps', 'wordbook', 'yard', 'settings'];
   // 잠금 해제 유지(2026-11-30 사용자 「화면 내렸다 올리면 잠겨져, 1시간 이상 되면 잠그게」): 마지막으로 쓴 시각(조작·화면 내림)에서
   // 1시간이 지나야 잠근다. iOS 가 내려 둔 탭을 다시 불러와도 이어지게 이 기기에 「누구·잠금 세대·마지막 시각·만료 시각」만 둔다.
@@ -49,7 +50,7 @@
   // detail.remote: 다른 기기·다른 창이 이미 한 일을 받아 합친 것(js/game.js 가 열쇠 축하 카드를 다시 띄우지 않는다).
   const REMOTE = { remote: true };
   function emit(detail) { root.dispatchEvent(new CustomEvent('savechange', { detail })); }
-  function setStatus(message) { status = message; emit(); }
+  function setStatus(message, detail) { status = message; emit(detail); }
   function resetEvent(name) { root.dispatchEvent(new CustomEvent('progressreset', { detail: { name } })); }
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
   function object(value) { return value && typeof value === 'object' && !Array.isArray(value); }
@@ -123,9 +124,18 @@
       check(Object.values(result.yards).every(ids => ids.every(id => result.caught.includes(id))), '잡은 포켓몬만 마당에 둘 수 있어요.');
     }
     // 열쇠로 연 마을. 한 번 연 마을은 닫지 않는다: 두 기기·두 창이 같은 열쇠로 다른 마을을 열었으면 합친 기록은 열쇠 수보다 많을 수 있다
-    // (1.10.4 전에는 앞에서부터 잘라 한 기기의 마을이 닫히고 두 기기가 서로 고쳐 쓰기를 되풀이했다). 새로 여는 것은 열쇠가 있을 때만(js/yard.js openTheme).
+    // (1.10.4 전에는 앞에서부터 잘라 한 기기의 마을이 닫히고 두 기기가 서로 고쳐 쓰기를 되풀이했다).
     if (result.yardsOpen === undefined) delete result.yardsOpen;
     else check(Array.isArray(result.yardsOpen) && result.yardsOpen.every(id => YARD_KEY_THEMES.includes(id)) && new Set(result.yardsOpen).size === result.yardsOpen.length, '마을 기록이 올바르지 않아요.');
+    const opened = result.yardsOpen || [];
+    if (result.yardKeySpent !== undefined) {
+      check(object(result.yardKeySpent) && Object.entries(result.yardKeySpent).every(([id, cost]) =>
+        opened.includes(id) && (cost === YARD_KEY_COSTS[id] || (cost === 1 && !Object.hasOwn(NEW_YARD_KEY_COSTS, id)))), '마을 열쇠 기록이 올바르지 않아요.');
+    }
+    check(opened.every(id => !Object.hasOwn(NEW_YARD_KEY_COSTS, id) || Object.hasOwn(result.yardKeySpent || {}, id)), '마을 열쇠 기록이 빠져 있어요.');
+    // 옛 기록에 가격이 없으면 그때의 값 1개를 사용한다. 다음 저장·백업·전송에 이 가격이 담긴다.
+    if (opened.length) result.yardKeySpent = root.GameRules.yardKeySpending(result);
+    else delete result.yardKeySpent;
     // 하루 기분 스티커(날짜 → 기분). 처음 고르기 전에는 저장하지 않는다(yards 와 같은 이유).
     if (result.moods === undefined) delete result.moods;
     else {
@@ -368,7 +378,7 @@
     patch = withDeviceWords(patch);
     return updateProgress(() => ({ patch, preferences }));
   }
-  function updateProgress(change) {
+  function updateProgress(change, detail) {
     needLogin();
     let latest, readFailure = null;
     try { latest = freshRecord(); }
@@ -376,17 +386,31 @@
     if (noticeReset(latest)) return false;
     const current = mergeState(latest.state, state);
     const changes = change(current);
-    if (!changes) { state = current; return false; }
+    if (!changes) {
+      const changed = JSON.stringify(current) !== JSON.stringify(state);
+      state = current;
+      if (changed) emit(REMOTE);
+      return false;
+    }
     const { patch, preferences } = changes;
     const now = Date.now();
     // 한도만 저장하는 동안에는 기분 스티커 등 다른 기록의 최신 시각이 바뀌지 않는다.
     const updatedAt = changes.playTime ? current.updatedAt : now;
     const candidate = validatedState({ ...current, ...patch, settings: { ...current.settings, ...patch.settings }, updatedAt, preferencesUpdatedAt: preferences ? Math.max(now, current.preferencesUpdatedAt + 1) : current.preferencesUpdatedAt }, false);
+    const event = detail || { caughtBefore: current.caught.length };
     state = mergeState(latest.state, candidate);
     // 읽을 수 없는 디스크를 오래된 메모리 사본으로 덮어쓰지 않는다. 새 진행은 백업할 수 있게 메모리에 둔다.
-    if (readFailure) { pending = true; setStatus(readFailure.message); return false; }
-    try { save(nextRecord(latest, { state: copy(state) })); pending = false; setStatus('이 기기에 저장했어요'); return true; }
-    catch (error) { pending = true; setStatus(error.message); return false; }
+    if (readFailure) { pending = true; setStatus(readFailure.message, event); return false; }
+    try { save(nextRecord(latest, { state: copy(state) })); pending = false; setStatus('이 기기에 저장했어요', event); return true; }
+    catch (error) { pending = true; setStatus(error.message, event); return false; }
+  }
+  function openYard(id) {
+    let patch = null;
+    updateProgress(current => {
+      patch = root.GameRules.openYard(current, id);
+      return patch && { patch };
+    });
+    return Boolean(patch);
   }
   // 배틀에서 볼이 닫힌 뒤 한 번. 포획과 자동 동행, 이 놀이의 마릿수를 한 번에 저장한다.
   function completeCapture(id) {
@@ -452,8 +476,10 @@
     state = mergeState(latest.state, state);
     record = latest;
     const next = attendance(state);
-    if (pending || JSON.stringify(next) !== JSON.stringify(latest.state)) { state = next; update({}); }
-    else setStatus('이 기기에 저장되어 있어요');
+    if (pending || JSON.stringify(next) !== JSON.stringify(latest.state)) {
+      state = next;
+      updateProgress(() => ({ patch: {} }), REMOTE);
+    } else setStatus('이 기기에 저장되어 있어요', REMOTE);
   }
   async function logout() {
     accountEpoch++;
@@ -486,7 +512,7 @@
     try { backup = JSON.parse(raw); } catch { throw new Error('백업 파일을 읽지 못했어요. JSON 파일을 골라 주세요.'); }
     safeTree(backup); limitedKeys(backup, ['format', 'version', 'exportedAt', 'state']);
     check(backup.format === 'poke-adventure-device-backup' && backup.version === VERSION && time(backup.exportedAt), '백업 파일 버전과 날짜를 확인해 주세요.');
-    check(object(backup.state) && PROGRESS_KEYS.every(key=>key==='yards'||key==='yardsOpen'||key==='moods'||key==='wordsByDevice'||Object.hasOwn(backup.state,key)), '백업에 필요한 진행 기록이 빠져 있어요. 원래 백업 파일을 골라 주세요.');
+    check(object(backup.state) && PROGRESS_KEYS.every(key => OPTIONAL_PROGRESS_KEYS.includes(key) || Object.hasOwn(backup.state, key)), '백업에 필요한 진행 기록이 빠져 있어요. 원래 백업 파일을 골라 주세요.');
     // 지금 기록과 합친다(2026-11-29 결정): 잡은 포켓몬·도장·기분은 더하고 설정·친구·마당은 나중에 바꾼 쪽.
     // 백업이 예전 「처음부터 다시」 앞의 것이어도 버려지지 않게 초기화 경계를 지금 기록에 맞춘다.
     const incoming = validatedState(backup.state), latest = freshRecord();
@@ -496,7 +522,7 @@
     const next = mergeState(current, incoming);
     next.updatedAt = Math.max(Date.now(), current.updatedAt + 1);
     save(nextRecord(latest, { state: next }));
-    state = copy(next); pending = false; setStatus('백업 기록을 이 기기 기록과 합쳤어요'); return data();
+    state = copy(next); pending = false; setStatus('백업 기록을 이 기기 기록과 합쳤어요', REMOTE); return data();
   }
   // 기기 맞추기(js/device-sync.js): 서버가 준 기록을 이 기기 기록과 합쳐 저장한다. 늦게 「처음부터 다시」한 쪽이 통째로 이긴다.
   // joining(코드를 넣어 처음 묶을 때): 묶기 전 이 기기의 「처음부터 다시」가 다른 기기 기록을 통째로 지우지 않게(1.10.4 전 사고 경로)
@@ -510,7 +536,7 @@
     const before = JSON.stringify(state), local = mergeState(latest.state, state);
     if (joining) { local.resetAt = incoming.resetAt; local.preferencesUpdatedAt = 0; }
     const resetting = incoming.resetAt > local.resetAt;
-    state = mergeState(local, incoming);
+    state = mergeState(incoming, local);
     const changed = JSON.stringify(state) !== before;
     try { save(nextRecord(latest, { state: copy(state) })); pending = false; }
     catch (error) { pending = true; status = error.message; }
@@ -549,7 +575,7 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime,
+  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.

@@ -214,6 +214,72 @@ test('열쇠로 연 마을(yardsOpen)은 한 번 열면 닫지 않는다(합친 
   assert.deepEqual(h.disk().state.yardsOpen,['car','doll','robot']);
 });
 
+const yardCaught = count => Array.from({length: count}, (_, index) => index + 1);
+
+test('옛 수첩을 열면 마을별 1개로 읽고 새 마을과 실제 가격을 함께 저장한다', async () => {
+  const first = await registered();
+  first.storage.update({ caught: yardCaught(70), yardsOpen: ['forest', 'space', 'sweets'], yards: { space: [25] } }, true);
+  const legacy = first.disk();
+  delete legacy.state.yardKeySpent;
+  first.values.set(KEY, JSON.stringify(legacy));
+  const next = harness(first.values);
+  await next.storage.init();
+  assert.deepEqual(plain(next.storage.state.yardKeySpent), { forest: 1, space: 1, sweets: 1 });
+  assert.deepEqual(plain(next.storage.state.yards), { space: [25] });
+  assert.equal(next.storage.openYard('train'), true);
+  assert.deepEqual(next.disk().state.yardsOpen, ['forest', 'space', 'sweets', 'train']);
+  assert.deepEqual(next.disk().state.yardKeySpent, { forest: 1, space: 1, sweets: 1, train: 2 });
+  assert.equal(next.storage.openYard('train'), false);
+  assert.equal(next.storage.openYard('cloud'), false);
+  assert.equal(next.requests, 0, '미연결 수첩은 기기 기록만 사용');
+});
+
+test('두 창에서 열기 확인이 열려 있어도 저장 순간 남은 열쇠를 다시 확인한다', async () => {
+  const first = await registered();
+  first.storage.update({ caught: yardCaught(40) });
+  const stale = harness(first.values);
+  await stale.storage.init();
+  assert.equal(first.storage.openYard('cloud'), true);
+  const revision = first.disk().revision;
+  assert.equal(stale.storage.state.yardKeySpent, undefined);
+  assert.equal(stale.storage.openYard('train'), false);
+  assert.equal(stale.storage.openYard('cloud'), false);
+  assert.equal(stale.disk().revision, revision);
+  assert.deepEqual(plain(stale.storage.state.yardKeySpent), { cloud: 3 });
+  assert.equal(stale.events.at(-1).detail.remote, true);
+});
+
+test('구백업은 빠진 마을만 1개로 더하고 기기에 남은 실제 지출과 배치를 보존한다', async () => {
+  const device = await registered();
+  device.storage.update({ caught: yardCaught(50) });
+  assert.equal(device.storage.openYard('space'), true);
+  assert.equal(device.storage.openYard('harbor'), true);
+  device.storage.update({ yards: { space: [25], harbor: [7] } }, true);
+  const legacy = JSON.parse(await device.storage.exportBackup());
+  legacy.state.caught = yardCaught(160);
+  legacy.state.yardsOpen = ['space', 'gem'];
+  legacy.state.yards = { space: [25], gem: [1] };
+  delete legacy.state.yardKeySpent;
+  for (let attempt = 0; attempt < 2; attempt++) await device.storage.importBackup(JSON.stringify(legacy));
+  assert.deepEqual(device.disk().state.yardKeySpent, { harbor: 1, gem: 1, space: 3 });
+  assert.deepEqual(device.disk().state.yards, { harbor: [7], gem: [1], space: [25] });
+  assert.equal(device.disk().state.caught.length, 160);
+  assert.equal(device.events.at(-1).detail.remote, true, '백업 복원으로 새 열쇠 축하 카드를 띄우지 않는다');
+
+  const backup = await device.storage.exportBackup();
+  const fresh = await registered();
+  await fresh.storage.importBackup(backup);
+  assert.deepEqual(fresh.disk().state.yardKeySpent, device.disk().state.yardKeySpent);
+  assert.deepEqual(fresh.disk().state.yards, device.disk().state.yards);
+  const saved = fresh.values.get(KEY);
+  for (const invalid of [{ harbor: 2 }, { harbor: 0 }, { harbor: '1' }, { harbor: 1, forest: 1 }, {}]) {
+    const bad = JSON.parse(backup);
+    bad.state.yardKeySpent = invalid;
+    await assert.rejects(fresh.storage.importBackup(JSON.stringify(bad)), /마을 열쇠 기록/);
+    assert.equal(fresh.values.get(KEY), saved);
+  }
+});
+
 test('쓴 낱말 수의 기기별 칸(wordsByDevice)은 저장·병합·백업에서 보존되고 합으로 센다',async()=>{
   const h=await registered();
   const record=h.disk();record.state.wordsByDevice={aaaaaaaa:3,bbbbbbbb:4};record.state.wordsWritten=4;h.values.set(KEY,JSON.stringify(record));

@@ -63,11 +63,17 @@ async function deviceOf(req, store) {
 }
 const newKey = () => randomBytes(32).toString('base64url');
 const rules = () => globalThis.window.GameRules;
-// 앱이 읽을 수 있는 필드만 내려 보낸다. 옛 앱이 올린 기록도 서버의 놀이 한도와 과목별 나이를 보존한다.
-const supportsPlayLimit = req => req.headers?.['x-save-format'] === 'play-limit';
+// 앱이 읽을 수 있는 필드와 마을만 내려 보낸다.
+const supportsYardKeys = req => req.headers?.['x-save-format'] === 'yard-keys';
+const supportsPlayLimit = req => supportsYardKeys(req) || req.headers?.['x-save-format'] === 'play-limit';
 function forClient(req, state) {
-  if (supportsPlayLimit(req)) return state;
-  const { playLimit, ...progress } = state;
+  if (supportsYardKeys(req)) return state;
+  const { yardKeySpent, ...legacy } = state;
+  const newYard = id => Object.hasOwn(rules().NEW_YARD_KEY_COSTS, id);
+  if (legacy.yardsOpen) legacy.yardsOpen = legacy.yardsOpen.filter(id => !newYard(id));
+  if (legacy.yards) legacy.yards = Object.fromEntries(Object.entries(legacy.yards).filter(([id]) => !newYard(id)));
+  if (supportsPlayLimit(req)) return legacy;
+  const { playLimit, ...progress } = legacy;
   return req.headers?.['x-save-format'] === 'subject-age' ? progress : rules().withoutSubjectAges(progress);
 }
 
@@ -87,11 +93,19 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
         if (!Number.isSafeInteger(body.baseRevision) || body.baseRevision < 1) refuse(400, '기록 번호가 올바르지 않아요.');
         const checked = checkedState(body.state);
         const device = await deviceOf(req, store);
-        if (body.baseRevision !== device.revision) return send(res, 409, { revision: device.revision, state: forClient(req, device.state) });
-        // 옛 앱이 나이 없이 올려도 저장된 과목 나이를 지우지 않는다(기록 번호가 같을 때만 쓰므로 device.state 가 덮을 기록이다).
-        const playLimit = rules().mergePlayLimit(device.state?.playLimit, checked.playLimit);
-        const state = { ...checked, settings: rules().keepSubjectAges(checked.settings, device.state?.settings), playLimit };
+        const saved = device.state;
+        const serverReset = saved.resetAt || 0;
+        if (body.baseRevision !== device.revision || checked.resetAt < serverReset) return send(res, 409, { revision: device.revision, state: forClient(req, saved) });
+        // 옛 앱은 새 마을·배치·비용을 올리지 않는다. 같은 초기화 시각이면 서버 기록과 합쳐 보존한다.
+        const state = { ...checked, settings: rules().keepSubjectAges(checked.settings, saved.settings) };
+        if (checked.resetAt === serverReset) {
+          Object.assign(state, rules().mergeYardProgress(saved, checked));
+          state.caught = [...new Set([...saved.caught, ...checked.caught])].sort((a, b) => a - b);
+        }
+        const playLimit = rules().mergePlayLimit(saved.playLimit, checked.playLimit);
+        if (playLimit) state.playLimit = playLimit;
         const result = await store.writeRecord(device.recordId, state, body.baseRevision);
+        if (result.ok && supportsYardKeys(req)) return send(res, 200, { revision: result.revision, state });
         if (result.ok) return send(res, 200, { revision: result.revision, playLimit: supportsPlayLimit(req) ? playLimit : undefined });
         if (result.gone) refuse(401, '이 기기 연결을 찾지 못했어요.');
         return send(res, 409, { revision: result.revision, state: forClient(req, result.state) });
