@@ -2255,10 +2255,10 @@
   // 확인 창(브라우저 기본 확인 창 대신 게임 창 — 같은 글씨·버튼, 부모 안내라 존댓말): 할 일 버튼 하나와 「그만두기」 하나.
   // 머리의 X 는 「그만두기」와 같은 일이라 뺀다(한 화면에 같은 일 버튼 둘 금지). Esc·창 바깥 누르기는 「그만두기」(data-action=close-modal)를 누른다.
   // 「그만두기」는 창을 다 닫지 않고 onCancel(보던 창으로 돌아가기)을 한다. 할 일을 누르면 두 버튼을 잠그고 onConfirm 을 한 번만 부른다.
-  function confirmModal({ title, notes, confirmLabel, onConfirm, onCancel }) {
+  function confirmModal({ title, notes, confirmLabel, cancelLabel = '그만두기', variant = '', onConfirm, onCancel }) {
     if (screen === 'rest') return;
     const paragraphs = notes.map(note => `<p class="reset-note">${escape(note)}</p>`).join('');
-    showModal(`<h2 id="modal-title">${escape(title)}</h2>`, `<div class="confirm-body">${paragraphs}<div class="reset-actions"><button type="button" class="button" data-confirm-ok>${confirmLabel}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></div>`, 'modal--form modal--confirm');
+    showModal(`<h2 id="modal-title">${escape(title)}</h2>`, `<div class="confirm-body">${paragraphs}<div class="reset-actions"><button type="button" class="button" data-confirm-ok>${confirmLabel}</button><button type="button" class="button secondary" data-action="close-modal">${escape(cancelLabel)}</button></div></div>`, ['modal--form modal--confirm', variant].filter(Boolean).join(' '));
     modalRoot.querySelector('.modal-header .close-button')?.remove();
     const ok = modalRoot.querySelector('[data-confirm-ok]');
     const cancel = modalRoot.querySelector('.confirm-body [data-action=close-modal]');
@@ -2573,13 +2573,73 @@
     window.FeatureTour?.visited('wordbook');
     window.VoiceGuide?.say('wordbook');
   }
-  // 마을 목록·상세의 화살표·눈의 마을 축하 카드에서 열린 마당으로 들어간다.
-  function goYard(id, focusTitle = false) {
+  // 마을 목록·화살표·친구 고르기·축하 카드에서 열린 마당으로 들어간다.
+  function goYard(id, focusTitle = false, pokemonId = null) {
     if (!YardScene.themeOpen(id, S.state)) return;
     yardTheme = id;
-    const onArrive = focusTitle ? () => main.querySelector('#yard-title')?.focus({ preventScroll: true }) : null;
+    const onArrive = () => {
+      if (pokemonId) yardSession?.highlight(pokemonId);
+      else if (focusTitle) main.querySelector('#yard-title')?.focus({ preventScroll: true });
+    };
     void travelTo('yard', 'travel', YardScene.themeName(id), '', onArrive);
   }
+
+  // 마을 목록과 마당 친구 고르기에서 같은 열쇠 수와 열기 안내를 쓴다.
+  function confirmYardOpen(id, open, { pokemonName = '', onCancel = closeModal } = {}) {
+    const name = YardScene.themeName(id);
+    const keys = YardScene.keyStatus(S.state);
+    const canOpen = Boolean(open) && id !== 'snow' && keys.canOpen;
+    const title = canOpen ? `${name}을 열까?` : `${name}은 잠겨 있어`;
+    const backLabel = canOpen ? (pokemonName ? '아니' : '다른 마을 볼래') : '알겠어!';
+    const openButton = canOpen ? '<button class="button" type="button" data-yard-confirm="open">열기!</button>' : '';
+    const backButton = `<button class="button${canOpen ? ' secondary' : ''}" type="button" data-yard-confirm="back" data-action="close-modal">${backLabel}</button>`;
+    const short = canOpen || id === 'snow' ? '' : '열쇠가 모자라요!';
+    const line = id === 'snow' ? `포켓몬 ${YardScene.nextUnlockIn(S.state)}마리 더 잡으면 ${name}이 열려요.` : keys.line;
+    const friend = pokemonName ? `${PokemonText.josa(pokemonName, '이/가')} 기다리고 있어!` : '';
+    const heading = `<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${escape(title)}</h2>`;
+    showModal(heading, `<div class="yard-confirm">
+      <i class="yard-confirm-art" aria-hidden="true" style="background-image:url('${YardScene.propSheet(id)}')"></i>
+      ${friend ? `<p>${escape(friend)}</p>` : ''}
+      ${yardKeyBadge(keys.have)}
+      ${short ? `<p class="yard-confirm-short">${short}</p>` : ''}
+      <p>${escape(line)}</p>
+      <div class="yard-confirm-actions">${openButton}${backButton}</div>
+    </div>`, 'yard-confirm-modal');
+    modalRoot.querySelector('.modal-header .close-button')?.remove();
+    const back = modalRoot.querySelector('[data-yard-confirm="back"]');
+    back.addEventListener('click', event => {
+      event.stopPropagation();
+      onCancel();
+    });
+    back.focus({ preventScroll: true });
+    modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => { closeModal(); open(); });
+    readAloud('yard-confirm-' + id + '-' + keys.have, `${title}${canOpen ? '' : '.'} ${friend} 지금 열쇠 ${keys.have}개. ${short} ${line}`);
+  }
+
+  function confirmYardVisit(id, pokemonId, pokemonName, onCancel) {
+    const name = YardScene.themeName(id);
+    if (!YardScene.themeOpen(id, S.state)) {
+      const open = () => {
+        if (!YardScene.themeOpen(id, S.state)) {
+          const patch = YardScene.openTheme(S.state, id);
+          if (!patch) { confirmYardOpen(id, null, { pokemonName, onCancel }); return; }
+          S.update(patch, true);
+          jingle('gift');
+        }
+        goYard(id, false, pokemonId);
+      };
+      confirmYardOpen(id, open, { pokemonName, onCancel });
+      return;
+    }
+    const title = `${PokemonText.josa(name, '으로/로')} 갈까?`;
+    const note = `${PokemonText.josa(pokemonName, '이/가')} 기다리고 있어!`;
+    confirmModal({
+      title, notes: [note], confirmLabel: '갈래', cancelLabel: '아니', variant: 'yard-visit-modal', onCancel,
+      onConfirm: () => { closeModal(); goYard(id, false, pokemonId); }
+    });
+    readAloud('yard-visit-' + id + '-' + pokemonId, `${note} ${title}`);
+  }
+
   // 마을 고르기(YardScene.mountList): 마을 타일을 골라 들어가거나 열쇠로 잠긴 마을을 연다.
   function yardsScreen() {
     yardSession?.destroy();
@@ -2587,21 +2647,7 @@
       storage: S, sound,
       read: text => readAloud('yard-list-' + text, text),
       onPick: goYard,
-      // open 이 null 이면 열쇠가 모자란 경우: 같은 창에 0개와 더 잡을 수를 보여 주고 닫기 버튼 하나만 둔다.
-      confirmOpen: (id, open) => {
-        const name = YardScene.themeName(id);
-        const keys = YardScene.keyStatus(S.state);
-        const canOpen = Boolean(open) && keys.canOpen;
-        const title = canOpen ? `${name}을 열까?` : `${name}은 잠겨 있어`;
-        const actions = canOpen
-          ? '<button class="button" type="button" data-yard-confirm="open">열기!</button><button class="button secondary" type="button" data-yard-confirm="back">다른 마을 볼래</button>'
-          : '<button class="button" type="button" data-yard-confirm="back">알겠어!</button>';
-        const short = canOpen ? '' : '<p class="yard-confirm-short">열쇠가 모자라요!</p>';
-        showModal(`<h2 id="modal-title" class="yard-confirm-title"><i class="yard-key-art" aria-hidden="true"></i>${escape(title)}</h2>`, `<div class="yard-confirm"><i class="yard-confirm-art" aria-hidden="true" style="background-image:url('${YardScene.propSheet(id)}')"></i>${yardKeyBadge(keys.have)}${short}<p>${escape(keys.line)}</p><div class="yard-confirm-actions">${actions}</div></div>`, 'yard-confirm-modal');
-        readAloud('yard-confirm-' + id + '-' + keys.have, `${title}${canOpen ? '?' : '.'} 지금 열쇠 ${keys.have}개. ${canOpen ? '' : '열쇠가 모자라요. '}${keys.line}`);
-        modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => { closeModal(); open(); });
-        modalRoot.querySelector('[data-yard-confirm="back"]')?.addEventListener('click', () => closeModal());
-      },
+      confirmOpen: confirmYardOpen,
       celebrate: () => { jingle('gift'); }
     });
   }
@@ -2646,7 +2692,7 @@
   function yardScreen() {
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
-    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard });
+    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard, onVisit: confirmYardVisit });
     window.FeatureTour?.visited('yard');
     window.VoiceGuide?.say('yard');
   }

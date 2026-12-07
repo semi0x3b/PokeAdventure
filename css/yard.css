@@ -163,6 +163,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 .yard-pokemon:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 2px; border-radius: var(--r-s); }
+.yard-pokemon.is-highlighted {
+  outline: 3px solid var(--c-blue);
+  outline-offset: 3px;
+  border-radius: var(--r-s);
+  box-shadow: 0 0 0 3px var(--c-surface);
+}
 .yard-sprite {
   position: absolute;
   inset: 0;
@@ -242,6 +248,7 @@
   animation: yard-name-pop .25s ease-out;
 }
 @keyframes yard-name-pop { from { transform: scale(.6); opacity: 0; } }
+.yard-pokemon.is-highlighted .yard-name { bottom: calc(100% + var(--gap-s)); }
 
 /* ---------- 멘트·빈 마당·모서리 버튼 ---------- */
 .yard-line {
@@ -371,17 +378,16 @@
   min-width: 0;
   padding: var(--gap-s);
   border: var(--border);
-  border-radius: var(--r-m);
+  border-radius: var(--r-s);
   background: var(--c-paper);
   box-shadow: var(--press);
   transition: transform .1s ease, box-shadow .1s ease;
 }
-.yard-choice:not(.elsewhere):active { transform: translateY(3px); box-shadow: var(--press-down); }
+.yard-choice:not(.locked):active { transform: translateY(3px); box-shadow: var(--press-down); }
 .yard-choice img { flex: none; width: 100%; height: calc(var(--touch) + var(--gap-s)); object-fit: contain; pointer-events: none; }
 .yard-choice.active { background: var(--c-right-bg); }
-.yard-choice.locked, .yard-choice.elsewhere { background: var(--c-disabled); box-shadow: none; }
+.yard-choice.locked { background: var(--c-disabled); box-shadow: none; }
 .yard-choice.locked img { opacity: .45; }
-.yard-choice.elsewhere { cursor: default; }
 .yard-choice.elsewhere img { opacity: .4; filter: grayscale(1); }
 .yard-choice-where {
   max-width: 100%;
@@ -613,7 +619,17 @@
   }
 }
 
-/* ---------- 마을 열기·열림 축하 카드 ---------- */
+/* ---------- 마당 방문·마을 열기·열림 축하 카드 ---------- */
+.yard-visit-modal .modal-header { justify-content: center; text-align: center; }
+.yard-visit-modal .confirm-body { text-align: center; }
+.yard-visit-modal .reset-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (orientation: portrait) and (max-width: 480px) {
+  .yard-visit-modal .modal-header h2 { font-size: var(--fs-l); }
+  .yard-visit-modal .reset-actions { grid-template-columns: minmax(0, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .yard-confirm-modal .yard-confirm-art { display: none; }
+}
 .yard-confirm, .yard-unlock-card { display: grid; justify-items: center; gap: var(--gap-m); text-align: center; font-size: var(--fs-l); }
 .yard-confirm p, .yard-unlock-card p { margin: 0; }
 .yard-confirm-keys { display: inline-flex; align-items: center; gap: var(--gap-s); padding: var(--gap-s) var(--gap-l); border-radius: var(--r-pill); background: var(--c-surface); box-shadow: var(--shadow-1); font-size: var(--fs-l); font-weight: var(--fw-heavy); }

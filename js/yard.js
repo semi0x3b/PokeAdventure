@@ -118,26 +118,27 @@
     return [...new Set([...party, ...caught])].filter(id => caughtSet.has(id)).slice(0, LIMIT);
   }
 
-  // 고르기 창에는 잡은 친구 모두와 풀어 둔 마당 이름을 보여 준다. 지금 마당이 여러 위치 중 하나면 먼저 표시한다.
+  // 옛 기록에 여러 마당이 있으면 지금 마당, 다른 열린 마당, 잠긴 마당 순으로 보여 준다.
   function pickerState(state, themeId) {
     const here = theme(themeId);
     const ids = yardIds(state, here.id);
     const active = new Set(ids);
-    const locations = new Map(ids.map(id => [id, [here.name]]));
-    for (const item of THEMES) {
-      if (item.id === here.id || !themeOpen(item.id, state)) continue;
+    const locations = new Map(ids.map(id => [id, [here]]));
+    for (const item of sortedThemes(state)) {
+      if (item.id === here.id) continue;
       for (const id of yardIds(state, item.id)) {
-        const names = locations.get(id) || [];
-        names.push(item.name);
-        locations.set(id, names);
+        const yards = locations.get(id) || [];
+        yards.push(item);
+        locations.set(id, yards);
       }
     }
     const caught = Array.isArray(state?.caught) ? state.caught : [];
     const choices = new Map();
     for (const id of caught) {
       const inYard = active.has(id);
-      const where = locations.get(id) || [];
-      choices.set(id, { inYard, where, elsewhere: !inYard && where.length > 0 });
+      const yards = locations.get(id) || [];
+      const destination = inYard ? null : (yards[0]?.id ?? null);
+      choices.set(id, { inYard, where: yards.map(item => item.name), destination });
     }
     return { ids, choices };
   }
@@ -148,16 +149,17 @@
     for (const pokemon of pokemonList) {
       const choice = choices.get(pokemon.id);
       if (!choice) continue;
-      (choice.elsewhere ? elsewhere : available).push(pokemon);
+      (choice.destination ? elsewhere : available).push(pokemon);
     }
     return [...available, ...elsewhere];
   }
 
-  // 다른 마당에만 있는 친구는 그 자리에서 빼고 와야 이 마당에 넣을 수 있다.
+  // 다른 마당에만 있는 친구를 고르면 배치 대신 방문할 마당을 돌려준다.
   function toggleYard(state, themeId, id) {
     const { ids, choices } = pickerState(state, themeId);
     const choice = choices.get(id);
-    if (!choice || choice.elsewhere) return { ids, result: 'invalid' };
+    if (!choice) return { ids, result: 'invalid' };
+    if (choice.destination) return { ids, result: 'visit', destination: choice.destination };
     if (choice.inYard) return { ids: ids.filter(other => other !== id), result: 'removed' };
     if (ids.length >= LIMIT) return { ids, result: 'full' };
     return { ids: [...ids, id], result: 'added' };
@@ -1076,7 +1078,7 @@
       actor.node.append(emote);
       later(() => emote.remove(), 1300);
     }
-    function showName(actor) {
+    function showName(actor, duration = 1700) {
       actor.node.querySelector('.yard-name')?.remove();
       const bubble = document.createElement('span');
       bubble.className = 'yard-name';
@@ -1084,9 +1086,20 @@
       actor.node.append(bubble);
       actor.talking = true;
       later(() => {
+        if (!bubble.isConnected) return;
         bubble.remove();
         actor.talking = false;
-      }, 1700);
+      }, duration);
+    }
+    function highlight(id) {
+      const actor = actors.find(item => item.id === id && !item.leaving);
+      if (!actor) return;
+      const duration = 3600;
+      actor.node.classList.add('is-highlighted');
+      showName(actor, duration);
+      actor.node.focus({ preventScroll: true });
+      draw();
+      later(() => actor.node.classList.remove('is-highlighted'), duration);
     }
     function hop(actor) {
       if (reduced) return;
@@ -1263,7 +1276,8 @@
       if (clear) clear.disabled = ids.length === 0;
       for (const [index, card] of cards.entries()) {
         const { id, name } = shown[index];
-        const { inYard, where, elsewhere } = choices.get(id);
+        const { inYard, where, destination } = choices.get(id);
+        const elsewhere = Boolean(destination);
         const locked = full && !inYard && !elsewhere;
         const location = where.join(', ');
         const label = card.querySelector('.yard-choice-where');
@@ -1280,8 +1294,9 @@
         card.classList.toggle('elsewhere', elsewhere);
         card.classList.toggle('locked', locked);
         card.setAttribute('aria-label', location ? `${name}, ${location}` : name);
-        card.setAttribute('aria-pressed', String(inYard));
-        if (elsewhere || locked) card.setAttribute('aria-disabled', 'true');
+        if (elsewhere) card.removeAttribute('aria-pressed');
+        else card.setAttribute('aria-pressed', String(inYard));
+        if (locked) card.setAttribute('aria-disabled', 'true');
         else card.removeAttribute('aria-disabled');
       }
       const title = document.querySelector('.yard-picker-title');
@@ -1301,6 +1316,17 @@
     function pick(id, choice) {
       const change = toggleYard(storage.state, themeId, id);
       if (change.result === 'invalid') return;
+      if (change.result === 'visit') {
+        const scrollTop = choice.closest('.yard-picker').scrollTop;
+        options.onVisit?.(change.destination, id, pokemonName(id), () => {
+          if (destroyed) return;
+          openPicker();
+          const picker = document.querySelector('.yard-picker');
+          picker.scrollTop = scrollTop;
+          picker.querySelector(`[data-yard-pick="${id}"]`)?.focus({ preventScroll: true });
+        });
+        return;
+      }
       if (change.result === 'full') {
         say('full');
         sound('wrong');
@@ -1445,7 +1471,7 @@
     start();
 
     const session = {
-      destroy,
+      destroy, highlight,
       // 시험용: 지금 마당 상태(걷는 칸, 포켓몬 발밑 위치와 그림이 보이는 상자)
       snapshot: () => ({
         layout,
