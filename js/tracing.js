@@ -53,11 +53,6 @@
     return alpha;
   }
 
-  // 화면을 돌리면 배틀 팝업이 통째로 다시 그려져 연습장이 새로 만들어진다. 막 닫힌 같은 글자 연습장의 획(상대 좌표)을 이어 받는다.
-  // 채점한 뒤에 닫힌 연습장(오답 뒤 다시 쓰기)은 넘기지 않는다.
-  const CARRY_MS = 3000;
-  let carried = null;
-
   // 연습장 만들기. canvas 크기는 화면 배치(CSS)가 정하고, 여기서는 그 크기에 맞춰 점선 글자를 그린다.
   function create(canvas, options) {
     const text = String(options?.text || '');
@@ -69,9 +64,7 @@
     let width = 1, height = 1, fontSize = 10, guide = null, ink = null, wide = null;
     // 쓴 획: 연습장 크기를 1로 본 상대 좌표(0~1) 점 목록. 크기가 바뀌면 이걸로 다시 그린다.
     // 지우개로 문지른 길도 { erase: true, points } 로 순서대로 넣어, 다시 그릴 때 그린 것→지운 것 순서로 되살린다.
-    let strokeList = [], judged = false, eraser = false;
-    if (carried && carried.text === text && Date.now() - carried.at < CARRY_MS) strokeList = carried.strokes;
-    carried = null;
+    let strokeList = [], eraser = false;
     let glyphs = [], baseline = 0;
     // 안내 글자를 놓는 칸: 연습장 전체에서 구석 그림·스티커 자리(CSS --trace-inset-*)를 뺀 곳. 쓰기·채점은 연습장 전체 그대로다.
     let area = { left: 0, top: 0, width: 1, height: 1 };
@@ -189,7 +182,6 @@
       event.preventDefault();
       drawing = true;
       last = point(event);
-      judged = false;
       strokeList.push({ erase: eraser, points: [] });
       remember(last);
       canvas.setPointerCapture?.(event.pointerId);
@@ -220,9 +212,8 @@
       setEraser(on) { eraser = Boolean(on); },
       clear() { strokeList = []; layout(); },
       // 칸 크기가 바뀐 뒤: 안내 글자를 새 크기로 다시 그리고 쓴 획은 그대로 옮긴다.
-      resize() { layout(); },
+      resize() { up(); layout(); },
       score(gradeOptions) {
-        judged = true;
         return grade(alphaOf(guide.ctx, width, height), alphaOf(ink.ctx, width, height), alphaOf(wide.ctx, width, height), gradeOptions);
       },
       // 시험에서만 쓴다: 글자 영역 안의 점들을 화면 좌표로 돌려준다.
@@ -236,7 +227,7 @@
         return points;
       },
       destroy() {
-        carried = strokeList.length && !judged ? { text, strokes: strokeList, at: Date.now() } : null;
+        up();
         canvas.removeEventListener('pointerdown', down);
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerup', up);
