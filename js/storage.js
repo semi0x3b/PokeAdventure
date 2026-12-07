@@ -288,14 +288,14 @@
     for (let i = 0; i < Math.max(a.length, b.length); i++) different |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
     return different === 0;
   }
-  async function verified(pin, name, epoch) {
+  async function verified(pin, name, epoch, mismatch = '이름 또는 비밀번호가 맞지 않아요.') {
     const base = freshRecord();
     const computed = await pinHash(pin, base.credential.salt);
     check(epoch === accountEpoch, '수첩 상태가 바뀌었어요. 다시 로그인해 주세요.');
     const latest = freshRecord();
     if (!sameName(name, latest.user.name) || !sameHash(computed, latest.credential.hash)) {
       await new Promise(resolve => setTimeout(resolve, WRONG_PIN_DELAY_MS));
-      throw new Error('이름 또는 비밀번호가 맞지 않아요.');
+      throw new Error(mismatch);
     }
     return latest;
   }
@@ -400,6 +400,15 @@
       return next === limit ? null : { patch: { playLimit: next }, playTime: true };
     });
   }
+  function savePlayLimit(latest, current, mode, amount) {
+    const startedAt = Math.max(Date.now(), (current.playLimit?.startedAt || 0) + 1);
+    const playLimit = { mode, amount, startedAt, id: hex(root.crypto.getRandomValues(new Uint8Array(10))) };
+    if (mode === 'catches') playLimit.caught = [];
+    if (mode === 'time') { newDeviceId(); playLimit.elapsedByDevice = {}; }
+    const next = validatedState({ ...current, playLimit });
+    save(nextRecord(latest, { state: next }));
+    state = copy(next); pending = false;
+  }
   // 기존 PIN 대조로 확인한 뒤 열린 설정 창에서 한 번만 새 놀이를 저장할 수 있다.
   async function confirmPlayLimit(pin) {
     needLogin();
@@ -412,14 +421,25 @@
       check(root.GameRules.validPlayLimitAmount(mode, amount), '놀이 한도는 범위 안의 숫자로 정해 주세요.');
       const latest = freshRecord();
       const current = mergeState(latest.state, state);
-      const startedAt = Math.max(Date.now(), (current.playLimit?.startedAt || 0) + 1);
-      const playLimit = { mode, amount, startedAt, id: hex(root.crypto.getRandomValues(new Uint8Array(10))) };
-      if (mode === 'catches') playLimit.caught = [];
-      if (mode === 'time') { newDeviceId(); playLimit.elapsedByDevice = {}; }
-      const next = validatedState({ ...current, playLimit });
-      save(nextRecord(latest, { state: next }));
-      used = true; state = copy(next); pending = false; setStatus('이 기기에 저장했어요');
+      savePlayLimit(latest, current, mode, amount);
+      used = true; setStatus('이 기기에 저장했어요');
     };
+  }
+  async function restartPlayLimit(pin) {
+    needLogin();
+    const previous = state.playLimit;
+    if (!root.GameRules.playLimitReached(previous)) return false;
+    const epoch = accountEpoch;
+    await verified(pin, user.name, epoch, '비밀번호가 맞지 않아요.');
+    check(epoch === accountEpoch && !idle(), '부모님이 다시 확인해 주세요.');
+    const latest = freshRecord();
+    const current = mergeState(latest.state, state);
+    const limit = current.playLimit;
+    // 비밀번호를 확인하는 사이 다른 창이나 기기에서 시작한 놀이는 그대로 이어 간다.
+    if (limit.id !== previous.id) return false;
+    savePlayLimit(latest, current, limit.mode, limit.amount);
+    setStatus('이 기기에 저장했어요');
+    return true;
   }
   async function sync() {
     if (!user) return;
@@ -529,7 +549,7 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, completeCapture, addPlayTime,
+  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.

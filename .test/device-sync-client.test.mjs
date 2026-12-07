@@ -283,6 +283,30 @@ test('다른 기기에서 이어 잡고 오프라인에서 중복 포획해도 �
   assert.deepEqual([...server.store.records.values()][0].state.playLimit.caught, [1, 4, 7]);
 });
 
+test('부모가 다시 열면 늦게 온 앞 놀이의 포획은 도감에만 합쳐진다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: [25] });
+  const pad = await opened(server);
+  await setPlayLimit(phone, 'catches', 1);
+  await pair(server, phone, pad);
+  pad.setOffline(true);
+  pad.storage.completeCapture(7);
+  phone.storage.completeCapture(4);
+  await phone.sync.syncNow();
+
+  assert.equal(await phone.storage.restartPlayLimit(PIN), true);
+  await phone.sync.syncNow();
+  pad.setOffline(false);
+  await pad.runTimers();
+  await phone.sync.syncNow();
+
+  assert.deepEqual(plain(pad.storage.state.playLimit), plain(phone.storage.state.playLimit));
+  assert.equal(pad.storage.state.playLimit.amount, 1);
+  assert.deepEqual(plain(pad.storage.state.playLimit.caught), []);
+  assert.deepEqual(pad.caught(), [4, 7, 25]);
+  assert.deepEqual(phone.caught(), [4, 7, 25]);
+});
+
 test('시간은 폰을 닫으며 올리고 패드가 이어 사용한다. 늦게 온 앞 창의 GET은 현재 기록 번호를 당기지 않는다', async () => {
   const server = backend();
   const phone = await opened(server);

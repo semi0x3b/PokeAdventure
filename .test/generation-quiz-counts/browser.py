@@ -230,8 +230,8 @@ def play(browser, url, target, gold, gen, total, method, age, *, expire_at=None,
             if not expire_at:
                 expect(page.locator(f'{LIMIT} .play-limit-value')).to_have_text('1/1')
                 assert page.evaluate('GameStorage.state.playLimit.caught') == [target]
-            expect(page.locator('.gb-result-actions button:visible')).to_have_text('쉬러 가기')
-            click(page, 'play-rest')
+            expect(page.locator('.gb-result-title')).to_be_visible()
+            expect(page.locator('.gb-result-actions button:visible')).to_have_count(0)
             rest(page)
         ids = [asked['id'] for asked in seen]
         patterns = [f"english:{asked['pattern']}" for asked in seen]
