@@ -42,7 +42,13 @@ for (const file of await fs.readdir(path.join(output, 'css', 'fonts'))) if (file
 shell.push('img/ui-art/adventure-logo.webp','img/ui-art/app-icon-192.png','img/ui-art/app-icon-512.png');
 const hash=createHash('sha256');for(const file of shell)hash.update(await fs.readFile(path.join(output,file)));
 const revision=hash.digest('hex').slice(0,12);
-await fs.writeFile(path.join(output,'precache-manifest.js'),'self.APP_REVISION='+JSON.stringify(revision)+';\nself.APP_SHELL='+JSON.stringify(shell.map(file=>'/'+file))+';\n');
+const { version } = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
+const precacheManifest = [
+  `self.APP_REVISION=${JSON.stringify(revision)};`,
+  `self.APP_VERSION=${JSON.stringify(version)};`,
+  `self.APP_SHELL=${JSON.stringify(shell.map(file => '/' + file))};`,
+].join('\n') + '\n';
+await fs.writeFile(path.join(output, 'precache-manifest.js'), precacheManifest);
 // sw.js 자체 바이트에 리비전을 넣는다(1.10.2). importScripts 한 파일만 바뀌면 업데이트를 못 알아채는 Safari 가 있어
 // 옛 서비스워커가 옛 css·js 를 계속 내줬다(새 index.html 과 섞여 빈 하얀 ☰·모든 화면의 설정 버튼, lat.md/sw-update-1.10.2-2026-12-03.md).
 const swFile=path.join(output,'sw.js');
