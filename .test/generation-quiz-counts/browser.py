@@ -34,7 +34,7 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
       Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     })()'''.replace('SEED', str(seed)))
     page = context.new_page()
-    page.goto(url)
+    page.goto(url, wait_until='domcontentloaded')
     click(page, 'account')
     page.locator('#auth-name').fill('시험수첩')
     pin = f'{secrets.randbelow(10000):04}'
@@ -56,7 +56,7 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
     if limit:
         page.evaluate('''async ([pin, mode, amount]) => (await GameStorage.confirmPlayLimit(pin))(mode, amount)''', [pin, *limit])
     if target:
-        page.reload()
+        page.reload(wait_until='domcontentloaded')
         screen(page, 'title')
     # 실제 획을 그릴 때 화면에 나오는 화살표 좌표를 읽는다.
     page.evaluate('''() => {
@@ -96,7 +96,9 @@ def encounter(page, target, gold):
     ball = page.locator(f'[data-field-ball="{int(gold)}"][data-gold="{str(gold).lower()}"]')
     expect(ball).to_have_count(1)
     if not gold:
-        ball.tap()
+        # 필드 애니메이션이 누르는 위치를 프레임마다 갱신한다.
+        expect(ball).to_be_visible()
+        ball.tap(force=True)
     else:
         # 금색 볼은 지도 멀리 생성될 수 있다. 대상 볼의 키보드 이동 경로로 걸어간다.
         ball.dispatch_event('keydown', {'key': 'Enter'})
