@@ -115,7 +115,6 @@
       const picture = node('span', 'wordbook-picture');
       if (entry.pokemonId) {
         const image = node('img');
-        if (state.view === 'list') image.loading = 'lazy';
         image.src = global.PokemonAssets.image(entry.pokemonId);
         image.alt = '';
         image.draggable = false;
@@ -213,6 +212,9 @@
         listen(card, 'click', () => { state.view = 'write'; state.wordId = entry.id; render(); });
         grid.append(card);
       });
+      if (state.language === 'pokemon') {
+        for (const image of grid.querySelectorAll('img:not([loading])')) image.loading = 'lazy';
+      }
       root.append(grid);
     }
 
