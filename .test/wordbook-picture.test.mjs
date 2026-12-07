@@ -28,6 +28,11 @@ function mountWordbook() {
       }
       return null;
     }
+    querySelectorAll(selector) {
+      assert.equal(selector, 'img:not([loading])');
+      const matching = this.tagName === 'img' && this.loading === undefined ? [this] : [];
+      return matching.concat(this.children.flatMap(child => child.querySelectorAll(selector)));
+    }
     click() { this.dispatchEvent(new Event('click')); }
   }
   const window = {
@@ -38,7 +43,7 @@ function mountWordbook() {
   const math = Object.create(Math);
   math.random = () => 0;
   const sandbox = vm.createContext({ window, Math: math });
-  for (const path of ['data/pokemon.js', 'pokemon-assets.js', 'wordbook.js']) {
+  for (const path of ['core.js', 'data/pokemon.js', 'pokemon-assets.js', 'wordbook.js']) {
     vm.runInContext(fs.readFileSync(new URL(`../js/${path}`, import.meta.url), 'utf8'), sandbox);
   }
   const container = new Element('main');

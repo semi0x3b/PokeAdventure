@@ -2545,15 +2545,16 @@
     // 기기 기록을 합치면 낱말 수와 수령 수가 다른 속도로 늘어난다. 이번 낱말로 도장 칸을 채웠을 때만 준다.
     const due = written % WORDS_PER_GIFT === 0;
     const gift = due ? R.wordGift(POKEMON, S.state.caught) : null;
-    if (!gift) { S.update({ wordsWritten: written }); save(); return { counted: true, capped: false, reveal: null }; }
+    const reward = gift && gift.id === entry?.pokemonId ? R.wordGift(POKEMON, S.state.caught, Math.random, gift) : gift;
+    if (!reward) { S.update({ wordsWritten: written }); save(); return { counted: true, capped: false, reveal: null }; }
     day.gifts++;
     save();
-    S.update({ wordsWritten: written, wordRewards: claimed + 1, caught: [...S.state.caught, gift.id] });
-    lastCaughtId = gift.id;
+    S.update({ wordsWritten: written, wordRewards: claimed + 1, caught: [...S.state.caught, reward.id] });
+    lastCaughtId = reward.id;
     const owner = S.user.name;
     return { counted: true, capped: false, reveal: () => {
       if (screen !== 'wordbook' || S.user?.name !== owner || document.querySelector('.gift-scene')) return;
-      giftScene(gift, '글자 쓰기 선물');
+      giftScene(reward, '글자 쓰기 선물');
     } };
   }
   function wordbookScreen() {

@@ -29,14 +29,18 @@
     reward: ['피카츄 도장 다 모았다!', '와, 포켓몬 선물이야!', '선물 상자가 왔어!', '다섯 번 다 썼다! 선물!']
   };
 
-  // 포켓몬 이름 따라 쓰기(2026-11-13 사용자): 잡은 포켓몬 먼저, 그다음 잘 알려진 포켓몬. 연습장 한 칸에 크게 들어가는 세 글자까지.
-  const FAVORITE_POKEMON = [25, 7, 4, 143, 39, 133, 151, 52, 6, 94, 35, 129, 132, 147, 149, 150, 172, 175, 155, 158, 393, 387, 16, 19, 74, 92];
+  // 잡은 친구와 지금 모험 지역에서 만날 수 있는 친구. 이름은 연습장 한 칸에 들어가는 세 글자까지.
   function pokemonWords() {
     const all = Array.isArray(global.POKEMON) ? global.POKEMON : [];
     const caught = Array.isArray(global.GameStorage?.state?.caught) ? global.GameStorage.state.caught : [];
-    const ids = [...new Set([...caught, ...FAVORITE_POKEMON])];
-    return ids.map(id => all.find(pokemon => pokemon.id === id))
-      .filter(pokemon => pokemon && [...pokemon.name].length <= 3)
+    const caughtIds = new Set(caught);
+    const available = new Set(all.filter(pokemon => caughtIds.has(pokemon.id)));
+    const rules = global.GameRules;
+    for (const region of Object.keys(rules.REGIONS)) {
+      for (const pokemon of rules.pool(all, caught, region, false)) available.add(pokemon);
+    }
+    return [...available]
+      .filter(pokemon => [...pokemon.name].length <= 3)
       .map(pokemon => ({ id: 'pk-' + pokemon.id, language: 'pokemon', word: pokemon.name, pokemonId: pokemon.id }));
   }
   // 한 칸에 따라 쓰기 좋은 길이만 고른다: 영어 2~4글자, 한글 1~2글자, 포켓몬 이름 1~3글자.
@@ -218,6 +222,9 @@
         listen(card, 'click', () => { state.view = 'write'; state.wordId = entry.id; render(); });
         grid.append(card);
       });
+      if (state.language === 'pokemon') {
+        for (const image of grid.querySelectorAll('img:not([loading])')) image.loading = 'lazy';
+      }
       root.append(grid);
     }
 
