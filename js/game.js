@@ -26,6 +26,8 @@
   // 폰 세로에서 보이는 쪽(list 왼쪽·right 오른쪽), 세대 탭마다 목록 스크롤 위치.
   let dexSelected = null;
   let dexPage = 'list';
+  // 도감에서 출발한 목표는 잡거나 수첩을 닫을 때까지 이 페이지에서만 기억한다.
+  let encounterTargetId = null;
   const dexScroll = {};
   let caughtAtLastSave = S.state.caught;
   let returnScreen = 'title';
@@ -529,6 +531,7 @@
   async function lockSession() {
     checkpointPlayTime(true);
     sessionLocked = true;
+    encounterTargetId = null;
     answerMotionId++;travelEpoch++;
     window.SceneFX?.cancel?.();window.EncounterIntro?.clear();window.AdventureMotion?.cancel();
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
@@ -1162,10 +1165,13 @@
     return true;
   }
   function battleLine(kind, name) { return window.BattleView?.line ? BattleView.line(kind, name) : ''; }
+  function chooseEncounter(gold, types = null) {
+    return R.choose(POKEMON, S.state.caught, region, gold, R.topDifficulty(S.state.settings), Math.random, types, encounterTargetId);
+  }
   // tutorialPokemon: 튜토리얼 첫 배틀(필드 없이 정해 둔 포켓몬). 도망가지 않고(core.js) 그림자 팝업은 글 대신 보기가 차례로 톡톡 반짝여 누를 곳을 알려 준다.
   function encounter(gold, tutorialPokemon = null, picked = null) {
     if (enterPlayRest()) return;
-    const selected = tutorialPokemon || picked || R.choose(POKEMON, S.state.caught, region, gold, R.topDifficulty(S.state.settings));
+    const selected = tutorialPokemon || picked || chooseEncounter(gold);
     if (!selected) {
       fieldSay('done');
       field.cooldown = 3;
@@ -1712,7 +1718,7 @@
     window.VoiceGuide?.say('battle', { text: message, guard: () => !modalRoot.firstChild && (!options.guard || options.guard()) });
     return Promise.resolve(false);
   }
-  // 가로세로가 바뀌면 열린 배틀 팝업을 다시 그린다(따라 쓰기 칸 등). 높이 변화에 맞춘 셈 그림은 관찰 콜백이 담당한다.
+  // 가로세로가 바뀌면 쓰던 연습장의 크기만 바꾼다. 그 밖의 열린 팝업은 다시 그린다.
   let battleViewportWidth = window.innerWidth, battleResizeTimer;
   window.addEventListener('resize', () => {
     if (!countingResize && (screen === 'placement' || (screen === 'battle' && battlePopup))) observeCounting();
@@ -1722,7 +1728,9 @@
       if (screen !== 'battle' || !battle) return;
       const widthChanged = window.innerWidth !== battleViewportWidth;
       battleViewportWidth = window.innerWidth;
-      if (widthChanged && battlePopup && !busy) battleScreen({ stay: true });
+      if (!widthChanged || !battlePopup || busy) return;
+      if (tracingPad) tracingPad.resize();
+      else battleScreen({ stay: true });
     }, 180);
   });
   async function throwBall() {
@@ -1836,6 +1844,7 @@
   function refreshCaughtDisplay(event) {
     const previous = caughtAtLastSave;
     const caught = S.state.caught;
+    if (encounterTargetId !== null && caught.includes(encounterTargetId)) encounterTargetId = null;
     caughtAtLastSave = caught;
     if (!event.detail?.remote || sessionLocked || !S.user) return;
     // 저장소는 포획 번호를 정렬한다. 다른 진행만 들어온 저장에서는 도감을 그대로 둔다.
@@ -2058,7 +2067,7 @@
         sessionLocked = false;
         pin.value = '';
         closeModal();
-        if(previousAccount && previousAccount !== S.user?.name) { battle=null; field=null; setScreen('regions'); return; }
+        if(previousAccount && previousAccount !== S.user?.name) { encounterTargetId=null; battle=null; field=null; setScreen('regions'); return; }
         toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
         if (next) next(); else render();
       } catch (error) {
@@ -2360,6 +2369,7 @@
     window.Wordbook?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
+    encounterTargetId = null;
     dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
@@ -2483,19 +2493,25 @@
     const factory = guided ? window.GuidedTracingPad : window.TracingPad;
     if (!canvas || !factory) return;
     // 획 순서대로 끝까지 따라 쓰면(진행기 complete) 그 자리에서 채점한다. complete 면 채점은 늘 통과라 초록이 되고 바로 공격한다.
-    // 한 번만: 첫 판정에서 busy 가 서서 뒤따르는 알림·「다 썼어요」는 checkTrace 가 막는다.
+    // 뒤늦은 알림은 자신이 만든 연습장이 현재 문제에 붙어 있을 때만 확인한다.
     const onProgress = progress => { if (progress?.complete && tracingPad === pad) checkTrace(TRACE_DONE_MARK_MS); };
-    const pad = tracingPad = factory.create(canvas, { text: letter, owner: S.user?.name || null, onProgress });
+    const pad = tracingPad = factory.create(canvas, { text: letter, onProgress });
     if (!demo || !guided || motionPreference?.matches) return;
     const play = () => { if (tracingPad === pad) pad.replay(); };
     if (!deferBattleStep(play)) play();
   }
   // 다 썼어요: 쓴 획의 절반 이상이 글자 안에 들어오면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
   function checkTrace(markMs = ANSWER_MARK_MS) {
-    if (busy || !battleQuestionOpen() || battle.phase !== 'question' || !currentQuestion().trace || !tracingPad) return;
-    if (!tracingPad.strokes) { battleSpeech('글자를 따라 먼저 써 보자!', 'info'); return; }
+    const pad = tracingPad;
+    if (!pad || busy || !battleQuestionOpen() || battle.phase !== 'question' || !currentQuestion().trace) return;
+    if (!pad.strokes) { battleSpeech('글자를 따라 먼저 써 보자!', 'info'); return; }
     const question = currentQuestion();
-    const result = tracingPad.score();
+    const result = pad.score();
+    if (result.pass) {
+      tracingPad = null;
+      pad.destroy();
+      for (const control of main.querySelectorAll('.gb-trace-buttons button')) control.disabled = true;
+    }
     // 오답 기록은 보기 이름으로 겹침을 막으므로, 따라 쓰기 오답은 시도마다 다른 이름을 준다.
     judgeAnswer(result.pass ? question.answer : `따라쓰기-${battle.wrong.length + 1}`, question.answer, null, markMs);
   }
@@ -2526,7 +2542,8 @@
     if (entry?.id) day.words.push(entry.id);
     const written = (S.state.wordsWritten || 0) + 1;
     const claimed = S.state.wordRewards || 0;
-    const due = Math.floor(written / WORDS_PER_GIFT) > claimed;
+    // 기기 기록을 합치면 낱말 수와 수령 수가 다른 속도로 늘어난다. 이번 낱말로 도장 칸을 채웠을 때만 준다.
+    const due = written % WORDS_PER_GIFT === 0;
     const gift = due ? R.wordGift(POKEMON, S.state.caught) : null;
     if (!gift) { S.update({ wordsWritten: written }); save(); return { counted: true, capped: false, reveal: null }; }
     day.gifts++;
@@ -2994,7 +3011,14 @@
       case 'run-away': void runAway(); break;
       case 'questions': R.startQuestions(battle); battleScreen(); break;
       case 'throw': void throwBall(); break;
-      case 'hint-regions': closeModal();void travelTo('regions','travel','어디로 갈까?');break;
+      case 'hint-regions': {
+        const id = Number(actionElement.dataset.targetPokemon);
+        closeModal();
+        void travelTo('regions', 'travel', '어디로 갈까?', '', () => {
+          encounterTargetId = Number.isSafeInteger(id) && id > 0 && !S.state.caught.includes(id) ? id : null;
+        });
+        break;
+      }
       case 'close-modal': closeModal(); break;
       case 'auth-login': authModal(false, modalRoot.authNext); break;
       case 'auth-register': authModal(true, modalRoot.authNext); break;
@@ -4238,7 +4262,7 @@
       if (grassEncounter(map, sizes, moved)) {
         field.target = null; field.chase = null; field.drag = null; field.cooldown = 2;
         // 배 위에서 만나면 물 타입(열린 물 타입이 없으면 지역 전체)
-        encounter(false, null, field.riding ? R.choose(POKEMON, S.state.caught, region, false, R.topDifficulty(S.state.settings), Math.random, ['water']) : null);
+        encounter(false, null, field.riding ? chooseEncounter(false, ['water']) : null);
       }
       return;
     }
