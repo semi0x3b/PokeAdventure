@@ -662,3 +662,148 @@
   .yard-confirm-actions { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .yard-unlock-art { animation: none; } }
+
+/* 열쇠로 마을을 열었을 때의 한 장면. 열쇠 사이 간격은 yard.js 에서 판을 펼치는 시각과 맞춘다. */
+html:has(.yard-opening-modal) { overflow: hidden; }
+.modal-backdrop:has(> .yard-opening-modal) {
+  background: radial-gradient(ellipse at center, var(--c-surface), var(--c-sky) 60%, var(--c-purple));
+}
+.modal.yard-opening-modal {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: var(--gap-m);
+  width: min(100%, 560px);
+  overflow: clip;
+  padding: var(--gap-m);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.yard-opening-modal > .modal-header { display: none; }
+.yard-opening-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(150px, 52vh, 392px);
+  height: clamp(150px, 52dvh, 392px);
+}
+.yard-opening-board {
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  border: var(--border);
+  border-radius: var(--r-s);
+  box-shadow: var(--press);
+  image-rendering: pixelated;
+  opacity: 0;
+}
+.yard-opening-seal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: clamp(82px, 30%, 144px);
+  display: grid;
+  transform: translate(-50%, -50%);
+}
+.yard-opening-seal img { grid-area: 1 / 1; width: 100%; }
+.yard-opening-unlocked { visibility: hidden; }
+.yard-opening-key.yard-key-art {
+  position: absolute;
+  top: 56%;
+  left: 50%;
+  width: clamp(46px, 15%, 72px);
+  height: auto;
+  aspect-ratio: 1;
+  animation: yard-opening-key-turn 490ms calc(50ms + var(--key-order) * 170ms) both;
+}
+.yard-opening-sparkle {
+  position: absolute;
+  width: clamp(144px, 55%, 276px);
+  opacity: 0;
+  pointer-events: none;
+}
+.yard-opening-stars { position: absolute; inset: 0; }
+.yard-opening-stars i {
+  --star-x: -1;
+  --star-y: -1;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: clamp(22px, 9%, 48px);
+  aspect-ratio: 1;
+  background: url('../img/art/shapes/star-yellow.png') center / contain no-repeat;
+  opacity: 0;
+}
+.yard-opening-stars i:nth-child(2) { --star-x: 1; }
+.yard-opening-stars i:nth-child(3) { --star-y: 1; }
+.yard-opening-stars i:nth-child(4) { --star-x: 1; --star-y: 1; }
+.yard-opening-caption {
+  display: grid;
+  justify-items: center;
+  gap: var(--gap-m);
+  min-width: 0;
+  text-align: center;
+}
+.yard-opening-title {
+  margin: 0;
+  color: var(--c-ink);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-heavy);
+  line-height: 1.2;
+  word-break: keep-all;
+  visibility: hidden;
+}
+.yard-opening-skip { min-height: var(--touch); border-radius: var(--r-s); }
+.is-revealed .yard-opening-title { visibility: visible; animation: fade-in .22s ease both; }
+.is-revealed .yard-opening-locked { visibility: hidden; }
+.is-revealed .yard-opening-unlocked { visibility: visible; }
+.is-revealed .yard-opening-seal { animation: yard-opening-unlock .48s ease-out both; }
+.is-revealed .yard-opening-board { animation: yard-opening-unfold .48s .04s ease-out both; }
+.is-revealed .yard-opening-sparkle { animation: yard-opening-sparkle .74s ease-out both; }
+.is-revealed .yard-opening-stars i { animation: yard-opening-stars .95s .06s ease-out both; }
+
+@keyframes yard-opening-key-turn {
+  0% { opacity: 0; transform: translate(calc(-50% + var(--key-lane) * 120%), 75%) rotate(-35deg); }
+  16% { opacity: 1; }
+  62% { opacity: 1; transform: translate(-50%, -50%) rotate(0); }
+  86% { opacity: 1; transform: translate(-50%, -50%) rotate(105deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(105deg) scale(.74); }
+}
+@keyframes yard-opening-unlock {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  38% { opacity: 1; transform: translate(-50%, -62%) scale(1.12); }
+  100% { opacity: 0; transform: translate(-50%, -92%) scale(.82); }
+}
+@keyframes yard-opening-unfold {
+  from { opacity: 0; clip-path: inset(45% 48% round var(--r-s)); transform: scale(.78); }
+  68% { opacity: 1; }
+  to { opacity: 1; clip-path: inset(0 round var(--r-s)); transform: scale(1); }
+}
+@keyframes yard-opening-sparkle {
+  0% { opacity: 0; transform: scale(.42); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.35); }
+}
+@keyframes yard-opening-stars {
+  0% { transform: translate(-50%, -50%) scale(.45); }
+  28% { opacity: 1; }
+  74% { opacity: .85; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--star-x) * 240%), calc(-50% + var(--star-y) * 210%)) scale(.8); }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .modal.yard-opening-modal { width: min(100%, 680px); grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .yard-opening-art {
+    height: clamp(120px, 73vh, 288px);
+    height: clamp(120px, 73dvh, 288px);
+  }
+}
+.yard-opening-modal.is-reduced.is-revealed .yard-opening-board { animation: yard-opening-fade .18s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .yard-opening-seal, .yard-opening-key, .yard-opening-sparkle, .yard-opening-stars { display: none; }
+  .yard-opening-modal.is-revealed .yard-opening-board { animation: yard-opening-fade .18s ease both; }
+}
+@keyframes yard-opening-fade { to { opacity: 1; } }
