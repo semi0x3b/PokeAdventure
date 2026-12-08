@@ -1,5 +1,6 @@
 """폰과 아이패드 크기에서 로그인으로 새 놀이를 열고 화면을 저장한다."""
 import argparse
+from contextlib import suppress
 import json
 import os
 import re
@@ -7,7 +8,7 @@ import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error, expect, sync_playwright
 
 
 SIZES = [(390, 844), (844, 390), (768, 1024), (1024, 768)]
@@ -120,7 +121,12 @@ def play_flow(browser, url, localhost, size, output, access_token):
         if access_token:
             def authenticate_preview(route):
                 headers = {**route.request.headers, 'x-vercel-trusted-oidc-idp-token': access_token}
-                route.fulfill(response=route.fetch(headers=headers, max_redirects=0))
+                try:
+                    route.fulfill(response=route.fetch(headers=headers, max_redirects=0, timeout=15000))
+                except Error:
+                    # 페이지가 닫힐 때 남은 이미지 요청에서 헤더가 오류 로그에 찍히지 않게 한다.
+                    with suppress(Error):
+                        route.abort()
             context.route(url + '**', authenticate_preview)
         context.add_init_script(f'''(() => {{
           if (location.origin !== {json.dumps(url.rstrip('/'))} || localStorage.getItem({json.dumps(SAVE_KEY)})) return;
@@ -133,6 +139,20 @@ def play_flow(browser, url, localhost, size, output, access_token):
         screen(page, 'locked')
 
         def shot(stage):
+            if stage in ('relogin', 'new-play', 'settings'):
+                page.evaluate(r'''async () => {
+                  const assets = [...document.images].filter(image => image.getClientRects().length).map(image => image.decode());
+                  const backgrounds = [...document.querySelectorAll('.ui-icon, .title-backdrop')]
+                    .filter(element => element.getClientRects().length)
+                    .map(element => getComputedStyle(element).backgroundImage.match(/^url\("(.+)"\)$/)?.[1])
+                    .filter(Boolean);
+                  for (const url of new Set(backgrounds)) {
+                    const image = new Image();
+                    image.src = url;
+                    assets.push(image.decode());
+                  }
+                  await Promise.race([Promise.allSettled(assets), new Promise(resolve => setTimeout(resolve, 6000))]);
+                }''')
             page.screenshot(path=output / f'{label}-{stage}.jpg', animations='disabled', quality=84)
 
         action(page, 'account')
@@ -183,7 +203,10 @@ def play_flow(browser, url, localhost, size, output, access_token):
         screen(page, 'regions')
         page.locator('[data-region="forest"]').tap()
         screen(page, 'field')
+        expect(page.locator('#field-canvas')).to_have_attribute('data-ready', 'true', timeout=15000)
         shot('play')
+        if access_token:
+            context.unroute_all(behavior='ignoreErrors')
         return {'choice': first, 'rest': rest}
 
 
@@ -192,6 +215,7 @@ if __name__ == '__main__':
     parser.add_argument('url')
     parser.add_argument('localhost')
     parser.add_argument('output', type=Path)
+    parser.add_argument('--size', choices=[f'{w}x{h}' for w, h in SIZES], action='append')
     args = parser.parse_args()
     localhost = args.localhost.rstrip('/') + '/'
     url = args.url.rstrip('/') + '/'
@@ -206,5 +230,7 @@ if __name__ == '__main__':
     with sync_playwright() as playwright:
         browser = playwright.webkit.launch()
         for width, height in SIZES:
+            if args.size and f'{width}x{height}' not in args.size:
+                continue
             result = play_flow(browser, url, localhost, {'width': width, 'height': height}, args.output, token)
             print(json.dumps(result, ensure_ascii=False), flush=True)

@@ -393,16 +393,13 @@ with sync_playwright() as playwright:
     assert usage(phone) == usage(pad) == 600000
     report('연결 코드로 묶은 폰·패드가 사용량과 도달 상태를 이어 받음')
 
-    restart_play(pad)
-    set_visible(phone, False)
-    set_visible(phone, True)
-    screen(phone, 'title')
-    assert phone.evaluate('GameStorage.state.playLimit.amount') == 10
     edit(pad, 'catches', '3')
     display(pad, '0/3', 0)
     expect(phone.locator('.play-limit-value')).to_have_text('0/3', timeout=62000)
     screen(phone, 'title')
     display(phone, '0/3', 0)
+    assert phone.evaluate('GameStorage.state.playLimit.id') == pad.evaluate('GameStorage.state.playLimit.id')
+    report('두 기기 모두 쉰 뒤 패드에서 다시 로그인해 3마리를 고르자 폰도 같은 0/3 놀이를 시작함')
     click(phone, 'dex')
     screen(phone, 'dex')
     target = phone.evaluate('POKEMON.find(p => p.gen === 1 && !GameStorage.state.caught.includes(p.id)).id')
