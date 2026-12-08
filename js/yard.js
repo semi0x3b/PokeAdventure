@@ -1505,6 +1505,7 @@
 
     const session = {
       destroy, highlight,
+      inviteFriends() { if (!currentIds().length) say('empty', LINES.empty[0]); },
       // 시험용: 지금 마당 상태(걷는 칸, 포켓몬 발밑 위치와 그림이 보이는 상자)
       snapshot: () => ({
         layout,
@@ -1626,7 +1627,6 @@
       const tile = event.target.closest('[data-yard-theme]');
       if (!tile || !root.contains(tile)) return;
       const id = tile.dataset.yardTheme;
-      const item = theme(id);
       const state = storage?.state;
       if (themeOpen(id, state)) { options.onPick?.(id); return; }
       if (id === 'snow') {
@@ -1635,16 +1635,8 @@
         say(`포켓몬 ${nextUnlockIn(state)}마리 더 만나면 눈의 마을이 열려요!`);
         return;
       }
-      const open = () => {
-        if (destroyed) return false;
-        const opened = storage.openYard(id);
-        if (opened) options.celebrate?.(id);
-        render(opened ? id : '');
-        if (!themeOpen(id, storage.state)) return false;
-        say(`이제 ${item.name}에 갈 수 있어요! 열쇠는 ${keysLeft(storage.state)}개예요.`);
-        return true;
-      };
-      if (options.confirmOpen) options.confirmOpen(id, open); else open();
+      if (options.confirmOpen) options.confirmOpen(id);
+      else render(storage.openYard(id) ? id : '');
     };
     const onSave = event => { if (event.detail?.remote) render(); };
     const onResize = () => { if (ready()) paint(); };
@@ -1662,8 +1654,53 @@
   }
   function themeName(id) { return theme(id).name; }
 
+  // 열쇠를 저장한 직후만 부른다. 읽기·효과음·그림이 끝나기를 기다리지 않는다.
+  function playOpening(modalRoot, { id, spent, showModal, onReveal, onFinish }) {
+    const document = modalRoot.ownerDocument;
+    const browser = document.defaultView || global;
+    const reduced = Boolean(browser.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    const title = `${global.PokemonText.josa(themeName(id), '이/가')} 열렸어요!`;
+    const keys = reduced ? '' : Array.from({ length: spent }, (_, index) =>
+      `<i class="yard-opening-key yard-key-art" style="--key-order:${index};--key-lane:${index - (spent - 1) / 2}"></i>`
+    ).join('');
+    const seal = reduced ? '' : `<div class="yard-opening-seal">
+      <img src="img/art/icons/lock.png" class="yard-opening-locked" alt="">
+      <img src="img/art/icons/unlock.png" class="yard-opening-unlocked" alt="">
+    </div><img src="img/battle/fx-sparkle.webp" class="yard-opening-sparkle" alt="">`;
+    const stars = !reduced && spent === 3 ? '<span class="yard-opening-stars"><i></i><i></i><i></i><i></i></span>' : '';
+    showModal('<h2 id="modal-title">마을 열기</h2>', `<div class="yard-opening-art" aria-hidden="true">
+      <img class="yard-opening-board" src="${boardSheet(id)}" alt="">
+      ${seal}${keys}${stars}
+    </div><div class="yard-opening-caption">
+      <p class="yard-opening-title" role="status">${escapeHtml(title)}</p>
+      <button class="button secondary yard-opening-skip" type="button" data-action="close-modal">건너뛰기</button>
+    </div>`, `yard-opening-modal${reduced ? ' is-reduced' : ''}`);
+    const dialog = modalRoot.querySelector('.yard-opening-modal');
+    dialog.querySelector('.modal-header .close-button').remove();
+    dialog.querySelector('.yard-opening-skip').focus({ preventScroll: true });
+    const listeners = new AbortController();
+    // CSS 에서 열쇠 사이 간격은 170ms. 마지막 열쇠가 돌아간 뒤 바닥 판을 펼친다.
+    const revealAt = reduced ? 0 : 560 + 170 * (spent - 1);
+    const revealTimer = browser.setTimeout(() => {
+      if (!dialog.isConnected) return;
+      dialog.classList.add('is-revealed');
+      onReveal(title);
+    }, revealAt);
+    const endTimer = browser.setTimeout(finish, reduced ? 1750 : 2800);
+    function finish() {
+      if (listeners.signal.aborted) return;
+      listeners.abort();
+      browser.clearTimeout(revealTimer);
+      browser.clearTimeout(endTimer);
+      if (dialog.isConnected) onFinish();
+    }
+    dialog.addEventListener('click', event => { event.stopPropagation(); finish(); }, { signal: listeners.signal });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); }, { signal: listeners.signal });
+    browser.addEventListener('pagehide', finish, { signal: listeners.signal });
+  }
+
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
     pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);

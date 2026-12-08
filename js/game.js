@@ -2618,18 +2618,26 @@
     window.VoiceGuide?.say('wordbook');
   }
   // 마을 목록·화살표·친구 고르기·축하 카드에서 열린 마당으로 들어간다.
-  function goYard(id, focusTitle = false, pokemonId = null) {
+  function goYard(id, focusTitle = false, pokemonId = null, fromOpening = false) {
     if (!YardScene.themeOpen(id, S.state)) return;
     yardTheme = id;
     const onArrive = () => {
       if (pokemonId) yardSession?.highlight(pokemonId);
       else if (focusTitle) main.querySelector('#yard-title')?.focus({ preventScroll: true });
     };
+    if (fromOpening) {
+      setScreen('yard');
+      if (screen === 'yard') {
+        onArrive();
+        yardSession?.inviteFriends();
+      }
+      return;
+    }
     void travelTo('yard', 'travel', YardScene.themeName(id), '', onArrive);
   }
   // 마을 목록과 다른 마당 친구 고르기에서 같은 개방 규칙을 쓴다.
-  function confirmYardOpen(id, open, options = {}) {
-    const { pokemonName = '', onCancel = closeModal, onOpened } = options;
+  function confirmYardOpen(id, options = {}) {
+    const { pokemonId = null, pokemonName = '', onCancel = closeModal } = options;
     const name = YardScene.themeName(id);
     const snow = id === 'snow';
     const title = snow ? '눈의 마을은 잠겨 있어' : '열쇠로 열까?';
@@ -2662,22 +2670,32 @@
     back.focus({ preventScroll: true });
     const amounts = keys ? `지금 ${keys.have}개. 필요 ${keys.need}개. ${balance}.` : '';
     readAloud(`yard-confirm-${id}-${keys?.have}-${more}`, `${name}. ${title} ${friend} ${amounts} ${hint}`);
-    modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', () => {
-      if (!open()) { confirmYardOpen(id, open, options); return; }
-      if (screen === 'yards') modalRoot.restoreFocus = main.querySelector(`[data-yard-theme="${id}"]`);
-      closeModal();
-      onOpened?.();
+    modalRoot.querySelector('[data-yard-confirm="open"]')?.addEventListener('click', event => {
+      const button = event.currentTarget;
+      if (button.disabled || !button.isConnected) return;
+      button.disabled = true;
+      if (!S.openYard(id)) {
+        if (YardScene.themeOpen(id, S.state)) { closeModal(); goYard(id, true, pokemonId); return; }
+        if (!S.user) return;
+        confirmYardOpen(id, options);
+        if (!YardScene.keyStatus(S.state, id).missing) toast(S.status);
+        return;
+      }
+      YardScene.playOpening(modalRoot, {
+        id, spent: S.state.yardKeySpent[id], showModal,
+        onReveal: text => {
+          jingle('gift');
+          readAloud('yard-opening-' + id, text);
+        },
+        onFinish: () => { closeModal(); goYard(id, true, pokemonId, true); }
+      });
     });
   }
 
   function confirmYardVisit(id, pokemonId, pokemonName, onCancel) {
     const name = YardScene.themeName(id);
     if (!YardScene.themeOpen(id, S.state)) {
-      const open = () => {
-        if (S.openYard(id)) jingle('gift');
-        return YardScene.themeOpen(id, S.state);
-      };
-      confirmYardOpen(id, open, { pokemonName, onCancel, onOpened: () => goYard(id, false, pokemonId) });
+      confirmYardOpen(id, { pokemonId, pokemonName, onCancel });
       return;
     }
     const title = `${PokemonText.josa(name, '으로/로')} 갈까?`;
@@ -2696,8 +2714,7 @@
       storage: S, sound,
       read: text => readAloud('yard-list-' + text, text),
       onPick: goYard,
-      confirmOpen: confirmYardOpen,
-      celebrate: () => { jingle('gift'); }
+      confirmOpen: confirmYardOpen
     });
   }
   // 열쇠 받은 카드의 보유 수.

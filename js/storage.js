@@ -398,19 +398,29 @@
     const updatedAt = changes.playTime ? current.updatedAt : now;
     const candidate = validatedState({ ...current, ...patch, settings: { ...current.settings, ...patch.settings }, updatedAt, preferencesUpdatedAt: preferences ? Math.max(now, current.preferencesUpdatedAt + 1) : current.preferencesUpdatedAt }, false);
     const event = detail || { caughtBefore: current.caught.length };
-    state = mergeState(latest.state, candidate);
-    // 읽을 수 없는 디스크를 오래된 메모리 사본으로 덮어쓰지 않는다. 새 진행은 백업할 수 있게 메모리에 둔다.
-    if (readFailure) { pending = true; setStatus(readFailure.message, event); return false; }
-    try { save(nextRecord(latest, { state: copy(state) })); pending = false; setStatus('이 기기에 저장했어요', event); return true; }
-    catch (error) { pending = true; setStatus(error.message, event); return false; }
+    const next = mergeState(latest.state, candidate);
+    // 읽을 수 없는 디스크를 오래된 메모리 사본으로 덮어쓰지 않는다.
+    let failure = readFailure;
+    if (!failure) {
+      try { save(nextRecord(latest, { state: copy(next) })); }
+      catch (error) { failure = error; }
+    }
+    if (failure) {
+      // 모험 진행은 백업할 수 있게 메모리에 둔다. 마을 개방은 저장에 성공할 때까지 다시 시도할 수 있다.
+      if (!changes.requireSave) { state = next; pending = true; }
+      setStatus(failure.message, event);
+      return false;
+    }
+    state = next;
+    pending = false;
+    setStatus('이 기기에 저장했어요', event);
+    return true;
   }
   function openYard(id) {
-    let patch = null;
-    updateProgress(current => {
-      patch = root.GameRules.openYard(current, id);
-      return patch && { patch };
+    return updateProgress(current => {
+      const patch = root.GameRules.openYard(current, id);
+      return patch && { patch, requireSave: true };
     });
-    return Boolean(patch);
   }
   // 배틀에서 볼이 닫힌 뒤 한 번. 포획과 자동 동행, 이 놀이의 마릿수를 한 번에 저장한다.
   function completeCapture(id) {
