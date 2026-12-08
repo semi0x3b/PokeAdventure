@@ -249,6 +249,26 @@ test('두 창에서 열기 확인이 열려 있어도 저장 순간 남은 열�
   assert.equal(stale.events.at(-1).detail.remote, true);
 });
 
+test('마을 저장에 실패하면 열쇠를 보존하고 다시 눌러 성공할 때만 차감한다', async () => {
+  const device = await registered();
+  device.storage.update({ caught: yardCaught(40) });
+  const revision = device.disk().revision;
+  device.setBlocked(true);
+  assert.equal(device.storage.openYard('cloud'), false);
+  assert.equal(device.storage.state.yardsOpen, undefined);
+  assert.equal(device.storage.pending, false);
+  assert.equal(device.disk().revision, revision);
+  assert.match(device.storage.status, /저장하지 못했어요/);
+  device.setBlocked(false);
+  assert.equal(device.storage.openYard('cloud'), true);
+  assert.equal(device.storage.openYard('cloud'), false);
+  const reloaded = harness(device.values);
+  await reloaded.storage.init();
+  assert.deepEqual(plain(reloaded.storage.state.yardKeySpent), { cloud: 3 });
+  assert.equal(reloaded.storage.openYard('cloud'), false);
+  assert.equal(reloaded.disk().revision, revision + 1);
+});
+
 test('구백업은 빠진 마을만 1개로 더하고 기기에 남은 실제 지출과 배치를 보존한다', async () => {
   const device = await registered();
   device.storage.update({ caught: yardCaught(50) });
