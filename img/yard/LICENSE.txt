@@ -35,6 +35,11 @@
   160×256 도트. 연못과 항구는 img/field-tiles 의 Ninja Adventure 물·바닥·널빤지·나무와 이 프로젝트의 boat-big.png 를 재배치했다.
   기차·철길·승강장과 구름 섬·산책로는 새로 그렸다. 기차 마을의 돌바닥·집과 구름 마을 둘레의 작은 구름은 Ninja Adventure 자료를 썼다.
 
+- furniture-*.png와 board-picnic.png, board-treehouse.png, board-coral.png, board-hotSpring.png,
+  board-lantern.png, board-observatory.png (2026-12-08)
+  새 32×32 원화는 프로젝트 전용으로 tools/pixel-furniture.py에서 도트를 직접 그렸다. 나무집·산호·온천과 수증기·탁자·텐트·의자·조명·망원경이 포함된다.
+  피크닉 울타리는 위 CC0 TilesetHouse, 꽃·통나무·돌등·조개·별과 마을 바닥은 이 프로젝트의 기존 props-*.png와 board-*.png를 재사용했다.
+
 bubble-tail.png(말풍선 꼬리 8×5)는 이 묶음이 아니다: Codex 이미지 생성으로 이 게임 전용으로 그린 것(2026-11-13, docs/ASSETS.md).
 포켓몬 그림은 이 묶음이 아니다: 픽셀 걷기는 img/field/<id>(SpriteCollab, js/data/field-sprites.js 에 포켓몬별 출처), 대체 그림은 img/model/front(PokeAPI).
 

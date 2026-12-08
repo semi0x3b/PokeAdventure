@@ -40,22 +40,19 @@
     { id: 'pond', name: '연못 마을' },
     { id: 'harbor', name: '작은 항구' },
     { id: 'train', name: '기차 마을' },
-    { id: 'cloud', name: '구름 마을' }
+    { id: 'cloud', name: '구름 마을' },
+    ...Object.entries(rules.GENERATION_YARDS).map(([id, item]) => ({ id, name: item.name }))
   ];
   const CHOOSABLE = THEMES.filter(item => !item.fixed).map(item => item.id);
   const PROP_SIZE = 32;
   function propSheet(id) { return theme(id).props ? `img/yard/props-${theme(id).id}.png` : ''; }
   function theme(id) { return THEMES.find(item => item.id === id) || THEMES[0]; }
   function caughtCount(state) { return Array.isArray(state?.caught) ? state.caught.length : 0; }
-  function openedIds(state) { return Array.isArray(state?.yardsOpen) ? state.yardsOpen.filter(id => CHOOSABLE.includes(id)) : []; }
   // 지금까지 받은 마당 열쇠 수(눈의 마을 뒤 KEY_EVERY 마리마다 하나)와 아직 안 쓴 열쇠.
   function keysEarned(state) { return rules.yardKeysEarned(caughtCount(state)); }
   function keysLeft(state) { return Math.max(0, keysEarned(state) - rules.yardKeysSpent(state)); }
   function themeOpen(id, state) {
-    const item = theme(id);
-    if (item.id === 'meadow') return true;
-    if (item.id === 'snow') return caughtCount(state) >= SNOW_AT;
-    return openedIds(state).includes(item.id);
+    return Boolean(rules.yardOpened({ caught: [], ...state }, theme(id).id));
   }
   // 다음 열쇠(눈의 마을 전이면 눈의 마을)까지 더 잡아야 하는 수.
   function nextUnlockIn(state) {
@@ -85,7 +82,7 @@
   // 열린 마을을 위로, 잠긴 마을은 낮은 열쇠값부터. 같은 가격에서는 기존 마을 뒤에 새 마을을 둔다.
   function sortedThemes(state) {
     const opened = openThemes(state);
-    const locked = THEMES.filter(item => !opened.includes(item));
+    const locked = THEMES.filter(item => !opened.includes(item) && rules.yardAvailable(item.id, state));
     locked.sort((a, b) => (YARD_KEY_COSTS[a.id] ?? 0) - (YARD_KEY_COSTS[b.id] ?? 0));
     return [...opened, ...locked];
   }
@@ -108,15 +105,16 @@
   function yardIds(state, themeId = 'meadow') {
     const caught = Array.isArray(state?.caught) ? state.caught : [];
     const caughtSet = new Set(caught);
+    const limit = rules.yardSize(state || {}, themeId).capacity;
     if (theme(themeId).id !== 'meadow') {
       const saved = state?.yards?.[theme(themeId).id];
-      return Array.isArray(saved) ? [...new Set(saved)].filter(id => caughtSet.has(id)).slice(0, LIMIT) : [];
+      return Array.isArray(saved) ? [...new Set(saved)].filter(id => caughtSet.has(id)).slice(0, limit) : [];
     }
     if (Array.isArray(state?.yard)) {
-      return [...new Set(state.yard)].filter(id => caughtSet.has(id)).slice(0, LIMIT);
+      return [...new Set(state.yard)].filter(id => caughtSet.has(id)).slice(0, limit);
     }
     const party = Array.isArray(state?.companions) ? state.companions : (state?.companion ? [state.companion] : []);
-    return [...new Set([...party, ...caught])].filter(id => caughtSet.has(id)).slice(0, LIMIT);
+    return [...new Set([...party, ...caught])].filter(id => caughtSet.has(id)).slice(0, limit);
   }
 
   // 옛 기록에 여러 마당이 있으면 지금 마당, 다른 열린 마당, 잠긴 마당 순으로 보여 준다.
@@ -162,7 +160,7 @@
     if (!choice) return { ids, result: 'invalid' };
     if (choice.destination) return { ids, result: 'visit', destination: choice.destination };
     if (choice.inYard) return { ids: ids.filter(other => other !== id), result: 'removed' };
-    if (ids.length >= LIMIT) return { ids, result: 'full' };
+    if (ids.length >= rules.yardSize(state, themeId).capacity) return { ids, result: 'full' };
     return { ids: [...ids, id], result: 'added' };
   }
 
@@ -478,12 +476,14 @@
     pond: { border: [0, 118, 0, 44], period: [16, 16] },
     harbor: { border: [0, 146, 0, 36], period: [16, 16] },
     train: { border: [0, 124, 0, 28], period: [16, 16] },
-    cloud: { border: [0, 85, 0, 80], period: [16, 16] }
+    cloud: { border: [0, 85, 0, 80], period: [16, 16] },
+    ...Object.fromEntries(Object.keys(rules.GENERATION_YARDS).map(id => [id, { border: [0, 110, 0, 28], period: [16, 16] }]))
   };
+  const composedBoard = id => Object.hasOwn(rules.NEW_YARD_KEY_COSTS, id) || Object.hasOwn(rules.GENERATION_YARDS, id);
   function boardSheet(themeId) { return BOARDS[theme(themeId).id] ? `img/yard/board-${theme(themeId).id}.png` : ''; }
   function boardPixelScale(layout, ratio, themeId) {
     const unit = Math.max(1, Math.round(layout.scale * ratio));
-    if (!Object.hasOwn(rules.NEW_YARD_KEY_COSTS, themeId)) return unit;
+    if (!composedBoard(themeId)) return unit;
     const [, top, , bottom] = BOARDS[themeId].border;
     return Math.max(1, Math.min(unit, Math.floor(layout.height * ratio / (top + bottom))));
   }
@@ -513,7 +513,7 @@
     return spans.filter(span => span[1] > 0);
   }
   function particlesFor(themeId) {
-    if (Object.hasOwn(rules.NEW_YARD_KEY_COSTS, themeId)) return 'none';
+    if (composedBoard(themeId)) return 'none';
     return LOOKS[theme(themeId).id]?.particles || 'meadow';
   }
   // 소품(그림 문자) 자리: 걷는 칸 안에 화면 크기마다 같은 자리로 흩어 둔다. 포켓몬은 그 위를 지나다닌다.
@@ -600,7 +600,7 @@
     if (board && images.board) {
       const [left, top, right, bottom] = board.border;
       // 새 판의 부두·승강장처럼 위쪽에 있는 그림은 낮은 가로 화면에서도 온전히 보인다.
-      const newBoard = Object.hasOwn(rules.NEW_YARD_KEY_COSTS, themeId);
+      const newBoard = composedBoard(themeId);
       const boardUnit = boardPixelScale(layout, ratio, themeId);
       const width = Math.ceil(pixelWidth / boardUnit);
       const height = Math.ceil(pixelHeight / boardUnit);
@@ -718,6 +718,7 @@
     let lastTime = 0;
     let layout = null;
     let layoutKey = '';
+    let decorKey = '';
     let lastLine = '';
     let lineTimer = 0;
     let feeding = false;
@@ -734,6 +735,7 @@
     root.setAttribute('aria-labelledby', 'yard-title');
     root.innerHTML = `<canvas class="yard-ground" aria-hidden="true"></canvas>
 <div class="yard-decor" aria-hidden="true"></div>
+<div class="yard-furniture" aria-hidden="true"></div>
 <div class="yard-field"></div>
 <div class="yard-clouds" aria-hidden="true"><i></i><i></i></div>
 <span class="yard-safe" aria-hidden="true"></span>
@@ -745,10 +747,15 @@
 <p class="yard-line" role="status" aria-live="polite"></p>
 <div class="yard-empty" hidden></div>
 <button class="corner-button yard-feed-button" type="button" data-yard-action="feed" aria-label="먹이 주기" aria-pressed="false"><img src="${escapeHtml(global.PokemonAssets?.berry?.() || '')}" alt="" draggable="false"></button>
-<button class="corner-button yard-party-button" type="button" data-yard-action="party" aria-label="마당 친구 고르기"><span class="ui-icon icon-partner" aria-hidden="true"></span></button>`;
+<button class="corner-button yard-party-button" type="button" data-yard-action="party" aria-label="마당 친구 고르기"><span class="ui-icon icon-partner" aria-hidden="true"></span></button>
+<button class="corner-button yard-decorate" type="button" data-yard-action="decorate" hidden>꾸미기</button>
+<p class="yard-decorate-note" hidden>2세대가 열리면 가구 가게가 열려요</p>`;
     container.replaceChildren(root);
     const canvas = root.querySelector('.yard-ground');
     const decor = root.querySelector('.yard-decor');
+    const furnitureLayer = root.querySelector('.yard-furniture');
+    const decorateButton = root.querySelector('.yard-decorate');
+    const decorateNote = root.querySelector('.yard-decorate-note');
     const fieldLayer = root.querySelector('.yard-field');
     const lineElement = root.querySelector('.yard-line');
     const emptyElement = root.querySelector('.yard-empty');
@@ -792,6 +799,7 @@
     }
     function pokemonName(id) { return pokemonList.find(pokemon => pokemon.id === id)?.name || '포켓몬'; }
     function currentIds() { return yardIds(storage?.state, themeId); }
+    function capacity() { return rules.yardSize(storage.state, themeId).capacity; }
     function caughtIds() { return Array.isArray(storage?.state?.caught) ? storage.state.caught : []; }
 
     function loadImage(source) {
@@ -890,8 +898,17 @@
     // 바람에 흔들리는 데이지·풀, 날아가는 나뭇잎. 자리는 바닥과 같은 씨앗으로 정한다.
     function placeDecor() {
       decor.replaceChildren();
+      const state = storage.state;
+      const canDecorate = rules.yardGeneration(state) >= 2;
+      decorKey = JSON.stringify([canDecorate, rules.yardStage(state, themeId), state.furniture?.moves]);
+      decorateButton.hidden = !canDecorate;
+      decorateNote.hidden = canDecorate;
+      const plot = canDecorate && global.FurnitureScene?.yardPlot(layout, state, themeId, furnitureLayer);
       const particles = particlesFor(themeId);
       for (const prop of propsFor(themeId, layout)) {
+        if (plot && prop.x + PROP_SIZE * layout.scale / 2 > plot.left &&
+            prop.x - PROP_SIZE * layout.scale / 2 < plot.right && prop.y > plot.top &&
+            prop.y - PROP_SIZE * layout.scale < plot.bottom) continue;
         const piece = document.createElement('i');
         piece.className = 'yard-prop';
         piece.style.backgroundImage = `url('${propSheet(themeId)}')`;
@@ -1248,7 +1265,8 @@
 
     // ---- 고르기 창 ----
     function pickerTitle(count) {
-      return `<h2 id="modal-title" class="yard-picker-title" aria-label="마당 친구 ${count}마리, ${LIMIT}마리까지"><img src="img/art/balls/ball-red-small.png" alt=""><span class="yard-count${count >= LIMIT ? ' full' : ''}">${count} / ${LIMIT}</span></h2>`;
+      const limit = capacity();
+      return `<h2 id="modal-title" class="yard-picker-title" aria-label="마당 친구 ${count}마리, ${limit}마리까지"><img src="img/art/balls/ball-red-small.png" alt=""><span class="yard-count${count >= limit ? ' full' : ''}">${count} / ${limit}</span></h2>`;
     }
     function openPicker() {
       if (typeof showModal !== 'function') return;
@@ -1289,7 +1307,8 @@
       const picker = document.querySelector('.yard-picker');
       if (!picker) return;
       const { ids, choices } = pickerState(storage?.state, themeId);
-      const full = ids.length >= LIMIT;
+      const limit = capacity();
+      const full = ids.length >= limit;
       const shown = pickerPokemon(pokemonList, choices);
       let cards = [...picker.querySelectorAll('[data-yard-pick]')];
       const focusedCard = picker.contains(document.activeElement) ? document.activeElement : null;
@@ -1334,9 +1353,9 @@
       }
       const title = document.querySelector('.yard-picker-title');
       if (title) {
-        title.setAttribute('aria-label', `마당 친구 ${ids.length}마리, ${LIMIT}마리까지`);
+        title.setAttribute('aria-label', `마당 친구 ${ids.length}마리, ${limit}마리까지`);
         const count = title.querySelector('.yard-count');
-        count.textContent = `${ids.length} / ${LIMIT}`;
+        count.textContent = `${ids.length} / ${limit}`;
         count.classList.toggle('full', full);
       }
       if (layoutChanged) layoutPicker(picker);
@@ -1395,6 +1414,7 @@
       else callTo(point);
     });
     listen(root, 'click', event => {
+      if (event.target.closest('[data-yard-action="decorate"]')) { options.onDecorate?.(); return; }
       const arrow = event.target.closest('[data-yard-direction]');
       if (arrow && !arrow.hidden) {
         const destination = adjacentThemes(storage?.state, themeId)[arrow.dataset.yardDirection];
@@ -1421,6 +1441,8 @@
       updateArrows();
       reconcile(false);
       updatePicker();
+      const state = storage.state;
+      if (layout && decorKey !== JSON.stringify([rules.yardGeneration(state) >= 2, rules.yardStage(state, themeId), state.furniture?.moves])) placeDecor();
     });
     listen(browser, 'resize', () => {
       if (relayout()) draw();
@@ -1542,11 +1564,12 @@
     function render(justOpened = '') {
       const state = storage?.state;
       const keys = keysLeft(state);
+      const upcoming = Object.values(rules.GENERATION_YARDS).filter(item => item.generation === rules.yardGeneration(state) + 1);
       const cards = sortedThemes(state).map(item => {
         const open = themeOpen(item.id, state);
         return { item, open, count: open ? yardIds(state, item.id).length : 0, hint: open ? '' : lockedHint(item, state) };
       });
-      const next = JSON.stringify([keys, cards]);
+      const next = JSON.stringify([keys, cards, upcoming, state?.furniture?.expansions]);
       if (next === rendered && !justOpened) return;
       rendered = next;
       const focus = root.contains(document.activeElement) ? document.activeElement.dataset.yardTheme : '';
@@ -1554,18 +1577,19 @@
       const tiles = cards.map(({ item, open, count, hint }, index) => {
         const canOpen = !open && keys >= YARD_KEY_COSTS[item.id];
         const name = `<span class="yard-tile-name">${escapeHtml(item.name)}</span>`;
-        const art = Object.hasOwn(rules.NEW_YARD_KEY_COSTS, item.id)
+        const art = composedBoard(item.id)
           ? `<img class="yard-tile-art" src="${boardSheet(item.id)}" alt="">`
           : '<canvas class="yard-tile-art" aria-hidden="true"></canvas>';
         const body = open
-          ? `${art}${name}<span class="yard-tile-count">${count} / ${LIMIT}</span>`
+          ? `${art}${name}<span class="yard-tile-count">${count} / ${rules.yardSize(state, item.id).capacity}</span>`
           : `<span class="yard-tile-lock" aria-hidden="true"><img src="${boardSheet(item.id)}" alt=""><span class="ui-icon icon-lock"></span></span>${name}<span class="yard-tile-hint">${escapeHtml(hint)}</span>`;
         const label = open ? `${item.name}, 친구 ${count}마리` : `${item.name}, 잠김. ${hint}`;
         const classes = ['yard-tile', open ? '' : 'is-locked', canOpen ? 'can-open' : '', item.id === justOpened ? 'is-opened' : ''].filter(Boolean).join(' ');
         return `<button type="button" class="${classes}" style="--order:${index}" data-yard-theme="${item.id}" aria-label="${escapeHtml(label)}">${body}</button>`;
       }).join('');
       const keyBadge = `<p class="yard-key-count" aria-label="마당 열쇠 ${keys}개"><i class="yard-key-art" aria-hidden="true"></i> ${keys}</p>`;
-      root.innerHTML = `<header class="yard-list-head"><h1 class="yard-list-title">어느 마을에 갈까?</h1>${keyBadge}<p class="yard-list-line" role="status" aria-live="polite"></p></header><div class="yard-list">${tiles}</div>`;
+      const notice = upcoming.length ? `<p class="yard-next-bundle">${upcoming[0].generation}세대 · ${upcoming.map(item => item.name).join(' · ')}</p>` : '';
+      root.innerHTML = `<header class="yard-list-head"><h1 class="yard-list-title">어느 마을에 갈까?</h1>${keyBadge}<p class="yard-list-line" role="status" aria-live="polite"></p></header><div class="yard-list">${tiles}${notice}</div>`;
       if (focus) root.querySelector(`[data-yard-theme="${focus}"]`)?.focus({ preventScroll: true });
       if (scroll) browser.scrollTo(0, scroll);
       if (ready()) paint();
@@ -1655,11 +1679,11 @@
   function themeName(id) { return theme(id).name; }
 
   // 열쇠를 저장한 직후만 부른다. 읽기·효과음·그림이 끝나기를 기다리지 않는다.
-  function playOpening(modalRoot, { id, spent, showModal, onReveal, onFinish }) {
+  function playOpening(modalRoot, { id, spent, showModal, onReveal, onFinish, shop = false }) {
     const document = modalRoot.ownerDocument;
     const browser = document.defaultView || global;
     const reduced = Boolean(browser.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-    const title = `${global.PokemonText.josa(themeName(id), '이/가')} 열렸어요!`;
+    const title = shop ? '가구 가게가 열렸어요!' : `${global.PokemonText.josa(themeName(id), '이/가')} 열렸어요!`;
     const keys = reduced ? '' : Array.from({ length: spent }, (_, index) =>
       `<i class="yard-opening-key yard-key-art" style="--key-order:${index};--key-lane:${index - (spent - 1) / 2}"></i>`
     ).join('');
@@ -1667,8 +1691,8 @@
       <img src="img/art/icons/lock.png" class="yard-opening-locked" alt="">
       <img src="img/art/icons/unlock.png" class="yard-opening-unlocked" alt="">
     </div><img src="img/battle/fx-sparkle.webp" class="yard-opening-sparkle" alt="">`;
-    const stars = !reduced && spent === 3 ? '<span class="yard-opening-stars"><i></i><i></i><i></i><i></i></span>' : '';
-    showModal('<h2 id="modal-title">마을 열기</h2>', `<div class="yard-opening-art" aria-hidden="true">
+    const stars = !reduced && (spent === 3 || shop) ? '<span class="yard-opening-stars"><i></i><i></i><i></i><i></i></span>' : '';
+    showModal(`<h2 id="modal-title">${shop ? '2세대가 열렸어요!' : '마을 열기'}</h2>`, `<div class="yard-opening-art" aria-hidden="true">
       <img class="yard-opening-board" src="${boardSheet(id)}" alt="">
       ${seal}${keys}${stars}
     </div><div class="yard-opening-caption">
@@ -1680,7 +1704,7 @@
     dialog.querySelector('.yard-opening-skip').focus({ preventScroll: true });
     const listeners = new AbortController();
     // CSS 에서 열쇠 사이 간격은 170ms. 마지막 열쇠가 돌아간 뒤 바닥 판을 펼친다.
-    const revealAt = reduced ? 0 : 560 + 170 * (spent - 1);
+    const revealAt = reduced ? 0 : shop ? 320 : 560 + 170 * (spent - 1);
     const revealTimer = browser.setTimeout(() => {
       if (!dialog.isConnected) return;
       dialog.classList.add('is-revealed');

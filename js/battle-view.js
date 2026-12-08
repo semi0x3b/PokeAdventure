@@ -166,6 +166,7 @@
       // 맨 위 「○○ 포켓몬」(등급, 2026-11-13 사용자: 「의」 없이) → 큰 이름 → 축하 한 줄(2026-11-13 사용자: 1·3줄 같은 크기, 1·2줄 사이를 더 좁게).
       `<div class="gb-result-head">${gradeLine(pokemon)}<p class="gb-result-name">${escape(pokemon.name || '')}</p></div>` +
       `<p id="gb-result-title" class="gb-result-title" role="status">${text(input.heading)}</p>` +
+      (battle.furnitureStars ? '<p class="gb-furniture-reward" role="status">가구 별 +2</p>' : '') +
       `<div class="gb-result-art"><span class="gb-ground" aria-hidden="true"></span><img class="gb-result-pokemon" src="${root.PokemonAssets.image(id)}" alt="${escape(pokemon.name || '잡은 포켓몬')}" draggable="false"></div>` +
       `<div class="gb-result-actions">${controls}</div></div></div>` : '';
     // 장면 모서리 버튼은 없다(2026-11-30 세미 님): 도망가기는 문제 창 왼쪽 아래(runAwayLink), 설정은 배틀 밖(처음 화면·☰)에서만.

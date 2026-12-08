@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const context = { window: {} };
 vm.createContext(context);
+vm.runInContext(fs.readFileSync('js/data/pokemon.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/core.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/yard.js', 'utf8'), context);
 const Y = context.window.YardScene;
@@ -48,17 +49,21 @@ test('축하 카드: 10마리를 넘으면 눈의 마을, 그 뒤 10마리마다
   assert.deepEqual(plain(Y.unlocksBetween(8, 31)), ['snow', 'key', 'key']);
 });
 
-test('C안의 마을별 가격과 19곳·열쇠 상한 27개를 지킨다', () => {
-  assert.equal(Y.THEMES.length, 19);
+test('마을 25곳의 전체 비용은 37개이고 380종에서 지급 상한에 닿는다', () => {
+  assert.equal(Y.THEMES.length, 25);
   assert.deepEqual(plain(R.YARD_KEY_COSTS), {
     forest: 1, sea: 1, doll: 1, robot: 1, car: 1, dino: 2, sweets: 2, cherry: 1,
-    space: 3, gem: 2, desert: 2, autumn: 2, flower: 1, pond: 1, harbor: 1, train: 2, cloud: 3
+    space: 3, gem: 2, desert: 2, autumn: 2, flower: 1, pond: 1, harbor: 1, train: 2, cloud: 3,
+    picnic: 1, treehouse: 2, coral: 1, hotSpring: 2, lantern: 1, observatory: 3
   });
   assert.deepEqual(plain(Y.CHOOSABLE).sort(), Object.keys(R.YARD_KEY_COSTS).sort());
   assert.equal(Y.keysEarned({ caught: range(279) }), 26);
   assert.equal(Y.keysEarned({ caught: range(280) }), 27);
-  assert.equal(Y.keysEarned({ caught: range(493) }), 27);
-  assert.deepEqual(plain(Y.unlocksBetween(279, 290)), ['key']);
+  assert.equal(Y.keysEarned({ caught: range(379) }), 36);
+  assert.equal(Y.keysEarned({ caught: range(380) }), 37);
+  assert.equal(Y.keysEarned({ caught: range(493) }), 37);
+  assert.deepEqual(plain(Y.unlocksBetween(379, 400)), ['key']);
+  assert.deepEqual(plain(Y.unlocksBetween(279, 290)), ['key', 'key']);
   for (const name of ['인형 마을', '로봇 마을', '자동차 마을', '공룡 마을', '숲 마을', '바다 마을']) assert.ok(Y.THEMES.some(item => item.name === name), name);
 });
 

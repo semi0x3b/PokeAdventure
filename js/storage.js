@@ -115,10 +115,11 @@
         (/^pk-[1-9]\d{0,2}$/.test(id) && Number(id.slice(3)) <= 493)))), message);
     check(Array.isArray(practice) && practice.every(date) && new Set(practice).size === practice.length &&
       (!practice.length || state.caught.length === 493), message);
-    check(object(owned) && Object.entries(owned).every(([id, order]) => Object.hasOwn(FURNITURE, id) && ORDER_ID.test(order)), message);
+    const validOrder = order => typeof order === 'string' && ORDER_ID.test(order);
+    check(object(owned) && Object.entries(owned).every(([id, order]) => Object.hasOwn(FURNITURE, id) && validOrder(order)), message);
     check(object(expansions) && Object.entries(expansions).every(([id, steps]) =>
       (id === 'meadow' || YARD_THEMES.includes(id)) && rules.yardOpened(state, id) &&
-      Array.isArray(steps) && steps.length > 0 && steps.length <= 2 && steps.every(order => ORDER_ID.test(order))), message);
+      Array.isArray(steps) && steps.length > 0 && steps.length <= 2 && steps.every(validOrder)), message);
     check(object(moves) && Object.entries(moves).every(([id, move]) =>
       Object.hasOwn(owned, id) && Array.isArray(move) && time(move[0]) &&
       (move.length === 1 || (move.length === 3 && typeof move[1] === 'string' &&
