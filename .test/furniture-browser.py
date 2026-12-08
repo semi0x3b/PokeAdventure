@@ -59,13 +59,16 @@ def check_fit(page, selector):
 
 def capture(page, output, label):
     png = output / f"{label}.png"
+    if page.locator('.yard-pokemon').count():
+        page.locator('.yard-pokemon[data-sprite-kind]').first.wait_for(timeout=8000)
     page.wait_for_function("""() => {
       const canvas = document.querySelector('canvas.yard-ground, canvas.yard-tile-art');
       return !canvas || canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] === 255;
     }""")
     page.evaluate(r"""async () => {
       await document.fonts.ready;
-      const visible = Array.from(document.querySelectorAll('img')).filter(img => img.offsetWidth && img.src.startsWith(location.origin));
+      const visible = Array.from(document.querySelectorAll('img')).filter(img =>
+        img.offsetWidth && (img.src.startsWith(location.origin) || img.closest('.yard-feed-button')));
       const styled = Array.from(document.querySelectorAll('.furniture-art, .furniture-grid, .furniture-ground-plot')).map(el => {
         const style = getComputedStyle(el).backgroundImage;
         const url = style.match(/url\("([^"]+)"\)/)?.[1];
@@ -111,6 +114,7 @@ def main():
             capture(second, args.output, f"{key}-shop")
             back(second)
             second.get_by_role("button", name="마당 넓히기").click()
+            assert second.get_by_role("button", name="넓히기", exact=True).count() == 1
             assert second.get_by_role("button", name="넓히기").is_disabled()
             assert "21별 더 필요해요" in second.locator(".furniture-price").inner_text()
             check_fit(second, ".furniture-screen")
@@ -136,6 +140,7 @@ def main():
             assert "온천 의자" in third.locator(".furniture-catalog").inner_text()
             third.get_by_role("button", name="앞 쪽").click()
             third.get_by_role("button", name="꽃 화분").click()
+            assert third.get_by_role("button", name="사기", exact=True).count() == 1
             assert "사고 나면 69별" in third.locator(".furniture-price").inner_text()
             check_fit(third, ".furniture-screen")
             capture(third, args.output, f"{key}-product")
@@ -155,6 +160,10 @@ def main():
             third.get_by_role("button", name="옮기기").click()
             third.locator('[data-cell="13"]').click()
             assert third.evaluate("GameStorage.state.furniture.moves.planter[2]") == 13
+            third.set_viewport_size({"width": height, "height": width})
+            assert third.locator('[data-placed=planter]').evaluate("el => el.style.getPropertyValue('--x')") == "4"
+            assert third.evaluate("GameStorage.state.furniture.moves.planter[2]") == 13
+            third.set_viewport_size({"width": width, "height": height})
             old_backup = third.evaluate("GameStorage.exportBackup()")
             third.locator('[data-placed=planter]').click()
             third.get_by_role("button", name="치우기").click()
@@ -183,6 +192,9 @@ def main():
                     assert page.locator("[data-yard-theme=picnic]").count() == int(generation >= 2)
                     assert page.locator("[data-yard-theme=hotSpring]").count() == int(generation >= 3)
                     assert page.locator(".yard-opening-modal").count() == 0
+                    page.locator("#menu-button").click()
+                    assert page.locator('.menu-grid [data-action="yard"]').count() == 0
+                    page.locator('.modal-header [data-action="close-modal"]').click()
                     results["migration"].append({"generation": generation, "towns": page.locator("[data-yard-theme]").count(), "balance": 0})
                 capture(page, args.output, f"gen{generation}-{version}-villages")
                 page.locator("[data-yard-theme=meadow]").click()
@@ -201,6 +213,23 @@ def main():
         page.get_by_text("가구 가게가 열렸어요!", exact=True).wait_for()
         capture(page, args.output, "new-gen2-celebration")
         assert page.evaluate("GameRules.stars(GameStorage.state).balance") == 2
+        page.close()
+        page = browser.new_page(viewport={"width": 844, "height": 390}, reduced_motion="reduce")
+        open_notebook(page, args.url, 2)
+        page.locator(".title-menu [data-action=yard]").click()
+        page.locator("[data-yard-theme=snow]").click()
+        page.get_by_role("heading", name="눈의 마을").wait_for()
+        assert page.get_by_role("button", name="모험 가기").count() == 0
+        page.locator("#menu-button").click()
+        assert page.locator('.menu-grid [data-action="regions"]').count() == 1
+        assert page.locator('.menu-grid [data-action="yard"]').count() == 0
+        page.locator('.modal-header [data-action="close-modal"]').click()
+        back(page)
+        page.locator("[data-yard-theme=picnic]").click()
+        page.get_by_role("button", name="열기!").click()
+        page.get_by_role("button", name="건너뛰기").click()
+        page.get_by_role("heading", name="피크닉 마을").wait_for()
+        assert page.evaluate("GameStorage.state.yardKeySpent.picnic") == 1
         page.close()
         page = browser.new_page(viewport={"width": 844, "height": 390}, reduced_motion="reduce")
         open_notebook(page, args.url, 5)
