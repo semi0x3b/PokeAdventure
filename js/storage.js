@@ -14,15 +14,16 @@
   const WRONG_PIN_DELAY_MS = 1000;
   // 낱말 수와 놀이 시간을 기기별로 세는 이 기기의 id. 처음 묶거나 놀이 시간을 정할 때 만든다.
   const DEVICE_KEY = 'poke-adventure:device-id:v1';
-  const PROGRESS_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'yardKeySpent', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt'];
-  const OPTIONAL_PROGRESS_KEYS = ['yards', 'yardsOpen', 'yardKeySpent', 'moods', 'wordsByDevice'];
+  const PROGRESS_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'yardKeySpent', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt', 'furniture'];
+  const OPTIONAL_PROGRESS_KEYS = ['yards', 'yardsOpen', 'yardKeySpent', 'moods', 'wordsByDevice', 'furniture'];
   const STATE_KEYS = [...PROGRESS_KEYS, 'playLimit'];
   const DEVICE_ID = /^[a-z0-9]{8,32}$/;
   // 과목별 나이(mathAge·koreanAge·englishAge·creativeAge, 1.9.0)는 옛 값(mathMax·koreanLevel·englishLevel·difficulty)과 함께 둔다(js/core.js subjectLearning).
   const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel', 'mathAge', 'koreanAge', 'englishAge', 'creativeAge'];
-  const { YARD_KEY_COSTS, NEW_YARD_KEY_COSTS } = root.GameRules;
+  const { YARD_KEY_COSTS, NEW_YARD_KEY_COSTS, GENERATION_YARDS, FURNITURE } = root.GameRules;
   const YARD_KEY_THEMES = Object.keys(YARD_KEY_COSTS);
   const YARD_THEMES = ['snow', ...YARD_KEY_THEMES];
+  const ORDER_ID = /^[a-f0-9]{32}$/;
   const SEEN = ['toured', 'stamps', 'wordbook', 'yard', 'settings'];
   // 잠금 해제 유지(2026-11-30 사용자 「화면 내렸다 올리면 잠겨져, 1시간 이상 되면 잠그게」): 마지막으로 쓴 시각(조작·화면 내림)에서
   // 1시간이 지나야 잠근다. iOS 가 내려 둔 탭을 다시 불러와도 이어지게 이 기기에 「누구·잠금 세대·마지막 시각·만료 시각」만 둔다.
@@ -101,6 +102,32 @@
     limitedKeys(value, keys);
     return limit;
   }
+  function validatedFurniture(value, state) {
+    const rules = root.GameRules;
+    const message = '가구와 별 기록이 올바르지 않아요.';
+    limitedKeys(value, ['captures', 'words', 'practice', 'owned', 'expansions', 'moves']);
+    const { captures = [], words = {}, practice = [], owned = {}, expansions = {}, moves = {} } = value;
+    const awarded = idList(captures, 493, '가구 별');
+    check(awarded.every(id => state.caught.includes(id)), message);
+    check(object(words) && Object.entries(words).every(([day, ids]) =>
+      date(day) && Array.isArray(ids) && ids.length <= 4 && new Set(ids).size === ids.length &&
+      ids.every(id => typeof id === 'string' && (/^(en|ko)-[a-z]{1,24}$/.test(id) ||
+        (/^pk-[1-9]\d{0,2}$/.test(id) && Number(id.slice(3)) <= 493)))), message);
+    check(Array.isArray(practice) && practice.every(date) && new Set(practice).size === practice.length &&
+      (!practice.length || state.caught.length === 493), message);
+    check(object(owned) && Object.entries(owned).every(([id, order]) => Object.hasOwn(FURNITURE, id) && ORDER_ID.test(order)), message);
+    check(object(expansions) && Object.entries(expansions).every(([id, steps]) =>
+      (id === 'meadow' || YARD_THEMES.includes(id)) && rules.yardOpened(state, id) &&
+      Array.isArray(steps) && steps.length > 0 && steps.length <= 2 && steps.every(order => ORDER_ID.test(order))), message);
+    check(object(moves) && Object.entries(moves).every(([id, move]) =>
+      Object.hasOwn(owned, id) && Array.isArray(move) && time(move[0]) &&
+      (move.length === 1 || (move.length === 3 && typeof move[1] === 'string' &&
+        (move[1] === 'meadow' || YARD_THEMES.includes(move[1])) && integer(move[2], 24)))), message);
+    const gen = rules.yardGeneration(state);
+    check(gen >= 2 && Object.keys(owned).every(id => FURNITURE[id].generation <= gen) &&
+      Object.values(expansions).every(steps => gen >= rules.YARD_EXPANSIONS[steps.length - 1].generation), message);
+    return rules.mergeFurniture({ captures: awarded, words, practice, owned, expansions, moves }, undefined, state);
+  }
   function validatedState(value, strict = true) {
     safeTree(value);
     if (strict) limitedKeys(value, STATE_KEYS);
@@ -113,14 +140,14 @@
     if (!Object.hasOwn(value, 'companions')) result.companions = result.companion ? [result.companion] : [];
     result.companions = idList(result.companions, root.GameRules.companionCapacity(result.caught), '동행');
     check(result.companion === (result.companions[0] ?? null) && result.companions.every(id => result.caught.includes(id)), '잡은 포켓몬 중에서 동행을 다시 골라 주세요.');
-    result.yard = idList(result.yard, 10, '마당');
+    result.yard = idList(result.yard, root.GameRules.yardSize(result, 'meadow').capacity, '마당');
     check(result.yard.every(id => result.caught.includes(id)), '잡은 포켓몬만 마당에 둘 수 있어요.');
     // 기본 풀밭 마당 말고 다른 마당(눈의 마을 등)의 친구 목록. 마당마다 10마리.
     // 다른 마당을 한 번도 고르지 않았으면 yards 를 저장하지 않는다(이 필드를 모르는 옛 앱 탭도 기록을 읽게).
     if (result.yards === undefined) delete result.yards;
     else {
       check(object(result.yards) && Object.keys(result.yards).every(key => YARD_THEMES.includes(key)), '마당 기록이 올바르지 않아요.');
-      result.yards = Object.fromEntries(Object.entries(result.yards).map(([key, ids]) => [key, idList(ids, 10, '마당')]));
+      result.yards = Object.fromEntries(Object.entries(result.yards).map(([key, ids]) => [key, idList(ids, root.GameRules.yardSize(result, key).capacity, '마당')]));
       check(Object.values(result.yards).every(ids => ids.every(id => result.caught.includes(id))), '잡은 포켓몬만 마당에 둘 수 있어요.');
     }
     // 열쇠로 연 마을. 한 번 연 마을은 닫지 않는다: 두 기기·두 창이 같은 열쇠로 다른 마을을 열었으면 합친 기록은 열쇠 수보다 많을 수 있다
@@ -130,12 +157,14 @@
     const opened = result.yardsOpen || [];
     if (result.yardKeySpent !== undefined) {
       check(object(result.yardKeySpent) && Object.entries(result.yardKeySpent).every(([id, cost]) =>
-        opened.includes(id) && (cost === YARD_KEY_COSTS[id] || (cost === 1 && !Object.hasOwn(NEW_YARD_KEY_COSTS, id)))), '마을 열쇠 기록이 올바르지 않아요.');
+        opened.includes(id) && (cost === YARD_KEY_COSTS[id] || (cost === 1 && !Object.hasOwn(NEW_YARD_KEY_COSTS, id) && !Object.hasOwn(GENERATION_YARDS, id)))), '마을 열쇠 기록이 올바르지 않아요.');
     }
-    check(opened.every(id => !Object.hasOwn(NEW_YARD_KEY_COSTS, id) || Object.hasOwn(result.yardKeySpent || {}, id)), '마을 열쇠 기록이 빠져 있어요.');
+    check(opened.every(id => (!Object.hasOwn(NEW_YARD_KEY_COSTS, id) && !Object.hasOwn(GENERATION_YARDS, id)) ||
+      (Object.hasOwn(result.yardKeySpent || {}, id) && root.GameRules.yardAvailable(id, result))), '마을 열쇠 기록이 빠져 있어요.');
     // 옛 기록에 가격이 없으면 그때의 값 1개를 사용한다. 다음 저장·백업·전송에 이 가격이 담긴다.
     if (opened.length) result.yardKeySpent = root.GameRules.yardKeySpending(result);
     else delete result.yardKeySpent;
+    if (result.furniture !== undefined) result.furniture = validatedFurniture(result.furniture, result);
     // 하루 기분 스티커(날짜 → 기분). 처음 고르기 전에는 저장하지 않는다(yards 와 같은 이유).
     if (result.moods === undefined) delete result.moods;
     else {
@@ -397,7 +426,7 @@
     // 한도만 저장하는 동안에는 기분 스티커 등 다른 기록의 최신 시각이 바뀌지 않는다.
     const updatedAt = changes.playTime ? current.updatedAt : now;
     const candidate = validatedState({ ...current, ...patch, settings: { ...current.settings, ...patch.settings }, updatedAt, preferencesUpdatedAt: preferences ? Math.max(now, current.preferencesUpdatedAt + 1) : current.preferencesUpdatedAt }, false);
-    const event = detail || { caughtBefore: current.caught.length };
+    const event = detail || { caughtBefore: current.caught.length, generationBefore: root.GameRules.yardGeneration(current) };
     const next = mergeState(latest.state, candidate);
     // 읽을 수 없는 디스크를 오래된 메모리 사본으로 덮어쓰지 않는다.
     let failure = readFailure;
@@ -423,8 +452,42 @@
     });
   }
   // 배틀에서 볼이 닫힌 뒤 한 번. 포획과 자동 동행, 이 놀이의 마릿수를 한 번에 저장한다.
-  function completeCapture(id) {
-    return updateProgress(current => root.GameRules.captureProgress(current, id));
+  function completeCapture(id, learned = false) {
+    return updateProgress(current => {
+      const rules = root.GameRules;
+      const capture = rules.captureProgress(current, id);
+      if (capture && learned && rules.yardGeneration({ caught: capture.patch.caught }) >= 2) {
+        capture.patch.furniture = { ...current.furniture, captures: [...(current.furniture?.captures || []), id] };
+      }
+      return capture;
+    });
+  }
+  function recordFurnitureWord(id) {
+    return updateProgress(current => {
+      const furniture = root.GameRules.awardWord(current, today(), id);
+      return furniture && { patch: { furniture } };
+    });
+  }
+  function completeDailyPractice(day) {
+    if (day !== today()) return false;
+    return updateProgress(current => {
+      const furniture = root.GameRules.awardPractice(current, day);
+      return furniture && { patch: { furniture } };
+    });
+  }
+  function buyFurniture(order) {
+    let result;
+    const saved = updateProgress(current => {
+      result = root.GameRules.buyFurniture(current, order);
+      return result.furniture && { patch: { furniture: result.furniture }, requireSave: true };
+    });
+    return result?.furniture && !saved ? 'save' : result?.status || 'locked';
+  }
+  function placeFurniture(id, yard, cell) {
+    return updateProgress(current => {
+      const furniture = root.GameRules.moveFurniture(current, id, yard, cell, Date.now());
+      return furniture && { patch: { furniture }, requireSave: true };
+    });
   }
   function addPlayTime(playId, elapsed) {
     return updateProgress(current => {
@@ -585,7 +648,7 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard,
+  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
