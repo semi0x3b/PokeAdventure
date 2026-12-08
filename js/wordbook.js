@@ -477,6 +477,7 @@
         if (!acceptingInput || !pad || complete.disabled) return;
         if (!pad.strokes) { say(pickMessage('empty'), 'hint'); return; }
         if (pad.score().pass) {
+          pad.markCorrect?.();
           stopWriting();
           complete.disabled = clear.disabled = replay.disabled = true;
           if (!done.has(entry.id)) { done.add(entry.id); saveDone(browser, done, owner); }

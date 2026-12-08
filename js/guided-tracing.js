@@ -158,9 +158,9 @@
     return { from, to };
   }
 
-  // 글자를 굵게(2026-12-04 「조금 더 굵고 큰 글씨로」): 글꼴 윤곽을 채운 뒤 같은 윤곽을 둥근 선으로 한 번 더 그어 바깥으로 BOLD_UNITS/2 씩 넓힌다.
-  // 회색 글자·파란 칠하기·칠하기 지도가 모두 이 모양을 쓴다. 중심선(판정 경로)은 그대로다.
-  const BOLD_UNITS = 1.6;
+  // 본보기와 초록 정답은 같은 굵기의 글꼴 윤곽을 쓴다. 보이는 선이 넓어진 만큼만 판정 폭도 더한다.
+  const BOLD_UNITS = 3.8;
+  const EXTRA_RADIUS = (BOLD_UNITS - 1.6) / 2;
   function glyphShape(target, outline, bold, color) {
     target.fillStyle = target.strokeStyle = color;
     target.fill(outline);
@@ -230,13 +230,14 @@
     const color = (name, fallback) => style?.getPropertyValue(name).trim() || fallback;
     const colors = {
       guide: color('--trace-guide', '#d6dee6'), ink: color('--trace-ink', '#2f5da8'),
-      blue: color('--c-blue', '#3d87db'), pink: color('--c-primary', '#ef7392'),
-      gold: color('--c-gold', '#e9b73e'), line: color('--c-ink-soft', '#8e99aa')
+      blue: color('--c-blue', '#3d87db'), green: color('--c-green-press', '#43845a'),
+      pink: color('--c-primary', '#ef7392'), line: color('--c-ink-soft', '#8e99aa')
     };
     const ratio = Math.min(root.devicePixelRatio || 1, 2);
     const originalTouchAction = canvas.style.touchAction;
     let width = 1, height = 1, scale = 1, bold = 1, origin = { x: 0, y: 0 }, guideWidth = 12, area, paths = [], tracker;
-    let ink, wide, guide, fontOutline, fill = null, strokeList = [], checkpoints = [], eraser = false;
+    let sampleStep = 10, markedCorrect = false;
+    let ink, scoringInk, wide, guide, fontOutline, fill = null, strokeList = [], checkpoints = [], eraser = false;
     let drawing = false, pointerId = null, last = null, destroyed = false;
     let frame = null, replayStarted = null, replayState = null;
 
@@ -260,15 +261,15 @@
       if (destroyed) return;
       const saved = tracker?.progress;
       const bounds = canvas.getBoundingClientRect();
-      width = Math.max(1, Math.round(bounds.width));
-      height = Math.max(1, Math.round(bounds.height));
+      width = Math.max(1, canvas.clientWidth || Math.round(bounds.width));
+      height = Math.max(1, canvas.clientHeight || Math.round(bounds.height));
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       area = resolveArea();
-      // 2026-12-04 「조금 더 크게」: 높이 68→80%, 너비 86→96%, 글자 사이 18→12(글꼴 칸 자체에 옆 여백이 있다).
+      // 글꼴 칸 자체의 여백을 남기고 세로·가로에서 더 큰 글자를 보여 준다.
       const gap = 12;
       const total = Math.max(1, glyphs.reduce((sum, glyph) => sum + (glyph?.advance || 100), 0) + Math.max(0, glyphs.length - 1) * gap);
-      scale = Math.min(area.height * .8 / 100, area.width * .96 / total);
+      scale = Math.min(area.height * .86 / 100, area.width * .98 / total);
       bold = BOLD_UNITS * scale;
       // 받침의 짧은 가로획과 원 사이가 붙지 않도록 한글은 가는 획을 쓴다.
       const latin = glyphs.every(glyph => glyph?.kind === 'latin');
@@ -289,24 +290,31 @@
         });
         x += ((glyph?.advance || 100) + gap) * scale;
       });
-      // 다섯 살의 손떨림은 보이는 선폭과 별개로 24~36px까지 받는다.
-      // 허용 폭을 넓혀도 한 번에 건너뛸 수 있는 거리는 늘리지 않는다.
+      // 기존 허용 폭에 본보기가 바깥으로 넓어진 만큼을 더한다.
+      const maxStep = Math.max(12, scale * (latin ? 13 : 6)) * 3;
       tracker = createTracker(paths, {
-        tolerance: clamp(guideWidth * 1.15, 24, 36),
-        maxStep: Math.max(12, scale * (latin ? 13 : 6)) * 3
+        tolerance: clamp(guideWidth * 1.15, 24, 36) + EXTRA_RADIUS * scale,
+        maxStep
       });
+      sampleStep = Math.min(10, maxStep / 2);
       if (saved) tracker.restore(saved);
-      fill = fontOutline ? fillMap(paths, fontOutline, width, height, scale, bold) : null;
+      fill = null;
       guide = layer(width, height);
+      scoringInk = layer(width, height);
       ink = layer(width, height);
       wide = layer(width, height);
-      guide.ctx.lineWidth = guideWidth + Math.max(10, scale * 12);
+      // 수동 채점은 본보기 가까운 곳을 썼는지 본다. 칸이 큰 한 글자에서 지그재그로 훑는 선까지 글자 안에 들지 않도록 한다.
+      guide.ctx.lineWidth = guideWidth + Math.max(10, scale * 4) + 2 * EXTRA_RADIUS * scale;
       guide.ctx.lineCap = guide.ctx.lineJoin = 'round';
       guide.ctx.strokeStyle = '#000';
       for (const path of paths) polyline(guide.ctx, path);
       for (const target of [ink.ctx, wide.ctx]) target.lineCap = target.lineJoin = 'round';
-      ink.ctx.lineWidth = Math.max(4, scale * 4.5);
+      ink.ctx.lineWidth = Math.max(5, scale * 10.8);
       ink.ctx.strokeStyle = colors.ink;
+      // 화면의 펜을 굵게 해도 수동 채점에는 기존 폭으로 중심선을 잰다.
+      scoringInk.ctx.lineCap = scoringInk.ctx.lineJoin = 'round';
+      scoringInk.ctx.lineWidth = Math.max(4, scale * 4.5);
+      scoringInk.ctx.strokeStyle = '#000';
       wide.ctx.lineWidth = Math.max(18, guideWidth * 1.5);
       wide.ctx.strokeStyle = '#000';
       for (const stroke of strokeList) {
@@ -317,7 +325,7 @@
     }
 
     function drawSegment(from, to, erase) {
-      for (const target of [ink.ctx, wide.ctx]) {
+      for (const target of [ink.ctx, scoringInk.ctx, wide.ctx]) {
         const penWidth = target.lineWidth;
         if (erase) { target.globalCompositeOperation = 'destination-out'; target.lineWidth = Math.max(28, guideWidth * 2); }
         target.beginPath();
@@ -359,6 +367,8 @@
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, width, height);
       ctx.lineCap = ctx.lineJoin = 'round';
+      const correct = markedCorrect || (progress.complete && !eraser);
+      const guideColor = correct ? colors.green : colors.guide;
       if (glyphs.some(glyph => glyph?.kind === 'latin')) {
         const top = area.top + (area.height - 100 * scale) / 2;
         ctx.strokeStyle = colors.line;
@@ -374,25 +384,27 @@
         ctx.globalAlpha = 1;
         ctx.setLineDash([]);
       }
-      ctx.lineWidth = guideWidth;
-      ctx.strokeStyle = colors.guide;
-      if (fontOutline) glyphShape(ctx, fontOutline, bold, colors.guide);
+      ctx.lineWidth = guideWidth + 2 * EXTRA_RADIUS * scale;
+      ctx.strokeStyle = guideColor;
+      if (fontOutline) glyphShape(ctx, fontOutline, bold, guideColor);
       else for (const path of paths) polyline(ctx, path);
-      // 채워진 부분은 실제 획 진행만 반영한다. 낙서·채점 통과와 독립적이다.
-      ctx.save();
-      if (fill) {
-        paintFill(progress);
-        ctx.drawImage(fill.mask.canvas, 0, 0, width, height);
+      if (correct) return;
+      if (replayState) {
+        if (fontOutline) {
+          fill ||= fillMap(paths, fontOutline, width, height, scale, bold);
+          paintFill(progress);
+          ctx.drawImage(fill.mask.canvas, 0, 0, width, height);
+        } else {
+          ctx.lineWidth = guideWidth;
+          ctx.strokeStyle = colors.blue;
+          paths.slice(0, progress.strokeIndex + 1).forEach((path, index) => {
+            polyline(ctx, path, index < progress.strokeIndex ? path.length : path.length * progress.progress);
+          });
+        }
       } else {
-        // 글꼴 윤곽이 없는 글자(획 틀만 있는 글자)는 예전처럼 중심선을 굵게 긋는다.
-        ctx.lineWidth = guideWidth * .8;
-        ctx.strokeStyle = colors.blue;
-        paths.forEach((path, index) => {
-          if (index < progress.strokeIndex) polyline(ctx, path);
-          else if (index === progress.strokeIndex && progress.progress > 0) polyline(ctx, path, path.length * progress.progress);
-        });
+        // 진행기의 화살표나 판정이 멈춰도 펜은 실제 입력 위치에 이어서 그린다.
+        ctx.drawImage(ink.canvas, 0, 0, width, height);
       }
-      ctx.restore();
       ctx.strokeStyle = colors.line;
       ctx.globalAlpha = .48;
       ctx.lineWidth = 1;
@@ -400,9 +412,8 @@
       for (const path of paths) polyline(ctx, path);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
-      // 손가락 원본은 채점·지우개에만 쓴다. 화면에는 경로를 채운 획과 화살표만 보인다.
-      // 현재 화살표 하나만 손가락을 따라 움직인다. 다음 획 번호는 현재 글자 안에서만 옅게 보인다.
-      const radius = 18;
+      // 작은 칸의 짧은 받침 획을 화살표가 통째로 가리지 않게 한다.
+      const radius = clamp(scale * 9, 9, 18);
       const currentGlyph = paths[Math.min(progress.strokeIndex, paths.length - 1)]?.glyphIndex;
       const usedBadges = [];
       paths.forEach((path, index) => {
@@ -497,8 +508,7 @@
       frame = root.requestAnimationFrame(tick);
     }
 
-    function point(event) {
-      const bounds = canvas.getBoundingClientRect();
+    function point(event, bounds = canvas.getBoundingClientRect()) {
       return { x: (event.clientX - bounds.left) * width / bounds.width, y: (event.clientY - bounds.top) * height / bounds.height };
     }
     // 안내와 같은 원점·배율로 저장해 화면을 돌려도 잉크가 획에 붙어 있게 한다.
@@ -506,7 +516,7 @@
     function fromGlyph(position) { return { x: origin.x + position.x * scale, y: origin.y + position.y * scale }; }
     function remember(position) { strokeList.at(-1).points.push(toGlyph(position)); }
     function down(event) {
-      if (destroyed || drawing || (event.button !== undefined && event.button !== 0)) return;
+      if (destroyed || drawing || markedCorrect || (tracker.progress.complete && !eraser) || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
       event.preventDefault();
       cancelReplay();
       drawing = true;
@@ -515,33 +525,44 @@
       strokeList.push({ erase: eraser, points: [] });
       remember(last);
       if (!eraser) tracker.begin(last);
-      canvas.setPointerCapture?.(pointerId);
+      try { canvas.setPointerCapture?.(pointerId); } catch (_) { /* 포인터가 먼저 끝난 경우에도 받은 위치는 그린다. */ }
       drawSegment(last, last, eraser);
       paint();
     }
-    // 빨리 쓸 때(2026-11-30 「빨리 쓸때 반응이 안좋다」): 브라우저는 한 화면(1/60초)에 한 번만 pointermove 를 주고
-    // 그사이 손가락 자리는 getCoalescedEvents 에 모아 둔다. 그것을 버리면 빠른 획의 점 사이가 진행기의 한 번 이동 한도(maxStep)를 넘어
-    // 획이 통째로 떨어졌다. 모인 자리(실제 손가락 자리)를 하나씩 진행기에 넣는다. 판정 기준은 그대로라,
-    // 모으기를 지원하지 않는 브라우저(iOS 18.2 전 Safari)에서는 예전처럼 한 번에 maxStep 넘게 뛴 이동을 세지 않는다.
+    function followEvent(event) {
+      const bounds = canvas.getBoundingClientRect();
+      const samples = event.getCoalescedEvents?.() || [];
+      for (const sample of samples) follow(point(sample, bounds));
+      follow(point(event, bounds));
+    }
+
     function move(event) {
       if (!drawing || event.pointerId !== pointerId) return;
-      const samples = event.getCoalescedEvents?.() || [];
-      for (const sample of samples.length ? samples : [event]) {
-        follow(point(sample));
-        // 마지막 획 알림을 받은 배틀이 이 연습장을 닫으면 남은 입력점도 버린다.
-        if (!drawing) break;
-      }
-      if (!destroyed) paint();
+      const before = tracker.progress;
+      followEvent(event);
+      paint();
+      notifyChange(before);
+    }
+    function notifyChange(before) {
+      const after = tracker.progress;
+      if (after.strokeIndex !== before.strokeIndex || after.progress !== before.progress) notify();
     }
     function follow(next) {
+      const length = distance(last, next);
+      if (length === 0) return;
       drawSegment(last, next, eraser);
       remember(next);
       if (!eraser) {
         const before = tracker.progress;
-        const after = tracker.move(next);
+        // 중간 위치가 빠져도 실제로 그리는 직선을 따라 판정한다. 꺾이는 경로를 건너뛰면 중간 위치에서 판정이 끊긴다.
+        const steps = Math.min(128, Math.ceil(length / sampleStep));
+        let after = before;
+        for (let i = 1; i <= steps && after.strokeIndex === before.strokeIndex; i++) {
+          after = tracker.move({ x: last.x + (next.x - last.x) * i / steps, y: last.y + (next.y - last.y) * i / steps });
+        }
         if (after.strokeIndex !== before.strokeIndex || after.progress !== before.progress) {
           // 입력점 사이를 지워도 찾을 수 있도록 실제 잉크 선분을 촘촘히 기억한다.
-          const count = Math.max(1, Math.ceil(distance(last, next) / 2));
+          const count = Math.min(512, Math.ceil(length / 2));
           const endProgress = after.strokeIndex === before.strokeIndex ? after.progress : 1;
           for (let i = 1; i <= count; i++) {
             checkpoints.push({
@@ -549,7 +570,6 @@
               point: toGlyph({ x: last.x + (next.x - last.x) * i / count, y: last.y + (next.y - last.y) * i / count })
             });
           }
-          notify();
         }
       }
       last = next;
@@ -565,10 +585,11 @@
       if (missing < 0) return;
       tracker.restore(checkpoints[missing].before);
       checkpoints.length = missing;
-      notify();
     }
     function up(event) {
       if (!drawing || (event && event.pointerId !== pointerId)) return;
+      const before = tracker.progress;
+      if (event?.type === 'pointerup') followEvent(event);
       if (eraser) rewindErased();
       tracker.end();
       drawing = false;
@@ -576,6 +597,7 @@
       pointerId = null;
       last = null;
       paint();
+      if (!destroyed) notifyChange(before);
     }
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', move);
@@ -587,15 +609,19 @@
 
     return {
       get progress() { return tracker.progress; },
-      get strokes() { return strokeList.filter(stroke => !stroke.erase).length && alphaOf(ink.ctx, width, height).some(value => value > 40) ? strokeList.filter(stroke => !stroke.erase).length : 0; },
+      get strokes() {
+        const count = strokeList.filter(stroke => !stroke.erase).length;
+        return count && (tracker.progress.complete || alphaOf(ink.ctx, width, height).some(value => value > 40)) ? count : 0;
+      },
       get eraser() { return eraser; },
       setEraser(on) { up(); eraser = Boolean(on); },
-      clear() { up(); cancelReplay(); strokeList = []; checkpoints = []; tracker.reset(); layout(); notify(); },
+      clear() { up(); cancelReplay(); strokeList = []; checkpoints = []; markedCorrect = false; tracker.reset(); layout(); notify(); },
       resize() { up(); cancelReplay(); layout(); },
+      markCorrect() { markedCorrect = true; cancelReplay(); paint(); },
       score(gradeOptions) {
-        const result = root.TracingPad.grade(alphaOf(guide.ctx, width, height), alphaOf(ink.ctx, width, height), alphaOf(wide.ctx, width, height), gradeOptions);
-        // 실제 입력으로 모든 획을 순서대로 마쳤다면, 허용한 손떨림 때문에 다시 오답으로 만들지 않는다.
-        return { ...result, pass: result.pass || paths.length > 0 && tracker.progress.complete && strokeList.some(stroke => !stroke.erase) };
+        // 진행기가 인정한 글자는 채점용 픽셀을 다시 읽지 않고 바로 다음 동작을 시작한다.
+        if (paths.length && tracker.progress.complete && strokeList.some(stroke => !stroke.erase)) return { pass: true };
+        return root.TracingPad.grade(alphaOf(guide.ctx, width, height), alphaOf(scoringInk.ctx, width, height), alphaOf(wide.ctx, width, height), gradeOptions);
       },
       guidePoints(step = 8) {
         const alpha = alphaOf(guide.ctx, width, height);

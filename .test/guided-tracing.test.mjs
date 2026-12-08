@@ -151,7 +151,7 @@ function environment() {
       getBoundingClientRect() { return this.bounds; },
       addEventListener(type, handler) { listeners.set(type, handler); },
       removeEventListener(type, handler) { if (listeners.get(type) === handler) listeners.delete(type); },
-      emit(type, point, pointerId = 1) { listeners.get(type)?.({ clientX: point.x, clientY: point.y, pointerId, preventDefault() {} }); },
+      emit(type, point, pointerId = 1) { listeners.get(type)?.({ type, clientX: point.x, clientY: point.y, pointerId, preventDefault() {} }); },
       setPointerCapture() {}, releasePointerCapture() {}
     };
   };
@@ -229,7 +229,7 @@ test('세로에서 낮은 가로로 회전해도 실제 잉크 끝이 화살표 
   const start = pad.progress.marker;
   canvas.emit('pointerdown', start);
   canvas.emit('pointermove', { x: start.x + 10, y: start.y });
-  canvas.emit('pointerup', start);
+  canvas.emit('pointerup', { x: start.x + 10, y: start.y });
   const saved = pad.progress.progress;
   canvas.bounds = { left: 0, top: 0, width: 640, height: 150 };
   pad.resize();
@@ -277,7 +277,7 @@ test('완성 직후나 채점 뒤 추가 획을 써도 다시 연 같은 낱말�
   }
 });
 
-test('글씨 화면에는 안내 획만 칠하고 손가락 원본 잉크를 겹쳐 그리지 않는다', () => {
+test('글씨 화면은 안내 옆에서도 실제 손가락 위치에 획을 그린다', () => {
   const { env, canvas, contexts } = environment();
   const pad = env.GuidedTracingPad.create(canvas, { text: 'a' });
   const start = pad.progress.marker;
@@ -286,7 +286,7 @@ test('글씨 화면에는 안내 획만 칠하고 손가락 원본 잉크를 겹
   canvas.emit('pointerup', start);
   assert.ok(pad.progress.progress > 0);
   assert.equal(pad.strokes, 1, '채점·지우개용 입력 기록은 유지');
-  assert.equal(contexts[0].images.length, 0, '손가락 잉크 레이어를 화면에 복사하지 않는다');
+  assert.ok(contexts[0].images.some(([source]) => source.getContext('2d') === contexts.at(-2)), '실제 잉크 레이어를 화면에 그린다');
   pad.destroy();
 });
 
@@ -302,7 +302,7 @@ test('안내선에서 조금 벗어나도 화살표가 손가락을 따라 전�
   pad.destroy();
 });
 
-test('어린이가 안내 옆 24px에서 시작해도 이어 쓰되 큰 점프는 세지 않는다', () => {
+test('어린이가 안내 옆 24px에서 시작해도 이어 쓰고 먼 곳으로 벗어나면 진행하지 않는다', () => {
   const { env, canvas } = environment();
   const pad = env.GuidedTracingPad.create(canvas, { text: 'a' });
   const start = pad.progress.marker;
@@ -312,8 +312,8 @@ test('어린이가 안내 옆 24px에서 시작해도 이어 쓰되 큰 점프�
   canvas.emit('pointerup', start);
   pad.clear();
   canvas.emit('pointerdown', start);
-  canvas.emit('pointermove', { x: start.x + 70, y: start.y });
-  assert.equal(pad.progress.progress, 0, '판정 폭을 넓혀도 70px 순간이동은 거절');
+  canvas.emit('pointermove', { x: start.x + 70, y: start.y + 100 });
+  assert.ok(pad.progress.progress < .3, '실제 이동 경로가 획을 벗어나면 진행을 멈춘다');
   pad.destroy();
 });
 
@@ -329,9 +329,38 @@ test('빨리 쓸 때 한 화면에 모인 손가락 자리(getCoalescedEvents)�
   assert.ok(Math.abs(pad.progress.marker.x - (start.x + 70)) < 1, JSON.stringify(pad.progress.marker));
   canvas.emit('pointerup', start);
   pad.clear();
-  // 모인 자리가 없는(지원하지 않는) 브라우저에서는 판정을 넓히지 않는다: 같은 70px 한 번 이동은 그대로 거절.
+  // 중간 자리를 못 받은 브라우저에서도 관측된 두 입력점 사이 직선을 연속으로 쓴다.
   canvas.emit('pointerdown', start);
   canvas.listeners.get('pointermove')({ ...samples.at(-1), getCoalescedEvents: () => [] });
+  assert.ok(Math.abs(pad.progress.marker.x - (start.x + 70)) < 1);
+  pad.destroy();
+});
+
+test('중간 이동 이벤트 없이 손을 떼어도 끝 좌표까지 쓰며 두 번째 손가락은 무시한다', () => {
+  const { env, canvas } = environment();
+  let completions = 0;
+  const pad = env.GuidedTracingPad.create(canvas, { text: 'a', onProgress: progress => {
+    if (progress.complete) completions++;
+  } });
+  const start = pad.progress.marker;
+  const end = p(start.x + 160, start.y);
+  canvas.emit('pointerdown', start);
+  canvas.emit('pointermove', end, 2);
+  canvas.emit('pointerup', end, 2);
   assert.equal(pad.progress.progress, 0);
+  canvas.emit('pointerup', end);
+  assert.equal(pad.progress.complete, true);
+  assert.equal(completions, 1);
+  pad.destroy();
+});
+
+test('꺾이는 획을 가로지르는 빠른 이동은 끝 좌표까지 왔더라도 완료하지 않는다', () => {
+  const { env, canvas } = environment();
+  env.StrokeLetters.glyph = () => ({ strokes: [[p(0, 10), p(0, 90), p(100, 90)]], advance: 100, kind: 'latin' });
+  const pad = env.GuidedTracingPad.create(canvas, { text: 'a' });
+  const start = pad.progress.marker;
+  canvas.emit('pointerdown', start);
+  canvas.emit('pointerup', p(start.x + 160, start.y + 128));
+  assert.equal(pad.progress.complete, false);
   pad.destroy();
 });
