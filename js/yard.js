@@ -950,6 +950,7 @@
         piece.className = index % 2 === 0 ? 'yard-daisy' : 'yard-tuft';
         const x = Math.round(area.left - layout.tile * .5 + pickRandom() * (area.right - area.left));
         const y = Math.round(area.top + pickRandom() * (area.bottom - area.top) - layout.tile);
+        if (plot && x + layout.tile > plot.left && x < plot.right && y + layout.tile > plot.top && y < plot.bottom) continue;
         piece.style.translate = `${x}px ${y}px`;
         piece.style.animationDelay = `${-(pickRandom() * 3).toFixed(2)}s`;
         decor.append(piece);

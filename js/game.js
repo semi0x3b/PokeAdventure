@@ -2771,7 +2771,7 @@
   }
   function yardUnlockCard() {
     if ((!yardUnlocks.length && !shopOpening) || !S.user || sessionLocked || screen === 'rest') return;
-    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult'].includes(screen)) return;
+    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'practice'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
     if (shopOpening) {

@@ -20,7 +20,7 @@ RESET = """async ({generation, pin}) => {
   const day = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date());
   localStorage.setItem('pokemon-adventure:stamp-board:' + name, day);
   localStorage.setItem('pokemon-adventure:party-guide:' + name, '1');
-  GameStorage.update({caught, companions:[25], companion:25, seen:['toured','stamps','wordbook','yard','settings'],
+  GameStorage.update({caught, companions:[25], companion:25, yard:[25], seen:['toured','stamps','wordbook','yard','settings'],
     settings:{sound:false, ...GameRules.ageSettings(7)}}, true);
 }"""
 
@@ -59,7 +59,11 @@ def check_fit(page, selector):
 
 def capture(page, output, label):
     png = output / f"{label}.png"
-    page.evaluate("""async () => {
+    page.wait_for_function("""() => {
+      const canvas = document.querySelector('canvas.yard-ground, canvas.yard-tile-art');
+      return !canvas || canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3] === 255;
+    }""")
+    page.evaluate(r"""async () => {
       await document.fonts.ready;
       const visible = Array.from(document.querySelectorAll('img')).filter(img => img.offsetWidth && img.src.startsWith(location.origin));
       const styled = Array.from(document.querySelectorAll('.furniture-art, .furniture-grid, .furniture-ground-plot')).map(el => {
@@ -120,7 +124,9 @@ def main():
             third.on("pageerror", lambda err: errors.append(str(err)))
             open_notebook(third, args.url, 3)
             third.evaluate("""() => {
-              for (const p of POKEMON.filter(p => p.gen === 3 && p.tier !== 'legend').slice(0, 36)) GameStorage.completeCapture(p.id, true);
+              const captures = POKEMON.filter(p => p.gen === 3 && p.tier !== 'legend').slice(0, 36).map(p => p.id);
+              const prior = GameStorage.state;
+              GameStorage.applyRemote({...prior, caught:[...prior.caught, ...captures], furniture:{captures}});
             }""")
             yard(third)
             third.locator('[data-yard-action=decorate]').click()
@@ -210,6 +216,11 @@ def main():
         for index in range(3):
             page.get_by_text(f"{index + 1} / 3", exact=True).wait_for()
             check_fit(page, ".daily-practice")
+            assert page.evaluate("""() => {
+              const prompt = document.querySelector('.daily-practice .gb-question').getBoundingClientRect();
+              const choices = document.querySelector('.daily-practice .gb-choices').getBoundingClientRect();
+              return prompt.right <= choices.left || prompt.bottom <= choices.top;
+            }""")
             if index == 0:
                 capture(page, args.output, "844x390-practice")
             answer = page.evaluate("index => window.practiceAnswers[index]", index)

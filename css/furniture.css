@@ -184,7 +184,7 @@
 .yard-decorate[hidden], .yard-decorate-note[hidden] { display: none; }
 .yard-next-bundle { grid-column: 1 / -1; text-align: center; font-size: var(--fs-m); font-weight: var(--fw-bold); }
 .gb-furniture-reward { margin: 0; color: var(--c-gold-ink); font-size: var(--fs-s); font-weight: var(--fw-bold); }
-.daily-practice h1 {
+.daily-practice > h1 {
   position: absolute;
   z-index: 5;
   inset: calc(var(--safe-top) + var(--gap-m)) calc(var(--touch) + var(--gap-m)) auto;
