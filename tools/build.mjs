@@ -40,6 +40,10 @@ for (const folder of ['css', 'js']) for (const file of await fs.readdir(path.joi
 // 화면 글씨체(css/fonts)도 처음 설치 때 받아 두어 오프라인·다음 방문에 바로 쓴다.
 for (const file of await fs.readdir(path.join(output, 'css', 'fonts'))) if (file.endsWith('.woff2')) shell.push('css/fonts/' + file);
 shell.push('img/ui-art/adventure-logo.webp','img/ui-art/app-icon-192.png','img/ui-art/app-icon-512.png');
+const newYardArt = /^furniture-|^board-(picnic|treehouse|coral|hotSpring|lantern|observatory)\.png$|^props-(flower|forest|sea|space|cherry)\.png$/;
+for (const file of await fs.readdir(path.join(output, 'img', 'yard'))) {
+  if (newYardArt.test(file)) shell.push('img/yard/' + file);
+}
 const hash=createHash('sha256');for(const file of shell)hash.update(await fs.readFile(path.join(output,file)));
 const revision=hash.digest('hex').slice(0,12);
 const { version } = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));

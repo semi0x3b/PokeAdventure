@@ -231,10 +231,152 @@
   }
   function copyYards(yards) { return Object.fromEntries(Object.entries(yards).map(([key, ids]) => [key, [...ids]])); }
   const NEW_YARD_KEY_COSTS = Object.freeze({ pond: 1, harbor: 1, train: 2, cloud: 3 });
+  const GENERATION_YARDS = Object.freeze({
+    picnic: { generation: 2, cost: 1, name: '피크닉 마을' },
+    treehouse: { generation: 2, cost: 2, name: '나무집 마을' },
+    coral: { generation: 3, cost: 1, name: '산호 해변' },
+    hotSpring: { generation: 3, cost: 2, name: '온천 마을' },
+    lantern: { generation: 4, cost: 1, name: '등불 마을' },
+    observatory: { generation: 4, cost: 3, name: '별빛 전망대' }
+  });
   const YARD_KEY_COSTS = Object.freeze({
     forest: 1, sea: 1, doll: 1, robot: 1, car: 1, dino: 2, sweets: 2, cherry: 1,
-    space: 3, gem: 2, desert: 2, autumn: 2, flower: 1, ...NEW_YARD_KEY_COSTS
+    space: 3, gem: 2, desert: 2, autumn: 2, flower: 1, ...NEW_YARD_KEY_COSTS,
+    ...Object.fromEntries(Object.entries(GENERATION_YARDS).map(([id, yard]) => [id, yard.cost]))
   });
+  const YARD_EXPANSIONS = Object.freeze([
+    { generation: 2, cost: 21, capacity: 12, rows: 5, columns: 4 },
+    { generation: 3, cost: 42, capacity: 14, rows: 5, columns: 5 }
+  ]);
+  const YARD_BASE = Object.freeze({ capacity: 10, rows: 4, columns: 4 });
+  const FURNITURE = Object.freeze({
+    planter: { generation: 2, name: '꽃 화분', cost: 3, width: 1, height: 1, sheet: 'flower', frame: 4 },
+    bench: { generation: 2, name: '통나무 벤치', cost: 6, width: 2, height: 1, sheet: 'forest', frame: 4 },
+    table: { generation: 2, name: '작은 탁자', cost: 9, width: 2, height: 1 },
+    stoneLamp: { generation: 2, name: '돌등', cost: 6, width: 1, height: 1, sheet: 'cherry', frame: 4 },
+    picnicTable: { generation: 2, name: '피크닉 탁자', cost: 9, width: 2, height: 1 },
+    tent: { generation: 2, name: '작은 텐트', cost: 12, width: 2, height: 2 },
+    shell: { generation: 3, name: '조개 장식', cost: 6, width: 1, height: 1, sheet: 'sea', frame: 0 },
+    bathChair: { generation: 3, name: '온천 의자', cost: 12, width: 2, height: 1 },
+    coralLamp: { generation: 3, name: '산호 조명', cost: 15, width: 1, height: 1 },
+    starLamp: { generation: 4, name: '별 조명', cost: 9, width: 1, height: 1, sheet: 'space', frame: 2 },
+    viewingChair: { generation: 4, name: '관측 의자', cost: 15, width: 2, height: 1 },
+    telescope: { generation: 4, name: '망원경', cost: 21, width: 2, height: 2 }
+  });
+  function yardGeneration(state) {
+    return root.POKEMON?.length && state?.caught?.length >= 146 ? generation(root.POKEMON, state.caught, false) : 1;
+  }
+  function yardAvailable(id, state) {
+    return !Object.hasOwn(GENERATION_YARDS, id) || yardGeneration(state) >= GENERATION_YARDS[id].generation;
+  }
+  function yardOpened(state, id) {
+    return id === 'meadow' || (id === 'snow' ? state.caught.length >= YARD_SNOW_AT : state.yardsOpen?.includes(id));
+  }
+  function yardStage(state, id) { return state.furniture?.expansions?.[id]?.length || 0; }
+  function yardSize(state, id) { return YARD_EXPANSIONS[yardStage(state, id) - 1] || YARD_BASE; }
+  function expansionOffer(state, id) {
+    const next = YARD_EXPANSIONS[yardStage(state, id)];
+    return next && yardOpened(state, id) && yardGeneration(state) >= next.generation ? next : null;
+  }
+  function stars(state) {
+    const { captures = [], words = {}, practice = [], owned = {}, expansions = {} } = state.furniture || {};
+    const earned = 2 * (captures.length + practice.length) + Object.values(words).filter(ids => ids.length === 0).length;
+    const purchases = Object.keys(owned).reduce((sum, id) => sum + FURNITURE[id].cost, 0);
+    const expanded = Object.values(expansions).reduce((sum, steps) =>
+      sum + steps.reduce((cost, _, index) => cost + YARD_EXPANSIONS[index].cost, 0), 0);
+    return { earned, spent: purchases + expanded, balance: Math.max(0, earned - purchases - expanded) };
+  }
+  function awardWord(state, day, id) {
+    if (yardGeneration(state) < 2 || !id) return null;
+    const furniture = state.furniture || {};
+    const words = { ...furniture.words };
+    const previous = words[day];
+    if (previous && (!previous.length || previous.includes(id))) return null;
+    words[day] = previous?.length === 4 ? [] : [...(previous || []), id].sort();
+    return { ...furniture, words };
+  }
+  function awardPractice(state, day) {
+    const furniture = state.furniture || {};
+    const practice = furniture.practice || [];
+    if (state.caught.length !== 493 || practice.includes(day)) return null;
+    return { ...furniture, practice: [...practice, day].sort() };
+  }
+  function buyFurniture(state, order) {
+    const { kind, id, step, requestId } = order;
+    const furniture = state.furniture || {};
+    if (kind === 'furniture' && furniture.owned?.[id] ||
+        kind === 'expansion' && furniture.expansions?.[id]?.[step - 1]) return { status: 'owned' };
+    const offer = kind === 'furniture' ? Object.hasOwn(FURNITURE, id) && FURNITURE[id] : expansionOffer(state, id);
+    if (!offer || yardGeneration(state) < offer.generation || (kind === 'expansion' && step !== yardStage(state, id) + 1)) return { status: 'locked' };
+    if (stars(state).balance < offer.cost) return { status: 'short' };
+    const purchased = kind === 'furniture'
+      ? { owned: { ...furniture.owned, [id]: requestId } }
+      : { expansions: { ...furniture.expansions, [id]: [...(furniture.expansions?.[id] || []), requestId] } };
+    return { status: 'bought', furniture: { ...furniture, ...purchased } };
+  }
+  // 통로를 각 구역의 위·왼쪽에 남긴다. 물과 울타리는 바깥쪽 테두리에 둔다.
+  function furnitureCells(size) {
+    const cells = [];
+    for (let row = 1; row < size.rows; row++) {
+      for (let column = 1; column < size.columns; column++) {
+        if (column === 1) continue;
+        cells.push(row * 5 + column);
+      }
+    }
+    // 오른쪽 확장에선 새 통로 두 칸을 비워 둔다.
+    return cells.filter(cell => size.columns !== 5 || (cell !== 9 && cell !== 24));
+  }
+  function footprint(item, cell) {
+    if (!item || !Number.isInteger(cell) || cell < 0 || cell % 5 + item.width > 5) return [];
+    const cells = [];
+    for (let y = 0; y < item.height; y++) for (let x = 0; x < item.width; x++) cells.push(cell + y * 5 + x);
+    return cells;
+  }
+  function furnitureFits(state, id, yard, cell) {
+    const cells = footprint(FURNITURE[id], cell);
+    if (!cells.length || !yardOpened(state, yard)) return false;
+    const available = furnitureCells(yardSize(state, yard));
+    const moves = Object.entries(state.furniture?.moves || {});
+    return cells.every(spot => available.includes(spot) && !moves.some(([other, move]) =>
+      other !== id && move[1] === yard && footprint(FURNITURE[other], move[2]).includes(spot)));
+  }
+  function moveFurniture(state, id, yard, cell, now) {
+    const furniture = state.furniture;
+    if (!furniture?.owned?.[id] || (yard ? !furnitureFits(state, id, yard, cell) : !furniture.moves?.[id]?.[1])) return null;
+    const time = Math.max(now, (furniture.moves?.[id]?.[0] || 0) + 1);
+    const move = yard ? [time, yard, cell] : [time];
+    return { ...furniture, moves: { ...furniture.moves, [id]: move } };
+  }
+  function union(a = [], b = []) { return [...new Set([...a, ...b])].sort(); }
+  function mergeFurniture(saved, incoming, state) {
+    if (!saved && !incoming) return undefined;
+    const a = saved || {}, b = incoming || {};
+    const words = { ...a.words };
+    for (const [day, ids] of Object.entries(b.words || {})) {
+      const previous = words[day];
+      const combined = union(previous, ids);
+      words[day] = previous?.length === 0 || !ids.length || combined.length >= 5 ? [] : combined;
+    }
+    const expansions = { ...a.expansions };
+    for (const [id, steps] of Object.entries(b.expansions || {})) {
+      const previous = expansions[id] || [];
+      expansions[id] = [...previous, ...steps.slice(previous.length)];
+    }
+    const moves = { ...a.moves };
+    for (const [id, move] of Object.entries(b.moves || {})) {
+      const previous = moves[id];
+      if (!previous || move[0] > previous[0] || (move[0] === previous[0] && move.length === 1)) moves[id] = move;
+    }
+    const merged = { captures: union(a.captures, b.captures).sort((left, right) => left - right),
+      words, practice: union(a.practice, b.practice), owned: { ...b.owned, ...a.owned }, expansions, moves: {} };
+    const confirmed = ([id, move]) => a.moves?.[id]?.join() === move.join() ? 0 : 1;
+    for (const entry of Object.entries(moves).sort((left, right) =>
+      confirmed(left) - confirmed(right) || left[1][0] - right[1][0] || left[0].localeCompare(right[0]))) {
+      const [id, move] = entry;
+      if (merged.owned[id]) merged.moves[id] = move.length === 1 || furnitureFits({ ...state, furniture: merged }, id, move[1], move[2]) ? move : [move[0]];
+    }
+    return merged;
+  }
   const YARD_SNOW_AT = 10;
   const YARD_KEY_EVERY = 10;
   const YARD_KEY_MAX = Object.values(YARD_KEY_COSTS).reduce((sum, cost) => sum + cost, 0);
@@ -251,7 +393,7 @@
   function openYard(state, id) {
     const cost = Object.hasOwn(YARD_KEY_COSTS, id) ? YARD_KEY_COSTS[id] : 0;
     const opened = state?.yardsOpen || [];
-    if (!cost || opened.includes(id) || yardKeysEarned(state?.caught?.length || 0) - yardKeysSpent(state) < cost) return null;
+    if (!cost || !yardAvailable(id, state) || opened.includes(id) || yardKeysEarned(state?.caught?.length || 0) - yardKeysSpent(state) < cost) return null;
     return { yardsOpen: [...opened, id], yardKeySpent: { ...yardKeySpending(state), [id]: cost } };
   }
   // 같은 수첩의 개방을 합친다. 이미 열린 같은 마을의 지출은 저장된 쪽(동기화에서는 서버)을 우선한다.
@@ -313,7 +455,7 @@
     const [moodNewer, moodOlder] = (local.updatedAt || 0) >= (server.updatedAt || 0) ? [local, server] : [server, local];
     const moods = moodsOf(server) || moodsOf(local) ? { ...moodsOf(moodOlder), ...moodsOf(moodNewer) } : null;
     const wordsByDevice = mergeDeviceCounts(wordsByDeviceOf(server), wordsByDeviceOf(local));
-    return {
+    const merged = {
       ...server, ...local,
       stampRewards: Math.max(server.stampRewards || 0, local.stampRewards || 0),
       wordsWritten: Math.max(wordsTotal(server), wordsTotal(local), wordsTotal({ wordsByDevice })),
@@ -328,6 +470,8 @@
       ...(wordsByDeviceOf(server) || wordsByDeviceOf(local) ? { wordsByDevice } : {}),
       ...play
     };
+    const furniture = mergeFurniture(server.furniture, local.furniture, merged);
+    return furniture ? { ...merged, furniture } : merged;
   }
   function shuffle(items, random = Math.random) {
     const result = [...items];
@@ -493,6 +637,7 @@
     return harder ? { subject: harder, step: 1 } : null;
   }
   root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
-    NEW_YARD_KEY_COSTS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress };
+    NEW_YARD_KEY_COSTS, GENERATION_YARDS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress,
+    FURNITURE, YARD_EXPANSIONS, YARD_BASE, yardGeneration, yardAvailable, yardOpened, yardStage, yardSize, expansionOffer, stars, awardWord, awardPractice, buyFurniture, furnitureCells, footprint, furnitureFits, moveFurniture, mergeFurniture };
   Object.assign(root.GameRules, { PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
 })(window);

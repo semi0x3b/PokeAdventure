@@ -2,6 +2,7 @@
 // 이름·비밀번호는 받지 않는다. 기기는 무작위 열쇠(Bearer)로, 새 기기는 10분짜리 한 번용 연결 코드로 묶는다.
 // SYNC_ENABLED=1 이 아니면 모든 요청에 410(기기는 기기 저장만으로 계속한다). 설계: lat.md/device-sync-design-2026-11-29.md
 import { createHash, randomBytes } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import { neonStore } from '../lib/sync-store.mjs';
 import { validState } from '../lib/save-rules.mjs';
 
@@ -42,6 +43,11 @@ async function readBody(req) {
   if (!raw) return {};
   let body;
   try { body = JSON.parse(raw); } catch { refuse(400, '요청을 읽지 못했어요.'); }
+  if (body && typeof body.packed === 'string' && Object.keys(body).length === 1) {
+    try {
+      body = JSON.parse(gunzipSync(Buffer.from(body.packed, 'base64'), { maxOutputLength: 512 * 1024 }));
+    } catch { refuse(400, '압축한 기록을 읽지 못했어요.'); }
+  }
   if (!body || typeof body !== 'object' || Array.isArray(body)) refuse(400, '요청을 읽지 못했어요.');
   return body;
 }
@@ -64,17 +70,26 @@ async function deviceOf(req, store) {
 const newKey = () => randomBytes(32).toString('base64url');
 const rules = () => globalThis.window.GameRules;
 // 앱이 읽을 수 있는 필드와 마을만 내려 보낸다.
-const supportsYardKeys = req => req.headers?.['x-save-format'] === 'yard-keys';
+const supportsFurniture = req => req.headers?.['x-save-format'] === 'yard-furniture';
+const supportsYardKeys = req => supportsFurniture(req) || req.headers?.['x-save-format'] === 'yard-keys';
 const supportsPlayLimit = req => supportsYardKeys(req) || req.headers?.['x-save-format'] === 'play-limit';
 function forClient(req, state) {
-  if (supportsYardKeys(req)) return state;
-  const { yardKeySpent, ...legacy } = state;
-  const newYard = id => Object.hasOwn(rules().NEW_YARD_KEY_COSTS, id);
-  if (legacy.yardsOpen) legacy.yardsOpen = legacy.yardsOpen.filter(id => !newYard(id));
-  if (legacy.yards) legacy.yards = Object.fromEntries(Object.entries(legacy.yards).filter(([id]) => !newYard(id)));
-  if (supportsPlayLimit(req)) return legacy;
-  const { playLimit, ...progress } = legacy;
+  if (supportsFurniture(req)) return state;
+  const { furniture, ...legacy } = state;
+  const visible = id => !Object.hasOwn(rules().GENERATION_YARDS, id) &&
+    (supportsYardKeys(req) || !Object.hasOwn(rules().NEW_YARD_KEY_COSTS, id));
+  legacy.yard = legacy.yard.slice(0, 10);
+  if (legacy.yardsOpen) legacy.yardsOpen = legacy.yardsOpen.filter(visible);
+  if (legacy.yards) legacy.yards = Object.fromEntries(Object.entries(legacy.yards).filter(([id]) => visible(id)).map(([id, ids]) => [id, ids.slice(0, 10)]));
+  if (legacy.yardKeySpent) legacy.yardKeySpent = Object.fromEntries(Object.entries(legacy.yardKeySpent).filter(([id]) => visible(id)));
+  if (supportsYardKeys(req)) return legacy;
+  const { playLimit, yardKeySpent, ...progress } = legacy;
+  if (supportsPlayLimit(req)) return { ...progress, ...(playLimit ? { playLimit } : {}) };
   return req.headers?.['x-save-format'] === 'subject-age' ? progress : rules().withoutSubjectAges(progress);
+}
+
+function keepYardTail(saved, incoming) {
+  return [...incoming, ...saved.slice(10).filter(id => !incoming.includes(id))];
 }
 
 export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED === '1') {
@@ -101,11 +116,19 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
         if (checked.resetAt === serverReset) {
           Object.assign(state, rules().mergeYardProgress(saved, checked));
           state.caught = [...new Set([...saved.caught, ...checked.caught])].sort((a, b) => a - b);
+          const furniture = rules().mergeFurniture(saved.furniture, checked.furniture, state);
+          if (furniture) state.furniture = furniture;
+          if (!supportsFurniture(req)) {
+            state.yard = keepYardTail(saved.yard, checked.yard);
+            for (const [id, friends] of Object.entries(checked.yards || {})) {
+              if (saved.yards?.[id]?.length > 10) state.yards[id] = keepYardTail(saved.yards[id], friends);
+            }
+          }
         }
         const playLimit = rules().mergePlayLimit(saved.playLimit, checked.playLimit);
         if (playLimit) state.playLimit = playLimit;
         const result = await store.writeRecord(device.recordId, state, body.baseRevision);
-        if (result.ok && supportsYardKeys(req)) return send(res, 200, { revision: result.revision, state });
+        if (result.ok && supportsYardKeys(req)) return send(res, 200, { revision: result.revision, state: forClient(req, state) });
         if (result.ok) return send(res, 200, { revision: result.revision, playLimit: supportsPlayLimit(req) ? playLimit : undefined });
         if (result.gone) refuse(401, '이 기기 연결을 찾지 못했어요.');
         return send(res, 409, { revision: result.revision, state: forClient(req, result.state) });
@@ -119,6 +142,28 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
         return send(res, 200, { ok: true });
       }
       if (method !== 'POST') { res.setHeader('Allow', 'GET, PUT, POST, DELETE'); refuse(405, '지원하지 않는 요청이에요.'); }
+      if (body.action === 'purchase') {
+        onlyFields(body, ['action', 'kind', 'id', 'step', 'requestId', 'baseRevision', 'resetAt']);
+        const { kind, id, step, requestId, baseRevision, resetAt } = body;
+        const catalog = kind === 'furniture' ? rules().FURNITURE : rules().YARD_KEY_COSTS;
+        if (!supportsFurniture(req) || !['furniture', 'expansion'].includes(kind) ||
+            typeof id !== 'string' || !(Object.hasOwn(catalog, id) || kind === 'expansion' && ['meadow', 'snow'].includes(id)) ||
+            (kind === 'furniture' ? step !== undefined : ![1, 2].includes(step)) ||
+            typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId) ||
+            !Number.isSafeInteger(baseRevision) || baseRevision < 1 || !Number.isFinite(resetAt)) {
+          refuse(400, '가구 주문을 확인해 주세요.');
+        }
+        const device = await deviceOf(req, store);
+        const { state, revision } = device;
+        if (baseRevision !== revision || resetAt !== state.resetAt) return send(res, 409, { revision, state });
+        const order = rules().buyFurniture(state, { kind, id, step, requestId });
+        if (order.status !== 'bought') return send(res, 200, { revision, state, purchase: order.status });
+        const next = { ...state, furniture: order.furniture };
+        const written = await store.writeRecord(device.recordId, next, revision);
+        if (written.ok) return send(res, 200, { revision: written.revision, state: next, purchase: order.status });
+        if (written.gone) refuse(401, '이 기기 연결을 찾지 못했어요.');
+        return send(res, 409, { revision: written.revision, state: written.state });
+      }
       if (body.action === 'create') {
         onlyFields(body, ['action', 'state']);
         const state = checkedState(body.state);

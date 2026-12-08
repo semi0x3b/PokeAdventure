@@ -40,11 +40,19 @@
     return next;
   }
   async function call(method, body, key, keepalive = false) {
-    // 마을 열쇠 지출을 비롯해 놀이 한도·과목별 나이를 읽을 수 있다고 알린다(api/sync.mjs).
-    const headers = { 'X-Save-Format': 'yard-keys' };
+    const headers = { 'X-Save-Format': 'yard-furniture' };
     if (body) headers['Content-Type'] = 'application/json';
     if (key) headers.Authorization = 'Bearer ' + key;
-    const response = await root.fetch('/api/sync', { method, headers, body: body ? JSON.stringify(body) : undefined, credentials: 'omit', cache: 'no-store', keepalive });
+    let payload = body ? JSON.stringify(body) : undefined;
+    if (payload?.length > 40000 && root.CompressionStream) {
+      const gzip = new Blob([payload]).stream().pipeThrough(new CompressionStream('gzip'));
+      const bytes = new Uint8Array(await new Response(gzip).arrayBuffer());
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      const packed = JSON.stringify({ packed: btoa(binary) });
+      if (packed.length < payload.length) payload = packed;
+    }
+    const response = await root.fetch('/api/sync', { method, headers, body: payload, credentials: 'omit', cache: 'no-store', keepalive });
     let data = {};
     try { data = await response.json(); } catch { data = {}; }
     return { status: response.status, data };
@@ -68,21 +76,22 @@
   async function push(keepalive = false) {
     for (let attempt = 0; attempt < 4; attempt++) {
       const link = readLink();
-      if (!link || !S()?.user) return;
+      if (!link || !S()?.user) return false;
       const local = S().syncState();
-      if (stable(local) === lastSynced) return;
+      if (stable(local) === lastSynced) return true;
       const result = await call('PUT', { baseRevision: link.revision, state: local }, link.key, keepalive);
-      if (!currentResponse(link, result)) return;
+      if (!currentResponse(link, result)) return false;
       if (result.status === 200) {
         const synced = result.data.state ?? (result.data.playLimit ? { ...local, playLimit: result.data.playLimit } : local);
         if (stable(synced) !== stable(local)) S().applyRemote(synced);
-        writeLink({ ...link, revision: result.data.revision }); lastSynced = stable(synced); setStatus('synced'); return;
+        writeLink({ ...link, revision: result.data.revision }); lastSynced = stable(synced); setStatus('synced'); return true;
       }
-      if (result.status !== 409) return failed(result);
+      if (result.status !== 409) { failed(result); return false; }
       S().applyRemote(result.data.state);
       writeLink({ ...link, revision: result.data.revision });
     }
     setStatus('error', '다른 기기와 동시에 바뀌고 있어요. 잠시 뒤 다시 맞춰요.');
+    return false;
   }
   // 서버 것을 받아 합친다. 이 기기에만 있는 기록이 남으면 바로 올린다.
   async function pull() {
@@ -177,6 +186,47 @@
     });
   }
 
+  function shopAvailable() {
+    return !readLink() || (root.navigator?.onLine !== false && !['off', 'offline'].includes(status.state));
+  }
+  function purchase(kind, id, step) {
+    return once('purchase', async () => {
+      needUser();
+      const resetAt = S().state.resetAt;
+      const requestId = Array.from(root.crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+      const order = { kind, id, step, requestId };
+      const linked = readLink();
+      if (!linked) {
+        const buy = () => {
+          if (readLink() || S().state.resetAt !== resetAt) return 'locked';
+          return S().buyFurniture(order);
+        };
+        return root.navigator?.locks ? root.navigator.locks.request(LINK_KEY + ':purchase', buy) : buy();
+      }
+      if (!shopAvailable()) return 'offline';
+      try {
+        if (!await push()) return 'offline';
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const link = readLink();
+          if (!S()?.user || link?.key !== linked.key || S().state.resetAt !== resetAt) return 'locked';
+          const result = await call('POST', { action: 'purchase', ...order, resetAt, baseRevision: link.revision }, link.key);
+          if (!currentResponse(link, result)) continue;
+          if (result.status !== 200 && result.status !== 409) { failed(result); return 'offline'; }
+          S().applyRemote(result.data.state);
+          writeLink({ ...link, revision: result.data.revision });
+          lastSynced = stable(S().validState(result.data.state));
+          if (S().state.resetAt !== resetAt) return 'locked';
+          if (result.status === 200) { setStatus('synced'); return result.data.purchase; }
+          if (!await push()) return 'offline';
+        }
+      } catch (error) {
+        if (error?.name !== 'TypeError') throw error;
+        offline();
+      }
+      return 'offline';
+    });
+  }
+
   root.addEventListener('savechange', () => {
     const user = Boolean(S()?.user);
     if (user && !wasUser) void syncNow();
@@ -184,12 +234,13 @@
     if (user && readLink() && S().syncState && stable(S().state) !== lastSynced) schedulePush();
   });
   root.addEventListener('online', () => void syncNow());
+  root.addEventListener('offline', () => { if (readLink()) offline(); });
   root.addEventListener('pagehide', () => flush(true));
   root.document?.addEventListener('visibilitychange', () => { if (root.document.hidden) flush(true); else void syncNow(); });
   root.setInterval?.(() => { if (!root.document?.hidden && readLink() && S()?.user) void syncNow(); }, PULL_EVERY);
 
   root.DeviceSync = {
-    createCode, join, syncNow, flush,
+    createCode, join, syncNow, flush, shopAvailable, purchase,
     unlinkDevice: () => unlink('device'),
     eraseServer: () => unlink('all'),
     get linked() { return Boolean(readLink()); },

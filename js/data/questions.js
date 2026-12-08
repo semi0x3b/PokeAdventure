@@ -2442,14 +2442,15 @@
   // review 는 다시 풀 문제 id(처음 고른 답이 틀렸던 문제, 오래된 것부터, game.js 가 기기에 계정별로 둔다, GameRules.updateReview).
   // 한 판에 하나만, 지금 과목·단계에 맞고 최근 REVIEW_GAP 문제(약 다섯 판) 안에 내지 않은 것 중 가장 오래된 것을 먼저 낸다(review: true).
   const REVIEW_GAP = 10;
-  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random } = {}) {
+  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
     const patternSeenAt = new Map(recentPatterns.map((key, index) => [key, index]));
     const wanted = Math.max(0, Math.floor(count));
     const areaNames = !area || area === 'mixed' ? shuffle(AREAS, random) : [area];
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
-    const pools = areaNames.map(name => questions.filter(question => question.area === name && (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
+    const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || !question.trace) &&
+      (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);

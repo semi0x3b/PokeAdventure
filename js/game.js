@@ -36,6 +36,8 @@
   let wordbookSession = null;
   let yardSession = null;
   let yardTheme = 'meadow';
+  let furnitureSession = null;
+  let dailyPractice = null;
   let answerMotionId = 0;
   let lastCaughtId = null;
   let partySlot = 0;
@@ -97,13 +99,16 @@
   const MENU_ITEMS = [
     ['home', '처음 화면', 'home', '--c-blue', ['title']],
     ['regions', '지도', 'map', '--c-green', ['regions']],
-    ['yard', '내 마당', 'yard', '--c-purple', ['yards', 'yard']],
+    ['yard', '내 마당', 'yard', '--c-purple', ['yards', 'yard', 'furniture']],
     ['dex', '도감', 'dex', '--c-primary', ['dex']],
     ['wordbook', '글자 쓰기', 'pencil', '--c-gold', ['wordbook']],
+    ['practice', '오늘의 연습', 'play', '--c-gold', ['practice']],
     ['settings', '설정', 'settings', '--c-purple', []]
   ];
   function menuModal() {
     const tiles = MENU_ITEMS
+      .filter(([action]) => (action !== 'practice' || S.state.caught.length === POKEMON.length) &&
+        !(action === 'regions' && screen === 'yard' && main.querySelector('.yard-empty:not([hidden]) [data-action="regions"]')))
       .filter(([, , , , screens]) => !screens.includes(screen) && !(screens.length && screens[0] === backDestination()))
       .map(([action, label, iconName, color]) => `<button class="menu-tile" type="button" data-action="${action}" style="--tile:color-mix(in srgb, var(${color}) 24%, white)"><span class="ui-icon icon-${iconName}" aria-hidden="true"></span><span>${label}</span></button>`)
       .join('');
@@ -210,7 +215,7 @@
     // 왼쪽 위 버튼: 처음 화면으로 가면 집 아이콘, 한 단계 뒤로 가면 화살표(몬스터볼은 뒤로 가기로 알아보기 어려웠다, 2026-11-13 사용자).
     const back = document.querySelector('#home-button');
     const toTitle = backDestination() === 'title';
-    if (back?.setAttribute) back.setAttribute('aria-label', toTitle ? '처음 화면' : '뒤로');
+    if (back?.setAttribute) back.setAttribute('aria-label', ['yards', 'yard', 'furniture', 'practice'].includes(screen) ? '이전' : toTitle ? '처음 화면' : '뒤로');
     back?.querySelector?.('.ui-icon')?.setAttribute?.('class', 'ui-icon ' + (toTitle ? 'icon-home' : 'icon-back'));
     updatePlayLimitStatus();
     syncAudio();
@@ -401,7 +406,8 @@
       if (battleQuestionOpen() || finishingBattleAnswer || ['capture', 'throwing'].includes(battle?.phase)) return;
       if (battle?.phase === 'caught' && captureResultPending) return;
     }
-    if ((screen === 'placement' && placement?.question) || (screen === 'wordbook' && wordbookSession?.questionOpen)) return;
+    if ((screen === 'placement' && placement?.question) || (screen === 'wordbook' && wordbookSession?.questionOpen) ||
+        (screen === 'practice' && dailyPractice?.questions[dailyPractice.index])) return;
     enterPlayRest();
   }
   function setScreen(next) {
@@ -427,6 +433,8 @@
     countingResize?.disconnect();
     wordbookSession?.destroy();wordbookSession=null;
     yardSession?.destroy();yardSession=null;
+    furnitureSession?.destroy(); furnitureSession = null;
+    if (next !== 'practice') dailyPractice = null;
     answerMotionId++;
     window.EncounterIntro?.clear();
     window.AdventureMotion?.cancel();
@@ -444,7 +452,7 @@
     render();
     musicForScreen();
     window.scrollTo({ top: 0, behavior: 'instant' });
-    if (next !== 'rest' && yardUnlocks.length) setTimeout(yardUnlockCard, 900);
+    if (next !== 'rest' && (yardUnlocks.length || shopOpening)) setTimeout(yardUnlockCard, 900);
   }
   // 처음부터 다시 하기가 장면 전환 도중에 오면 덮는 중이던 이동은 버린다(전환 뒤에는 처음 화면이 그대로 드러난다).
   let travelEpoch = 0;
@@ -575,6 +583,7 @@
     window.SceneFX?.cancel?.();window.EncounterIntro?.clear();window.AdventureMotion?.cancel();
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
     wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;
+    furnitureSession?.destroy(); furnitureSession = null; dailyPractice = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
     closeModal();screen='title';lockedScreen();
     try { await S.logout(); } catch (error) { toast(error.message); }
@@ -583,6 +592,7 @@
   function titleInput(cycle = stampCycle()) {
     return {
       trainerName: S.user?.name, caught: S.state.caught.length, collected: cycle.stamps.length, per: STAMPS_PER_GIFT, ready: cycle.ready,
+      complete: S.state.caught.length === POKEMON.length,
       badge: badgeSource(Math.max(1, cycle.stamps.length), cycle.stamps.length > 0),
       mood: todayMood(), moodAt: cycle.stamps.indexOf(todayKey())
     };
@@ -693,7 +703,7 @@
     if (enterPlayRest()) return;
     if (partyGuideDue()) { returnScreen = screen; setScreen('partyGuide'); return; }
     if (screen === 'title') title();
-    if (yardUnlocks.length) setTimeout(yardUnlockCard, 600);
+    if (yardUnlocks.length || shopOpening) setTimeout(yardUnlockCard, 600);
   }
   function regions() {
     const starters = { forest: 1, city: 25, desert: 4, sea: 7 };
@@ -1806,7 +1816,10 @@
     if (!guard()) return;
     if (!done) { busy=false;battle.phase='capture';battleCamera='wide';if(screen==='battle')battleScreen();return; }
     const capacity = R.companionCapacity(S.state.caught);
-    S.completeCapture(captureBattle.pokemon.id);
+    const id = captureBattle.pokemon.id;
+    const alreadyEarned = S.state.furniture?.captures?.includes(id);
+    S.completeCapture(id, !captureBattle.tutorial && captureBattle.index === captureBattle.total);
+    captureBattle.furnitureStars = !alreadyEarned && S.state.furniture?.captures?.includes(id);
     if (!guard()) return;
     if (S.state.playLimit?.mode === 'catches') window.DeviceSync?.flush();
     const unlockedCompanion = R.companionCapacity(S.state.caught) > capacity;
@@ -1900,6 +1913,12 @@
       const count = main.querySelector('.title-trainer > span');
       const label = TitlePoster.caughtText(caught.length);
       if (count && count.textContent !== label) count.textContent = label;
+      const start = main.querySelector('.menu-card--start');
+      if (start) {
+        const complete = caught.length === POKEMON.length;
+        start.dataset.action = complete ? 'practice' : 'start';
+        start.lastElementChild.textContent = complete ? '오늘의 연습' : '모험 시작';
+      }
       return;
     }
     if (screen !== 'dex') return;
@@ -2583,6 +2602,8 @@
   // 반환: { counted: 이번 통과를 셌는지, capped: 오늘 선물을 다 받았는지, reveal: 선물이면 선물 장면을 여는 함수 }.
   function wordPassed(entry) {
     if (!S.user) return null;
+    const previous = R.stars(S.state).earned;
+    if (entry?.id && S.recordFurnitureWord(entry.id) && R.stars(S.state).earned > previous) toast('가구 별 +1');
     const { day, save } = wordDay();
     if (day.gifts >= WORD_GIFTS_PER_DAY) return { counted: false, capped: true, reveal: null };
     if (entry?.id && day.words.includes(entry.id)) return { counted: false, capped: false, reveal: null };
@@ -2732,21 +2753,36 @@
   // 다른 기기·다른 창에서 받아 합친 포켓몬(savechange detail.remote)은 그쪽에서 이미 축하했으므로 세지 않는다
   // (2026-12-03 「타기기연결햇더니 갑자기 열쇠안내뜨면서 마당어쩌고 함」: 묶자마자 합친 수로 「마당 열쇠 N개를 받았어!」가 떴다).
   let yardCaughtSeen = null;
+  let yardGenerationSeen = null;
+  let shopOpening = false;
   const yardUnlocks = [];
   function noteYardUnlocks(event) {
-    if (!S.user || !window.YardScene) { yardCaughtSeen = null; yardUnlocks.length = 0; return; }
+    if (!S.user || !window.YardScene) { yardCaughtSeen = yardGenerationSeen = null; yardUnlocks.length = 0; shopOpening = false; return; }
     const count = S.state.caught.length;
+    const generation = R.yardGeneration(S.state);
     if (yardCaughtSeen !== null && !event?.detail?.remote) {
       const before = Math.max(yardCaughtSeen, event?.detail?.caughtBefore ?? 0);
       if (count > before) yardUnlocks.push(...YardScene.unlocksBetween(before, count));
+      if (generation >= 2 && yardGenerationSeen === 1 && (event?.detail?.generationBefore ?? 1) === 1) shopOpening = true;
     }
+    if (generation < 2) shopOpening = false;
     yardCaughtSeen = count;
+    yardGenerationSeen = generation;
   }
   function yardUnlockCard() {
-    if (!yardUnlocks.length || !S.user || sessionLocked || screen === 'rest') return;
-    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult'].includes(screen)) return;
+    if ((!yardUnlocks.length && !shopOpening) || !S.user || sessionLocked || screen === 'rest') return;
+    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'practice'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
+    if (shopOpening) {
+      shopOpening = false;
+      YardScene.playOpening(modalRoot, {
+        id: 'picnic', spent: 0, shop: true, showModal,
+        onReveal: text => { jingle('gift'); readAloud('furniture-shop-opening', text); },
+        onFinish: () => { closeModal(); yardUnlockCard(); }
+      });
+      return;
+    }
     // 한꺼번에 여러 개가 열려도(선물 등) 카드는 하나로 모은다.
     const events = yardUnlocks.splice(0);
     const event = events.includes('snow') ? 'snow' : 'key';
@@ -2767,9 +2803,70 @@
   function yardScreen() {
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
-    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard, onVisit: confirmYardVisit });
+    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard, onVisit: confirmYardVisit,
+      onDecorate: () => { if (R.yardGeneration(S.state) >= 2) setScreen('furniture'); } });
     window.FeatureTour?.visited('yard');
     window.VoiceGuide?.say('yard');
+  }
+  function furnitureScreen() {
+    if (R.yardGeneration(S.state) < 2 || !YardScene.themeOpen(yardTheme, S.state)) { setScreen('yard'); return; }
+    furnitureSession?.destroy();
+    furnitureSession = FurnitureScene.mount(main, { storage: S, theme: yardTheme, notify: toast,
+      sound: name => name === 'gift' ? jingle(name) : sound(name), leave: () => setScreen('yard') });
+  }
+  function startDailyPractice() {
+    if (S.state.caught.length !== POKEMON.length || enterPlayRest()) return;
+    const day = todayKey();
+    const paid = S.state.furniture?.practice?.includes(day);
+    const plan = R.learning(S.state.settings);
+    const picked = paid ? [] : QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty,
+      levels: plan.levels, count: 3, allowTrace: false, exclude: recentQuestions(), recentPatterns: recentPatterns() });
+    dailyPractice = { day, questions: picked, index: 0, wrong: [], paid };
+    if (picked.length) {
+      rememberQuestions(picked.map(question => question.id));
+      rememberPatterns(picked.map(QuestionBank.patternKey));
+    }
+    setScreen('practice');
+  }
+  function practiceScreen() {
+    if (!dailyPractice) { setScreen('title'); return; }
+    const question = dailyPractice.questions[dailyPractice.index];
+    if (!question) {
+      const message = dailyPractice.earned ? '가구 별 +2' : dailyPractice.paid ? '오늘 연습을 마쳤어요!' : '새 연습은 내일 만나요';
+      main.innerHTML = `<section class="furniture-screen"><header class="furniture-heading"><h1>오늘의 연습</h1></header>
+        <div class="furniture-content"><p class="furniture-empty" role="status">${message}</p></div></section>`;
+      return;
+    }
+    let heading = PokemonText.questionPrompt(question.prompt, question.area);
+    if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
+    const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
+    const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, dailyPractice.wrong);
+    main.innerHTML = `<section class="go-battle daily-practice" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>
+      <h1>오늘의 연습 <span>${dailyPractice.index + 1} / 3</span></h1>
+      ${BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, '')}</section>`;
+    observeCounting();
+    readQuestion(question);
+  }
+  function answerPractice(index) {
+    const exercise = dailyPractice;
+    const question = exercise?.questions[exercise.index];
+    const choice = question?.options[index];
+    if (choice === undefined || exercise.busy || exercise.wrong.includes(choice)) return;
+    const correct = choice === question.answer;
+    if (!correct) exercise.wrong.push(choice);
+    exercise.busy = true;
+    sound(correct ? 'correct' : 'wrong');
+    main.querySelector(`.daily-practice [data-answer="${index}"]`)?.classList.add(correct ? 'is-right' : 'is-chosen');
+    setTimeout(() => {
+      if (screen !== 'practice' || dailyPractice !== exercise) return;
+      exercise.busy = false;
+      if (correct) { exercise.index++; exercise.wrong = []; }
+      if (exercise.index === 3) exercise.earned = S.completeDailyPractice(exercise.day);
+      if (exercise.index === 3 || (correct && playLimitReached())) {
+        if (enterPlayRest()) return;
+      }
+      practiceScreen();
+    }, 500);
   }
   // 카드·장면 글 읽기(튜토리얼 카드·잡았다 카드·선물 글·그림자 글). 소리가 꺼져 있으면 읽지 않는다.
   function readAloud(id, text) { window.Narration?.read({ id, prompt: text, options: [] }, { repeat: true, enabled: soundOn() }); }
@@ -2967,7 +3064,7 @@
     if (tutorialFirst(screen)) { setScreen('tutorial'); return; }
     if (startLevelFirst(screen)) { setScreen(screen); return; }
     updateHeader();
-    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen }[screen] || title)();
+    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen, furniture:furnitureScreen, practice:practiceScreen }[screen] || title)();
     if(screen==='dex') highlightNewPokemon();
   }
   function goDex(caughtOnly = false) {
@@ -2993,9 +3090,10 @@
   let yardsReturn = 'title';
   // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
   function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
-  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards' }[screen]; }
+  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', practice: 'title' }[screen]; }
   function goBack() {
     if (enterPlayRest()) return;
+    if (screen === 'furniture' && furnitureSession) { furnitureSession.back(); return; }
     if (screen === 'wordbook' && wordbookSession?.back()) return;
     const previous = backTarget();
     if (!previous) return;
@@ -3013,6 +3111,7 @@
     if (document.querySelector('.gift-scene')) return Boolean(target.closest('[data-action="gift-close"]'));
     if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"]'));
     if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
+    if (screen === 'practice') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="nav-back"]'));
     return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="eraser-trace"], [data-action="read-question"], [data-action="run-away"]'));
   }
   document.addEventListener('click', event => {
@@ -3068,7 +3167,13 @@
     }
     const methodElement = event.target.closest('button[data-method]');
     if (methodElement) { chooseMethod(methodElement.dataset.method); return; }
-    if (answerElement) { if (screen === 'placement') placementAnswer(Number(answerElement.dataset.answer)); else selectAnswer(Number(answerElement.dataset.answer)); return; }
+    if (answerElement) {
+      const index = Number(answerElement.dataset.answer);
+      if (screen === 'placement') placementAnswer(index);
+      else if (screen === 'practice') answerPractice(index);
+      else selectAnswer(index);
+      return;
+    }
     if (filterElement) { dexFilter = filterElement.dataset.filter; dexScreen(); return; }
     if (genElement) {
       // 잠긴 세대 칩은 눌러도 목록을 바꾸지 않고 살짝 흔들리기만 한다(설명 글 없이, 2026-11-13 Aside QA).
@@ -3122,6 +3227,7 @@
       case 'settings': settingsModal(); break;
       case 'play-limit-open': authModal(false, playLimitModal, true); break;
       case 'wordbook': openWordbook(); break;
+      case 'practice': startDailyPractice(); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
       case 'regions': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'dex': goDex(); break;
@@ -3192,6 +3298,11 @@
       case 'placement-apply': finishPlacement('apply'); break;
       case 'placement-keep': finishPlacement('keep'); break;
       case 'read-question':
+        if (screen === 'practice') {
+          const question = dailyPractice?.questions[dailyPractice.index];
+          if (question) readQuestion(question, true);
+          break;
+        }
         if (screen === 'placement') {
           window.VoiceGuide?.cancel();
           if (placement?.question && !readQuestion(placement.question, true) && soundOn()) toast('이 브라우저에서는 문제 읽기를 사용할 수 없어요.');
