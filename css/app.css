@@ -449,11 +449,28 @@ body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
 .form-help { font-size: var(--fs-s); color: var(--c-ink-soft); }
 .form-error { font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-bad); }
 .form-error:empty { display: none; }
-.play-limit-form { display: grid; gap: var(--gap-m); }
-.play-limit-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.play-limit-modes button { min-width: 0; padding-inline: var(--gap-s); white-space: normal; word-break: keep-all; }
-.play-limit-amount { grid-template-columns: auto minmax(var(--touch), 7rem) auto; justify-content: start; align-items: center; gap: var(--gap-s); }
-.play-limit-amount[hidden] { display: none; }
+.modal--play-limit { width: min(100%, 520px); }
+.modal--play-limit h2:focus { outline: none; }
+.play-limit-options, .play-limit-option { display: grid; gap: var(--gap-s); }
+.play-limit-option:has(.play-limit-amount) { grid-template-columns: minmax(0, 1fr) minmax(0, 7rem); }
+.play-limit-option .button { min-width: 0; padding-inline: var(--gap-s); white-space: nowrap; }
+.play-limit-amount {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--gap-s);
+  height: var(--touch);
+  padding-inline: var(--gap-s);
+  border: var(--border);
+  border-radius: var(--r-s);
+  background: var(--c-paper);
+}
+.play-limit-amount:focus-within { border-color: var(--c-blue); }
+.play-limit-amount input { min-width: 0; min-height: 0; height: 100%; padding: 0; border: 0; background: transparent; text-align: right; }
+.modal--play-limit .form-error { margin-top: var(--gap-s); }
+@media (min-width: 660px) {
+  .play-limit-options { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: var(--gap-m); }
+  .play-limit-option:has(.play-limit-amount) { grid-template-columns: minmax(0, 1fr); }
+}
 /* 처음부터 다시 하기 확인 창(game.js resetModal): 로그인 창과 같은 비밀번호 칸(숫자 키보드)·버튼. 지울 것·남는 것 한 줄과 「되돌릴 수 없어요」.
    버튼은 위아래로 쌓고(주 버튼이 위), 키 낮은 가로 폰에서만 나란히. */
 .reset-form { display: grid; gap: var(--gap-s); }
@@ -478,9 +495,6 @@ body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
 }
 
 /* 설정 */
-.settings-heading { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: var(--gap-s); }
-.settings-heading .button { min-height: var(--touch); padding-inline: var(--gap-s); white-space: nowrap; }
-.settings-heading .button span { color: var(--c-ink-soft); font-size: var(--fs-s); }
 .setting-row { display: grid; gap: var(--gap-s); padding: var(--gap-m) 0; border-top: 2px solid var(--c-line); }
 .setting-row:first-child { border-top: 0; padding-top: 0; }
 .setting-row h3 { font-size: var(--fs-m); font-weight: var(--fw-heavy); }
@@ -1092,8 +1106,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
      둘째 줄 나이·문제 종류, 셋째 줄 과목별로 다르게, 넷째 줄 기록 지키기·수첩·안내. 제목 줄 한 줄을 없애 펼쳐도 390px 안에 든다. */
   .modal--settings { grid-template-columns: auto minmax(0, .84fr) minmax(0, 1.16fr) auto; column-gap: var(--gap-m); }
   .modal--settings > .modal-header { display: contents; }
-  .modal--settings .settings-heading { grid-area: 1 / 1; align-self: center; }
-  .modal--settings .settings-heading .button { flex-direction: column; gap: 0; line-height: 1.1; }
+  .modal--settings > .modal-header > h2 { grid-area: 1 / 1; align-self: center; }
   .modal--settings > .modal-header > .close-button { grid-area: 1 / 4; align-self: center; }
   .modal--settings > .setting-row:nth-child(2) { grid-area: 1 / 2; border-top: 0; }
   .modal--settings > .setting-row:nth-child(3) { grid-area: 1 / 3; border-top: 0; }

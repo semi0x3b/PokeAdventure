@@ -55,7 +55,7 @@ body:is([data-screen="locked"], [data-screen="rest"]) .topbar { display: none; }
 .play-rest-actions input::placeholder { font-size: var(--fs-m); }
 .play-rest-actions .button { padding-inline: var(--gap-s); white-space: nowrap; }
 .play-rest-form .form-error { min-height: 1.4em; color: var(--c-primary-press); }
-.play-rest-form .form-error:empty { display: block; }
+.play-rest-logout { justify-self: center; }
 @media (orientation: portrait) and (max-width: 720px) {
   .play-rest-card { padding: var(--gap-m); gap: var(--gap-m); }
   .play-rest-sticker { width: calc(var(--touch) + var(--gap-m)); }

@@ -45,8 +45,7 @@ def rest_screen(page):
     expect(heading).to_be_visible()
     expect(page.get_by_text('같이 모험해서 즐거웠어.', exact=True)).to_be_visible()
     buttons = page.locator('main button:visible')
-    expect(buttons).to_have_count(1)
-    expect(buttons).to_have_text('다시 놀기')
+    expect(buttons).to_have_text(['다시 놀기', '로그아웃'])
     expect(page.get_by_label('부모님 비밀번호')).to_be_visible()
     expect(page.locator('.topbar')).to_be_hidden()
     display(page)
@@ -78,6 +77,7 @@ def open_device(browser, width=390, height=844, trace_pass=False):
     page.locator('#auth-name').fill('시험수첩')
     pin(page)
     page.locator(f'{AUTH} [type="submit"]').click()
+    choose(page, 'none')
     screen(page, 'tutorial')
     page.evaluate('''() => {
         GameStorage.update({ caught: [25, 13], companions: [25, 13], companion: 25,
@@ -95,34 +95,45 @@ def usage(page):
     return page.evaluate('GameRules.playLimitUsed(GameStorage.state.playLimit)')
 
 
-def begin_edit(page):
-    click(page, 'settings')
-    click(page, 'play-limit-open')
-    expect(page.locator('.modal--play-parent')).to_be_visible()
-    display(page)
+def logout(page):
+    if page.locator('body').get_attribute('data-screen') != 'rest':
+        click(page, 'settings')
+        expect(page.locator('[data-action="play-limit-open"]')).to_have_count(0)
+        page.locator('summary', has_text='수첩·안내').click()
+    click(page, 'logout')
+    screen(page, 'locked')
 
 
-def edit(page, mode, amount='', wrong_first=False):
-    begin_edit(page)
+def sign_in(page, wrong_first=False):
+    click(page, 'account')
     submit = page.locator(f'{AUTH} [type="submit"]')
     if wrong_first:
         pin(page, '0000')
         submit.click()
         expect(page.locator('#auth-error')).to_have_text('이름 또는 비밀번호가 맞지 않아요.')
-        assert page.locator('.play-limit-form').count() == 0
+        expect(page.locator('.modal--play-limit')).to_have_count(0)
+        # 올바른 비밀번호를 입력하기 전에 네 자리 입력을 비운다.
+        for _ in range(4):
+            page.locator(f'{AUTH} [data-pin-key="erase"]').click()
     pin(page)
     # 같은 제출 버튼에 빠르게 두 번 입력해도 PIN 확인과 저장 화면은 한 번 열린다.
     submit.evaluate('(button) => { button.click(); button.click(); }')
-    expect(page.locator('.play-limit-form')).to_be_visible()
+    expect(page.locator('.modal--play-limit')).to_be_visible()
+    screen(page, 'locked')
     display(page)
-    page.locator(f'[data-play-mode="{mode}"]').click()
-    if mode != 'none':
-        page.locator('#play-limit-number').fill(amount)
 
 
-def save(page):
-    page.locator('.play-limit-form [type="submit"]').evaluate('(button) => { button.click(); button.click(); }')
-    expect(page.locator('.play-limit-form')).to_have_count(0)
+def choose(page, mode, amount=None):
+    if amount is not None:
+        page.locator(f'#play-limit-{mode} input').fill(str(amount))
+    page.locator(f'[data-play-mode="{mode}"]').evaluate('(button) => { button.click(); button.click(); }')
+    expect(page.locator('.modal--play-limit')).to_have_count(0)
+
+
+def edit(page, mode, amount=None):
+    logout(page)
+    sign_in(page)
+    choose(page, mode, amount)
 
 
 def restart_play(page, wrong_first=False):
@@ -160,7 +171,8 @@ def field(page):
 def start_battle(page):
     red = page.locator('[data-field-ball][data-gold="false"]:visible').first
     red.wait_for(state='visible', timeout=8000)
-    red.click()
+    # 필드의 버튼은 카메라와 함께 움직이므로 키보드 이동 경로로 연다.
+    red.dispatch_event('keydown', {'key': 'Enter'})
     expect(page.locator('.gb-art-silhouette')).to_be_visible(timeout=16000)
     name = page.locator('.gb-art-silhouette').evaluate(r'''image => {
       const match = (image.dataset.assetSource || image.src).match(/\/(\d+)\.[a-z]+(?:\?|$)/);
@@ -191,18 +203,16 @@ def set_visible(page, visible):
 with sync_playwright() as playwright:
     browser = playwright.webkit.launch()
     ctx, phone = open_device(browser)
-    assert phone.evaluate('GameStorage.state.playLimit == null')
+    assert phone.evaluate('GameStorage.state.playLimit.mode') == 'none'
     display(phone)
-    click(phone, 'settings')
-    expect(phone.locator('[data-action="play-limit-open"]')).to_have_text('놀이 한도 제한 없음')
-    click(phone, 'close-modal')
-    report('기존 방식으로 연 수첩이 제한 없음으로 시작')
+    report('새 수첩에서 제한 없음 선택으로 시작')
 
-    edit(phone, 'catches', '0', wrong_first=True)
-    phone.locator('.play-limit-form [type="submit"]').click()
-    expect(phone.locator('.play-limit-form [role="alert"]')).to_contain_text('493')
-    phone.locator('#play-limit-number').fill(' ３ ')
-    save(phone)
+    logout(phone)
+    sign_in(phone, wrong_first=True)
+    phone.locator('#play-limit-catches input').fill('0')
+    phone.locator('[data-play-mode="catches"]').click()
+    expect(phone.locator('#play-limit-error')).to_contain_text('493')
+    choose(phone, 'catches', ' ３ ')
     assert phone.evaluate('GameStorage.state.playLimit.amount') == 3 and usage(phone) == 0
     display(phone, '0/3', 0)
     expect(phone.locator('.play-limit-description')).to_have_text('잡은 수 0마리, 목표 3마리')
@@ -245,7 +255,6 @@ with sync_playwright() as playwright:
     report('새로고침과 틀린 PIN 뒤엔 계속 쉬고, 맞는 PIN 뒤엔 도감을 유지하고 0/3으로 다시 놂')
 
     edit(phone, 'time', '75')
-    save(phone)
     screen(phone, 'title')
     display(phone, '1:15:00', 1)
     expect(phone.locator('.play-limit-description')).to_have_text('남은 시간 1시간 15분 0초')
@@ -254,7 +263,6 @@ with sync_playwright() as playwright:
     report('한 시간 넘는 한도와 분·초 표기를 같은 남은 비율로 표시')
 
     edit(phone, 'time', '10')
-    save(phone)
     screen(phone, 'title')
     display(phone, '10:00', 1)
     display(phone, '09:59', 599 / 600)
@@ -266,7 +274,7 @@ with sync_playwright() as playwright:
     assert usage(phone) == frozen
     display(phone, frozen_text, 1 - frozen / 600000)
     set_visible(phone, True)
-    begin_edit(phone)
+    click(phone, 'settings')
     paused = usage(phone)
     phone.wait_for_timeout(1250)
     assert usage(phone) == paused
@@ -279,19 +287,17 @@ with sync_playwright() as playwright:
     display(phone, f'{seconds // 60:02}:{seconds % 60:02}', 1 - restored / 600000)
     report('전경에선 숫자와 바가 함께 감소. 숨김과 부모 확인에서 정지하고 새로고침 뒤 이어 표시')
 
-    click(phone, 'settings')
-    phone.locator('summary', has_text='수첩·안내').click()
-    click(phone, 'logout')
-    screen(phone, 'locked')
+    logout(phone)
     display(phone)
     locked = phone.evaluate('GameRules.playLimitUsed(JSON.parse(localStorage.getItem("poke-adventure:device-save:v1")).state.playLimit)')
     phone.wait_for_timeout(1150)
-    click(phone, 'account')
-    pin(phone)
-    phone.locator(f'{AUTH} [type="submit"]').click()
+    sign_in(phone)
+    expect(phone.locator('#play-limit-time input')).to_have_value('10')
+    assert phone.evaluate('GameRules.playLimitUsed(JSON.parse(localStorage.getItem("poke-adventure:device-save:v1")).state.playLimit)') == locked
+    choose(phone, 'time')
     screen(phone, 'title')
-    assert usage(phone) == locked
-    report('로그아웃으로 잠근 동안은 시간이 늘지 않고 같은 PIN으로 열어 이어 놂')
+    assert usage(phone) == 0
+    report('로그아웃과 비밀번호 확인만으로는 시간이 바뀌지 않고 지난 선택을 누르면 10분부터 시작')
 
     field(phone)
     near_time_limit(phone)
@@ -333,7 +339,6 @@ with sync_playwright() as playwright:
 
     pad_ctx, pad = open_device(browser, 768, 1024, trace_pass=True)
     edit(pad, 'time', '10')
-    save(pad)
     pad.evaluate('GameStorage.update({wordsWritten: 4})')
     click(pad, 'wordbook')
     screen(pad, 'wordbook')
@@ -359,16 +364,15 @@ with sync_playwright() as playwright:
     prior = usage(phone)
     restart_play(pad)
     edit(pad, 'none')
-    save(pad)
     click(pad, 'settings')
     click(pad, 'sync-open')
     pad.locator('#sync-join [name="code"]').fill(code)
     pad.locator('#sync-join [type="submit"]').click()
     screen(pad, 'title')
-    # 두 수첩에 따로 설정했던 한도 중 가장 최근 보호자 설정을 이어 받는다.
+    # 새 기기를 묶으면 먼저 연결돼 있던 수첩의 놀이를 이어 받는다.
+    assert pad.evaluate('GameStorage.state.playLimit.mode') == 'time'
     set_visible(phone, True)
     edit(phone, 'time', '10')
-    save(phone)
     phone.wait_for_timeout(1500)
     set_visible(phone, False)
     assert usage(phone) > 0 and prior > 0
@@ -395,7 +399,6 @@ with sync_playwright() as playwright:
     screen(phone, 'title')
     assert phone.evaluate('GameStorage.state.playLimit.amount') == 10
     edit(pad, 'catches', '3')
-    save(pad)
     display(pad, '0/3', 0)
     expect(phone.locator('.play-limit-value')).to_have_text('0/3', timeout=62000)
     screen(phone, 'title')
@@ -445,7 +448,6 @@ with sync_playwright() as playwright:
 
     restart_play(pad)
     edit(pad, 'none')
-    save(pad)
     screen(pad, 'title')
     assert pad.evaluate('GameStorage.state.playLimit.mode') == 'none'
     display(pad)

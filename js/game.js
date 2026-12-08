@@ -539,6 +539,7 @@
             <button class="button secondary" type="submit" disabled>다시 놀기</button>
           </div>
           <p class="form-error" id="play-rest-error" role="alert"></p>
+          <button class="button secondary small play-rest-logout" type="button" data-action="logout">로그아웃</button>
         </form>
       </div>
     </section>`;
@@ -2018,8 +2019,11 @@
       if (event.key === 'Escape') { event.stopPropagation(); dialog.querySelector('[data-action=close-modal]')?.click(); }
       if (event.key !== 'Tab') return;
       const controls = Array.from(dialog.querySelectorAll('button:not(:disabled),input,select,a[href],[tabindex="0"]'));
-      if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1)?.focus(); }
-      else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0]?.focus(); }
+      const boundary = event.shiftKey ? controls[0] : controls.at(-1);
+      if (!controls.includes(document.activeElement) || document.activeElement === boundary) {
+        event.preventDefault();
+        (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
+      }
     });
     // 창 바깥(어두운 곳)을 누르면 닫는다 — 닫기 버튼과 같은 길(2026-11-13 Aside QA: 아래로 내리면 X 가 안 보이고 바깥을 눌러도 안 닫혔다).
     modalRoot.querySelector('.modal-backdrop')?.addEventListener('click', event => {
@@ -2056,17 +2060,17 @@
   }
   // 로그인·가입: 이름은 키보드로, 숫자 4자리 비밀번호는 화면 숫자판(또는 실물 키보드 숫자)으로 누른다. 4자리가 차면 확인 버튼이 켜지고 Enter 로도 연다.
   // 비밀번호 칸 자체는 보이지 않게 남겨 두어 키보드·화면 읽기·비밀번호 자동 입력도 그대로 된다(휴대폰 키보드는 띄우지 않음).
-  function authModal(register = false, next = null, confirmParent = false) {
+  function authModal(register = false, next = null) {
     register = !S.hasAccount;
     const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
-    const submitLabel = () => confirmParent ? '확인' : icon('play') + (register ? '내 수첩 만들기' : '모험 이어 하기');
+    const submitLabel = icon('play') + (register ? '내 수첩 만들기' : '수첩 열기');
     const padKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => `<button type="button" data-pin-key="${digit}">${digit}</button>`).join('')
       + `<button type="button" class="pin-erase" data-pin-key="erase" aria-label="한 글자 지우기">${icon('eraser')}</button><button type="button" class="pin-zero" data-pin-key="0">0</button>`;
     const nameField = '<div class="form-field auth-name-row"><label for="auth-name">이름</label><input id="auth-name" name="name" required minlength="2" maxlength="16" autocomplete="username" enterkeyhint="done" placeholder="예: 별이탐험가"><label class="auth-remember"><input type="checkbox" name="rememberName" aria-label="이름 저장" checked>저장</label></div>';
     const help = '<p class="form-help">비밀번호는 부모님만 알아 두세요. 기록은 이 기기에 저장되고, 다른 기기와 같이 하기는 설정에서 해요.</p>';
-    const autocomplete = confirmParent ? 'off' : register ? 'new-password' : 'current-password';
-    showModal(`<h2 id="modal-title">${confirmParent ? '부모님 확인' : '나의 모험 수첩'}</h2>`, `<form id="auth-form" class="auth-form">${confirmParent ? '' : nameField}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${confirmParent ? '' : help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel()}</button></form>`, confirmParent ? 'modal--form modal--play-parent' : 'modal--form');
-    if (!confirmParent) window.VoiceGuide?.say('auth');
+    const autocomplete = register ? 'new-password' : 'current-password';
+    showModal('<h2 id="modal-title">나의 모험 수첩</h2>', `<form id="auth-form" class="auth-form">${nameField}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel}</button></form>`, 'modal--form');
+    window.VoiceGuide?.say('auth');
     modalRoot.authNext = next;
     const form = modalRoot.querySelector('#auth-form');
     const pin = form.elements.pin;
@@ -2074,15 +2078,13 @@
     const rememberName = form.elements.rememberName;
     const submit = form.querySelector('[type=submit]');
     const nameInput = form.elements.name;
-    if (rememberName) {
-      rememberName.checked = readLocal(rememberKey) !== 'false';
-      nameInput.value = !register && rememberName.checked ? (S.loginName || '') : '';
-    }
+    rememberName.checked = readLocal(rememberKey) !== 'false';
+    nameInput.value = !register && rememberName.checked ? (S.loginName || '') : '';
     let checking = false;
     const refresh = () => {
       pin.value = pin.value.replace(/\D/g, '').slice(0, 4);
       form.querySelectorAll('.pin-dots i').forEach((dot, index) => dot.classList.toggle('on', index < pin.value.length));
-      submit.disabled = checking || pin.value.length !== 4 || (!confirmParent && nameInput.value.trim().length < 2);
+      submit.disabled = checking || pin.value.length !== 4 || nameInput.value.trim().length < 2;
     };
     refresh();
     form.addEventListener('input', refresh);
@@ -2117,90 +2119,71 @@
       if (submit.disabled) return;
       checking = true;
       submit.disabled = true;
-      submit.textContent = confirmParent ? '확인하고 있어요…' : '수첩을 열고 있어요…';
+      submit.textContent = '확인하고 있어요…';
       try {
-        if (confirmParent) {
-          const save = await S.confirmPlayLimit(pin.value);
-          pin.value = '';
-          if (form.isConnected) next(save);
+        const choice = await S.authenticate(register ? 'register' : 'login', nameInput.value.trim(), pin.value, true);
+        pin.value = '';
+        if (!form.isConnected) return;
+        if (document.hidden) {
+          checking = false;
+          submit.innerHTML = submitLabel;
+          refresh();
           return;
         }
-        const previousAccount = S.user?.name;
-        await S.authenticate(register ? 'register' : 'login', nameInput.value.trim(), pin.value);
-        if (!form.isConnected || document.hidden) { await S.logout(); return; }
-        if (rememberName.checked) removeLocal(rememberKey);
-        else writeLocal(rememberKey, 'false');
-        sessionLocked = false;
-        pin.value = '';
-        closeModal();
-        if(previousAccount && previousAccount !== S.user?.name) { encounterTargetId=null; battle=null; field=null; setScreen('regions'); return; }
-        toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
-        if (next) next(); else render();
+        const remember = rememberName.checked;
+        playLimitModal(choice, () => {
+          if (remember) removeLocal(rememberKey);
+          else writeLocal(rememberKey, 'false');
+          sessionLocked = false;
+          closeModal();
+          window.DeviceSync?.flush();
+          toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
+          if (next) next(); else render();
+        });
       } catch (error) {
         if (!form.isConnected) return;
         checking = false;
         modalRoot.querySelector('#auth-error').textContent = error.message;
-        submit.innerHTML = submitLabel();
-        if (confirmParent) pin.value = '';
+        submit.innerHTML = submitLabel;
         refresh();
       }
     });
   }
-  const PLAY_LIMIT_LABELS = { none: '제한 없음', catches: '잡기 마릿수', time: '놀이 시간' };
-  const PLAY_LIMIT_UNITS = { catches: '마리', time: '분' };
-  function playLimitModal(save) {
-    const current = S.state.playLimit;
-    let mode = current?.mode || 'none';
-    const amounts = { catches: '', time: '' };
-    if (mode !== 'none') amounts[mode] = String(current.amount);
-    const options = Object.entries(PLAY_LIMIT_LABELS).map(([id, label]) => `<button type="button" data-play-mode="${id}">${label}</button>`).join('');
-    showModal('<h2 id="modal-title">놀이 한도</h2>', `<form class="play-limit-form" novalidate><div class="toggle-group play-limit-modes" role="group" aria-label="한도 종류">${options}</div><div class="form-field play-limit-amount"><label for="play-limit-number"></label><input id="play-limit-number" name="amount" inputmode="numeric" type="text" autocomplete="off" aria-describedby="play-limit-unit"><span id="play-limit-unit"></span></div><p class="form-error" role="alert"></p><button class="button full" type="submit">저장하고 놀기</button></form>`, 'modal--form modal--play-limit');
-    const form = modalRoot.querySelector('.play-limit-form');
-    const choices = [...form.querySelectorAll('[data-play-mode]')];
-    const field = form.querySelector('.play-limit-amount');
-    const input = form.elements.amount;
-    const errorLine = form.querySelector('.form-error');
-    const submit = form.querySelector('[type="submit"]');
-    function showMode() {
-      for (const choice of choices) {
-        const active = choice.dataset.playMode === mode;
-        choice.classList.toggle('active', active);
-        choice.setAttribute('aria-pressed', String(active));
-      }
-      field.hidden = mode === 'none';
-      input.value = amounts[mode] || '';
-      field.querySelector('label').textContent = mode === 'catches' ? '마릿수' : '시간';
-      field.querySelector('span').textContent = PLAY_LIMIT_UNITS[mode] || '';
-      errorLine.textContent = '';
+  const PLAY_LIMIT_OPTIONS = {
+    none: { label: '제한 없음', defaultAmount: 0 },
+    catches: { label: '잡기', unit: '마리', amountLabel: '잡을 마릿수', defaultAmount: 1 },
+    time: { label: '시간', unit: '분', amountLabel: '놀이 시간(분)', defaultAmount: 10 }
+  };
+  function playLimitModal(choice, onStart) {
+    const options = Object.entries(PLAY_LIMIT_OPTIONS).map(([mode, option]) => {
+      const isDefault = mode === choice.limit.mode;
+      const amount = isDefault ? choice.limit.amount : option.defaultAmount;
+      const input = option.unit ? `<label class="form-field play-limit-amount"><input name="amount" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="${option.amountLabel}" aria-describedby="play-limit-error" value="${amount}"><span aria-hidden="true">${option.unit}</span></label>` : '';
+      return `<form id="play-limit-${mode}" class="play-limit-option" novalidate><button class="button${isDefault ? '' : ' secondary'}" type="submit" data-play-mode="${mode}">${option.label}</button>${input}</form>`;
+    }).join('');
+    showModal('<h2 id="modal-title" tabindex="-1">이번 놀이 한도</h2>', `<div class="play-limit-options">${options}</div><p class="form-error" id="play-limit-error" role="alert"></p>`, 'modal--play-limit');
+    modalRoot.querySelector('#modal-title')?.focus({ preventScroll: true });
+    const errorLine = modalRoot.querySelector('#play-limit-error');
+    for (const mode of Object.keys(PLAY_LIMIT_OPTIONS)) {
+      const form = modalRoot.querySelector(`#play-limit-${mode}`);
+      const input = mode === 'none' ? null : form.elements.amount;
+      input?.addEventListener('input', () => { errorLine.textContent = ''; input.removeAttribute('aria-invalid'); });
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!form.isConnected || document.hidden) return;
+        const value = input?.value.normalize('NFKC').trim();
+        const amount = input ? (/^\d+$/.test(value) ? Number(value) : NaN) : 0;
+        if (!R.validPlayLimitAmount(mode, amount)) {
+          errorLine.textContent = `1부터 ${R.PLAY_LIMIT_MAX[mode]}까지 숫자로 적어 주세요.`;
+          input.setAttribute('aria-invalid', 'true');
+          input.focus({ preventScroll: true });
+          return;
+        }
+        try { choice.start(mode, amount); }
+        catch (error) { errorLine.textContent = error.message; return; }
+        onStart();
+      });
     }
-    for (const choice of choices) choice.addEventListener('click', () => {
-      if (mode !== 'none') amounts[mode] = input.value;
-      mode = choice.dataset.playMode;
-      showMode();
-    });
-    input.addEventListener('input', () => { errorLine.textContent = ''; });
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      if (submit.disabled || !form.isConnected || document.hidden) return;
-      const value = input.value.normalize('NFKC').trim();
-      const amount = mode === 'none' ? 0 : /^\d+$/.test(value) ? Number(value) : NaN;
-      if (!R.validPlayLimitAmount(mode, amount)) {
-        errorLine.textContent = `1부터 ${R.PLAY_LIMIT_MAX[mode]}까지 숫자로 적어 주세요.`;
-        input.focus({ preventScroll: true });
-        return;
-      }
-      submit.disabled = true;
-      try {
-        save(mode, amount);
-        window.DeviceSync?.flush();
-        closeModal();
-        toast('놀이 한도를 저장했어요.');
-      } catch (error) {
-        errorLine.textContent = error.message;
-        submit.disabled = false;
-      }
-    });
-    showMode();
   }
   // 부모님 설정 하나에 소리·학습 단계·계정·출처를 모은다. 설명은 줄마다 한 줄까지만.
   // 소리는 「소리」 한 줄(2026-11-15 사용자 「설정에서 소리 너무 옵셔널해 1개 설정으로 해줘」 — 효과음·배경 음악·문제 읽어 주기·음성 안내 넷을 하나로).
@@ -2252,10 +2235,7 @@
       button(icon('pencil') + '부모님 제안·오류 제보', 'feedback', true, true)
     ].join('');
     const notebookNote = [signedIn ? '로그아웃 · 처음부터 다시 하기' : '', '이용 안내 · 출처 · 제보'].filter(Boolean).join(' · ');
-    const limit = S.state.playLimit;
-    const limitValue = limit && limit.mode !== 'none' ? `${limit.amount}${PLAY_LIMIT_UNITS[limit.mode]}` : PLAY_LIMIT_LABELS.none;
-    const playLimit = signedIn ? `<button class="button secondary small" data-action="play-limit-open" aria-label="놀이 한도, ${limitValue}">놀이 한도 <span>${limitValue}</span></button>` : '';
-    showModal(`<div class="settings-heading"><h2 id="modal-title">설정</h2>${playLimit}</div>`, [
+    showModal('<h2 id="modal-title">설정</h2>', [
       row('캐릭터', Tutorial.LOOKS.map(lookChoice).join('')),
       row('소리', onOff('sound', soundOn(), 'sound-on', 'sound-off')),
       row('나이', R.AGE_LEVELS.map(({ age: rowAge }) => choice(`data-age="${rowAge}"`, `${rowAge}세`, age === rowAge)).join(''), '고르면 모든 과목이 이 나이로 맞춰져요.', 'age'),
@@ -3225,7 +3205,6 @@
       case 'start': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
-      case 'play-limit-open': authModal(false, playLimitModal, true); break;
       case 'wordbook': openWordbook(); break;
       case 'practice': startDailyPractice(); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
@@ -3362,7 +3341,7 @@
     noteActivity();
     checkpointPlayTime();
     enforcePlayLimit();
-    if (event.key === ' ' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !/INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) {
+    if (event.key === ' ' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey && !/INPUT|SELECT|TEXTAREA/.test(event.target.tagName) && !event.target.closest?.('.play-rest-logout')) {
       const control = primaryControl();
       // 초점이 다른 버튼에 있어도 그 버튼 대신 메인 버튼을 누른다(브라우저 기본 동작은 막는다).
       if (control) { event.preventDefault(); control.click(); return; }

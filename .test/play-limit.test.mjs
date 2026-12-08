@@ -33,8 +33,8 @@ async function opened() {
   return h;
 }
 async function setLimit(storage, mode, amount) {
-  const save = await storage.confirmPlayLimit(PIN);
-  return save(mode, amount);
+  const choice = await storage.authenticate('login', NAME, PIN, true);
+  choice.start(mode, amount);
 }
 
 test('한도 칸이 없는 기존·새 수첩은 제한 없이 열리고 합쳐진다', async () => {
@@ -139,23 +139,64 @@ test('시간 checkpoint는 리로드와 늦은 응답 뒤에도 남고 앞 놀�
   assert.equal(rules.playLimitUsed(refreshed.storage.state.playLimit), 0);
 });
 
-test('한도는 부모 확인 한 번으로 한 번만 저장하고, 기록 복원·초기화·일반 로그인으로 다시 열리지 않는다', async () => {
-  const { rules, storage } = await opened();
+test('한도는 부모 비밀번호 확인과 선택 뒤 한 번만 바뀌고, 기록 복원·초기화·새로고침은 앞 놀이를 유지한다', async () => {
+  const { rules, storage, values, disk } = await opened();
   const backup = await storage.exportBackup();
-  await assert.rejects(storage.confirmPlayLimit('0000'), /비밀번호/);
   assert.throws(() => storage.update({ playLimit: catches() }), /한도/);
-  const save = await storage.confirmPlayLimit(PIN);
-  assert.throws(() => save('catches', 0), /한도/);
-  save('catches', 1);
+  await setLimit(storage, 'catches', 1);
   storage.completeCapture(25);
-  assert.throws(() => save('none', 0), /부모님|다시/);
   await storage.importBackup(backup);
   await storage.reset(PIN);
   await storage.logout();
-  await storage.authenticate('login', NAME, PIN);
-  assert.equal(rules.playLimitReached(storage.state.playLimit), true);
-  await setLimit(storage, 'none', 0);
+  const previous = disk();
+  assert.equal(rules.playLimitReached(previous.state.playLimit), true);
+  await assert.rejects(storage.authenticate('login', NAME, '0000', true), /비밀번호/);
+  const choice = await storage.authenticate('login', NAME, PIN, true);
+  assert.deepEqual(plain(choice.limit), { mode: 'catches', amount: 1 });
+  assert.equal(storage.user, null);
+  const refreshed = notebook(values);
+  await refreshed.storage.init();
+  assert.equal(refreshed.storage.user, null);
+  assert.throws(() => choice.start('catches', 0), /한도/);
+  assert.deepEqual(disk(), previous);
+
+  choice.start('none', 0);
+  assert.throws(() => choice.start('catches', 1), /부모님|다시/);
   assert.equal(rules.playLimitReached(storage.state.playLimit), false);
+  assert.ok(disk().state.playLimit.startedAt > previous.state.playLimit.startedAt);
+  const resumed = notebook(values);
+  await resumed.storage.init();
+  assert.equal(resumed.storage.user.name, NAME);
+  assert.deepEqual(plain(resumed.storage.state.playLimit), disk().state.playLimit);
+});
+
+test('수첩 등록은 한도를 고를 때 완료하고, 가입 창이 겹쳐도 처음 등록한 놀이를 보존한다', async () => {
+  const { storage, values, disk } = notebook();
+  await storage.init();
+  const choice = await storage.authenticate('register', NAME, PIN, true);
+  const anotherTab = notebook(values);
+  await anotherTab.storage.init();
+  const anotherChoice = await anotherTab.storage.authenticate('register', NAME, PIN, true);
+  assert.deepEqual(plain(choice.limit), { mode: 'none', amount: 0 });
+  assert.equal(values.has(KEY), false);
+  assert.equal(storage.user, null);
+  choice.start('time', 1440);
+  assert.throws(() => anotherChoice.start('none', 0), /등록|로그인/);
+  assert.equal(disk().state.playLimit.amount, 1440);
+});
+
+test('한도를 고르기 전에 다른 창에서 로그아웃하면 이전 비밀번호 확인으로 다시 열리지 않는다', async () => {
+  const { storage, values, disk } = await opened();
+  await storage.logout();
+  const choice = await storage.authenticate('login', NAME, PIN, true);
+  const anotherTab = notebook(values);
+  await anotherTab.storage.init();
+  await anotherTab.storage.authenticate('login', NAME, PIN);
+  await anotherTab.storage.logout();
+  const locked = disk();
+  assert.throws(() => choice.start('none', 0), /다시 로그인/);
+  assert.equal(storage.user, null);
+  assert.deepEqual(disk(), locked);
 });
 
 test('쉬는 중에 틀린 부모 비밀번호를 입력해도 저장된 한도와 수첩은 그대로다', async () => {
@@ -208,10 +249,10 @@ test('비밀번호를 확인하는 동안 다른 창이 한도를 새로 정하�
   storage.completeCapture(25);
   const otherTab = notebook(values);
   await otherTab.storage.init();
-  const changeLimit = await otherTab.storage.confirmPlayLimit(PIN);
+  const choice = await otherTab.storage.authenticate('login', NAME, PIN, true);
 
   const restarting = storage.restartPlayLimit(PIN);
-  changeLimit('time', 15);
+  choice.start('time', 15);
   const latest = disk();
 
   assert.equal(await restarting, false);

@@ -41,6 +41,13 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
     for digit in pin:
         page.locator(f'#auth-form [data-pin-key="{digit}"]').tap()
     page.locator('#auth-form [type="submit"]').tap()
+    page.locator('.modal--play-limit, body[data-screen="tutorial"]').wait_for()
+    has_play_choice = page.locator('.modal--play-limit').count() > 0
+    if has_play_choice:
+        mode, amount = limit or ('none', 0)
+        if mode != 'none':
+            page.locator(f'#play-limit-{mode} input').fill(str(amount))
+        page.locator(f'[data-play-mode="{mode}"]').tap()
     screen(page, 'tutorial')
     page.evaluate('''([target, age, withAges]) => {
       const ages = withAges ? { ...GameRules.ageSettings(8), englishAge: age } : {};
@@ -53,7 +60,7 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
       localStorage.setItem('pokemon-adventure:stamp-board:' + GameStorage.user.name, GameStorage.state.stamps.at(-1));
       localStorage.setItem('pokemon-adventure:party-guide:' + GameStorage.user.name, '1');
     }''', [target, age, with_ages])
-    if limit:
+    if limit and not has_play_choice:
         page.evaluate('''async ([pin, mode, amount]) => (await GameStorage.confirmPlayLimit(pin))(mode, amount)''', [pin, *limit])
     if target:
         page.reload(wait_until='domcontentloaded')

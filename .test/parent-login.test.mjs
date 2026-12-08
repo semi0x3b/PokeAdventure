@@ -38,6 +38,7 @@ function gameHarness(storage,values=new Map(),clock={now:0}) {
        const input=element();input.tagName='INPUT';input.checked=/\bchecked\b/.test(match[1]);input.value=match[1].match(/\bvalue="([^"]*)"/)?.[1]||'';child.elements[name]=input;
       }
      }
+     if(selector==='#play-limit-catches'||selector==='#play-limit-time')child.elements={amount:element()};
      children.set(selector,child);
     }
     return children.get(selector);
@@ -65,6 +66,7 @@ function gameHarness(storage,values=new Map(),clock={now:0}) {
  async function fire(map,type,event={}){for(const callback of map.get(type)||[])await callback(event);}
  return {storage,values,document,window,game:window.__login,
   form:()=>document.querySelector('#modal-root').querySelector('#auth-form'),
+  choose:()=>document.querySelector('#modal-root').querySelector('#play-limit-none').fire('submit',{preventDefault(){}}),
   open:()=>window.__login.authModal(false,()=>{}),
   setTime:value=>{clock.now=value;},tick:async()=>{for(const callback of intervals)await callback();await Promise.resolve();},
   documentEvent:(type,event)=>fire(documentListeners,type,event),windowEvent:(type,event)=>fire(listeners,type,event)};
@@ -88,14 +90,16 @@ test('로그인 이름은 기본 체크로 미리 채우고, 비밀번호가 비
  assert.equal(h.document.activeElement,form.elements.pin);assert.equal(calls(),0);assert.equal(data.storage.user,null);
 });
 
-test('4자리가 찼으면 이름 칸·비밀번호 칸 어디서 Enter를 눌러도 바로 열고, 두 번 눌러도 한 번만 처리한다',async()=>{
+test('4자리가 찼으면 이름 칸·비밀번호 칸 어디서 Enter를 눌러도 한도 선택으로 가고, 두 번 눌러도 한 번만 확인한다',async()=>{
  for(const where of ['name','pin']){
   const {data,form,h,calls,settled}=await registeredHarness();
   form.elements.pin.value='2468';await form.fire('input');
   assert.equal(key(h,'Enter',form.elements[where]),true,where);
   key(h,'Enter',form.elements[where]);
   await settled();
-  assert.equal(calls(),1,where+' 두 번 Enter');assert.equal(data.storage.user?.name,'별수첩',where);
+  assert.equal(calls(),1,where+' 두 번 Enter');assert.equal(data.storage.user,null,where);
+  assert.match(h.document.querySelector('#modal-root').innerHTML,/이번 놀이 한도/);
+  await h.choose();assert.equal(data.storage.user?.name,'별수첩',where);
  }
 });
 
@@ -116,10 +120,13 @@ test('체크 해제는 성공한 로그인 뒤에만 반영하고 다음 폼의 
  assert.equal(data.values.has(REMEMBER_KEY),false,'실패 로그인에서는 기억 설정을 바꾸지 않음');
  assert.equal(data.storage.loginName,'별수첩','실패한 이름이 기존 계정 별명을 덮어쓰지 않음');
  form.elements.name.value='별수첩';form.elements.pin.value='2468';await form.fire('input');await submit(form);
+ assert.equal(data.values.has(REMEMBER_KEY),false,'선택 전에는 기억 설정을 바꾸지 않음');
+ await h.choose();
  assert.equal(data.values.get(REMEMBER_KEY),'false');
  await data.storage.logout();h.open();form=h.form();
  assert.equal(form.elements.name.value,'');assert.equal(form.elements.rememberName.checked,false);
  form.elements.name.value='별수첩';form.elements.pin.value='2468';form.elements.rememberName.checked=true;await form.fire('input');await submit(form);
+ await h.choose();
  await data.storage.logout();h.open();assert.equal(h.form().elements.name.value,'별수첩');assert.equal(h.form().elements.rememberName.checked,true);
 });
 
@@ -128,7 +135,9 @@ test('숫자판 입력·폼 제출을 유지하고 PIN 은 저장하지 않으�
  const h=gameHarness(data.storage,data.values);h.open();const form=h.form(),pad=form.querySelector('.pin-pad');
  for(const digit of ['2','4','6','8'])await pad.fire('click',{target:{closest:()=>({dataset:{pinKey:digit}})}});
  assert.equal(form.elements.pin.value,'2468');assert.equal(form.querySelector('[type=submit]').disabled,false);
- await submit(form);assert.equal(data.storage.user.name,'별수첩');assert.equal(form.elements.pin.value,'');
+ await submit(form);assert.equal(data.storage.user,null);assert.equal(form.elements.pin.value,'');
+ assert.equal(data.values.has(UNLOCK_KEY),false);
+ await h.choose();assert.equal(data.storage.user.name,'별수첩');
  assert.deepEqual([...data.values.keys()].filter(key=>key!==DEVICE_KEY),[UNLOCK_KEY],'기본 체크는 별도 이름·PIN 값을 저장하지 않음');
  const unlocked=data.values.get(UNLOCK_KEY);assert.doesNotMatch(unlocked,/2468|hash|salt|pin/i);
  const fresh=await realStorage(data.values);assert.equal(fresh.storage.user?.name,'별수첩','1시간 안에 다시 불러오면 이어서');
