@@ -1754,7 +1754,7 @@
     return Promise.resolve(false);
   }
   // 가로세로가 바뀌면 쓰던 연습장의 크기만 바꾼다. 그 밖의 열린 팝업은 다시 그린다.
-  let battleViewportWidth = window.innerWidth, battleResizeTimer;
+  let battleViewportWidth = window.innerWidth, battleViewportHeight = window.innerHeight, battleResizeTimer;
   window.addEventListener('resize', () => {
     if (!countingResize && (screen === 'placement' || (screen === 'battle' && battlePopup))) observeCounting();
     if (screen !== 'battle' || !battle) return;
@@ -1762,10 +1762,12 @@
     battleResizeTimer = setTimeout(() => {
       if (screen !== 'battle' || !battle) return;
       const widthChanged = window.innerWidth !== battleViewportWidth;
+      const heightChanged = window.innerHeight !== battleViewportHeight;
       battleViewportWidth = window.innerWidth;
-      if (!widthChanged || !battlePopup || busy) return;
-      if (tracingPad) tracingPad.resize();
-      else battleScreen({ stay: true });
+      battleViewportHeight = window.innerHeight;
+      if (!battlePopup || busy) return;
+      if (tracingPad && (widthChanged || heightChanged)) tracingPad.resize();
+      else if (widthChanged) battleScreen({ stay: true });
     }, 180);
   });
   async function throwBall() {
@@ -2525,7 +2527,7 @@
   let tracingPad = null;
   // 배틀 따라 쓰기(2026-11-15 부모 승인 「안내 글자를 획 경로 그림으로 바꾸고 획마다 번호·방향과 먼저 보여 주기만, 채점은 지금대로」):
   // 획 자료가 있는 글자(배틀 문제 66개 모두)는 글자 쓰기와 같은 GuidedTracingPad — 획 경로 안내·지금 획 화살표(손가락을 따라옴)·다음 획 번호.
-  // 획 자료가 없는 글자만 옛 TracingPad(글꼴 안내). 채점은 둘 다 TracingPad.grade 비율 그대로(획 순서·방향은 보지 않는다).
+  // 획 자료가 없는 글자는 TracingPad(글꼴 안내). 「다 썼어요」는 두 연습장 모두 겹친 영역을 채점한다.
   function guidedTrace(text) { return Boolean(window.GuidedTracingPad && window.StrokeLetters?.supports(text)); }
   // demo: 획 순서 시범 한 번(사용자 진행은 채우지 않고, 연습장에 손대면 패드가 멈춘다). 설정 창이 떠 있으면 닫은 뒤에.
   // 모션 줄이기에서는 시범을 돌리지 않는다: 패드의 시범은 움직임뿐이라, 멈춰 있는 안내(지금 획 시작 화살표·다음 획 번호)만 보인다.
@@ -2536,7 +2538,7 @@
     const guided = guidedTrace(letter);
     const factory = guided ? window.GuidedTracingPad : window.TracingPad;
     if (!canvas || !factory) return;
-    // 획 순서대로 끝까지 따라 쓰면(진행기 complete) 그 자리에서 채점한다. complete 면 채점은 늘 통과라 초록이 되고 바로 공격한다.
+    // 끝까지 따라 쓰면 초록을 보여 주고 버튼을 기다리지 않고 공격한다.
     // 뒤늦은 알림은 자신이 만든 연습장이 현재 문제에 붙어 있을 때만 확인한다.
     const onProgress = progress => { if (progress?.complete && tracingPad === pad) checkTrace(TRACE_DONE_MARK_MS); };
     const pad = tracingPad = factory.create(canvas, { text: letter, onProgress });
@@ -2552,6 +2554,7 @@
     const question = currentQuestion();
     const result = pad.score();
     if (result.pass) {
+      pad.markCorrect?.();
       tracingPad = null;
       pad.destroy();
       for (const control of main.querySelectorAll('.gb-trace-buttons button')) control.disabled = true;
