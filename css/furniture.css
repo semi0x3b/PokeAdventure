@@ -69,7 +69,8 @@
 }
 .furniture-cell.path { background: color-mix(in srgb, var(--c-ink) 33%, transparent); }
 .furniture-cell.can-place { background: color-mix(in srgb, var(--c-paper) 73%, transparent); }
-.furniture-cell.taken { background: color-mix(in srgb, var(--c-bad) 55%, var(--c-paper)); }
+.furniture-cell.taken { background: color-mix(in srgb, var(--c-gold) 40%, var(--c-paper)); }
+.furniture-cell.conflict { background: color-mix(in srgb, var(--c-bad) 55%, var(--c-paper)); }
 .furniture-cell.is-valid, .furniture-cell.is-added { background: color-mix(in srgb, var(--c-right-bg) 80%, transparent); }
 .furniture-cell.is-valid { box-shadow: inset 0 0 0 2px var(--c-green-press); cursor: pointer; }
 .furniture-cell[aria-disabled="true"] { cursor: default; }

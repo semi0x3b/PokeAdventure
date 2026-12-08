@@ -220,7 +220,7 @@ test('두 기기의 낱말 수를 합친 뒤에도 다음 다섯 번째 낱말�
   );
   Object.assign(scope, {
     R: rules,
-    S: { user: { name: '시험수첩' }, state, update: patch => Object.assign(state, patch) },
+    S: { user: { name: '시험수첩' }, state, update: patch => Object.assign(state, patch), recordFurnitureWord: () => false },
     POKEMON: [1, 4, 7, 16, 19, 25, 52, 74, 92, 133].map(id => ({ id, gen: 1 })),
     readLocal: key => local.get(key),
     writeLocal: (key, value) => local.set(key, value)

@@ -5,11 +5,11 @@
   const F = R.FURNITURE;
   const PAGE_SIZE = 6;
   const stateOf = storage => storage.state;
-  const board = theme => root.YardScene.boardSheet(theme) || 'img/yard/board-forest.png';
+  const board = theme => '/' + (root.YardScene.boardSheet(theme) || 'img/yard/board-forest.png');
   const image = (id, label = '') => {
     const item = F[id];
     const source = item.sheet ? 'props-' + item.sheet : 'furniture-' + id;
-    const sheet = item.sheet ? ` style="--frame:${item.frame};--asset:url('img/yard/${source}.png')"` : ` style="--asset:url('img/yard/${source}.png')"`;
+    const sheet = item.sheet ? ` style="--frame:${item.frame};--asset:url('/img/yard/${source}.png')"` : ` style="--asset:url('/img/yard/${source}.png')"`;
     return `<span class="furniture-art${item.sheet ? ' from-sheet' : ''}"${sheet}${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'}></span>`;
   };
   const stars = count => `<span class="furniture-stars"><img src="img/art/icons/star.png" alt="">${count}별</span>`;
@@ -62,7 +62,7 @@
     }
     function back() {
       if (view === 'product') { view = 'shop'; render(); return; }
-      if (view !== 'decorate') { show('decorate'); return; }
+      if (view !== 'decorate') { selected = ''; moving = false; show('decorate'); return; }
       if (moving || selected) { selected = ''; moving = false; message = ''; render(); return; }
       leave();
     }
@@ -94,7 +94,7 @@
           const live = cells.includes(cell);
           const added = preview && (y >= oldSize.rows || x >= oldSize.columns);
           const css = `style="--x:${x + 1};--y:${y + 1}"`;
-          const classes = ['furniture-cell', live ? 'can-place' : 'path', occupied.has(cell) ? 'taken' : '',
+          const classes = ['furniture-cell', live ? 'can-place' : 'path', occupied.has(cell) ? (moving ? 'conflict' : 'taken') : '',
             added ? 'is-added' : '', fits && fits.includes(cell) ? 'is-valid' : ''].filter(Boolean).join(' ');
           const label = `${y + 1}줄 ${x + 1}번째 칸`;
           spots.push(moving && !preview && live ? `<button class="${classes}" type="button" ${css} data-cell="${cell}" aria-label="${label}${fits.includes(cell) ? ', 놓을 수 있어요' : ', 놓을 수 없어요'}" aria-disabled="${!fits.includes(cell)}"></button>`
@@ -186,7 +186,11 @@
       if (destroyed) return;
       if (result === 'bought') {
         sound('gift');
-        if (view !== purchaseView) { notify(purchaseView === 'expand' ? '마당이 넓어졌어요!' : '가구를 보관함에 넣었어요!'); return; }
+        if (view !== purchaseView) {
+          notify(purchaseView === 'expand' ? '마당이 넓어졌어요!' : '가구를 보관함에 넣었어요!');
+          render();
+          return;
+        }
         if (purchaseView === 'expand') show('decorate');
         message = purchaseView === 'expand' ? '마당이 넓어졌어요!' : '가구를 보관함에 넣었어요!';
       } else if (result === 'offline') message = '인터넷에 연결되면 다시 해 봐요';

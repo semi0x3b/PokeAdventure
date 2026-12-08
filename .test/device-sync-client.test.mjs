@@ -9,7 +9,7 @@ import { createHandler } from '../api/sync.mjs';
 import { memoryStore } from '../lib/sync-store.mjs';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const sources = ['js/core.js', 'js/storage.js', 'js/device-sync.js'].map(read);
+const sources = ['js/data/pokemon.js', 'js/core.js', 'js/storage.js', 'js/device-sync.js'].map(read);
 const plain = value => JSON.parse(JSON.stringify(value));
 const NAME = '부모수첩', PIN = '2468';
 
@@ -29,15 +29,16 @@ function backend() {
       paused = null;
       wait.arrived();
       await wait.release;
+      if (wait.disconnect) throw new TypeError('응답을 받지 못했어요');
     }
     return { status: response.statusCode, json: async () => response.body };
   }
   return { store, fetch, setEnabled(value) { enabled = value; }, get requests() { return requests; },
-    pauseNext(method) {
+    pauseNext(method, disconnect = false) {
       let arrived, respond;
       const ready = new Promise(resolve => { arrived = resolve; });
       const release = new Promise(resolve => { respond = resolve; });
-      paused = { method, arrived, release };
+      paused = { method, arrived, release, disconnect };
       return { ready, respond };
     }
   };
@@ -399,4 +400,41 @@ test('시간은 폰을 닫으며 올리고 패드가 이어 사용한다. 늦게
     late.respond();
     await polling;
   }
+});
+
+test('가구 주문 응답이 끊겨도 다시 연결하면 결제 한 건을 받고 오프라인 배치는 이어진다', async () => {
+  const server = backend();
+  const phone = await opened(server);
+  const pad = await opened(server);
+  const context = vm.createContext({ window: {} });
+  vm.runInContext(sources[0], context);
+  const caught = context.window.POKEMON.filter(pokemon => pokemon.gen === 1 && pokemon.tier !== 'legend').map(pokemon => pokemon.id);
+  phone.storage.update({ caught });
+  for (const id of [152, 153, 154, 155, 156, 157]) phone.storage.completeCapture(id, true);
+  await pair(server, phone, pad);
+  const lostResponse = server.pauseNext('POST', true);
+  const submitted = phone.sync.purchase('furniture', 'planter');
+  await lostResponse.ready;
+  assert.equal(await pad.sync.purchase('furniture', 'bench'), 'bought');
+  lostResponse.respond();
+  assert.equal(await submitted, 'offline');
+  await phone.sync.syncNow();
+  await pad.sync.syncNow();
+  assert.deepEqual(Object.keys(phone.storage.state.furniture.owned).sort(), ['bench', 'planter']);
+  assert.deepEqual(plain(phone.storage.state.furniture), plain(pad.storage.state.furniture));
+  pad.setOffline(true);
+  assert.equal(await pad.sync.purchase('furniture', 'stoneLamp'), 'offline');
+  assert.equal(pad.storage.placeFurniture('planter', 'meadow', 7), true);
+  await pad.sync.syncNow();
+  assert.equal(Object.hasOwn(pad.storage.state.furniture.owned, 'stoneLamp'), false);
+  pad.setOffline(false);
+  await pad.sync.syncNow();
+  await phone.sync.syncNow();
+  assert.equal(phone.storage.state.furniture.moves.planter[2], 7);
+  const backup = await phone.storage.exportBackup();
+  assert.equal(pad.storage.placeFurniture('planter', null, null), true);
+  await pad.sync.syncNow();
+  await phone.sync.syncNow();
+  await phone.storage.importBackup(backup);
+  assert.equal(phone.storage.state.furniture.moves.planter.length, 1);
 });
