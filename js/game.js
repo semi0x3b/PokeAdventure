@@ -2403,11 +2403,11 @@
     });
   }
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
-  // 이 기기에 남은 그 계정의 처음 한 번 기록(기능 소개·같이 다닐 친구 안내·연속 정답 수·도장판 본 날·음성 안내 횟수·글자 쓰기 다 쓴 낱말)을
+  // 이 기기에 남은 그 계정의 처음 한 번 기록(기능 소개·같이 다닐 친구 안내·도장판 본 날·음성 안내 횟수·글자 쓰기 다 쓴 낱말)을
   // 지우고, 하던 배틀·필드·최근 문제를 버린 뒤 처음 화면으로. 필드 확대 배율(field-zoom)은 기기 화면 설정이라 남긴다.
   // 처음 화면은 한 번 그대로 보여 주고(resetTitleFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
   function startOver(name) {
-    for (const key of [partyGuideKey(), streakKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), stampBoardKey(name)]) removeLocal(key);
+    for (const key of [partyGuideKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), stampBoardKey(name)]) removeLocal(key);
     window.FeatureTour?.forget?.(name);
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
@@ -2674,7 +2674,10 @@
       const button = event.currentTarget;
       if (button.disabled || !button.isConnected) return;
       button.disabled = true;
-      if (!S.openYard(id)) {
+      const opened = S.openYard(id);
+      // 다시 읽은 수첩이 초기화되면 저장소가 이미 확인 창을 닫고 처음 화면으로 보낸다.
+      if (!button.isConnected) return;
+      if (!opened) {
         if (YardScene.themeOpen(id, S.state)) { closeModal(); goYard(id, true, pokemonId); return; }
         if (!S.user) return;
         confirmYardOpen(id, options);
