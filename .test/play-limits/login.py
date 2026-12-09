@@ -123,7 +123,10 @@ def settings_flow(page, pin, shot):
     choose(page, 'catches', 3)
     screen(page, 'title')
     page.evaluate('GameStorage.completeCapture(4)')
+    page.reload(wait_until='domcontentloaded')
+    screen(page, 'title')
     expect(page.locator('.play-limit-value')).to_have_text('1/3')
+    expect(page.locator('.title-trainer > span')).to_have_text('3마리와 모험 중')
     before = page.evaluate('GameStorage.state.playLimit')
 
     def parent_check():
@@ -151,8 +154,7 @@ def settings_flow(page, pin, shot):
 
     action(page, 'settings')
     settings = layout(page, '.modal--settings')
-    actions = page.locator('.modal--settings button[data-action]:visible').evaluate_all('''buttons =>
-      buttons.filter(button => !button.closest('details:not([open])')).map(button => button.dataset.action)''')
+    actions = page.locator('.modal--settings button[data-action]').evaluate_all('buttons => buttons.map(button => button.dataset.action)')
     assert actions.count('play-limit-open') == 1 and len(actions) == len(set(actions)), actions
     shot('settings')
     action(page, 'play-limit-open')
