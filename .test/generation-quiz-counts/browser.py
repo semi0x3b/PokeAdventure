@@ -41,6 +41,13 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
     for digit in pin:
         page.locator(f'#auth-form [data-pin-key="{digit}"]').tap()
     page.locator('#auth-form [type="submit"]').tap()
+    page.locator('.modal--play-limit, body[data-screen="tutorial"]').wait_for()
+    has_play_choice = page.locator('.modal--play-limit').count() > 0
+    if has_play_choice:
+        mode, amount = limit or ('none', 0)
+        if mode != 'none':
+            page.locator(f'#play-limit-{mode} input').fill(str(amount))
+        page.locator(f'[data-play-mode="{mode}"]').tap()
     screen(page, 'tutorial')
     page.evaluate('''([target, age, withAges]) => {
       const ages = withAges ? { ...GameRules.ageSettings(8), englishAge: age } : {};
@@ -53,7 +60,7 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
       localStorage.setItem('pokemon-adventure:stamp-board:' + GameStorage.user.name, GameStorage.state.stamps.at(-1));
       localStorage.setItem('pokemon-adventure:party-guide:' + GameStorage.user.name, '1');
     }''', [target, age, with_ages])
-    if limit:
+    if limit and not has_play_choice:
         page.evaluate('''async ([pin, mode, amount]) => (await GameStorage.confirmPlayLimit(pin))(mode, amount)''', [pin, *limit])
     if target:
         page.reload(wait_until='domcontentloaded')
@@ -263,7 +270,7 @@ def play(browser, url, target, gold, gen, total, method, age, *, expire_at=None,
 
 
 def tutorial(browser, url):
-    context, page = sign_in(browser, url, (390, 844), 81267)
+    context, page = sign_in(browser, url, (390, 844), 81267, limit=('catches', 3))
     try:
         for _ in range(3):
             page.locator('[data-tutorial-next]').tap()
@@ -281,6 +288,7 @@ def tutorial(browser, url):
             previous = asked['id']
         expect(page.locator(BATTLE)).to_have_attribute('data-phase', 'caught', timeout=20000)
         assert page.evaluate('GameStorage.state.caught') == [25]
+        expect(page.locator('.play-limit-value')).to_have_text('0/3')
         print('피카츄 튜토리얼 · 그림자와 2문제 뒤 포획', flush=True)
     finally:
         context.close()

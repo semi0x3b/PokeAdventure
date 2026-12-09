@@ -201,13 +201,14 @@
     if (limit?.mode !== 'catches' || limit.caught.includes(id)) return limit;
     return { ...limit, caught: [...limit.caught, id].sort((a, b) => a - b) };
   }
-  function captureProgress(state, id) {
+  function captureProgress(state, id, { tutorial = false } = {}) {
     if (state.caught.includes(id)) return null;
     const caught = [...state.caught, id];
     const companions = [...(state.companions || (state.companion ? [state.companion] : []))];
     const partyChanged = companions.length < companionCapacity(caught);
     if (partyChanged) companions.push(id);
-    return { patch: { caught, companions, companion: companions[0] ?? null, playLimit: recordPlayCatch(state.playLimit, id) }, preferences: partyChanged };
+    const playLimit = tutorial ? state.playLimit : recordPlayCatch(state.playLimit, id);
+    return { patch: { caught, companions, companion: companions[0] ?? null, playLimit }, preferences: partyChanged };
   }
   function recordPlayTime(limit, device, elapsed) {
     if (limit?.mode !== 'time' || !Number.isSafeInteger(elapsed) || elapsed <= 0) return limit;

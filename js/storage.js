@@ -362,7 +362,43 @@
     else if (!damaged) setStatus('부모님이 수첩 잠금을 열어 주세요');
     emit();
   }
-  async function authenticateNow(action, name, pin, epoch) {
+  function openNotebook() {
+    user = { ...record.user }; state = copy(record.state); sessionLockVersion = record.lockVersion; pending = false;
+    const result = opened();
+    setStatus('이 기기에 저장되어 있어요');
+    return result;
+  }
+  function playChoice(previous, epoch, commit) {
+    const verifiedAt = Date.now();
+    return {
+      limit: previous ? { mode: previous.mode, amount: previous.amount } : { mode: 'none', amount: 0 },
+      start(mode, amount) {
+        check(epoch === accountEpoch && activeWithin(verifiedAt, verifiedAt + IDLE_LOCK_MS, Date.now()), '부모님이 다시 로그인해 주세요.');
+        check(root.GameRules.validPlayLimitAmount(mode, amount), '놀이 한도는 범위 안의 숫자로 정해 주세요.');
+        const result = commit({ mode, amount });
+        accountEpoch++;
+        return result;
+      }
+    };
+  }
+  function reopenNotebook(latest, play) {
+    // 배경 잠금이 저장 공간 부족으로 끝나지 못한 경우, 인증한 같은 부모에게만
+    // 메모리에 남은 새 진행을 돌려준다. 다른 창의 잠금/초기화 경계는 넘지 않는다.
+    const retainedPending = pending && user && sameName(user.name, latest.user.name) &&
+      sessionLockVersion === latest.lockVersion && state.resetAt === latest.state.resetAt;
+    const current = attendance(retainedPending ? mergeState(latest.state, state) : latest.state);
+    const next = play ? withNewPlayLimit(current, play.mode, play.amount) : current;
+    try { save(nextRecord(latest, { state: next })); }
+    catch (error) {
+      if (!retainedPending || play) throw error;
+      record = latest; user = { ...latest.user }; state = copy(next);
+      sessionLockVersion = latest.lockVersion; pending = true;
+      setStatus(error.message);
+      return opened();
+    }
+    return openNotebook();
+  }
+  async function authenticateNow(action, name, pin, epoch, choosePlayLimit) {
     name = nameOf(name);
     check(['register', 'login'].includes(action), '수첩 열기 방법을 확인해 주세요.');
     check(!damaged, '기기 저장 기록을 확인해 주세요. 기존 수첩을 덮어쓰지 않았어요.');
@@ -373,30 +409,27 @@
       const salt = hex(root.crypto.getRandomValues(new Uint8Array(16)));
       const hash = await pinHash(pin, salt);
       check(epoch === accountEpoch, '수첩 상태가 바뀌었어요. 다시 해 주세요.');
-      check(!stored(), '이미 부모님 수첩이 등록됐어요. 로그인해 주세요.');
-      const initial = attendance(original);
-      save({ version: VERSION, revision: 1, user: { name }, credential: { algorithm: 'PBKDF2-SHA256', iterations: ITERATIONS, salt, hash }, state: initial, failedAttempts: 0, lockedUntil: 0, lockVersion: 0 });
-    } else {
-      const latest = await verified(pin, name, epoch);
-      // 배경 잠금이 저장 공간 부족으로 끝나지 못한 경우, 인증한 같은 부모에게만
-      // 메모리에 남은 새 진행을 돌려준다. 다른 창의 잠금/초기화 경계는 넘지 않는다.
-      const retainedPending = pending && user && sameName(user.name, latest.user.name) &&
-        sessionLockVersion === latest.lockVersion && state.resetAt === latest.state.resetAt;
-      const nextState = attendance(retainedPending ? mergeState(latest.state, state) : latest.state);
-      try { save(nextRecord(latest, { state: nextState })); }
-      catch (error) {
-        if (!retainedPending) throw error;
-        record = latest; user = { ...latest.user }; state = copy(nextState);
-        sessionLockVersion = latest.lockVersion; pending = true;
-        setStatus(error.message);
-        return opened();
-      }
+      const register = play => {
+        check(!stored(), '이미 부모님 수첩이 등록됐어요. 로그인해 주세요.');
+        const current = attendance(original);
+        const initial = play ? withNewPlayLimit(current, play.mode, play.amount) : current;
+        save({ version: VERSION, revision: 1, user: { name }, credential: { algorithm: 'PBKDF2-SHA256', iterations: ITERATIONS, salt, hash }, state: initial, failedAttempts: 0, lockedUntil: 0, lockVersion: 0 });
+        return openNotebook();
+      };
+      return choosePlayLimit ? playChoice(original.playLimit, epoch, register) : register();
     }
-    user = { ...record.user }; state = copy(record.state); sessionLockVersion = record.lockVersion; pending = false; setStatus('이 기기에 저장되어 있어요'); return opened();
+    const verifiedRecord = await verified(pin, name, epoch);
+    if (!choosePlayLimit) return reopenNotebook(verifiedRecord);
+    // 선택하기 전에는 로그인 상태를 남기지 않는다. 선택 직전에 다시 읽어 다른 창에서 저장한 진행을 보존한다.
+    return playChoice(verifiedRecord.state.playLimit, epoch, play => {
+      const latest = freshRecord();
+      check(latest.lockVersion === verifiedRecord.lockVersion && sameHash(latest.credential.hash, verifiedRecord.credential.hash), '수첩이 바뀌었어요. 부모님이 다시 로그인해 주세요.');
+      return reopenNotebook(latest, play);
+    });
   }
-  function authenticate(action, name, pin) {
+  function authenticate(action, name, pin, choosePlayLimit = false) {
     const epoch = accountEpoch;
-    const job = authQueue.catch(() => {}).then(() => authenticateNow(action, name, pin, epoch));
+    const job = authQueue.catch(() => {}).then(() => authenticateNow(action, name, pin, epoch, choosePlayLimit));
     authQueue = job;
     return job;
   }
@@ -453,11 +486,11 @@
     });
   }
   // 배틀에서 볼이 닫힌 뒤 한 번. 포획과 자동 동행, 이 놀이의 마릿수를 한 번에 저장한다.
-  function completeCapture(id, learned = false) {
+  function completeCapture(id, { learned = false, tutorial = false } = {}) {
     return updateProgress(current => {
       const rules = root.GameRules;
-      const capture = rules.captureProgress(current, id);
-      if (capture && learned && rules.yardGeneration({ caught: capture.patch.caught }) >= 2) {
+      const capture = rules.captureProgress(current, id, { tutorial });
+      if (capture && learned && !tutorial && rules.yardGeneration({ caught: capture.patch.caught }) >= 2) {
         capture.patch.furniture = { ...current.furniture, captures: [...(current.furniture?.captures || []), id] };
       }
       return capture;
@@ -498,30 +531,31 @@
       return next === limit ? null : { patch: { playLimit: next }, playTime: true };
     });
   }
-  function savePlayLimit(latest, current, mode, amount) {
+  function withNewPlayLimit(current, mode, amount) {
     const startedAt = Math.max(Date.now(), (current.playLimit?.startedAt || 0) + 1);
     const playLimit = { mode, amount, startedAt, id: hex(root.crypto.getRandomValues(new Uint8Array(10))) };
     if (mode === 'catches') playLimit.caught = [];
     if (mode === 'time') { newDeviceId(); playLimit.elapsedByDevice = {}; }
-    const next = validatedState({ ...current, playLimit });
+    return validatedState({ ...current, playLimit });
+  }
+  function savePlayLimit(latest, current, mode, amount) {
+    const next = withNewPlayLimit(current, mode, amount);
     save(nextRecord(latest, { state: next }));
     state = copy(next); pending = false;
   }
-  // 기존 PIN 대조로 확인한 뒤 열린 설정 창에서 한 번만 새 놀이를 저장할 수 있다.
   async function confirmPlayLimit(pin) {
     needLogin();
     const epoch = accountEpoch;
-    await verified(pin, user.name, epoch);
-    let used = false;
-    return (mode, amount) => {
+    const verifiedRecord = await verified(pin, user.name, epoch, '비밀번호가 맞지 않아요.');
+    const previous = root.GameRules.mergePlayLimit(verifiedRecord.state.playLimit, state.playLimit);
+    return playChoice(previous, epoch, ({ mode, amount }) => {
       needLogin();
-      check(!used && epoch === accountEpoch && !idle(), '부모님이 다시 확인해 주세요.');
-      check(root.GameRules.validPlayLimitAmount(mode, amount), '놀이 한도는 범위 안의 숫자로 정해 주세요.');
+      check(!idle(), '부모님이 다시 로그인해 주세요.');
       const latest = freshRecord();
       const current = mergeState(latest.state, state);
       savePlayLimit(latest, current, mode, amount);
-      used = true; setStatus('이 기기에 저장했어요');
-    };
+      setStatus('이 기기에 저장했어요');
+    });
   }
   async function restartPlayLimit(pin) {
     needLogin();
@@ -608,7 +642,11 @@
     const incoming = validatedState(remote, false), latest = freshRecord();
     if (noticeReset(latest)) return true;
     const before = JSON.stringify(state), local = mergeState(latest.state, state);
-    if (joining) { local.resetAt = incoming.resetAt; local.preferencesUpdatedAt = 0; }
+    if (joining) {
+      local.resetAt = incoming.resetAt;
+      local.preferencesUpdatedAt = 0;
+      if (incoming.playLimit) local.playLimit = incoming.playLimit;
+    }
     const resetting = incoming.resetAt > local.resetAt;
     state = mergeState(incoming, local);
     const changed = JSON.stringify(state) !== before;

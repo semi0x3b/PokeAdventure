@@ -125,6 +125,7 @@ def create_notebook(page, url):
     locked = state(page)
     assert not locked['on'] and locked['music'] is None and locked['effects'] == 0, locked
     page.locator(f'{AUTH} [type="submit"]').tap()
+    page.locator('[data-play-mode="none"]').tap()
     screen(page, 'tutorial')
     opened = wait_for_music(page)
     assert opened['effects'] > 0, opened
@@ -300,6 +301,7 @@ def parent_lock(page):
     before = state(page)
     assert not before['on'] and before['music'] is None and before['effects'] == 0, before
     page.locator(f'{AUTH} [type="submit"]').tap()
+    page.locator('[data-play-mode="none"]').tap()
     screen(page, 'title')
     opened = wait_for_music(page)
     assert opened['on'] and opened['effects'] > 0, opened
@@ -307,18 +309,21 @@ def parent_lock(page):
 
 
 def edit_play_limit(page, mode):
-    tap(page, 'play-limit-open')
+    if page.locator('body').get_attribute('data-screen') != 'rest':
+        settings(page)
+        page.locator('summary', has_text='수첩·안내').tap()
+    tap(page, 'logout')
+    screen(page, 'locked')
+    tap(page, 'account')
     pin(page)
     page.locator(f'{AUTH} [type="submit"]').tap()
-    page.locator(f'[data-play-mode="{mode}"]').tap()
     if mode == 'time':
-        page.locator('#play-limit-number').fill('1')
-    page.locator('.play-limit-form [type="submit"]').tap()
-    expect(page.locator('.play-limit-form')).to_have_count(0)
+        page.locator('#play-limit-time input').fill('1')
+    page.locator(f'[data-play-mode="{mode}"]').tap()
+    expect(page.locator('.modal--play-limit')).to_have_count(0)
 
 
 def play_limit_rest(page):
-    settings(page)
     edit_play_limit(page, 'time')
     page.evaluate('''() => {
       const limit = GameStorage.state.playLimit;
