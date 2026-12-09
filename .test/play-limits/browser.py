@@ -98,7 +98,7 @@ def usage(page):
 def logout(page):
     if page.locator('body').get_attribute('data-screen') != 'rest':
         click(page, 'settings')
-        expect(page.locator('[data-action="play-limit-open"]')).to_have_count(0)
+        expect(page.locator('[data-action="play-limit-open"]')).to_have_count(1)
         page.locator('summary', has_text='수첩·안내').click()
     click(page, 'logout')
     screen(page, 'locked')
@@ -449,6 +449,16 @@ with sync_playwright() as playwright:
     assert pad.evaluate('GameStorage.state.playLimit.mode') == 'none'
     display(pad)
     report('부모 재확인으로 한도 해제')
+
+    click(pad, 'settings')
+    click(pad, 'play-limit-open')
+    pin(pad)
+    pad.locator(f'{AUTH} [type="submit"]').click()
+    choose(pad, 'catches', 2)
+    expect(phone.locator('.play-limit-value')).to_have_text('0/2', timeout=62000)
+    assert phone.evaluate('GameStorage.state.playLimit.id') == pad.evaluate('GameStorage.state.playLimit.id')
+    assert phone.evaluate('GameStorage.state.playLimit.amount') == 2
+    report('패드의 설정에서 바꾼 2마리 한도가 폰에도 같은 놀이로 반영됨')
     ctx.close()
     pad_ctx.close()
     browser.close()

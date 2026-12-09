@@ -270,7 +270,7 @@ def play(browser, url, target, gold, gen, total, method, age, *, expire_at=None,
 
 
 def tutorial(browser, url):
-    context, page = sign_in(browser, url, (390, 844), 81267)
+    context, page = sign_in(browser, url, (390, 844), 81267, limit=('catches', 3))
     try:
         for _ in range(3):
             page.locator('[data-tutorial-next]').tap()
@@ -288,6 +288,7 @@ def tutorial(browser, url):
             previous = asked['id']
         expect(page.locator(BATTLE)).to_have_attribute('data-phase', 'caught', timeout=20000)
         assert page.evaluate('GameStorage.state.caught') == [25]
+        expect(page.locator('.play-limit-value')).to_have_text('0/3')
         print('피카츄 튜토리얼 · 그림자와 2문제 뒤 포획', flush=True)
     finally:
         context.close()

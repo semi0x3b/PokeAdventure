@@ -1819,7 +1819,7 @@
     const capacity = R.companionCapacity(S.state.caught);
     const id = captureBattle.pokemon.id;
     const alreadyEarned = S.state.furniture?.captures?.includes(id);
-    S.completeCapture(id, !captureBattle.tutorial && captureBattle.index === captureBattle.total);
+    S.completeCapture(id, { learned: captureBattle.index === captureBattle.total, tutorial: captureBattle.tutorial });
     captureBattle.furnitureStars = !alreadyEarned && S.state.furniture?.captures?.includes(id);
     if (!guard()) return;
     if (S.state.playLimit?.mode === 'catches') window.DeviceSync?.flush();
@@ -2060,17 +2060,17 @@
   }
   // 로그인·가입: 이름은 키보드로, 숫자 4자리 비밀번호는 화면 숫자판(또는 실물 키보드 숫자)으로 누른다. 4자리가 차면 확인 버튼이 켜지고 Enter 로도 연다.
   // 비밀번호 칸 자체는 보이지 않게 남겨 두어 키보드·화면 읽기·비밀번호 자동 입력도 그대로 된다(휴대폰 키보드는 띄우지 않음).
-  function authModal(register = false, next = null) {
+  function authModal(register = false, next = null, confirmParent = false) {
     register = !S.hasAccount;
     const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
-    const submitLabel = icon('play') + (register ? '내 수첩 만들기' : '수첩 열기');
+    const submitLabel = confirmParent ? '확인' : icon('play') + (register ? '내 수첩 만들기' : '수첩 열기');
     const padKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => `<button type="button" data-pin-key="${digit}">${digit}</button>`).join('')
       + `<button type="button" class="pin-erase" data-pin-key="erase" aria-label="한 글자 지우기">${icon('eraser')}</button><button type="button" class="pin-zero" data-pin-key="0">0</button>`;
     const nameField = '<div class="form-field auth-name-row"><label for="auth-name">이름</label><input id="auth-name" name="name" required minlength="2" maxlength="16" autocomplete="username" enterkeyhint="done" placeholder="예: 별이탐험가"><label class="auth-remember"><input type="checkbox" name="rememberName" aria-label="이름 저장" checked>저장</label></div>';
     const help = '<p class="form-help">비밀번호는 부모님만 알아 두세요. 기록은 이 기기에 저장되고, 다른 기기와 같이 하기는 설정에서 해요.</p>';
-    const autocomplete = register ? 'new-password' : 'current-password';
-    showModal('<h2 id="modal-title">나의 모험 수첩</h2>', `<form id="auth-form" class="auth-form">${nameField}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel}</button></form>`, 'modal--form');
-    window.VoiceGuide?.say('auth');
+    const autocomplete = confirmParent ? 'off' : register ? 'new-password' : 'current-password';
+    showModal(`<h2 id="modal-title">${confirmParent ? '부모님 확인' : '나의 모험 수첩'}</h2>`, `<form id="auth-form" class="auth-form">${confirmParent ? '' : nameField}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${confirmParent ? '' : help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel}</button></form>`, 'modal--form');
+    if (!confirmParent) window.VoiceGuide?.say('auth');
     modalRoot.authNext = next;
     const form = modalRoot.querySelector('#auth-form');
     const pin = form.elements.pin;
@@ -2078,13 +2078,15 @@
     const rememberName = form.elements.rememberName;
     const submit = form.querySelector('[type=submit]');
     const nameInput = form.elements.name;
-    rememberName.checked = readLocal(rememberKey) !== 'false';
-    nameInput.value = !register && rememberName.checked ? (S.loginName || '') : '';
+    if (rememberName) {
+      rememberName.checked = readLocal(rememberKey) !== 'false';
+      nameInput.value = !register && rememberName.checked ? (S.loginName || '') : '';
+    }
     let checking = false;
     const refresh = () => {
       pin.value = pin.value.replace(/\D/g, '').slice(0, 4);
       form.querySelectorAll('.pin-dots i').forEach((dot, index) => dot.classList.toggle('on', index < pin.value.length));
-      submit.disabled = checking || pin.value.length !== 4 || nameInput.value.trim().length < 2;
+      submit.disabled = checking || pin.value.length !== 4 || Boolean(nameInput && nameInput.value.trim().length < 2);
     };
     refresh();
     form.addEventListener('input', refresh);
@@ -2121,7 +2123,8 @@
       submit.disabled = true;
       submit.textContent = '확인하고 있어요…';
       try {
-        const choice = await S.authenticate(register ? 'register' : 'login', nameInput.value.trim(), pin.value, true);
+        const choice = confirmParent ? await S.confirmPlayLimit(pin.value) :
+          await S.authenticate(register ? 'register' : 'login', nameInput.value.trim(), pin.value, true);
         pin.value = '';
         if (!form.isConnected) return;
         if (document.hidden) {
@@ -2130,13 +2133,13 @@
           refresh();
           return;
         }
+        if (confirmParent) { playLimitModal(choice); return; }
         const remember = rememberName.checked;
         playLimitModal(choice, () => {
           if (remember) removeLocal(rememberKey);
           else writeLocal(rememberKey, 'false');
           sessionLocked = false;
           closeModal();
-          window.DeviceSync?.flush();
           toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
           if (next) next(); else render();
         });
@@ -2145,6 +2148,7 @@
         checking = false;
         modalRoot.querySelector('#auth-error').textContent = error.message;
         submit.innerHTML = submitLabel;
+        if (confirmParent) pin.value = '';
         refresh();
       }
     });
@@ -2154,7 +2158,7 @@
     catches: { label: '잡기', unit: '마리', amountLabel: '잡을 마릿수', defaultAmount: 1 },
     time: { label: '시간', unit: '분', amountLabel: '놀이 시간(분)', defaultAmount: 10 }
   };
-  function playLimitModal(choice, onStart) {
+  function playLimitModal(choice, onStart = closeModal) {
     const options = Object.entries(PLAY_LIMIT_OPTIONS).map(([mode, option]) => {
       const isDefault = mode === choice.limit.mode;
       const amount = isDefault ? choice.limit.amount : option.defaultAmount;
@@ -2182,6 +2186,7 @@
         try { choice.start(mode, amount); }
         catch (error) { errorLine.textContent = error.message; return; }
         onStart();
+        window.DeviceSync?.flush();
       });
     }
   }
@@ -2235,7 +2240,8 @@
       button(icon('pencil') + '부모님 제안·오류 제보', 'feedback', true, true)
     ].join('');
     const notebookNote = [signedIn ? '로그아웃 · 처음부터 다시 하기' : '', '이용 안내 · 출처 · 제보'].filter(Boolean).join(' · ');
-    showModal('<h2 id="modal-title">설정</h2>', [
+    const changeLimit = signedIn ? '<button class="button secondary small" data-action="play-limit-open">한도 바꾸기</button>' : '';
+    showModal(`<div class="settings-heading"><h2 id="modal-title">설정</h2>${changeLimit}</div>`, [
       row('캐릭터', Tutorial.LOOKS.map(lookChoice).join('')),
       row('소리', onOff('sound', soundOn(), 'sound-on', 'sound-off')),
       row('나이', R.AGE_LEVELS.map(({ age: rowAge }) => choice(`data-age="${rowAge}"`, `${rowAge}세`, age === rowAge)).join(''), '고르면 모든 과목이 이 나이로 맞춰져요.', 'age'),
@@ -3205,6 +3211,7 @@
       case 'start': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
+      case 'play-limit-open': authModal(false, null, true); break;
       case 'wordbook': openWordbook(); break;
       case 'practice': startDailyPractice(); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;

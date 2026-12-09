@@ -208,7 +208,7 @@ def main():
         page = browser.new_page(viewport={"width": 768, "height": 1024}, reduced_motion="reduce")
         open_notebook(page, args.url, 0)
         assert page.evaluate("GameRules.yardGeneration(GameStorage.state)") == 1
-        page.evaluate("GameStorage.completeCapture(1, true)")
+        page.evaluate("GameStorage.completeCapture(1, { learned: true })")
         yard(page)
         page.get_by_text("가구 가게가 열렸어요!", exact=True).wait_for()
         capture(page, args.output, "new-gen2-celebration")

@@ -27,11 +27,15 @@ def open_notebook(page, pin, name=None):
     action(page, 'account')
     if name:
         page.locator('#auth-name').fill(name)
+    submit_pin(page, pin)
+    expect(page.get_by_role('heading', name='이번 놀이 한도')).to_be_visible()
+    screen(page, 'locked')
+
+
+def submit_pin(page, pin):
     for digit in pin:
         page.locator(f'#auth-form [data-pin-key="{digit}"]').tap()
     page.locator('#auth-form [type="submit"]').tap()
-    expect(page.get_by_role('heading', name='이번 놀이 한도')).to_be_visible()
-    screen(page, 'locked')
 
 
 def choose(page, mode, amount=None):
@@ -42,7 +46,7 @@ def choose(page, mode, amount=None):
 
 def settings_logout(page):
     action(page, 'settings')
-    expect(page.locator('[data-action="play-limit-open"]')).to_have_count(0)
+    expect(page.locator('[data-action="play-limit-open"]')).to_have_count(1)
     page.locator('summary', has_text='수첩·안내').tap()
     action(page, 'logout')
     screen(page, 'locked')
@@ -70,7 +74,8 @@ def prepare(browser, localhost, pin, size):
 
 def layout(page, selector):
     result = page.locator(selector).evaluate('''panel => {
-      const controls = [...panel.querySelectorAll('button, input')].filter(el => el.getClientRects().length);
+      const controls = [...panel.querySelectorAll('button, input, summary')]
+        .filter(el => el.getClientRects().length && (!el.closest('details:not([open])') || el.closest('summary')));
       const bounds = controls.map(el => el.getBoundingClientRect());
       return {
         viewport: [innerWidth, innerHeight],
@@ -113,7 +118,60 @@ def catch_one(page):
     expect(page.locator('.play-limit-value')).to_have_text('1/1')
 
 
-def play_flow(browser, url, localhost, size, output, access_token):
+def settings_flow(page, pin, shot):
+    open_notebook(page, pin)
+    choose(page, 'catches', 3)
+    screen(page, 'title')
+    page.evaluate('GameStorage.completeCapture(4)')
+    expect(page.locator('.play-limit-value')).to_have_text('1/3')
+    before = page.evaluate('GameStorage.state.playLimit')
+
+    def parent_check():
+        action(page, 'settings')
+        action(page, 'play-limit-open')
+        expect(page.get_by_role('heading', name='부모님 확인')).to_be_visible()
+        expect(page.locator('#auth-form [type=submit]')).to_be_disabled()
+
+    parent_check()
+    action(page, 'close-modal')
+    assert page.evaluate('GameStorage.state.playLimit') == before
+    parent_check()
+    wrong_pin = f'{(int(pin) + 1) % 10000:04}'
+    submit_pin(page, wrong_pin)
+    expect(page.locator('#auth-error')).to_have_text('비밀번호가 맞지 않아요.')
+    expect(page.locator('.modal--play-limit')).to_have_count(0)
+    assert page.evaluate('GameStorage.state.playLimit') == before
+    action(page, 'close-modal')
+
+    parent_check()
+    submit_pin(page, pin)
+    expect(page.locator('#play-limit-catches input')).to_have_value('3')
+    action(page, 'close-modal')
+    assert page.evaluate('GameStorage.state.playLimit') == before
+
+    action(page, 'settings')
+    settings = layout(page, '.modal--settings')
+    actions = page.locator('.modal--settings button[data-action]:visible').evaluate_all('''buttons =>
+      buttons.filter(button => !button.closest('details:not([open])')).map(button => button.dataset.action)''')
+    assert actions.count('play-limit-open') == 1 and len(actions) == len(set(actions)), actions
+    shot('settings')
+    action(page, 'play-limit-open')
+    parent = layout(page, '.modal--form')
+    shot('settings-pin')
+    submit_pin(page, pin)
+    expect(page.locator('#play-limit-catches input')).to_have_value('3')
+    selection = layout(page, '.modal--play-limit')
+    shot('settings-choice')
+    choose(page, 'catches', 2)
+    screen(page, 'title')
+    expect(page.locator('.play-limit-value')).to_have_text('0/2')
+    assert page.evaluate('GameStorage.state.playLimit.id') != before['id']
+    assert page.evaluate('GameStorage.state.caught.length') == 3
+    shot('settings-done')
+    return {'settings': settings, 'parent': parent, 'choice': selection}
+
+
+def play_flow(browser, url, localhost, size, output, access_token, settings_only=False):
     pin = f'{secrets.randbelow(10000):04}'
     seed = prepare(browser, localhost, pin, size)
     label = f'{size["width"]}x{size["height"]}'
@@ -139,7 +197,7 @@ def play_flow(browser, url, localhost, size, output, access_token):
         screen(page, 'locked')
 
         def shot(stage):
-            if stage in ('relogin', 'new-play', 'settings'):
+            if stage in ('relogin', 'new-play', 'settings', 'settings-pin', 'settings-done'):
                 page.evaluate(r'''async () => {
                   const assets = [...document.images].filter(image => image.getClientRects().length).map(image => image.decode());
                   const backgrounds = [...document.querySelectorAll('.ui-icon, .title-backdrop')]
@@ -154,6 +212,12 @@ def play_flow(browser, url, localhost, size, output, access_token):
                   await Promise.race([Promise.allSettled(assets), new Promise(resolve => setTimeout(resolve, 6000))]);
                 }''')
             page.screenshot(path=output / f'{label}-{stage}.jpg', animations='disabled', quality=84)
+
+        if settings_only:
+            result = settings_flow(page, pin, shot)
+            if access_token:
+                context.unroute_all(behavior='ignoreErrors')
+            return result
 
         action(page, 'account')
         expect(page.locator('#auth-form')).to_be_visible()
@@ -196,7 +260,7 @@ def play_flow(browser, url, localhost, size, output, access_token):
         assert page.evaluate('GameStorage.state.caught.length') == 3
         shot('new-play')
         action(page, 'settings')
-        expect(page.locator('[data-action="play-limit-open"]')).to_have_count(0)
+        expect(page.locator('[data-action="play-limit-open"]')).to_have_count(1)
         shot('settings')
         action(page, 'close-modal')
         action(page, 'start')
@@ -216,6 +280,7 @@ if __name__ == '__main__':
     parser.add_argument('localhost')
     parser.add_argument('output', type=Path)
     parser.add_argument('--size', choices=[f'{w}x{h}' for w, h in SIZES], action='append')
+    parser.add_argument('--settings-only', action='store_true')
     args = parser.parse_args()
     localhost = args.localhost.rstrip('/') + '/'
     url = args.url.rstrip('/') + '/'
@@ -232,5 +297,5 @@ if __name__ == '__main__':
         for width, height in SIZES:
             if args.size and f'{width}x{height}' not in args.size:
                 continue
-            result = play_flow(browser, url, localhost, {'width': width, 'height': height}, args.output, token)
+            result = play_flow(browser, url, localhost, {'width': width, 'height': height}, args.output, token, args.settings_only)
             print(json.dumps(result, ensure_ascii=False), flush=True)

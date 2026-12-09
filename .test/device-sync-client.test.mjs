@@ -389,6 +389,16 @@ test('새 기기가 연결하면 먼저 연결된 수첩의 놀이를 받고, �
   assert.equal(pad.storage.state.playLimit.amount, 10);
   assert.deepEqual(plain(pad.storage.state.playLimit.elapsedByDevice), {});
   assert.deepEqual(pad.caught(), [4, 25]);
+
+  const fromSettings = await pad.storage.confirmPlayLimit(PIN);
+  assert.deepEqual(plain(fromSettings.limit), { mode: 'time', amount: 10 });
+  fromSettings.start('catches', 3);
+  pad.sync.flush();
+  await pad.sync.syncNow();
+  await phone.sync.syncNow();
+  assert.deepEqual(plain(phone.storage.state.playLimit), plain(pad.storage.state.playLimit));
+  assert.equal(phone.storage.state.playLimit.amount, 3);
+  assert.deepEqual(plain(phone.storage.state.playLimit.caught), []);
 });
 
 test('시간은 폰을 닫으며 올리고 패드가 이어 사용한다. 늦게 온 앞 창의 GET은 현재 기록 번호를 당기지 않는다', async () => {
@@ -435,7 +445,7 @@ test('가구 주문 응답이 끊겨도 다시 연결하면 결제 한 건을 �
   vm.runInContext(sources[0], context);
   const caught = context.window.POKEMON.filter(pokemon => pokemon.gen === 1 && pokemon.tier !== 'legend').map(pokemon => pokemon.id);
   phone.storage.update({ caught });
-  for (const id of [152, 153, 154, 155, 156, 157]) phone.storage.completeCapture(id, true);
+  for (const id of [152, 153, 154, 155, 156, 157]) phone.storage.completeCapture(id, { learned: true });
   await pair(server, phone, pad);
   const lostResponse = server.pauseNext('POST', true);
   const submitted = phone.sync.purchase('furniture', 'planter');

@@ -55,6 +55,49 @@ test('두 마리에서 세 마리째 잡으면 도달하고 같은 포획은 두
   assert.deepEqual(plain(rules.mergePlayLimit(after, catches([4, 7, 133]))), plain(after));
 });
 
+test('튜토리얼에서 얻은 첫 친구는 도감에 남고, 한도는 일반 배틀 세 번째 포획에서 찬다', async () => {
+  const { rules, storage, values } = await opened();
+  await setLimit(storage, 'catches', 3);
+  assert.equal(storage.completeCapture(25, { tutorial: true }), true);
+  assert.deepEqual(plain(storage.state.caught), [25]);
+  assert.equal(rules.playLimitUsed(storage.state.playLimit), 0);
+  storage.completeCapture(4);
+  storage.completeCapture(7);
+  const reloaded = notebook(values);
+  await reloaded.storage.init();
+  assert.equal(rules.playLimitUsed(reloaded.storage.state.playLimit), 2);
+  assert.equal(rules.playLimitReached(reloaded.storage.state.playLimit), false);
+  assert.equal(reloaded.storage.completeCapture(7), false);
+  assert.equal(reloaded.storage.completeCapture(1), true);
+  assert.equal(rules.playLimitUsed(reloaded.storage.state.playLimit), 3);
+  assert.equal(rules.playLimitReached(reloaded.storage.state.playLimit), true);
+});
+
+test('열린 수첩에서 한도를 바꾸려면 맞는 부모 비밀번호를 확인하고 한 번 골라야 한다', async () => {
+  const { rules, storage, disk } = await opened();
+  await setLimit(storage, 'catches', 3);
+  storage.completeCapture(4);
+  const before = disk();
+  await assert.rejects(storage.confirmPlayLimit('0000'), /비밀번호/);
+  const choice = await storage.confirmPlayLimit(PIN);
+  assert.deepEqual(plain(choice.limit), { mode: 'catches', amount: 3 });
+  assert.deepEqual(disk(), before);
+  assert.throws(() => choice.start('time', 1441), /한도/);
+  assert.deepEqual(disk(), before);
+
+  choice.start('catches', 3);
+  assert.throws(() => choice.start('none', 0), /부모님/);
+  assert.equal(storage.user.name, NAME);
+  assert.notEqual(storage.state.playLimit.id, before.state.playLimit.id);
+  assert.equal(rules.playLimitUsed(storage.state.playLimit), 0);
+  assert.deepEqual(plain(storage.state.caught), [4]);
+
+  const stale = await storage.confirmPlayLimit(PIN);
+  await storage.logout();
+  assert.throws(() => stale.start('none', 0), /부모님/);
+  assert.equal(storage.user, null);
+});
+
 test('599초에서 600초에 도달하며 다른 기기와 더하고 같은 기기는 큰 값만 남긴다', () => {
   const { rules } = notebook();
   const before = minutes({ [DEVICE]: 599000 });

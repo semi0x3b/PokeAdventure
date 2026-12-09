@@ -486,11 +486,11 @@
     });
   }
   // 배틀에서 볼이 닫힌 뒤 한 번. 포획과 자동 동행, 이 놀이의 마릿수를 한 번에 저장한다.
-  function completeCapture(id, learned = false) {
+  function completeCapture(id, { learned = false, tutorial = false } = {}) {
     return updateProgress(current => {
       const rules = root.GameRules;
-      const capture = rules.captureProgress(current, id);
-      if (capture && learned && rules.yardGeneration({ caught: capture.patch.caught }) >= 2) {
+      const capture = rules.captureProgress(current, id, { tutorial });
+      if (capture && learned && !tutorial && rules.yardGeneration({ caught: capture.patch.caught }) >= 2) {
         capture.patch.furniture = { ...current.furniture, captures: [...(current.furniture?.captures || []), id] };
       }
       return capture;
@@ -542,6 +542,20 @@
     const next = withNewPlayLimit(current, mode, amount);
     save(nextRecord(latest, { state: next }));
     state = copy(next); pending = false;
+  }
+  async function confirmPlayLimit(pin) {
+    needLogin();
+    const epoch = accountEpoch;
+    const verifiedRecord = await verified(pin, user.name, epoch, '비밀번호가 맞지 않아요.');
+    const previous = root.GameRules.mergePlayLimit(verifiedRecord.state.playLimit, state.playLimit);
+    return playChoice(previous, epoch, ({ mode, amount }) => {
+      needLogin();
+      check(!idle(), '부모님이 다시 로그인해 주세요.');
+      const latest = freshRecord();
+      const current = mergeState(latest.state, state);
+      savePlayLimit(latest, current, mode, amount);
+      setStatus('이 기기에 저장했어요');
+    });
   }
   async function restartPlayLimit(pin) {
     needLogin();
@@ -673,7 +687,7 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
+  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
