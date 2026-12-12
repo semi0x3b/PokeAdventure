@@ -122,7 +122,9 @@ INPUT = """async ({kind, partial = false}) => {
     return simplify(points.slice(0, index + 1), tolerance).slice(0, -1).concat(simplify(points.slice(index), tolerance));
   }
   if (kind === 'lag') {
-    const vertical = [...paths].sort((a, b) => Math.abs(b.at(-1).y - b[0].y) - Math.abs(a.at(-1).y - a[0].y))[0];
+    // 곧은 세로획 옆에서 잰다. ㄱ처럼 가로로 시작하는 획을 고르면 화살표가 손가락을 따라와 잉크 자리를 가린다.
+    const upright = path => Math.abs(path.at(-1).y - path[0].y) - Math.abs(path.at(-1).x - path[0].x);
+    const vertical = [...paths].sort((a, b) => upright(b) - upright(a))[0];
     const times = [];
     const handlers = [];
     let maxMove = 0;

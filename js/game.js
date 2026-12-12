@@ -1329,8 +1329,8 @@
     return `<div class="gb-visual${shape}"${letterLength}><span>${html}</span></div>`;
   }
   // 아이콘 + 짧은 글자 버튼. 아이콘은 공통 부품(.ui-icon .icon-이름).
-  function battleButton(label, action, iconName, secondary = false) {
-    return `<button class="gb-button${secondary ? ' is-secondary' : ''}" data-action="${action}"><span class="ui-icon icon-${iconName}" aria-hidden="true"></span><span>${label}</span></button>`;
+  function battleButton(label, action, iconName, secondary = false, spoken = label) {
+    return `<button class="gb-button${secondary ? ' is-secondary' : ''}" data-action="${action}" aria-label="${spoken}"><span class="ui-icon icon-${iconName}" aria-hidden="true"></span><span>${label}</span></button>`;
   }
   // options.scene: 팝업·버튼 없이 장면만(공격·피격 연출용). stay: 팝업을 다시 띄우는 효과 없이 내용만 바꿈.
   // hpDelay: HP 막대가 줄기 시작하는 시점. revealing: 공개 연출 직전이라 그림자를 유지.
@@ -1355,7 +1355,7 @@
       artwork = question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
       trace = Boolean(question.trace);
       controls = trace
-        ? `<div class="gb-trace" data-guided="${guidedTrace(question.trace)}"><div class="gb-trace-box"><canvas class="gb-trace-pad" id="trace-canvas" aria-label="${escape(question.trace)} 따라 쓰기"></canvas></div><div class="gb-trace-buttons">${battleButton('지우개', 'eraser-trace', 'eraser', true)}${battleButton('다 썼어요', 'check-trace', 'done')}</div></div>`
+        ? `<div class="gb-trace" data-guided="${guidedTrace(question.trace)}"><div class="gb-trace-box"><canvas class="gb-trace-pad" id="trace-canvas" aria-label="${escape(question.trace)} 따라 쓰기"></canvas></div><div class="gb-trace-buttons">${battleButton('한 획', 'undo-trace', 'undo', true, '한 획 지우기')}${battleButton('다 지우기', 'clear-trace', 'eraser', true)}${battleButton('다 썼어요', 'check-trace', 'done')}</div></div>`
         // 그림이 문제에 이미 있으면(그림 보고 낱말 고르기) 보기에 그림을 붙이면 답이 드러나므로 글자만.
         : answerButtons(question.options, false, !question.visual && !question.counting);
     } else if (phase === 'reveal' || phase === 'caught' || phase === 'fled') {
@@ -3096,9 +3096,9 @@
     if (target.closest('[data-action="close-modal"]')) return true;
     if (document.querySelector('.gift-scene')) return Boolean(target.closest('[data-action="gift-close"]'));
     if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"]'));
-    if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
+    if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="undo"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
     if (screen === 'practice') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="nav-back"]'));
-    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="eraser-trace"], [data-action="read-question"], [data-action="run-away"]'));
+    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="undo-trace"], [data-action="clear-trace"], [data-action="read-question"], [data-action="run-away"]'));
   }
   document.addEventListener('click', event => {
     if (playClickAllowed(event.target)) return;
@@ -3266,14 +3266,9 @@
         });picker.click();break;
       }
       case 'feature-tour': closeModal(); window.FeatureTour?.start(); break;
-      case 'eraser-trace': {
-        // 지우개 켜기/끄기: 켜면 문지른 곳의 획만 지워진다. 버튼이 눌린 모양(is-on)으로 지금 도구를 보여 준다.
-        if (!tracingPad) break;
-        tracingPad.setEraser(!tracingPad.eraser);
-        actionElement?.classList.toggle('is-on', tracingPad.eraser);
-        actionElement?.setAttribute('aria-pressed', String(tracingPad.eraser));
-        break;
-      }
+      // 지우면 화살표와 판정도 그만큼 되돌아간다(연습장 undo·clear).
+      case 'undo-trace': tracingPad?.undo(); break;
+      case 'clear-trace': tracingPad?.clear(); break;
       case 'check-trace': checkTrace(); break;
       case 'placement-open':
         if (!S.user || S.needsLogin) break;
