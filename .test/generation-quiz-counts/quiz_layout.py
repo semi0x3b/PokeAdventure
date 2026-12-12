@@ -339,7 +339,7 @@ def battle(browser, url, qid, directory, *, audio=False, regression=True, touch_
                 scroll_hint(page, directory / f'{qid}-scrolled-320x568-safe.png' if directory else None)
             geometry(page, (375, 620), (0,0,0,0))
         if problem.get('trace'):
-            # 한 획 지우기·다 지우기 버튼이 눌린다(켜고 끄는 지우개는 1.12.2 에서 없앴다).
+            # 한 획 지우기·다 지우기 버튼이 눌린다(켜고 끄는 지우개는 1.12.4 에서 없앴다).
             flows.click(page, 'undo-trace')
             flows.click(page, 'clear-trace')
         if qid == 'creative-177' and not touch_screen:
