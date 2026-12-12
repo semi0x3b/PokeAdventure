@@ -54,4 +54,5 @@
 
 - `.test/parent-login.test.mjs`(한도 창 닫기 4개), `.test/tutorial.test.mjs`(처음 화면으로 나가기 3개), `.test/battle-top-bar.test.mjs`.
 - `.test/signup-close/browser.py`, `.test/tutorial-home/browser.py`: WebKit 390×844·844×390·768×1024·1024×768 에서 고치기 전(1.12.1)·후를 같은 조작으로 돌려 단언하고 비교 이미지를 만든다(`docs/qa/signup-close`, `docs/qa/tutorial-home`).
+- 한도 창이 뜬 뒤 「내 수첩 만들기」가 있던 자리(WebKit, 390×844·768×1024·1024×768·390×664·375×548·768×954·1024×698): 가운데와 네 귀퉁이 모두 창 바깥이라 다시 눌러도 아무 일이 없다. 844×390 만 그 자리 오른쪽 위 귀퉁이가 「잡기」 버튼, 오른쪽 아래 귀퉁이가 수량 칸과 겹친다(가운데는 창 안 빈 곳). 그 귀퉁이를 두 번 누르면 「잡기」로 수첩이 만들어질 수 있고, 1.12.1 도 같다 — 고치지 않았다.
 - 못 본 것: 실기기 iPhone·iPad Safari, 홈 화면에 추가한 앱.
