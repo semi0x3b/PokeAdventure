@@ -7,21 +7,24 @@
      "limitOpen": false,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": false,
      "limitOpen": false,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
@@ -29,7 +32,8 @@
     "limitOpen": false,
     "toast": "",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []
@@ -41,29 +45,33 @@
      "limitOpen": true,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
-     "saved": false,
+     "saved": true,
      "limitOpen": false,
-     "toast": "아직 수첩을 만들지 않았어요. 놀이 한도를 고르면 만들어져요.",
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
      "error": "",
-     "user": null
+     "user": "시험수첩",
+     "limit": "none"
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
     "saved": true,
     "limitOpen": false,
-    "toast": "",
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []
@@ -77,21 +85,24 @@
      "limitOpen": true,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": false,
      "limitOpen": false,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
@@ -99,7 +110,8 @@
     "limitOpen": false,
     "toast": "",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []
@@ -111,29 +123,33 @@
      "limitOpen": true,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
-     "saved": false,
+     "saved": true,
      "limitOpen": false,
-     "toast": "아직 수첩을 만들지 않았어요. 놀이 한도를 고르면 만들어져요.",
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
      "error": "",
-     "user": null
+     "user": "시험수첩",
+     "limit": "none"
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
     "saved": true,
     "limitOpen": false,
-    "toast": "",
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []
@@ -147,21 +163,24 @@
      "limitOpen": false,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": false,
      "limitOpen": false,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
@@ -169,7 +188,8 @@
     "limitOpen": false,
     "toast": "",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []
@@ -181,29 +201,33 @@
      "limitOpen": true,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
-     "saved": false,
+     "saved": true,
      "limitOpen": false,
-     "toast": "아직 수첩을 만들지 않았어요. 놀이 한도를 고르면 만들어져요.",
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
      "error": "",
-     "user": null
+     "user": "시험수첩",
+     "limit": "none"
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
     "saved": true,
     "limitOpen": false,
-    "toast": "",
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []
@@ -217,21 +241,24 @@
      "limitOpen": false,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": false,
      "limitOpen": false,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
@@ -239,7 +266,8 @@
     "limitOpen": false,
     "toast": "",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []
@@ -251,29 +279,33 @@
      "limitOpen": true,
      "toast": "",
      "error": "",
-     "user": null
+     "user": null,
+     "limit": null
     },
     {
-     "saved": false,
+     "saved": true,
      "limitOpen": false,
-     "toast": "아직 수첩을 만들지 않았어요. 놀이 한도를 고르면 만들어져요.",
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
      "error": "",
-     "user": null
+     "user": "시험수첩",
+     "limit": "none"
     },
     {
      "saved": true,
      "limitOpen": false,
      "toast": "",
      "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
-     "user": null
+     "user": null,
+     "limit": null
     }
    ],
    "made": {
     "saved": true,
     "limitOpen": false,
-    "toast": "",
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
     "error": "",
-    "user": "시험수첩"
+    "user": "시험수첩",
+    "limit": "none"
    },
    "errors": [],
    "apiRequests": []

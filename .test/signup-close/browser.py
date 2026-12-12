@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 SIZES = ((390, 844), (844, 390), (768, 1024), (1024, 768))
 SAVE_KEY = 'poke-adventure:device-save:v1'
 STATES = ('「내 수첩 만들기」 자리를 한 번 더 누른 뒤', '한도 창을 닫기(X)로 닫은 뒤', '수첩이 있는 기기에서 다른 이름으로 열기')
-NOT_MADE = '아직 수첩을 만들지 않았어요. 놀이 한도를 고르면 만들어져요.'
+MADE_UNLIMITED = '제한 없음으로 새 수첩을 만들었어요!'
 ONE_NOTEBOOK = '이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.'
 
 
@@ -24,7 +24,8 @@ def state(page):
       limitOpen: Boolean(document.querySelector('.modal--play-limit')),
       toast: document.querySelector('#toast.visible')?.textContent || '',
       error: document.querySelector('#auth-error')?.textContent || '',
-      user: GameStorage.user?.name || null
+      user: GameStorage.user?.name || null,
+      limit: GameStorage.user ? GameStorage.state.playLimit?.mode || null : null
     })''', SAVE_KEY)
 
 
@@ -70,11 +71,12 @@ def run(browser, url, size):
     page.locator('.modal--play-limit [data-action=close-modal]').tap()
     page.wait_for_timeout(250)
     states.append(state(page)); shots.append(shot(page))
-    # 한도를 골라 끝까지 만든다.
-    fill(page, '시험수첩', '2468')
-    submit_to_limit(page)
-    page.locator('[data-play-mode=none]').tap()
-    page.wait_for_function('() => GameStorage.user')
+    # 고치기 전에는 닫아도 수첩이 없으니 한도를 골라 끝까지 만든다(고친 뒤에는 닫을 때 「제한 없음」으로 이미 만들어졌다).
+    if not states[1]['user']:
+        fill(page, '시험수첩', '2468')
+        submit_to_limit(page)
+        page.locator('[data-play-mode=none]').tap()
+        page.wait_for_function('() => GameStorage.user')
     made = state(page)
     # 3. 수첩이 있는 기기에서 다른 이름으로 연다.
     page.evaluate('() => GameStorage.logout()')
@@ -104,7 +106,7 @@ def compare(before, after, size, out):
     font = label_font(30)
     for row, title in enumerate(STATES):
         top = pad + row * (height + head + pad)
-        for column, (label, image) in enumerate((('고치기 전 1.12.1', before[row]), ('고친 뒤', after[row]))):
+        for column, (label, image) in enumerate((('고치기 전 1.12.2', before[row]), ('고친 뒤', after[row]))):
             left = pad + column * (width + pad)
             draw.text((left, top + 14), f'{label} · {title}', fill='#3c2f4f', font=font)
             sheet.paste(image, (left, top + head))
@@ -127,9 +129,9 @@ if __name__ == '__main__':
         for size in SIZES:
             before, after = run(browser, args.before, size), run(browser, args.after, size)
             name = f'{size[0]}x{size[1]}'
-            # 고친 뒤: 같은 자리를 다시 눌러도 창이 남고, 닫으면 알리고, 다른 이름에는 기기당 하나임을 알린다.
+            # 고친 뒤: 같은 자리를 다시 눌러도 창이 남고, 닫으면 「제한 없음」으로 수첩을 만들고 그렇게 알리며, 다른 이름에는 기기당 하나임을 알린다.
             assert after['states'][0]['limitOpen'] and not after['states'][0]['saved'], (name, after['states'][0])
-            assert after['states'][1] == {'saved': False, 'limitOpen': False, 'toast': NOT_MADE, 'error': '', 'user': None}, (name, after['states'][1])
+            assert after['states'][1] == {'saved': True, 'limitOpen': False, 'toast': MADE_UNLIMITED, 'error': '', 'user': '시험수첩', 'limit': 'none'}, (name, after['states'][1])
             assert after['made']['saved'] and after['made']['user'] == '시험수첩', (name, after['made'])
             assert after['states'][2]['error'] == ONE_NOTEBOOK and after['states'][2]['user'] is None, (name, after['states'][2])
             assert not after['errors'] and not after['apiRequests'], (name, after['errors'], after['apiRequests'])

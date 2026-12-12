@@ -20,6 +20,14 @@ ROWS = (
     '첫 배틀 · 문제 창',
     '첫 배틀에서 「처음 화면」을 누른 뒤',
 )
+# 피카츄를 잡은 뒤 단계(둘째 비교 이미지 compare-after-catch-*.webp).
+AFTER_CATCH_ROWS = (
+    '피카츄 잡았다 카드',
+    '나이 고르기',
+    '시작 진단 · 문제 창',
+    '시작 진단 · 결과',
+    '나이 고르기에서 「처음 화면」을 누른 뒤',
+)
 INFO = '''() => {
   const visible = element => Boolean(element && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
   const home = document.querySelector('#home-button');
@@ -38,6 +46,34 @@ INFO = '''() => {
     linkBox,
     linkOverlaps: linkBox ? others.filter(o => o.left < linkBox.right && linkBox.left < o.right && o.top < linkBox.bottom && linkBox.top < o.bottom).length : 0,
     linkInside: linkBox ? linkBox.left >= 0 && linkBox.top >= 0 && linkBox.right <= innerWidth && linkBox.bottom <= innerHeight : null,
+    // 창 아래 글씨가 둘일 때(시작 진단): 낱낱의 글자·자리, 서로·다른 버튼과 겹침, 화면 안.
+    pair: (() => {
+      const links = [...document.querySelectorAll('.gb-popup:not(.is-closing) .gb-run-away--pair > button')].filter(visible);
+      if (!links.length) return null;
+      const boxes = links.map(box);
+      const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      return {
+        labels: links.map(link => link.textContent.trim()), boxes,
+        overlaps: boxes.filter((a, i) => boxes.some((b, j) => i < j && hit(a, b))).length + boxes.filter(a => [...document.querySelectorAll('.gb-popup:not(.is-closing) button')].filter(button => !links.includes(button) && visible(button)).map(box).some(o => hit(a, o))).length,
+        inside: boxes.every(b => b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight)
+      };
+    })(),
+    // 잡았다 카드의 버튼: 글자·자리, 카드와 화면 안.
+    result: (() => {
+      const buttons = [...document.querySelectorAll('.gb-result-actions button')].filter(visible);
+      if (!buttons.length) return null;
+      const card = box(document.querySelector('.gb-result-card')), boxes = buttons.map(box);
+      return {
+        labels: buttons.map(button => button.textContent.trim()), boxes, card,
+        inside: boxes.every(b => b.left >= card.left && b.right <= card.right && b.top >= card.top && b.bottom <= card.bottom) && card.left >= 0 && card.top >= 0 && card.right <= innerWidth && card.bottom <= innerHeight,
+        overlaps: boxes.filter((a, i) => boxes.some((b, j) => i < j && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length
+      };
+    })(),
+    limitChip: (() => { const chip = document.querySelector('.play-limit-status'); return visible(chip) ? box(chip) : null; })(),
+    homeBox: visible(home) ? box(home) : null,
+    modal: document.querySelector('#modal-root .modal')?.className || null,
+    stamps: (GameStorage.state.stamps || []).length,
+    ages: ['mathAge', 'koreanAge', 'englishAge', 'creativeAge'].map(key => GameStorage.state.settings[key] ?? null).join(','),
     caught: GameStorage.state.caught.join(','),
     limit: GameStorage.state.playLimit ? GameStorage.state.playLimit.mode + ':' + (GameStorage.state.playLimit.caught || []).length + '/' + GameStorage.state.playLimit.amount : null,
     scrolls: document.documentElement.scrollHeight > innerHeight + 1
@@ -116,6 +152,78 @@ def catch_pikachu(page):
     page.locator('.gb-result-actions button').first.wait_for(timeout=30000)
 
 
+def wait_screen(page, name):
+    page.wait_for_function('name => document.body.dataset.screen === name', arg=name, timeout=20000)
+    page.wait_for_timeout(1200)
+
+
+# 피카츄를 잡은 뒤의 처음 화면은 여느 날처럼 출석 도장 창을 띄운다. 닫고 「모험 시작」을 누른다.
+def start_from_title(page):
+    if page.locator('#modal-root [data-action="close-modal"]').count():
+        page.locator('#modal-root [data-action="close-modal"]').first.tap()
+        page.wait_for_function('() => !document.querySelector("#modal-root").firstChild')
+    page.locator('.title-menu [data-action="start"]').tap()
+    wait_screen(page, 'startLevel')
+
+
+def pick_age(page, age):
+    page.locator(f'[data-start-age="{age}"]').tap()
+    page.locator(f'{POPUP} [data-question-id]').wait_for(timeout=20000)
+    page.wait_for_timeout(900)
+
+
+# 진단 문제를 끝까지 푼다(첫 보기만 누른다 — 맞고 틀림은 이 확인의 관심 밖).
+def answer_placement(page):
+    for _ in range(14):
+        if page.evaluate('() => document.body.dataset.screen') != 'placement':
+            break
+        question_id = page.locator(f'{POPUP} [data-question-id]').get_attribute('data-question-id')
+        page.locator(f'{POPUP} .gb-answer').first.tap()
+        page.wait_for_function('previous => document.body.dataset.screen !== "placement" || document.querySelector(".gb-popup:not(.is-closing) [data-question-id]")?.dataset.questionId !== previous', arg=question_id, timeout=20000)
+        page.wait_for_timeout(300)
+    wait_screen(page, 'placementResult')
+
+
+# 피카츄를 잡은 뒤 단계: 잡았다 카드 → 나이 고르기 → 시작 진단 문제 → 결과. 고친 뒤(fixed)에는 단계마다 「처음 화면」으로 나갔다가 다시 들어온다.
+def after_catch(page, fixed, shots, states):
+    states['caughtCard'] = info(page); shots.append(shot(page))
+    if fixed:
+        page.locator('.gb-result-actions [data-action="tutorial-home"]').tap()
+        wait_screen(page, 'title')
+        states['afterCaughtHome'] = info(page)
+        start_from_title(page)
+    else:
+        page.locator('.gb-result-actions [data-action="regions"]').tap()
+        wait_screen(page, 'startLevel')
+    states['startLevel'] = info(page); shots.append(shot(page))
+    home_shot = None
+    if fixed:
+        press_home(page)
+        wait_screen(page, 'title')
+        states['afterStartHome'] = info(page); home_shot = shot(page)
+        start_from_title(page)
+    pick_age(page, 7)
+    states['placement'] = info(page); shots.append(shot(page))
+    if fixed:
+        page.locator(f'{POPUP} [data-action="tutorial-home"]').tap()
+        wait_screen(page, 'title')
+        states['afterPlacementHome'] = info(page)
+        start_from_title(page)
+        pick_age(page, 7)
+    answer_placement(page)
+    states['placementResult'] = info(page); shots.append(shot(page))
+    if fixed:
+        press_home(page)
+        wait_screen(page, 'title')
+        states['afterResultHome'] = info(page)
+        shots.append(home_shot)
+        # 새로고침하면 처음 화면 유지가 풀려 나이 고르기부터 다시 한다.
+        page.reload(wait_until='domcontentloaded')
+        page.wait_for_function('() => GameStorage.user && ["title", "startLevel"].includes(document.body.dataset.screen)')
+        page.wait_for_timeout(800)
+        states['afterCatchReload'] = info(page)
+
+
 def run(browser, url, size, fixed):
     context = browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=2, has_touch=True, is_mobile=True, locale='ko-KR', service_workers='block', reduced_motion='reduce')
     page = context.new_page()
@@ -141,9 +249,13 @@ def run(browser, url, size, fixed):
     states['shadow'] = info(page); shots.append(shot(page))
     to_first_question(page)
     states['question'] = info(page); shots.append(shot(page))
+    later = []
     if not fixed:
+        catch_pikachu(page)
+        page.wait_for_timeout(1200)
+        after_catch(page, False, later, states)
         context.close()
-        return {'shots': shots, 'states': states, 'errors': errors}
+        return {'shots': shots, 'later': later, 'states': states, 'errors': errors}
     # 5. 첫 배틀에서 「처음 화면」
     page.locator(f'{POPUP} .gb-run-away').tap()
     page.wait_for_timeout(1800)
@@ -160,8 +272,9 @@ def run(browser, url, size, fixed):
     catch_pikachu(page)
     page.wait_for_timeout(1200)
     states['caught'] = info(page)
+    after_catch(page, True, later, states)
     context.close()
-    return {'shots': shots, 'states': states, 'errors': errors}
+    return {'shots': shots, 'later': later, 'states': states, 'errors': errors}
 
 
 # 처음 화면에서 설정 → 로그아웃 → 잠금 화면에 보이는 버튼(수첩 바꾸기·새 수첩 만들기로 갈 수 있는지).
@@ -197,22 +310,22 @@ def label_font(size):
     return ImageFont.load_default()
 
 
-def compare(before, after, size, out):
+def compare(before, after, size, out, rows=ROWS, name='compare'):
     width, height = after[0].size
     pad, head = 24, 64
-    sheet = Image.new('RGB', (width * 2 + pad * 3, (height + head + pad) * len(ROWS) + pad), '#ffffff')
+    sheet = Image.new('RGB', (width * 2 + pad * 3, (height + head + pad) * len(rows) + pad), '#ffffff')
     draw = ImageDraw.Draw(sheet)
     font = label_font(30)
-    for row, title in enumerate(ROWS):
+    for row, title in enumerate(rows):
         top = pad + row * (height + head + pad)
-        for column, (label, images) in enumerate((('고치기 전 1.12.1', before), ('고친 뒤', after))):
+        for column, (label, images) in enumerate((('고치기 전 1.12.2', before), ('고친 뒤', after))):
             left = pad + column * (width + pad)
             draw.text((left, top + 14), f'{label} · {title}' if not column else label, fill='#3c2f4f', font=font)
             if row < len(images):
                 sheet.paste(images[row], (left, top + head))
             else:
                 draw.text((left, top + head + 14), '이 버튼이 없음', fill='#3c2f4f', font=font)
-    path = out / f'compare-{size[0]}x{size[1]}.webp'
+    path = out / f'{name}-{size[0]}x{size[1]}.webp'
     sheet.save(path, 'WEBP', quality=72)
     return path
 
@@ -242,8 +355,23 @@ if __name__ == '__main__':
             # 나갔다가 다시 들어와 잡으면 피카츄 하나, 놀이 한도(잡기 3마리)에는 세지 않는다.
             assert states['afterReload']['caught'] == '' and states['afterReload']['screen'] in ('title', 'tutorial'), (name, states['afterReload'])
             assert states['caught']['caught'] == '25' and states['caught']['limit'] == 'catches:0/3', (name, states['caught'])
+            # 피카츄를 잡은 뒤 단계: 잡았다 카드는 버튼 둘(카드·화면 안, 겹침 없음), 나이 고르기·결과는 왼쪽 위 「처음 화면」만(☰ 없음, 한도 칩과 안 겹침),
+            # 진단 문제 창은 글씨 둘(겹침 없음, 화면 안). 어디서 나가도 처음 화면이고 피카츄는 그대로, 과목 나이는 정해지지 않는다.
+            card = states['caughtCard']['result']
+            assert card['labels'] == ['모험 떠나기', '처음 화면'] and card['inside'] and card['overlaps'] == 0, (name, card)
+            for key in ('startLevel', 'placementResult'):
+                state = states[key]
+                chip, home = state['limitChip'], state['homeBox']
+                assert state['home'] == '처음 화면' and not state['menu'] and not state['settings'] and not state['scrolls'], (name, key, state)
+                assert chip is None or home['right'] <= chip['left'] or home['bottom'] <= chip['top'], (name, key, home, chip)
+            pair = states['placement']['pair']
+            assert pair['labels'] == ['건너뛰기', '처음 화면'] and pair['overlaps'] == 0 and pair['inside'] and states['placement']['home'] is None, (name, states['placement'])
+            for key in ('afterCaughtHome', 'afterStartHome', 'afterPlacementHome', 'afterResultHome'):
+                assert states[key]['screen'] == 'title' and states[key]['caught'] == '25' and states[key]['ages'] == ',,,', (name, key, states[key])
+            assert states['afterCatchReload']['screen'] == 'startLevel' and states['afterCatchReload']['caught'] == '25', (name, states['afterCatchReload'])
             assert not after['errors'], (name, after['errors'])
             compare(before['shots'], after['shots'], size, out)
+            compare(before['later'], after['later'], size, out, AFTER_CATCH_ROWS, 'compare-after-catch')
             lock = lock_screen_after_logout(browser, args.after, size, out)
             assert lock['lockButtons'][0] == '수첩 열기', (name, lock)
             result[name] = {'before': {'states': before['states'], 'errors': before['errors']}, 'after': {'states': states, 'errors': after['errors']}, 'afterLogout': lock}

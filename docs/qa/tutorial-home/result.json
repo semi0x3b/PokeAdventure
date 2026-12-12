@@ -13,6 +13,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -28,6 +45,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -43,6 +77,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -58,6 +109,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -73,6 +141,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -88,7 +168,152 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기"
+      ],
+      "boxes": [
+       {
+        "left": 45,
+        "top": 631,
+        "right": 345,
+        "bottom": 691
+       }
+      ],
+      "card": {
+       "left": 8,
+       "top": 109,
+       "right": 382,
+       "bottom": 729
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기",
+     "linkBox": {
+      "left": 30,
+      "top": 772,
+      "right": 85,
+      "bottom": 808
+     },
+     "linkOverlaps": 0,
+     "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
     }
@@ -108,6 +333,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -123,6 +365,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 226,
+      "top": 8,
+      "right": 322,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -138,6 +392,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -153,6 +424,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 226,
+      "top": 8,
+      "right": 322,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -173,6 +456,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -193,6 +488,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -208,6 +515,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 226,
+      "top": 8,
+      "right": 322,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -223,6 +542,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -238,6 +574,356 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 45,
+        "top": 597,
+        "right": 345,
+        "bottom": 657
+       },
+       {
+        "left": 45,
+        "top": 665,
+        "right": 345,
+        "bottom": 725
+       }
+      ],
+      "card": {
+       "left": 8,
+       "top": 75,
+       "right": 382,
+       "bottom": 763
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 45,
+        "top": 597,
+        "right": 345,
+        "bottom": 657
+       },
+       {
+        "left": 45,
+        "top": 665,
+        "right": 345,
+        "bottom": 725
+       }
+      ],
+      "card": {
+       "left": 8,
+       "top": 75,
+       "right": 382,
+       "bottom": 763
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCaughtHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 226,
+      "top": 8,
+      "right": 322,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": "modal modal--stamps stamp-auto",
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterStartHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 226,
+      "top": 8,
+      "right": 322,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기처음 화면",
+     "linkBox": {
+      "left": 30,
+      "top": 772,
+      "right": 169,
+      "bottom": 808
+     },
+     "linkOverlaps": 2,
+     "linkInside": true,
+     "pair": {
+      "labels": [
+       "건너뛰기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 30,
+        "top": 772,
+        "right": 89,
+        "bottom": 808
+       },
+       {
+        "left": 103,
+        "top": 772,
+        "right": 169,
+        "bottom": 808
+       }
+      ],
+      "overlaps": 0,
+      "inside": true
+     },
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterPlacementHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 226,
+      "top": 8,
+      "right": 322,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterResultHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 226,
+      "top": 8,
+      "right": 322,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCatchReload": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 286,
+      "top": 8,
+      "right": 382,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
@@ -271,6 +957,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -286,6 +989,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -301,6 +1021,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -316,6 +1053,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -331,6 +1085,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -346,7 +1112,152 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기"
+      ],
+      "boxes": [
+       {
+        "left": 509,
+        "top": 230,
+        "right": 809,
+        "bottom": 286
+       }
+      ],
+      "card": {
+       "left": 8,
+       "top": 8,
+       "right": 836,
+       "bottom": 376
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기",
+     "linkBox": {
+      "left": 26,
+      "top": 322,
+      "right": 81,
+      "bottom": 358
+     },
+     "linkOverlaps": 0,
+     "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
     }
@@ -366,6 +1277,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -381,6 +1309,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 680,
+      "top": 8,
+      "right": 776,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -396,6 +1336,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -411,6 +1368,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 680,
+      "top": 8,
+      "right": 776,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -431,6 +1400,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -451,6 +1432,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -466,6 +1459,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 680,
+      "top": 8,
+      "right": 776,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -481,6 +1486,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -496,6 +1518,356 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 509,
+        "top": 198,
+        "right": 809,
+        "bottom": 254
+       },
+       {
+        "left": 509,
+        "top": 262,
+        "right": 809,
+        "bottom": 318
+       }
+      ],
+      "card": {
+       "left": 8,
+       "top": 8,
+       "right": 836,
+       "bottom": 376
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 509,
+        "top": 198,
+        "right": 809,
+        "bottom": 254
+       },
+       {
+        "left": 509,
+        "top": 262,
+        "right": 809,
+        "bottom": 318
+       }
+      ],
+      "card": {
+       "left": 8,
+       "top": 8,
+       "right": 836,
+       "bottom": 376
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCaughtHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 680,
+      "top": 8,
+      "right": 776,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": "modal modal--stamps stamp-auto",
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterStartHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 680,
+      "top": 8,
+      "right": 776,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기처음 화면",
+     "linkBox": {
+      "left": 26,
+      "top": 322,
+      "right": 165,
+      "bottom": 358
+     },
+     "linkOverlaps": 2,
+     "linkInside": true,
+     "pair": {
+      "labels": [
+       "건너뛰기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 26,
+        "top": 322,
+        "right": 85,
+        "bottom": 358
+       },
+       {
+        "left": 99,
+        "top": 322,
+        "right": 165,
+        "bottom": 358
+       }
+      ],
+      "overlaps": 0,
+      "inside": true
+     },
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterPlacementHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 680,
+      "top": 8,
+      "right": 776,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterResultHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 680,
+      "top": 8,
+      "right": 776,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCatchReload": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 740,
+      "top": 8,
+      "right": 836,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
@@ -529,6 +1901,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -544,6 +1933,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -559,6 +1965,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -574,6 +1997,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -589,6 +2029,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -604,7 +2056,152 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기"
+      ],
+      "boxes": [
+       {
+        "left": 234,
+        "top": 782,
+        "right": 534,
+        "bottom": 848
+       }
+      ],
+      "card": {
+       "left": 114,
+       "top": 132,
+       "right": 654,
+       "bottom": 886
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기",
+     "linkBox": {
+      "left": 78,
+      "top": 934,
+      "right": 133,
+      "bottom": 970
+     },
+     "linkOverlaps": 0,
+     "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
     }
@@ -624,6 +2221,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -639,6 +2253,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 604,
+      "top": 8,
+      "right": 700,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -654,6 +2280,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -669,6 +2312,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 604,
+      "top": 8,
+      "right": 700,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -689,6 +2344,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -709,6 +2376,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -724,6 +2403,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 604,
+      "top": 8,
+      "right": 700,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -739,6 +2430,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -754,6 +2462,356 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 234,
+        "top": 745,
+        "right": 534,
+        "bottom": 811
+       },
+       {
+        "left": 234,
+        "top": 819,
+        "right": 534,
+        "bottom": 885
+       }
+      ],
+      "card": {
+       "left": 114,
+       "top": 95,
+       "right": 654,
+       "bottom": 923
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 234,
+        "top": 745,
+        "right": 534,
+        "bottom": 811
+       },
+       {
+        "left": 234,
+        "top": 819,
+        "right": 534,
+        "bottom": 885
+       }
+      ],
+      "card": {
+       "left": 114,
+       "top": 95,
+       "right": 654,
+       "bottom": 923
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCaughtHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 604,
+      "top": 8,
+      "right": 700,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": "modal modal--stamps stamp-auto",
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterStartHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 604,
+      "top": 8,
+      "right": 700,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기처음 화면",
+     "linkBox": {
+      "left": 78,
+      "top": 934,
+      "right": 217,
+      "bottom": 970
+     },
+     "linkOverlaps": 2,
+     "linkInside": true,
+     "pair": {
+      "labels": [
+       "건너뛰기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 78,
+        "top": 934,
+        "right": 137,
+        "bottom": 970
+       },
+       {
+        "left": 151,
+        "top": 934,
+        "right": 217,
+        "bottom": 970
+       }
+      ],
+      "overlaps": 0,
+      "inside": true
+     },
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterPlacementHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 604,
+      "top": 8,
+      "right": 700,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterResultHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 604,
+      "top": 8,
+      "right": 700,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCatchReload": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 664,
+      "top": 8,
+      "right": 760,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
@@ -787,6 +2845,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -802,6 +2877,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -817,6 +2909,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -832,6 +2941,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -847,6 +2973,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -862,7 +3000,152 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기"
+      ],
+      "boxes": [
+       {
+        "left": 609,
+        "top": 439,
+        "right": 909,
+        "bottom": 505
+       }
+      ],
+      "card": {
+       "left": 82,
+       "top": 101,
+       "right": 942,
+       "bottom": 661
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기",
+     "linkBox": {
+      "left": 108,
+      "top": 595,
+      "right": 163,
+      "bottom": 631
+     },
+     "linkOverlaps": 0,
+     "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
     }
@@ -882,6 +3165,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -897,6 +3197,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 860,
+      "top": 8,
+      "right": 956,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -912,6 +3224,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -927,6 +3256,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 860,
+      "top": 8,
+      "right": 956,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -947,6 +3288,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -967,6 +3320,18 @@
      },
      "linkOverlaps": 0,
      "linkInside": true,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -982,6 +3347,18 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 860,
+      "top": 8,
+      "right": 956,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -997,6 +3374,23 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 68,
+      "top": 8,
+      "right": 164,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "",
      "limit": "catches:0/3",
      "scrolls": false
@@ -1012,6 +3406,356 @@
      "linkBox": null,
      "linkOverlaps": 0,
      "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 609,
+        "top": 402,
+        "right": 909,
+        "bottom": 468
+       },
+       {
+        "left": 609,
+        "top": 476,
+        "right": 909,
+        "bottom": 542
+       }
+      ],
+      "card": {
+       "left": 82,
+       "top": 101,
+       "right": 942,
+       "bottom": 661
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "caughtCard": {
+     "screen": "battle",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": {
+      "labels": [
+       "모험 떠나기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 609,
+        "top": 402,
+        "right": 909,
+        "bottom": 468
+       },
+       {
+        "left": 609,
+        "top": 476,
+        "right": 909,
+        "bottom": 542
+       }
+      ],
+      "card": {
+       "left": 82,
+       "top": 101,
+       "right": 942,
+       "bottom": 661
+      },
+      "inside": true,
+      "overlaps": 0
+     },
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCaughtHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 860,
+      "top": 8,
+      "right": 956,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": "modal modal--stamps stamp-auto",
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "startLevel": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterStartHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 860,
+      "top": 8,
+      "right": 956,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placement": {
+     "screen": "placement",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": "건너뛰기처음 화면",
+     "linkBox": {
+      "left": 108,
+      "top": 595,
+      "right": 247,
+      "bottom": 631
+     },
+     "linkOverlaps": 2,
+     "linkInside": true,
+     "pair": {
+      "labels": [
+       "건너뛰기",
+       "처음 화면"
+      ],
+      "boxes": [
+       {
+        "left": 108,
+        "top": 595,
+        "right": 167,
+        "bottom": 631
+       },
+       {
+        "left": 181,
+        "top": 595,
+        "right": 247,
+        "bottom": 631
+       }
+      ],
+      "overlaps": 0,
+      "inside": true
+     },
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterPlacementHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 860,
+      "top": 8,
+      "right": 956,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "placementResult": {
+     "screen": "placementResult",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterResultHome": {
+     "screen": "title",
+     "step": null,
+     "home": null,
+     "menu": false,
+     "settings": true,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 860,
+      "top": 8,
+      "right": 956,
+      "bottom": 60
+     },
+     "homeBox": null,
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
+     "caught": "25",
+     "limit": "catches:0/3",
+     "scrolls": false
+    },
+    "afterCatchReload": {
+     "screen": "startLevel",
+     "step": null,
+     "home": "처음 화면",
+     "menu": false,
+     "settings": false,
+     "skip": false,
+     "link": null,
+     "linkBox": null,
+     "linkOverlaps": 0,
+     "linkInside": null,
+     "pair": null,
+     "result": null,
+     "limitChip": {
+      "left": 920,
+      "top": 8,
+      "right": 1016,
+      "bottom": 60
+     },
+     "homeBox": {
+      "left": 8,
+      "top": 8,
+      "right": 60,
+      "bottom": 60
+     },
+     "modal": null,
+     "stamps": 1,
+     "ages": ",,,",
      "caught": "25",
      "limit": "catches:0/3",
      "scrolls": false
