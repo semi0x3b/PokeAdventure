@@ -418,7 +418,9 @@
       };
       return choosePlayLimit ? playChoice(original.playLimit, epoch, register) : register();
     }
-    const verifiedRecord = await verified(pin, name, epoch);
+    // 이 기기에 수첩이 있으면 다른 이름으로 새 수첩을 만들 수 없다(기기당 하나). 새 이름을 넣은 부모가 왜 안 되는지 알 수 있게 알린다.
+    // 이름·비밀번호 중 어느 쪽이 틀렸는지는 가르지 않는다.
+    const verifiedRecord = await verified(pin, name, epoch, '이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.');
     if (!choosePlayLimit) return reopenNotebook(verifiedRecord);
     // 선택하기 전에는 로그인 상태를 남기지 않는다. 선택 직전에 다시 읽어 다른 창에서 저장한 진행을 보존한다.
     return playChoice(verifiedRecord.state.playLimit, epoch, play => {

@@ -2027,7 +2027,7 @@
     });
     // 창 바깥(어두운 곳)을 누르면 닫는다 — 닫기 버튼과 같은 길(2026-11-13 Aside QA: 아래로 내리면 X 가 안 보이고 바깥을 눌러도 안 닫혔다).
     modalRoot.querySelector('.modal-backdrop')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) modalRoot.querySelector('[data-action=close-modal]')?.click();
+      if (event.target === event.currentTarget && event.currentTarget.dataset.outside !== 'keep') modalRoot.querySelector('[data-action=close-modal]')?.click();
     });
     modalRoot.restoreFocus = previousFocus;
   }
@@ -2142,7 +2142,7 @@
           closeModal();
           toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
           if (next) next(); else render();
-        });
+        }, register ? '아직 수첩을 만들지 않았어요. 놀이 한도를 고르면 만들어져요.' : '아직 수첩을 열지 않았어요. 놀이 한도를 고르면 열려요.');
       } catch (error) {
         if (!form.isConnected) return;
         checking = false;
@@ -2158,7 +2158,9 @@
     catches: { label: '잡기', unit: '마리', amountLabel: '잡을 마릿수', defaultAmount: 1 },
     time: { label: '시간', unit: '분', amountLabel: '놀이 시간(분)', defaultAmount: 10 }
   };
-  function playLimitModal(choice, onStart = closeModal) {
+  // unfinished: 수첩을 만들거나 여는 중에 뜬 창이면 닫았을 때 띄울 안내. 고르기 전에는 수첩을 저장하지 않으므로(js/storage.js playChoice)
+  // 말없이 닫히면 가입이 안 된 줄 모른다. 「내 수첩 만들기」 버튼 자리가 이 창의 바깥이라 그 자리를 한 번 더 누르면 닫히던 것도 막는다(X·Esc 는 그대로).
+  function playLimitModal(choice, onStart = closeModal, unfinished = '') {
     const options = Object.entries(PLAY_LIMIT_OPTIONS).map(([mode, option]) => {
       const isDefault = mode === choice.limit.mode;
       const amount = isDefault ? choice.limit.amount : option.defaultAmount;
@@ -2167,6 +2169,10 @@
     }).join('');
     showModal('<h2 id="modal-title" tabindex="-1">이번 놀이 한도</h2>', `<div class="play-limit-options">${options}</div><p class="form-error" id="play-limit-error" role="alert"></p>`, 'modal--play-limit');
     modalRoot.querySelector('#modal-title')?.focus({ preventScroll: true });
+    if (unfinished) {
+      modalRoot.querySelector('.modal-backdrop').dataset.outside = 'keep';
+      modalRoot.querySelector('.modal').dataset.closeNotice = unfinished;
+    }
     const errorLine = modalRoot.querySelector('#play-limit-error');
     for (const mode of Object.keys(PLAY_LIMIT_OPTIONS)) {
       const form = modalRoot.querySelector(`#play-limit-${mode}`);
@@ -3232,7 +3238,12 @@
         });
         break;
       }
-      case 'close-modal': closeModal(); break;
+      case 'close-modal': {
+        const notice = modalRoot.querySelector('.modal')?.dataset.closeNotice;
+        closeModal();
+        if (notice) toast(notice);
+        break;
+      }
       case 'auth-login': authModal(false, modalRoot.authNext); break;
       case 'auth-register': authModal(true, modalRoot.authNext); break;
       case 'account': authModal(); break;

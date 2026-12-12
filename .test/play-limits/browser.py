@@ -110,7 +110,7 @@ def sign_in(page, wrong_first=False):
     if wrong_first:
         pin(page, '0000')
         submit.click()
-        expect(page.locator('#auth-error')).to_have_text('이름 또는 비밀번호가 맞지 않아요.')
+        expect(page.locator('#auth-error')).to_have_text('이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.')
         expect(page.locator('.modal--play-limit')).to_have_count(0)
         # 올바른 비밀번호를 입력하기 전에 네 자리 입력을 비운다.
         for _ in range(4):
