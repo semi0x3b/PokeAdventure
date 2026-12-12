@@ -99,6 +99,8 @@
     let cleanupView = () => {};
     let introFinished = false;
     let readCurrentWord = () => {};
+    // 다른 기기에서 쓴 낱말 수가 들어오면(game.js) 지금 낱말의 선물 칸만 다시 칠한다.
+    let repaintGift = () => {};
     let lastReadWordId = null;
     // 선물 연출 예약은 화면을 다시 그려도(넘기기·탭) 남겨 두고, 글자 쓰기를 떠날 때만 취소한다.
     let revealTimer = null;
@@ -282,6 +284,9 @@
         balls.id = 'wordbook-gift-balls';
         sample.setAttribute('aria-describedby', balls.id);
         paintBalls(false, false);
+        // 통과한 뒤 도장·선물 연출 중에는 그대로 둔다. 다음 낱말을 그릴 때 새 수로 칠한다.
+        repaintGift = () => { if (acceptingInput) paintBalls(false, false); };
+        cleanups.push(() => { repaintGift = () => {}; });
       }
 
       const stage = node('div', 'wordbook-stage');
@@ -540,6 +545,7 @@
         render();
         return true;
       },
+      refreshGift() { if (!destroyed) repaintGift(); },
       destroy() {
         if (destroyed) return;
         destroyed = true;
