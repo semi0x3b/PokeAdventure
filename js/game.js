@@ -2551,7 +2551,7 @@
     const play = () => { if (tracingPad === pad) pad.replay(); };
     if (!deferBattleStep(play)) play();
   }
-  // 다 썼어요: 쓴 획의 절반 이상이 글자 안에 들어오면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
+  // 다 썼어요·끝까지 따라 씀: 연습장 채점(GuidedTracingPad.judge — 획을 따라 썼고 글자 밖 낙서가 적음)을 통과하면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
   function checkTrace(markMs = ANSWER_MARK_MS) {
     const pad = tracingPad;
     if (!pad || busy || !battleQuestionOpen() || battle.phase !== 'question' || !currentQuestion().trace) return;
