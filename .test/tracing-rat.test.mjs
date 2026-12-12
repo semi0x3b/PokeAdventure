@@ -54,8 +54,9 @@ test('지원 한글 438자의 획이 점으로 축소되지 않고, 정해진 �
         const originalOverlap = raw.filter(p => nearPath(p, template.strokes[prior]) < 1.5).length / raw.length;
         const overlap = stroke.filter(p => nearPath(p, actual.strokes[prior]) < 1.5).length / stroke.length;
         assert.ok(originalOverlap >= .3 || overlap <= .8, character + ' ' + (index + 1) + '획이 앞 획을 중복하지 않는다');
-        if (nearPath(raw[0], template.strokes[prior]) < .25) assert.ok(nearPath(stroke[0], actual.strokes[prior]) < 6, character + ' 시작 접점');
-        if (nearPath(raw.at(-1), template.strokes[prior]) < .25) assert.ok(nearPath(stroke.at(-1), actual.strokes[prior]) < 6, character + ' 끝 접점');
+        // 획 끝이 옆 획을 따라 꺾여 들어간 꼬리(최대 8단위)를 잘라 냈으므로 만나는 자리는 8단위 안이면 된다(tools/repair-tracing-hooks.mjs).
+        if (nearPath(raw[0], template.strokes[prior]) < .25) assert.ok(nearPath(stroke[0], actual.strokes[prior]) < 8, character + ' 시작 접점');
+        if (nearPath(raw.at(-1), template.strokes[prior]) < .25) assert.ok(nearPath(stroke.at(-1), actual.strokes[prior]) < 8, character + ' 끝 접점');
         const other = template.strokes[prior];
         const sharedHeight = Math.min(...[raw, other].map(s => Math.max(...s.map(p => p.y)))) - Math.max(...[raw, other].map(s => Math.min(...s.map(p => p.y))));
         if (span(raw, 'x') < .1 && span(other, 'x') < .1 && sharedHeight > 5 && Math.abs(raw[0].x - other[0].x) > 5) {
