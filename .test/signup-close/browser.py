@@ -70,7 +70,10 @@ def run(browser, url, size):
         submit_to_limit(page)
     page.locator('.modal--play-limit [data-action=close-modal]').tap()
     page.wait_for_timeout(250)
-    states.append(state(page)); shots.append(shot(page))
+    states.append(state(page))
+    # 고친 뒤에는 튜토리얼 첫 카드가 다 뜬 뒤(알림이 아직 보일 때) 찍는다.
+    page.wait_for_timeout(900)
+    shots.append(shot(page))
     # 고치기 전에는 닫아도 수첩이 없으니 한도를 골라 끝까지 만든다(고친 뒤에는 닫을 때 「제한 없음」으로 이미 만들어졌다).
     if not states[1]['user']:
         fill(page, '시험수첩', '2468')

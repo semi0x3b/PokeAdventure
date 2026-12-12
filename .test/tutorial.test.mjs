@@ -264,6 +264,20 @@ test('피카츄를 잡은 뒤 단계(잡았다 카드·나이 고르기·시작 
   assert.deepEqual(['mathAge', 'koreanAge', 'englishAge', 'creativeAge'].map(key => h.storage.state.settings[key]), [undefined, undefined, undefined, undefined], '과목 나이는 정해지지 않은 채');
 });
 
+test('놀이 한도에 닿은 뒤 시작 진단의 「처음 화면」은 처음 화면이 아니라 쉼 화면으로 간다', async () => {
+  const h = harness();
+  h.game.setScreen('tutorial');
+  await h.click('[data-action]', { action: 'skip-tutorial' });
+  await h.advance(2000);
+  h.main.querySelector('[data-start-age="6"]').click();
+  await h.advance(2000);
+  assert.equal(h.game.screen, 'placement');
+  h.storage.state.playLimit = { mode: 'catches', amount: 1, startedAt: 1, id: 'a'.repeat(20), caught: [1] };
+  await h.click('[data-action]', { action: 'tutorial-home' });
+  await h.advance(30000);
+  assert.equal(h.game.screen, 'rest');
+});
+
 test('피카츄 잡았다 카드의 보조 버튼 「처음 화면」: 「모험 떠나기」 아래 하나, 누르면 처음 화면', async () => {
   const h = harness();
   h.game.setScreen('tutorial');
