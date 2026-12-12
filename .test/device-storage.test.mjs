@@ -68,7 +68,7 @@ test('이름이 다르거나 PIN이 틀린 시도를 여섯 번 해도 잠기지
   const h=await registered();await h.storage.logout();
   for(let i=0;i<6;i++){
     const started=performance.now();
-    await assert.rejects(h.storage.authenticate('login',i%2?'다른이름':NAME,'0000'),/^Error: 이름 또는 비밀번호가 맞지 않아요\.$/);
+    await assert.rejects(h.storage.authenticate('login',i%2?'다른이름':NAME,'0000'),/^Error: 이름 또는 비밀번호가 맞지 않아요\. 이 기기에는 수첩이 하나만 있어요\.$/);
     assert.ok(performance.now()-started>=950,'틀린 답은 1초쯤 늦게');
   }
   assert.equal(h.disk().failedAttempts,0);assert.equal(h.disk().lockedUntil,0);

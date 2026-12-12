@@ -166,9 +166,11 @@
     }
     return images.get(id);
   }
-  function toast(message) {
+  // keep: 튜토리얼 첫 카드가 가입 알림을 거둘 때도 남길 알림(고르지 않은 한도를 적용했다는 안내).
+  function toast(message, keep = false) {
     const element = document.querySelector('#toast');
     element.textContent = message;
+    element.dataset.keep = String(keep);
     element.classList.add('visible');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => element.classList.remove('visible'), 3300);
@@ -222,17 +224,16 @@
     syncAudio();
   }
   function tutorialFirst(next) {
-    // 처음부터 다시 한 바로 뒤의 처음 화면은 한 번 그대로 보여 준다(「시작」을 누르면 아래 규칙대로 튜토리얼).
-    if (next === 'title' && resetTitleFor !== null && resetTitleFor === S.user?.name) return false;
+    // 처음부터 다시 한 바로 뒤, 그리고 튜토리얼에서 「처음 화면」으로 나온 뒤의 처음 화면은 한 번 그대로 보여 준다(「시작」을 누르면 아래 규칙대로 튜토리얼).
+    if (titleHeld(next)) return false;
     return Boolean(window.Tutorial?.needed(S)) && !['tutorial', 'battle'].includes(next);
   }
   function canSkipTutorial() {
     return Boolean(window.Tutorial?.needed(S)) &&
       (screen === 'tutorial' || screen === 'battle' && battle?.tutorial === true);
   }
-  function skipTutorial() {
-    if (!canSkipTutorial()) return;
-    // 진행 중이던 답변·포획 처리가 나중에 화면이나 기록을 되돌리지 않게 먼저 무효화한다.
+  // 튜토리얼을 떠날 때: 진행 중이던 답변·포획 처리가 나중에 화면이나 기록을 되돌리지 않게 먼저 무효화한다.
+  function stopTutorialScene() {
     answerMotionId++;
     battle = null;
     busy = false;
@@ -242,12 +243,41 @@
     window.VoiceGuide?.cancel();
     tracingPad?.destroy();
     tracingPad = null;
+  }
+  function skipTutorial() {
+    if (!canSkipTutorial()) return;
+    stopTutorialScene();
     const id = Tutorial.STARTER;
     S.update({ caught: [...new Set([...S.state.caught, id])], companions: [id], companion: id }, true);
     void travelTo('regions', 'travel', '피카츄와 모험을 떠나자!');
   }
-  // 처음부터 다시 하기(progressreset) 뒤 처음 화면을 그대로 둘 계정 이름. 다른 화면으로 가면 null.
-  let resetTitleFor = null;
+  // 튜토리얼에서 처음 화면으로(2026-12-12 세미 님 「튜토리얼에도 처음부터 … 버튼 만들어서 홈으로」): 카드·캐릭터 고르기는 왼쪽 위 「처음 화면」,
+  // 첫 배틀은 문제 창 왼쪽 아래 글씨(js/battle-view.js runAwayLink). 전에는 「처음 화면」을 눌러도 튜토리얼 첫 카드로 되돌아왔다.
+  // 튜토리얼 진행은 저장하지 않는다(잡은 포켓몬이 없으면 튜토리얼). 하던 첫 배틀은 버리고, 다시 들어오면 첫 카드부터 한다.
+  function leaveTutorial() {
+    if (!canSkipTutorial()) return;
+    stopTutorialScene();
+    holdTitle();
+  }
+  // 피카츄를 잡은 뒤 단계에서 처음 화면으로(2026-12-12 세미 님 「잡았다 카드·나이 고르기·시작 진단에도 처음 화면 버튼」):
+  // 잡았다 카드는 보조 버튼, 나이 고르기·진단 결과는 왼쪽 위 「처음 화면」, 진단 문제 창은 「건너뛰기」 옆 글씨.
+  // 피카츄는 이미 저장됐다. 진단 진행은 원래 저장하지 않으니 버리고, 다시 들어오면 나이 고르기부터 한다. 설정에서 연 다시 진단에는 없다(「그만하기」·「바꾸지 않기」가 있다).
+  function leaveAfterTutorial() {
+    const caughtCard = screen === 'battle' && battle?.tutorial === true && battle.phase === 'caught';
+    const starting = screen === 'startLevel' || (['placement', 'placementResult'].includes(screen) && placement?.from === 'start');
+    if (!caughtCard && !starting) return;
+    if (enterPlayRest()) return;
+    placement = null;
+    stopTutorialScene();
+    holdTitle();
+  }
+  function holdTitle() {
+    titleHeldFor = S.user.name;
+    void travelTo('title', 'return');
+  }
+  // 튜토리얼·시작 단계가 남아 있어도 처음 화면을 한 번 그대로 둘 계정 이름(처음부터 다시 하기 뒤·튜토리얼이나 시작 단계에서 나온 뒤). 다른 화면으로 가면 null.
+  let titleHeldFor = null;
+  function titleHeld(next) { return next === 'title' && titleHeldFor !== null && titleHeldFor === S.user?.name; }
   // 같이 다닐 친구 안내(2026-11-13 사용자 「세 마리 잡고 나면 같이 다닐 포켓몬을 정할 수 있다고」): 잡은 포켓몬이 3마리 이상이 된 뒤
   // 잡았다 화면을 떠나거나(「계속」·도감 등 어느 버튼이든) 출석·글자 쓰기 선물 장면을 닫을 때 카드 한 장.
   // 둘째 포켓몬은 잡을 때 빈 동행 칸에 저절로 들어가므로, 셋째부터 누구와 다닐지 고를 거리가 생긴다.
@@ -320,7 +350,7 @@
     if (!S.user || S.state.caught.length !== 1) return false;
     return !R.SUBJECTS.some(subject => Object.hasOwn(S.state.settings, R.AGE_KEYS[subject]));
   }
-  function startLevelFirst(next) { return !['startLevel', 'placement', 'placementResult', 'tutorial', 'battle'].includes(next) && startLevelDue(); }
+  function startLevelFirst(next) { return !['startLevel', 'placement', 'placementResult', 'tutorial', 'battle'].includes(next) && !titleHeld(next) && startLevelDue(); }
   function partyGuideFirst(next) { return screen === 'battle' && battle?.phase === 'caught' && next !== 'battle' && partyGuideDue(); }
   const PARENT_MODALS = '.modal--settings, .modal--form, .modal--play-limit, .modal--confirm';
   const PLAY_CHECKPOINT_MS = 1000;
@@ -423,7 +453,7 @@
       tracingPad?.destroy(); tracingPad = null;
       placement = null; battle = null; field = null;
     } else {
-      if (next !== 'title') resetTitleFor = null;
+      if (next !== 'title') titleHeldFor = null;
       // 피카츄를 잡기 전에는 튜토리얼과 첫 배틀을 거친다.
       if (tutorialFirst(next)) next = 'tutorial';
       if (startLevelFirst(next)) { startLevelReturn = next; next = 'startLevel'; }
@@ -1363,7 +1393,7 @@
       heading = battleCallout;
       // 잡았다·도망 화면은 큰 버튼 하나만(도감은 필드 모서리 버튼으로 간다).
       // 튜토리얼 첫 포획 뒤에는 필드가 없으니 지역 고르기로 간다.
-      if (phase !== 'reveal') controls = battle.tutorial ? battleButton('모험 떠나기', 'regions', 'map') : battleButton('계속', 'back-field', 'map') + battleButton('다른 마을 가기', 'regions', 'map', true);
+      if (phase !== 'reveal') controls = battle.tutorial ? battleButton('모험 떠나기', 'regions', 'map') + battleButton('처음 화면', 'tutorial-home', 'home', true) : battleButton('계속', 'back-field', 'map') + battleButton('다른 마을 가기', 'regions', 'map', true);
     }
     const companionId = S.state.companion;
     const companionPokemon = POKEMON.find(p => p.id === companionId);
@@ -2041,6 +2071,7 @@
     keys.clear();
     // 열린 창을 다시 그릴 때(설정 바꾸기 등)는 등장 움직임을 다시 하지 않는다.
     const replacing = Boolean(modalRoot.firstChild);
+    modalRoot.afterDismiss = null;
     modalRoot.innerHTML = `<div class="modal-backdrop${replacing ? ' is-replacing' : ''}"><section class="modal${variant ? ' ' + variant : ''}" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-header">${title}<button class="close-button" data-action="close-modal" aria-label="닫기"><span class="ui-icon icon-close" aria-hidden="true"></span></button></div>${content}</section></div>`;
     checkpointPlayTime();
     updatePlayLimitStatus();
@@ -2058,7 +2089,7 @@
     });
     // 창 바깥(어두운 곳)을 누르면 닫는다 — 닫기 버튼과 같은 길(2026-11-13 Aside QA: 아래로 내리면 X 가 안 보이고 바깥을 눌러도 안 닫혔다).
     modalRoot.querySelector('.modal-backdrop')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) modalRoot.querySelector('[data-action=close-modal]')?.click();
+      if (event.target === event.currentTarget && event.currentTarget.dataset.outside !== 'keep') modalRoot.querySelector('[data-action=close-modal]')?.click();
     });
     modalRoot.restoreFocus = previousFocus;
   }
@@ -2071,7 +2102,7 @@
   // 창 뒤의 보기·버튼은 창 바깥 어두운 곳(modal-backdrop)이 덮고, 키보드 1~4 는 창이 있으면 무시한다(아래 keydown).
   const afterModal = [];
   function closeModal() {
-    document.body.classList.remove('modal-open');modalRoot.innerHTML = ''; modalRoot.restoreFocus?.focus({ preventScroll:true });
+    document.body.classList.remove('modal-open');modalRoot.innerHTML = ''; modalRoot.afterDismiss = null; modalRoot.restoreFocus?.focus({ preventScroll:true });
     checkpointPlayTime();
     updatePlayLimitStatus();
     if (screen === 'battle' || afterModal.length) setTimeout(resumeBattle, 0);
@@ -2166,14 +2197,22 @@
         }
         if (confirmParent) { playLimitModal(choice); return; }
         const remember = rememberName.checked;
-        playLimitModal(choice, () => {
+        const opened = (message, keep = false) => {
           if (remember) removeLocal(rememberKey);
           else writeLocal(rememberKey, 'false');
           sessionLocked = false;
           closeModal();
-          toast(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!');
+          toast(message, keep);
           if (next) next(); else render();
-        });
+        };
+        // 고르지 않고 닫았을 때(2026-12-12 세미 님 결정): 새 수첩은 「제한 없음」으로 만들고 그렇게 했다고 알린다. 있던 수첩을 여는 중이면 열지 않고 알리기만 한다.
+        const dismissed = register ? () => {
+          try { choice.start('none', 0); }
+          catch (error) { toast(error.message); return; }
+          opened('제한 없음으로 새 수첩을 만들었어요!', true);
+          window.DeviceSync?.flush();
+        } : () => toast('아직 수첩을 열지 않았어요. 놀이 한도를 고르면 열려요.');
+        playLimitModal(choice, () => opened(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!'), dismissed);
       } catch (error) {
         if (!form.isConnected) return;
         checking = false;
@@ -2189,7 +2228,9 @@
     catches: { label: '잡기', unit: '마리', amountLabel: '잡을 마릿수', defaultAmount: 1 },
     time: { label: '시간', unit: '분', amountLabel: '놀이 시간(분)', defaultAmount: 10 }
   };
-  function playLimitModal(choice, onStart = closeModal) {
+  // onDismiss: 수첩을 만들거나 여는 중에 뜬 창을 고르지 않고 닫았을 때 할 일. 고르기 전에는 수첩을 저장하지 않으므로(js/storage.js playChoice)
+  // 말없이 닫히면 가입이 안 된 줄 모른다. 「내 수첩 만들기」 버튼 자리가 이 창의 바깥이라 그 자리를 한 번 더 누르면 닫히던 것도 막는다(X·Esc 는 그대로).
+  function playLimitModal(choice, onStart = closeModal, onDismiss = null) {
     const options = Object.entries(PLAY_LIMIT_OPTIONS).map(([mode, option]) => {
       const isDefault = mode === choice.limit.mode;
       const amount = isDefault ? choice.limit.amount : option.defaultAmount;
@@ -2198,6 +2239,10 @@
     }).join('');
     showModal('<h2 id="modal-title" tabindex="-1">이번 놀이 한도</h2>', `<div class="play-limit-options">${options}</div><p class="form-error" id="play-limit-error" role="alert"></p>`, 'modal--play-limit');
     modalRoot.querySelector('#modal-title')?.focus({ preventScroll: true });
+    if (onDismiss) {
+      modalRoot.querySelector('.modal-backdrop').dataset.outside = 'keep';
+      modalRoot.afterDismiss = onDismiss;
+    }
     const errorLine = modalRoot.querySelector('#play-limit-error');
     for (const mode of Object.keys(PLAY_LIMIT_OPTIONS)) {
       const form = modalRoot.querySelector(`#play-limit-${mode}`);
@@ -2443,7 +2488,7 @@
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
   // 이 기기에 남은 그 계정의 처음 한 번 기록(기능 소개·같이 다닐 친구 안내·도장판 본 날·음성 안내 횟수·글자 쓰기 다 쓴 낱말)을
   // 지우고, 하던 배틀·필드·최근 문제를 버린 뒤 처음 화면으로. 필드 확대 배율(field-zoom)은 기기 화면 설정이라 남긴다.
-  // 처음 화면은 한 번 그대로 보여 주고(resetTitleFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
+  // 처음 화면은 한 번 그대로 보여 주고(titleHeldFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
   function startOver(name) {
     for (const key of [partyGuideKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), stampBoardKey(name)]) removeLocal(key);
     window.FeatureTour?.forget?.(name);
@@ -2456,7 +2501,7 @@
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
     closeModal();
-    resetTitleFor = name;
+    titleHeldFor = name;
     // 처음 화면을 새로 들어온 것처럼(톡톡 등장·「모험 시작」 안내 말) 그린다.
     main.innerHTML = '';
     setScreen('title');
@@ -2913,7 +2958,9 @@
   // 튜토리얼 카드 3장(js/tutorial.js). 셋째 카드 「다음」에서 숲 배경으로 피카츄와 바로 배틀한다(필드 걷기 없이).
   function tutorialScreen() {
     // 첫 카드가 환영 인사라 가입 알림(「새 수첩을 만들었어요!」)은 거둔다. 세로 화면에서 「다음」 버튼을 가린다.
-    document.querySelector('#toast')?.classList.remove('visible');
+    // 한도를 고르지 않고 닫아 「제한 없음」으로 만든 알림만은 남긴다(1.12.3) — 부모가 고르지 않은 한도가 적용된 것을 알아야 한다.
+    const signupToast = document.querySelector('#toast');
+    if (signupToast?.dataset?.keep !== 'true') signupToast?.classList.remove('visible');
     Tutorial.mount(main, {
       read: readTutorialCard,
       onDone: trainerPickScreen
@@ -3023,7 +3070,10 @@
     const steps = R.SUBJECTS.map((subject, index) => `<li class="placement-step${index < placement.subject ? ' is-done' : index === placement.subject ? ' is-now' : ''}"${index === placement.subject ? ' aria-current="step"' : ''}>` +
       `<span class="ui-icon icon-${subject}" aria-hidden="true"></span><span>${areas[subject]}</span></li>`).join('');
     // 건너뛰기는 배틀 도망가기처럼 문제 창 왼쪽 아래 작은 글씨(1.11.3 세미 님 「건너뛰기는 기존대로」).
-    const footer = `<button class="gb-run-away" type="button" data-action="placement-skip">${placement.from === 'start' ? '건너뛰기' : '그만하기'}</button>`;
+    // 창 왼쪽 아래 작은 글씨: 시작 진단은 「건너뛰기」와 「처음 화면」 둘, 설정에서 연 다시 진단은 「그만하기」 하나.
+    const footer = placement.from === 'start'
+      ? '<div class="gb-run-away gb-run-away--pair"><button type="button" data-action="placement-skip">건너뛰기</button><button type="button" data-action="tutorial-home">처음 화면</button></div>'
+      : '<button class="gb-run-away" type="button" data-action="placement-skip">그만하기</button>';
     main.innerHTML = '<section class="go-battle gb-placement" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>' +
       `<ol class="placement-steps" aria-label="과목 진행">${steps}</ol>` +
       BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
@@ -3062,7 +3112,7 @@
     const again = placement.from === 'settings';
     const rows = R.SUBJECTS.map(subject => ageStepper(subject, placement.result[subject], 'data-placement-age', again && placement.before[subject] !== placement.result[subject] ? placement.before[subject] : null)).join('');
     const pop = order => redraw ? '' : ` pop" style="--order:${order}`;
-    main.innerHTML = `<section class="tutorial-screen${redraw ? '' : ' is-entering'}" data-guide="placement">` +
+    main.innerHTML = `<section class="tutorial-screen${redraw ? '' : ' is-entering'}" data-guide="placement" data-from="${placement.from}">` +
       '<div class="title-backdrop" aria-hidden="true"></div><span class="title-cloud title-cloud--one" aria-hidden="true"></span><span class="title-cloud title-cloud--two" aria-hidden="true"></span>' +
       `<div class="tutorial-pick"><h2 class="tutorial-pick-title${pop(0)}">${again ? '이렇게 바꿔 볼까요?' : '이렇게 시작해 볼까요?'}</h2>` +
       `<div class="subject-ages placement-ages${pop(1)}">${rows}</div>` +
@@ -3129,11 +3179,13 @@
   let yardsReturn = 'title';
   // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
   function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
-  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', practice: 'title' }[screen]; }
+  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', practice: 'title' }[screen]; }
   function goBack() {
     if (enterPlayRest()) return;
     if (screen === 'furniture' && furnitureSession) { furnitureSession.back(); return; }
     if (screen === 'wordbook' && wordbookSession?.back()) return;
+    if (screen === 'tutorial') { leaveTutorial(); return; }
+    if (screen === 'startLevel' || screen === 'placementResult') { leaveAfterTutorial(); return; }
     const previous = backTarget();
     if (!previous) return;
     void travelTo(previous, 'return');
@@ -3148,7 +3200,7 @@
     if (screen === 'rest') return Boolean(target.closest('.play-rest, #modal-root'));
     if (target.closest('[data-action="close-modal"]')) return true;
     if (document.querySelector('.gift-scene')) return Boolean(target.closest('[data-action="gift-close"]'));
-    if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"]'));
+    if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"], [data-action="tutorial-home"]'));
     if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
     if (screen === 'practice') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="nav-back"]'));
     return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="eraser-trace"], [data-action="read-question"], [data-action="run-away"]'));
@@ -3261,6 +3313,7 @@
       case 'menu': menuModal(); break;
       case 'home': void travelTo('title', 'return'); break;
       case 'skip-tutorial': skipTutorial(); break;
+      case 'tutorial-home': if (canSkipTutorial()) leaveTutorial(); else leaveAfterTutorial(); break;
       case 'start': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
@@ -3285,7 +3338,12 @@
         });
         break;
       }
-      case 'close-modal': closeModal(); break;
+      case 'close-modal': {
+        const afterDismiss = modalRoot.afterDismiss;
+        closeModal();
+        afterDismiss?.();
+        break;
+      }
       case 'auth-login': authModal(false, modalRoot.authNext); break;
       case 'auth-register': authModal(true, modalRoot.authNext); break;
       case 'account': authModal(); break;
@@ -3353,7 +3411,7 @@
         break;
       case 'logout':
         if (screen === 'battle' && !['caught','fled'].includes(battle.phase)) { toast('친구와의 만남을 끝낸 뒤 로그아웃해 주세요.'); break; }
-        try { await S.logout(); resetTitleFor = null; closeModal(); field = null; battle = null; setScreen('title'); }
+        try { await S.logout(); titleHeldFor = null; closeModal(); field = null; battle = null; setScreen('title'); }
         catch(error) { toast(error.message); }
         break;
       case 'reset-open':

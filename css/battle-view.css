@@ -1029,6 +1029,15 @@ body[data-screen=battle] .page-footer { display: none; }
   white-space: nowrap; cursor: pointer; touch-action: manipulation;
 }
 .gb-run-away:active { color: var(--c-ink); }
+/* 글씨 둘(시작 진단 「건너뛰기」·「처음 화면」): 같은 자리에 나란히, 낱낱의 모양은 글씨 하나일 때와 같다. */
+.gb-run-away--pair { display: flex; align-items: center; gap: var(--gap-m); cursor: default; }
+.gb-run-away--pair > button {
+  min-height: 36px; padding: 0 4px; border: 0; background: none; box-shadow: none;
+  color: inherit; font: inherit; white-space: nowrap; cursor: pointer; touch-action: manipulation;
+}
+.gb-run-away--pair > button:first-child { padding-left: 0; }
+.gb-run-away--pair > button:active { color: var(--c-ink); }
+.gb-run-away--pair > button:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 2px; border-radius: 6px; }
 .gb-run-away:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 2px; border-radius: 6px; }
 /* 가로 화면은 문제 칸(왼쪽)이 가운데 정렬이라 맨 위 줄이 창 가운데쯤 떠 있었다(1024×700 「어떻게 잡을까?」 y 325) → 맨 위 줄은 창 위에 붙이고,
    남는 높이는 그 아래와 마지막 줄 아래가 반씩 나눠 문제·그림은 남은 칸 가운데에 둔다. 넘치면 자동 여백이 0 이 되어 위에서부터 스크롤된다. */

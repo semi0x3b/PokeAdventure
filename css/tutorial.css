@@ -5,6 +5,14 @@
 /* 설정 왼쪽의 보조 동작. 첫 배틀에서도 같은 자리를 쓴다. */
 .tutorial-skip { position: fixed; z-index: 60; top: calc(var(--safe-top) + var(--gap-s)); right: calc(var(--safe-right) + var(--touch) + var(--gap-s) * 2); min-height: var(--touch); font-size: var(--fs-s); }
 .tutorial-skip[hidden] { display: none; }
+/* 튜토리얼 화면의 알림(「제한 없음으로 새 수첩을 만들었어요!」, 1.12.3): 아래 가운데에 두면 「다음」을 가려서
+   세로는 위쪽 막대 바로 아래, 가로는 피카츄가 선 왼쪽 반의 아래에 둔다. */
+body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + var(--touch) + var(--gap-l)); }
+@media (orientation: landscape) {
+  body[data-screen="tutorial"] #toast { top: auto; bottom: calc(var(--safe-bottom) + var(--gap-l)); left: 25%; max-width: calc(50% - 2 * var(--gap-l)); }
+  /* 그림자 띠도 왼쪽 반 안에만 깔아 오른쪽 카드·「다음」을 어둡게 하지 않는다. */
+  body[data-screen="tutorial"] #toast::before { width: 50vw; }
+}
 .tutorial-layout {
   position: relative;
   z-index: 1;
@@ -259,17 +267,18 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .tutorial-ages { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 860px, 150vh); width: min(100%, 860px, 150dvh); }
 }
-/* 시작 단계는 한 번 꼭 고르는 화면이라 이전·☰ 을 숨긴다(눌러도 이 화면으로 돌아온다). */
-body[data-screen="startLevel"] .topbar { display: none; }
+/* 시작 단계·진단 결과는 왼쪽 위 「처음 화면」만 둔다(1.12.3). ☰ 칸은 눌러도 이 화면으로 돌아오니 두지 않는다. */
+body:is([data-screen="startLevel"], [data-screen="placementResult"]) .top-actions--end { display: none; }
 /* 네모에 가깝게(2026-12-02 세미 님 「버튼은 너무 둥글게 하지 말고」): 과목별 올리기·내리기 카드 버튼과 시작 단계 제목·안내 칸. */
 [data-guide="level"] .tutorial-actions .button { border-radius: var(--r-s); }
 [data-guide="start"] .tutorial-pick-title, [data-guide="placement"] .tutorial-pick-title { border-radius: var(--r-s); }
 
 /* ---------- 시작 진단(1.11.0, game.js placement·placementResult) ----------
    진단: 들판 배경 위에 배틀과 같은 문제 창(.gb-popup, 어두운 막 없이). 맨 위는 과목 넷 진행 칸(지금 과목 강조, 끝난 과목은 흐리게).
-   결과: 제목 한 줄, 과목 넷 「− 7세 +」 카드, 주 버튼 「이대로 시작」(다시 진단이면 보조 「바꾸지 않기」). 둘 다 이전·☰ 없음(배틀처럼).
-   건너뛰기(다시 진단이면 그만하기)는 배틀 도망가기와 같은 문제 창 왼쪽 아래 작은 글씨(1.11.2 에 위 오른쪽으로 옮겼다가 1.11.3 에 되돌림). */
-body[data-screen="placement"] .topbar, body[data-screen="placementResult"] .topbar { display: none; }
+   결과: 제목 한 줄, 과목 넷 「− 7세 +」 카드, 주 버튼 「이대로 시작」(다시 진단이면 보조 「바꾸지 않기」). 문제 창은 이전·☰ 없음(배틀처럼), 시작 진단의 결과만 왼쪽 위 「처음 화면」.
+   건너뛰기(다시 진단이면 그만하기)는 배틀 도망가기와 같은 문제 창 왼쪽 아래 작은 글씨(1.11.2 에 위 오른쪽으로 옮겼다가 1.11.3 에 되돌림).
+   시작 진단은 그 옆에 「처음 화면」 글씨 하나를 더 둔다(1.12.3, css/battle-view.css .gb-run-away--pair). */
+body[data-screen="placement"] .topbar, body[data-screen="placementResult"]:not(:has([data-guide="placement"][data-from="start"])) .topbar { display: none; }
 .gb-placement { background: var(--c-sky); }
 .gb-placement .gb-popup {
   --gb-speech-band: calc(var(--touch) + var(--gap-s));

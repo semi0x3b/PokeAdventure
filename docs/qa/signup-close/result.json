@@ -1,0 +1,314 @@
+{
+ "390x844": {
+  "before": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": false,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": false,
+     "limitOpen": false,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  },
+  "after": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": true,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
+     "error": "",
+     "user": "시험수첩",
+     "limit": "none"
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  }
+ },
+ "844x390": {
+  "before": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": true,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": false,
+     "limitOpen": false,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  },
+  "after": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": true,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
+     "error": "",
+     "user": "시험수첩",
+     "limit": "none"
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  }
+ },
+ "768x1024": {
+  "before": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": false,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": false,
+     "limitOpen": false,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  },
+  "after": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": true,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
+     "error": "",
+     "user": "시험수첩",
+     "limit": "none"
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  }
+ },
+ "1024x768": {
+  "before": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": false,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": false,
+     "limitOpen": false,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  },
+  "after": {
+   "states": [
+    {
+     "saved": false,
+     "limitOpen": true,
+     "toast": "",
+     "error": "",
+     "user": null,
+     "limit": null
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "제한 없음으로 새 수첩을 만들었어요!",
+     "error": "",
+     "user": "시험수첩",
+     "limit": "none"
+    },
+    {
+     "saved": true,
+     "limitOpen": false,
+     "toast": "",
+     "error": "이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.",
+     "user": null,
+     "limit": null
+    }
+   ],
+   "made": {
+    "saved": true,
+    "limitOpen": false,
+    "toast": "제한 없음으로 새 수첩을 만들었어요!",
+    "error": "",
+    "user": "시험수첩",
+    "limit": "none"
+   },
+   "errors": [],
+   "apiRequests": []
+  }
+ }
+}

@@ -192,3 +192,56 @@ test('뒤로 가기로 복원된 페이지도 1시간 기준, 로그아웃은 �
  const again=await unlockedGame();await again.h.game.lockSession();assert.equal(again.h.game.locked,true);assert.equal(again.data.storage.user,null);
  const reloaded=await realStorage(again.data.values,again.clock);assert.equal(reloaded.storage.user,null,'로그아웃 뒤 새로 불러와도 잠김');
 });
+
+// 새 수첩 만들기(2026-12-12 「가입이 잘 안되네 새로운 계정」): 한도를 고르기 전에는 수첩을 저장하지 않으므로, 그 창이 말없이 닫히면 가입이 안 된 줄 모른다.
+async function registeringHarness(){
+ const data=await realStorage(),h=gameHarness(data.storage,data.values);h.open();const form=h.form();
+ form.elements.name.value='새수첩';form.elements.pin.value='2468';await form.fire('input');await submit(form);
+ const root=h.document.querySelector('#modal-root');
+ assert.match(root.innerHTML,/이번 놀이 한도/);
+ return {data,h,root};
+}
+const closeClick=()=>({target:{closest:selector=>selector==='[data-action]'?{dataset:{action:'close-modal'},closest:()=>null}:null},preventDefault(){},stopImmediatePropagation(){}});
+
+test('새 수첩을 만드는 중 한도 창은 바깥을 눌러도 닫히지 않는다(「내 수첩 만들기」 자리를 한 번 더 눌러도 가입이 이어짐)',async()=>{
+ const {data,h,root}=await registeringHarness();
+ const backdrop=root.querySelector('.modal-backdrop');let closed=0;
+ root.querySelector('[data-action=close-modal]').click=()=>{closed++;};
+ await backdrop.fire('click',{target:backdrop,currentTarget:backdrop});
+ assert.equal(closed,0);assert.match(root.innerHTML,/이번 놀이 한도/);
+ await h.choose();assert.equal(data.storage.user?.name,'새수첩');assert.equal(data.values.has(DEVICE_KEY),true);
+});
+
+test('새 수첩을 만드는 중 한도를 고르지 않고 닫으면 제한 없음으로 수첩을 만들고 그렇게 알린다',async()=>{
+ const {data,h,root}=await registeringHarness();
+ assert.equal(data.values.has(DEVICE_KEY),false);
+ await h.documentEvent('click',closeClick());
+ assert.equal(root.innerHTML,'');assert.equal(data.values.has(DEVICE_KEY),true);
+ assert.equal(data.storage.user?.name,'새수첩');assert.equal(data.storage.state.playLimit.mode,'none');
+ assert.equal(h.document.querySelector('#toast').textContent,'제한 없음으로 새 수첩을 만들었어요!');
+ // 이미 닫힌 창의 닫기가 한 번 더 와도 아무 일이 없다.
+ await h.documentEvent('click',closeClick());
+ assert.equal(data.storage.user?.name,'새수첩');assert.equal(h.document.querySelector('#toast').textContent,'제한 없음으로 새 수첩을 만들었어요!');
+});
+
+test('수첩을 여는 중 한도 창을 닫으면 열지 않았다고 알리고, 설정의 한도 바꾸기 창은 닫아도 알리지 않는다',async()=>{
+ const {h,form,data}=await registeredHarness();
+ form.elements.pin.value='2468';await form.fire('input');await submit(form);
+ await h.documentEvent('click',closeClick());
+ assert.match(h.document.querySelector('#toast').textContent,/아직 수첩을 열지 않았어요/);assert.equal(data.storage.user,null);
+ h.open();const again=h.form();again.elements.pin.value='2468';await again.fire('input');await submit(again);await h.choose();
+ assert.equal(data.storage.user?.name,'별수첩');
+ h.document.querySelector('#toast').textContent='';
+ h.game.authModal(false,null,true);const confirm=h.form();confirm.elements.pin.value='2468';await confirm.fire('input');await submit(confirm);
+ const root=h.document.querySelector('#modal-root');
+ assert.match(root.innerHTML,/이번 놀이 한도/);
+ assert.equal(root.querySelector('.modal-backdrop').dataset.outside,undefined);
+ await h.documentEvent('click',closeClick());
+ assert.equal(root.innerHTML,'');assert.equal(h.document.querySelector('#toast').textContent,'');
+});
+
+test('이 기기에 수첩이 있으면 다른 이름으로는 새로 만들 수 없다고 알린다',async()=>{
+ const {form,h}=await registeredHarness();
+ form.elements.name.value='다른수첩';form.elements.pin.value='1357';await form.fire('input');await submit(form);
+ assert.equal(h.document.querySelector('#modal-root').querySelector('#auth-error').textContent,'이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.');
+});
