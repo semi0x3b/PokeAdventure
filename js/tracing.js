@@ -65,8 +65,7 @@
     const originalTouchAction = canvas.style.touchAction;
     let width = 1, height = 1, fontSize = 10, guide = null, ink = null, wide = null;
     // 쓴 획은 글자 중심과 글자 크기를 기준으로 저장해 화면을 돌려도 글자에 붙어 있게 한다.
-    // 지우개로 문지른 길도 { erase: true, points } 로 순서대로 넣어, 다시 그릴 때 그린 것→지운 것 순서로 되살린다.
-    let strokeList = [], eraser = false;
+    let strokeList = [];
     let glyphs = [], baseline = 0;
     // 안내 글자를 놓는 칸: 연습장 전체에서 구석 그림·스티커 자리(CSS --trace-inset-*)를 뺀 곳. 쓰기·채점은 연습장 전체 그대로다.
     let area = { left: 0, top: 0, width: 1, height: 1 };
@@ -141,7 +140,7 @@
       wide.ctx.strokeStyle = '#000';
       for (const stroke of strokeList) {
         const points = stroke.points.map(p => ({ x: area.left + area.width / 2 + p.x * fontSize, y: baseline + p.y * fontSize }));
-        for (let i = 0; i < points.length; i++) drawSegment(points[Math.max(0, i - 1)], points[i], stroke.erase);
+        for (let i = 0; i < points.length; i++) drawSegment(points[Math.max(0, i - 1)], points[i]);
       }
       paint();
     }
@@ -160,16 +159,12 @@
     function point(event, bounds = canvas.getBoundingClientRect()) {
       return { x: (event.clientX - bounds.left) * width / bounds.width, y: (event.clientY - bounds.top) * height / bounds.height };
     }
-    function drawSegment(from, to, erase = false) {
+    function drawSegment(from, to) {
       for (const target of [ink.ctx, wide.ctx]) {
-        const penWidth = target.lineWidth;
-        if (erase) { target.globalCompositeOperation = 'destination-out'; target.lineWidth = Math.max(28, fontSize * 0.28); }
         target.beginPath();
         target.moveTo(from.x, from.y);
         target.lineTo(to.x + .01, to.y + .01);
         target.stroke();
-        target.globalCompositeOperation = 'source-over';
-        target.lineWidth = penWidth;
       }
     }
     function remember(p) {
@@ -180,10 +175,10 @@
       event.preventDefault();
       pointerId = event.pointerId;
       last = point(event);
-      strokeList.push({ erase: eraser, points: [] });
+      strokeList.push({ points: [] });
       remember(last);
       try { canvas.setPointerCapture?.(pointerId); } catch (_) { /* 포인터가 먼저 끝난 경우에도 받은 위치는 그린다. */ }
-      drawSegment(last, last, eraser);
+      drawSegment(last, last);
       paint();
     }
     function move(event) {
@@ -192,7 +187,7 @@
       for (const sample of [...(event.getCoalescedEvents?.() || []), event]) {
         const next = point(sample, bounds);
         if (next.x === last.x && next.y === last.y) continue;
-        drawSegment(last, next, eraser);
+        drawSegment(last, next);
         remember(next);
         last = next;
       }
@@ -215,14 +210,11 @@
     layout();
 
     return {
-      // 남은 잉크가 있는 획 수(지우개로 다 지우면 0). 쓴 것이 남아 있는지 보는 용도다.
-      get strokes() {
-        const left = strokeList.filter(stroke => !stroke.erase).length;
-        return left && alphaOf(ink.ctx, width, height).some(value => value > 40) ? left : 0;
-      },
-      get eraser() { return eraser; },
-      setEraser(on) { up(); eraser = Boolean(on); },
+      // 쓴 손짓 수. 쓴 것이 남아 있는지 보는 용도다.
+      get strokes() { return strokeList.length; },
       clear() { up(); strokeList = []; markedCorrect = false; layout(); },
+      // 마지막 손짓 하나만 지운다.
+      undo() { up(); strokeList.pop(); layout(); },
       // 칸 크기가 바뀐 뒤: 안내 글자를 새 크기로 다시 그리고 쓴 획은 그대로 옮긴다.
       resize() { up(); layout(); },
       markCorrect() { markedCorrect = true; paint(); },

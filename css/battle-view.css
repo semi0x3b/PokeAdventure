@@ -733,13 +733,20 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-trace-buttons {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  /* 한 획(되돌리기) · 다 지우기 · 다 썼어요. 지우는 버튼 둘은 내용만큼, 「다 썼어요」가 남은 폭을 쓴다. */
+  grid-template-columns: auto auto minmax(0, 1fr);
   gap: var(--gap-s);
   padding-bottom: 4px;
 }
 .gb-trace-buttons .gb-button {
   padding-inline: clamp(var(--gap-s), calc(14cqw - 36px), var(--gap-l));
   font-size: clamp(var(--fs-m), 6.4cqw, var(--fs-l));
+  white-space: nowrap;
+}
+/* 폰처럼 칸이 좁으면 지우는 버튼 둘은 그림만 남긴다(이름은 aria-label). */
+@container (max-width: 460px) {
+  .gb-trace-buttons [data-action="undo-trace"] > span:last-child, .gb-trace-buttons [data-action="clear-trace"] > span:last-child { display: none; }
+  .gb-trace-buttons [data-action="undo-trace"], .gb-trace-buttons [data-action="clear-trace"] { min-width: var(--touch); }
 }
 
 @media (orientation: landscape) {
@@ -1131,8 +1138,6 @@ body[data-screen=battle] .page-footer { display: none; }
   .go-battle[data-phase=fled] .gb-enemy { opacity: 0; }
   .gb-flee-smoke { opacity: .8; }
 }
-/* 따라 쓰기 지우개가 켜진 동안(눌린 모양). 배치는 건드리지 않는다. */
-.gb-button.is-on { background: var(--c-gold); color: var(--c-gold-ink); }
 
 /* ── 공격으로 잡기·먹이로 잡기(2026-11-14 사용자 「그림자 맞춘 다음에 공격으로 잡을지 먹이로 잡을지 선택」) ──
    공개 뒤 첫 문제 전 한 번 뜨는 「어떻게 잡을까?」 팝업. 문제 팝업(.gb-popup·.gb-card)과 같은 카드·같은 자리라 세로는 위 제목·아래 버튼,

@@ -55,6 +55,8 @@ noscript { display: block; padding: var(--gap-l); font-size: var(--fs-l); }
 .icon-eraser { --icon: url('../img/art/icons/eraser.png'); }
 .icon-done { --icon: url('../img/art/icons/done.png'); }
 .icon-retry { --icon: url('../img/art/icons/retry.png'); }
+/* 되돌리기(한 획 지우기): 다시 하기 화살표를 왼쪽으로 뒤집어 쓴다. */
+.icon-undo { --icon: url('../img/art/icons/retry.png'); transform: scaleX(-1); }
 .icon-play { --icon: url('../img/art/icons/play.png'); }
 .icon-gift { --icon: url('../img/art/icons/gift.png'); }
 .icon-stamp { --icon: url('../img/art/icons/stamp.png'); }
