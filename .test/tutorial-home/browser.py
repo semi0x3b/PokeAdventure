@@ -18,7 +18,7 @@ ROWS = (
     '캐릭터 고르기에서 왼쪽 위 「처음 화면」을 누른 뒤',
     '첫 배틀 · 누구일까? 창',
     '첫 배틀 · 문제 창',
-    '첫 배틀에서 「처음 화면」을 누른 뒤(고치기 전에는 그 버튼이 없음)',
+    '첫 배틀에서 「처음 화면」을 누른 뒤',
 )
 INFO = '''() => {
   const visible = element => Boolean(element && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
@@ -210,6 +210,8 @@ def compare(before, after, size, out):
             draw.text((left, top + 14), f'{label} · {title}' if not column else label, fill='#3c2f4f', font=font)
             if row < len(images):
                 sheet.paste(images[row], (left, top + head))
+            else:
+                draw.text((left, top + head + 14), '이 버튼이 없음', fill='#3c2f4f', font=font)
     path = out / f'compare-{size[0]}x{size[1]}.webp'
     sheet.save(path, 'WEBP', quality=72)
     return path
