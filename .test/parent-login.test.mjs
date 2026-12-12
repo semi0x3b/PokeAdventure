@@ -212,14 +212,16 @@ test('새 수첩을 만드는 중 한도 창은 바깥을 눌러도 닫히지 �
  await h.choose();assert.equal(data.storage.user?.name,'새수첩');assert.equal(data.values.has(DEVICE_KEY),true);
 });
 
-test('한도를 고르지 않고 닫으면 수첩을 만들지 않았다고 알리고, 다시 만들 수 있다',async()=>{
+test('새 수첩을 만드는 중 한도를 고르지 않고 닫으면 제한 없음으로 수첩을 만들고 그렇게 알린다',async()=>{
  const {data,h,root}=await registeringHarness();
+ assert.equal(data.values.has(DEVICE_KEY),false);
  await h.documentEvent('click',closeClick());
- assert.equal(root.innerHTML,'');assert.equal(data.values.has(DEVICE_KEY),false);assert.equal(data.storage.hasAccount,false);
- assert.match(h.document.querySelector('#toast').textContent,/아직 수첩을 만들지 않았어요/);
- h.open();const form=h.form();
- form.elements.name.value='새수첩';form.elements.pin.value='2468';await form.fire('input');await submit(form);
- await h.choose();assert.equal(data.storage.user?.name,'새수첩');
+ assert.equal(root.innerHTML,'');assert.equal(data.values.has(DEVICE_KEY),true);
+ assert.equal(data.storage.user?.name,'새수첩');assert.equal(data.storage.state.playLimit.mode,'none');
+ assert.equal(h.document.querySelector('#toast').textContent,'제한 없음으로 새 수첩을 만들었어요!');
+ // 이미 닫힌 창의 닫기가 한 번 더 와도 아무 일이 없다.
+ await h.documentEvent('click',closeClick());
+ assert.equal(data.storage.user?.name,'새수첩');assert.equal(h.document.querySelector('#toast').textContent,'제한 없음으로 새 수첩을 만들었어요!');
 });
 
 test('수첩을 여는 중 한도 창을 닫으면 열지 않았다고 알리고, 설정의 한도 바꾸기 창은 닫아도 알리지 않는다',async()=>{
