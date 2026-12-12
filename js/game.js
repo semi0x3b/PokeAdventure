@@ -29,6 +29,7 @@
   // 도감에서 출발한 목표는 잡거나 수첩을 닫을 때까지 이 페이지에서만 기억한다.
   let encounterTargetId = null;
   const dexScroll = {};
+  let partyAtLastSave = '';
   let caughtAtLastSave = S.state.caught;
   let returnScreen = 'title';
   let toastTimer;
@@ -1907,9 +1908,14 @@
     const caught = S.state.caught;
     if (encounterTargetId !== null && caught.includes(encounterTargetId)) encounterTargetId = null;
     caughtAtLastSave = caught;
+    // 도감 맨 위 「같이 다닐 친구」 줄도 다른 기기에서 바꾼 대로 맞춘다.
+    const party = (S.state.companions || []).join();
+    const partyChanged = party !== partyAtLastSave;
+    partyAtLastSave = party;
     if (!event.detail?.remote || sessionLocked || !S.user) return;
     // 저장소는 포획 번호를 정렬한다. 다른 진행만 들어온 저장에서는 도감을 그대로 둔다.
-    if (caught.length === previous.length && caught.every((id, index) => id === previous[index])) return;
+    const caughtSame = caught.length === previous.length && caught.every((id, index) => id === previous[index]);
+    if (caughtSame && !partyChanged) return;
     if (screen === 'title') {
       const count = main.querySelector('.title-trainer > span');
       const label = TitlePoster.caughtText(caught.length);
@@ -1939,6 +1945,31 @@
     const replacement = main.querySelector(`button[${focusKey}="${CSS.escape(focused.getAttribute(focusKey))}"]`);
     if (modalOpen) modalRoot.restoreFocus = replacement;
     else replacement?.focus({ preventScroll: true });
+  }
+  // 다른 기기·다른 창에서 받아 합친 기록(savechange detail.remote) 가운데 출석 도장·기분 스티커·설정·쓴 낱말 수를 열려 있는 화면에 맞춘다
+  // (2026-12-12 세미 님 「포켓몬 수는 맞는데 출석은 안 맞는 것 같다」: 기록은 들어왔는데 처음 화면 출석 카드·도장판·설정 창·글자 쓰기 선물 칸이 그대로였다).
+  // 포획 수·도감은 refreshCaughtDisplay, 마당·가구는 js/yard.js·js/furniture.js 가 맡는다. 바뀐 것만 그 자리에서 고친다:
+  // 화면을 통째로 다시 그리면 등장 연출·안내 말·오늘 도장판이 다시 나오고 풀던 문제가 처음으로 돌아간다.
+  let recordsAtLastSave = null;
+  function shownRecords() {
+    const { stamps, stampRewards = 0, moods = {}, settings, wordsWritten = 0 } = S.state;
+    return { attendance: JSON.stringify([stamps, stampRewards, moods]), mood: todayMood(), settings: JSON.stringify(settings), wordsWritten };
+  }
+  function refreshRemoteRecords(event) {
+    const previous = recordsAtLastSave;
+    recordsAtLastSave = S.user ? shownRecords() : null;
+    const current = recordsAtLastSave;
+    if (!event.detail?.remote || sessionLocked || !previous || !current) return;
+    if (current.attendance !== previous.attendance) {
+      if (screen === 'title') refreshTitleStampCard();
+      refreshStampBoard(previous.mood);
+    }
+    if (current.settings !== previous.settings) {
+      // 소리를 다른 기기에서 켜고 껐으면 지금 화면 곡도 맞춘다(끄는 것은 updateHeader 의 syncAudio 가 먼저 한다).
+      musicForScreen();
+      if (modalRoot.querySelector?.('.modal--settings')) settingsModal();
+    }
+    if (current.wordsWritten !== previous.wordsWritten) wordbookSession?.refreshGift?.();
   }
   // 오른쪽 쪽 내용: 고른 포켓몬 상세(잡은 포켓몬이 없으면 안내 한 줄). 폰 세로에서는 아래 「목록으로」로 왼쪽 쪽에 돌아간다.
   function dexRightContent() {
@@ -2503,31 +2534,53 @@
   }
   // 큰 도장판: 7칸마다 서로 다른 배지, 8번째 칸은 늘 보이는 선물 상자. 7개가 차면 상자가 「열기」 버튼이 된다.
   // 큰 도장판: 칸마다 서로 다른 배지, 마지막 칸은 늘 보이는 선물 상자. 다 차면 상자를 한 번 누르면 바로 선물 연출로 간다.
-  function stampsModal(stampToday = false) {
-    if (!S.user) { authModal(false, () => stampsModal()); return; }
-    // 그날 처음 저절로 뜬 오늘 도장판도 본 것으로 친다(2026-11-14 사용자 「메인에 알려주는 표시가 다 했던건데 또 나와」 — 아이는 도장판을 매일 본다).
-    window.FeatureTour?.visited('stamps');
-    const cycle = stampCycle();
+  // 오늘 도장이 쾅 찍히는 연출(css stamp-slam 1.4초와 테두리 번짐)이 끝나는 시각.
+  const STAMP_SLAM_MS = 1600;
+  let stampSlamUntil = 0;
+  // 도장 한 줄(도장 칸들 + 선물 상자). stamping: 오늘 도장이 쾅 찍히는 연출(그날 저절로 뜬 도장판만).
+  function stampBadges(cycle, stamping) {
     const today = todayKey();
-    const count = cycle.stamps.length;
     const badges = Array.from({ length: STAMPS_PER_GIFT }, (_, index) => {
       const date = cycle.stamps[index];
       const isToday = date === today;
-      const classes = 'stamp-badge' + (date ? ' collected' : '') + (isToday ? ' today' : '') + (isToday && stampToday ? ' stamping' : '');
+      const classes = 'stamp-badge' + (date ? ' collected' : '') + (isToday ? ' today' : '') + (isToday && stamping ? ' stamping' : '');
       const mood = isToday ? moodSticker(todayMood(), 'stamp-mood') : '';
       return `<li class="${classes}">${badgeImage(index + 1, Boolean(date), date ? `${index + 1}번째 도장` : `${index + 1}번째 칸`)}${mood}<span>${date ? escape(date.slice(5).replace('-', '/')) : index + 1}</span></li>`;
     }).join('');
     const gift = cycle.ready
       ? '<li class="stamp-badge gift ready"><button class="stamp-gift-open" data-action="stamp-gift-open" aria-label="출석 선물 열기"><img src="img/art/gift/gift-box.webp" alt=""><span>열기!</span></button></li>'
       : '<li class="stamp-badge gift"><img src="img/art/gift/gift-box-off.webp" alt="선물 상자(도장을 다 모으면 열려요)"><span>선물</span></li>';
+    return badges + gift;
+  }
+  // 열려 있는 도장판을 다른 기기에서 받은 도장·기분·선물 수령에 맞춘다. 쾅 연출과 안내 말은 다시 하지 않고, 보던 달과 고르던 자리는 그대로 둔다.
+  function refreshStampBoard(moodBefore) {
+    const board = modalRoot.querySelector?.('.modal--stamps');
+    if (!board) return;
+    // 수첩을 열자마자 뜬 도장판에는 다른 기기 기록이 쾅 연출 도중에 도착한다. 연출이 끝난 뒤에 맞춘다.
+    const slamLeft = stampSlamUntil - performance.now();
+    if (slamLeft > 0) { setTimeout(() => refreshStampBoard(moodBefore), slamLeft); return; }
+    const focusedMood = board.contains(document.activeElement) ? document.activeElement.dataset?.mood : null;
+    board.querySelector('.stamp-badges').innerHTML = stampBadges(stampCycle(), false);
+    redrawMoodBoard();
+    if (focusedMood) board.querySelector(`.mood-pick[data-mood="${focusedMood}"]`)?.focus({ preventScroll: true });
+    // 그날 저절로 뜬 도장판은 오늘 기분을 고르면 닫힌다(pickMood). 다른 기기에서 이미 골랐으면 그 스티커를 보여 주고 같은 규칙으로 닫는다.
+    if (!moodBefore && todayMood() && board.classList.contains('stamp-auto') && !stampCycle().ready) closeStampBoardSoon();
+  }
+  function stampsModal(stampToday = false) {
+    if (!S.user) { authModal(false, () => stampsModal()); return; }
+    // 그날 처음 저절로 뜬 오늘 도장판도 본 것으로 친다(2026-11-14 사용자 「메인에 알려주는 표시가 다 했던건데 또 나와」 — 아이는 도장판을 매일 본다).
+    window.FeatureTour?.visited('stamps');
+    const cycle = stampCycle();
     const cells = STAMPS_PER_GIFT + 1;
     // 기분 스티커와 한 창에 들어가게 도장은 한 줄(가로 화면과 같은 배치)로 놓는다.
-    moodMonth = today.slice(0, 7);
-    showModal(`<h2 id="modal-title">출석 도장</h2>`, `<div class="stamp-board"><ol class="stamp-badges" style="--cells:${cells};--columns:${cells}">${badges}${gift}</ol><section class="mood-board" aria-labelledby="mood-title">${moodBoard()}</section></div>`, 'modal--stamps' + (stampToday ? ' stamp-auto' : ''));
+    moodMonth = todayKey().slice(0, 7);
+    showModal(`<h2 id="modal-title">출석 도장</h2>`, `<div class="stamp-board"><ol class="stamp-badges" style="--cells:${cells};--columns:${cells}">${stampBadges(cycle, stampToday)}</ol><section class="mood-board" aria-labelledby="mood-title">${moodBoard()}</section></div>`, 'modal--stamps' + (stampToday ? ' stamp-auto' : ''));
     const askMood = !todayMood() && !cycle.ready;
     window.VoiceGuide?.say(cycle.ready ? 'giftReady' : stampToday ? (askMood ? 'stampMood' : 'stamp') : (askMood ? 'moodAsk' : 'stamps'));
     // 오늘 도장이 쾅 찍히는 순간(css stamp-slam 중간)에 소리를 낸다.
-    if (stampToday && modalRoot.querySelector?.('.stamp-badge.stamping')) setTimeout(() => sound('correct'), 770);
+    const slamming = stampToday && Boolean(modalRoot.querySelector?.('.stamp-badge.stamping'));
+    stampSlamUntil = slamming ? performance.now() + STAMP_SLAM_MS : 0;
+    if (slamming) setTimeout(() => sound('correct'), 770);
   }
   let tracingPad = null;
   // 배틀 따라 쓰기(2026-11-15 부모 승인 「안내 글자를 획 경로 그림으로 바꾸고 획마다 번호·방향과 먼저 보여 주기만, 채점은 지금대로」):
@@ -3322,6 +3375,7 @@
   window.addEventListener('savechange', updateHeader);
   window.addEventListener('savechange', noteYardUnlocks);
   window.addEventListener('savechange', refreshCaughtDisplay);
+  window.addEventListener('savechange', refreshRemoteRecords);
   window.addEventListener('savechange', () => { if (!S.user && !sessionLocked) void lockSession(); });
   // 로그인·로그아웃·다른 기기에서 바꾼 캐릭터도 바로 전투 뒷모습에 맞춘다.
   window.addEventListener('savechange', applyTrainerLook);
