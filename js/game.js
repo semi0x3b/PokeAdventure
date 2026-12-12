@@ -221,17 +221,16 @@
     syncAudio();
   }
   function tutorialFirst(next) {
-    // 처음부터 다시 한 바로 뒤의 처음 화면은 한 번 그대로 보여 준다(「시작」을 누르면 아래 규칙대로 튜토리얼).
-    if (next === 'title' && resetTitleFor !== null && resetTitleFor === S.user?.name) return false;
+    // 처음부터 다시 한 바로 뒤, 그리고 튜토리얼에서 「처음 화면」으로 나온 뒤의 처음 화면은 한 번 그대로 보여 준다(「시작」을 누르면 아래 규칙대로 튜토리얼).
+    if (next === 'title' && titleBeforeTutorialFor !== null && titleBeforeTutorialFor === S.user?.name) return false;
     return Boolean(window.Tutorial?.needed(S)) && !['tutorial', 'battle'].includes(next);
   }
   function canSkipTutorial() {
     return Boolean(window.Tutorial?.needed(S)) &&
       (screen === 'tutorial' || screen === 'battle' && battle?.tutorial === true);
   }
-  function skipTutorial() {
-    if (!canSkipTutorial()) return;
-    // 진행 중이던 답변·포획 처리가 나중에 화면이나 기록을 되돌리지 않게 먼저 무효화한다.
+  // 튜토리얼을 떠날 때: 진행 중이던 답변·포획 처리가 나중에 화면이나 기록을 되돌리지 않게 먼저 무효화한다.
+  function stopTutorialScene() {
     answerMotionId++;
     battle = null;
     busy = false;
@@ -241,12 +240,25 @@
     window.VoiceGuide?.cancel();
     tracingPad?.destroy();
     tracingPad = null;
+  }
+  function skipTutorial() {
+    if (!canSkipTutorial()) return;
+    stopTutorialScene();
     const id = Tutorial.STARTER;
     S.update({ caught: [...new Set([...S.state.caught, id])], companions: [id], companion: id }, true);
     void travelTo('regions', 'travel', '피카츄와 모험을 떠나자!');
   }
-  // 처음부터 다시 하기(progressreset) 뒤 처음 화면을 그대로 둘 계정 이름. 다른 화면으로 가면 null.
-  let resetTitleFor = null;
+  // 튜토리얼에서 처음 화면으로(2026-12-12 세미 님 「튜토리얼에도 처음부터 … 버튼 만들어서 홈으로」): 카드·캐릭터 고르기는 왼쪽 위 「처음 화면」,
+  // 첫 배틀은 문제 창 왼쪽 아래 글씨(js/battle-view.js runAwayLink). 전에는 「처음 화면」을 눌러도 튜토리얼 첫 카드로 되돌아왔다.
+  // 튜토리얼 진행은 저장하지 않는다(잡은 포켓몬이 없으면 튜토리얼). 하던 첫 배틀은 버리고, 다시 들어오면 첫 카드부터 한다.
+  function leaveTutorial() {
+    if (!canSkipTutorial()) return;
+    stopTutorialScene();
+    titleBeforeTutorialFor = S.user.name;
+    void travelTo('title', 'return');
+  }
+  // 피카츄를 잡기 전에도 처음 화면을 그대로 둘 계정 이름(처음부터 다시 하기 뒤·튜토리얼에서 나온 뒤). 다른 화면으로 가면 null.
+  let titleBeforeTutorialFor = null;
   // 같이 다닐 친구 안내(2026-11-13 사용자 「세 마리 잡고 나면 같이 다닐 포켓몬을 정할 수 있다고」): 잡은 포켓몬이 3마리 이상이 된 뒤
   // 잡았다 화면을 떠나거나(「계속」·도감 등 어느 버튼이든) 출석·글자 쓰기 선물 장면을 닫을 때 카드 한 장.
   // 둘째 포켓몬은 잡을 때 빈 동행 칸에 저절로 들어가므로, 셋째부터 누구와 다닐지 고를 거리가 생긴다.
@@ -422,7 +434,7 @@
       tracingPad?.destroy(); tracingPad = null;
       placement = null; battle = null; field = null;
     } else {
-      if (next !== 'title') resetTitleFor = null;
+      if (next !== 'title') titleBeforeTutorialFor = null;
       // 피카츄를 잡기 전에는 튜토리얼과 첫 배틀을 거친다.
       if (tutorialFirst(next)) next = 'tutorial';
       if (startLevelFirst(next)) { startLevelReturn = next; next = 'startLevel'; }
@@ -2418,7 +2430,7 @@
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
   // 이 기기에 남은 그 계정의 처음 한 번 기록(기능 소개·같이 다닐 친구 안내·도장판 본 날·음성 안내 횟수·글자 쓰기 다 쓴 낱말)을
   // 지우고, 하던 배틀·필드·최근 문제를 버린 뒤 처음 화면으로. 필드 확대 배율(field-zoom)은 기기 화면 설정이라 남긴다.
-  // 처음 화면은 한 번 그대로 보여 주고(resetTitleFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
+  // 처음 화면은 한 번 그대로 보여 주고(titleBeforeTutorialFor) 「시작」을 누르면 잡은 포켓몬 0마리라 지금 규칙대로 튜토리얼부터.
   function startOver(name) {
     for (const key of [partyGuideKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), stampBoardKey(name)]) removeLocal(key);
     window.FeatureTour?.forget?.(name);
@@ -2431,7 +2443,7 @@
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
     closeModal();
-    resetTitleFor = name;
+    titleBeforeTutorialFor = name;
     // 처음 화면을 새로 들어온 것처럼(톡톡 등장·「모험 시작」 안내 말) 그린다.
     main.innerHTML = '';
     setScreen('title');
@@ -3087,6 +3099,7 @@
     if (enterPlayRest()) return;
     if (screen === 'furniture' && furnitureSession) { furnitureSession.back(); return; }
     if (screen === 'wordbook' && wordbookSession?.back()) return;
+    if (screen === 'tutorial') { leaveTutorial(); return; }
     const previous = backTarget();
     if (!previous) return;
     void travelTo(previous, 'return');
@@ -3214,6 +3227,7 @@
       case 'menu': menuModal(); break;
       case 'home': void travelTo('title', 'return'); break;
       case 'skip-tutorial': skipTutorial(); break;
+      case 'tutorial-home': leaveTutorial(); break;
       case 'start': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
@@ -3311,7 +3325,7 @@
         break;
       case 'logout':
         if (screen === 'battle' && !['caught','fled'].includes(battle.phase)) { toast('친구와의 만남을 끝낸 뒤 로그아웃해 주세요.'); break; }
-        try { await S.logout(); resetTitleFor = null; closeModal(); field = null; battle = null; setScreen('title'); }
+        try { await S.logout(); titleBeforeTutorialFor = null; closeModal(); field = null; battle = null; setScreen('title'); }
         catch(error) { toast(error.message); }
         break;
       case 'reset-open':

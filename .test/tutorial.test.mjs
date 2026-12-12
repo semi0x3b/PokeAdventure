@@ -172,6 +172,68 @@ test('피카츄 첫 배틀을 문제 연출 도중 건너뛰어도 남은 타이
   assert.equal(h.storage.state.settings.trainerLook, 'girl');
 });
 
+// 튜토리얼에서 처음 화면으로(2026-12-12 세미 님 「튜토리얼에도 처음부터 … 버튼 만들어서 홈으로」): 전에는 「처음 화면」을 눌러도 첫 카드로 되돌아왔다.
+test('튜토리얼 카드·캐릭터 고르기의 「처음 화면」은 저장 없이 처음 화면으로 나가고, 다시 들어오면 첫 카드부터', async () => {
+  for (const steps of [0, 2, 3]) {
+    const h = harness();
+    h.game.setScreen('tutorial');
+    for (let i = 0; i < steps; i++) h.main.querySelector('[data-tutorial-next]').click();
+    await h.click('[data-action]', { action: 'nav-back' });
+    await h.advance(2000);
+    assert.equal(h.game.screen, 'title', `카드 ${steps}장 뒤`);
+    assert.match(h.main.innerHTML, /title-scene/);
+    assert.deepEqual([...h.storage.state.caught], []);
+    assert.equal(h.writes.length, 0, '나가면서 저장하지 않는다');
+    h.game.setScreen('regions');
+    assert.equal(h.game.screen, 'tutorial', '처음 화면에서 어디로 가든 튜토리얼부터');
+    assert.match(h.main.innerHTML, /data-step="1"/, '첫 카드부터');
+    h.game.setScreen('title');
+    assert.equal(h.game.screen, 'tutorial', '처음 화면은 나온 그 한 번만 그대로 둔다');
+  }
+});
+
+test('피카츄 첫 배틀의 「처음 화면」은 하던 배틀을 버리고 나가며, 다시 들어와 잡아도 피카츄는 한 번만 저장된다', async () => {
+  const h = harness();
+  const startBattle = async () => {
+    h.game.setScreen('tutorial');
+    for (let i = 0; i < 3; i++) h.main.querySelector('[data-tutorial-next]').click();
+    h.main.querySelector('[data-tutorial-look="girl"]').click();
+    await h.advance(1500);
+    assert.equal((h.main.innerHTML.match(/class="gb-run-away" type="button" data-action="tutorial-home">처음 화면</g) || []).length, 1, '그림자 창 왼쪽 아래 글씨 하나');
+    h.press(String(h.game.nameOptions.indexOf('피카츄') + 1));
+    await h.advance(7700);
+    assert.equal(h.game.battle.phase, 'question');
+  };
+  await startBattle();
+  h.press('1');
+  assert.equal(h.game.busy, true, '문제 연출 도중');
+  await h.click('[data-action]', { action: 'tutorial-home' });
+  await h.advance(30000);
+  assert.equal(h.game.screen, 'title', '남은 타이머가 처음 화면을 덮지 않는다');
+  assert.equal(h.game.battle, null);
+  assert.deepEqual([...h.storage.state.caught], [], '피카츄를 주지 않는다');
+  await startBattle();
+  h.press('1');
+  await h.advance(3800);
+  h.press('2');
+  await h.advance(3800 + 9700);
+  assert.equal(h.game.battle.phase, 'caught');
+  assert.doesNotMatch(h.main.innerHTML, /tutorial-home/, '잡은 뒤에는 나가는 글씨가 없다');
+  assert.deepEqual([...h.storage.state.caught], [25]);
+  assert.equal(h.writes.filter(write => write.patch.caught).length, 1, '포획 저장은 한 번');
+  await h.click('[data-action]', { action: 'tutorial-home' });
+  assert.equal(h.game.screen, 'battle', '잡은 뒤에는 튜토리얼이 아니라 눌러도 그대로');
+});
+
+test('「처음 화면」으로 나가기는 일반 배틀·기존 수첩에서는 아무 일도 하지 않는다', async () => {
+  const regular = harness([1]);
+  regular.game.encounter(false);
+  await regular.advance(1500);
+  await regular.click('[data-action]', { action: 'tutorial-home' });
+  assert.equal(regular.game.screen, 'battle');
+  assert.notEqual(regular.game.battle, null);
+});
+
 test('튜토리얼 건너뛰기는 일반 배틀·기존 수첩·로그인 전에는 피카츄를 지급하지 않는다', async () => {
   const existing = harness([1]);
   await existing.click('[data-action]', { action: 'skip-tutorial' });
