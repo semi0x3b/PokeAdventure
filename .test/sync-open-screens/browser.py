@@ -66,7 +66,7 @@ def check(label, page, kind, test):
 
 
 def home(page):
-    for _ in range(3):
+    for _ in range(5):
         if page.locator('body').get_attribute('data-screen') == 'title':
             break
         page.locator('#home-button').click()
@@ -188,6 +188,50 @@ def scenario(browser, watcher_kind, actor_kind):
     change(actor, "GameStorage.update({yard: [25, 1, 4]}, true)")
     came_back(watcher)
     check('마당 안 친구', watcher, watcher_kind, lambda: expect(watcher.locator('.yard-screen .yard-pokemon')).to_have_count(3))
+
+    # 9) 마을 고르기의 열쇠 수(1.10.4 부터 맞춰지던 화면이 그대로인지). 다른 기기가 열 마리를 더 만나 열쇠 하나가 는다.
+    watcher.locator('#home-button').click()
+    key_count = watcher.locator('.yard-key-count')
+    key_count.wait_for()
+    keys_before = int(key_count.inner_text().strip())
+    change(actor, """const fresh = POKEMON.filter(p => p.gen === 1 && p.tier !== 'legend' && !GameStorage.state.caught.includes(p.id)).slice(0, 10).map(p => p.id);
+      GameStorage.update({caught: [...GameStorage.state.caught, ...fresh]})""")
+    came_back(watcher)
+    check('마을 고르기 열쇠 수', watcher, watcher_kind,
+          lambda: expect(key_count).to_have_attribute('aria-label', f'마당 열쇠 {keys_before + 1}개', timeout=8000))
+
+    # 10) 가구 가게의 별(1.12.0 부터 맞춰지던 화면이 그대로인지). 다른 기기가 2세대를 열고 한 마리를 배우며 잡아 별 2개를 번다.
+    change(actor, """const rest = POKEMON.filter(p => p.gen === 1 && p.tier !== 'legend' && !GameStorage.state.caught.includes(p.id)).map(p => p.id);
+      GameStorage.update({caught: [...GameStorage.state.caught, ...rest]})""")
+    came_back(watcher)
+    watcher.locator('[data-yard-theme=meadow]').click()
+    watcher.locator('[data-yard-action=decorate]').click(timeout=8000)
+    watcher.get_by_role('button', name='가구 가게').click()
+    shop_stars = watcher.locator('.furniture-heading .furniture-stars')
+    expect(shop_stars).to_have_text('0별')
+    change(actor, "GameStorage.completeCapture(152, {learned: true})")
+    came_back(watcher)
+    check('가구 가게 별', watcher, watcher_kind, lambda: expect(shop_stars).to_have_text('2별', timeout=8000))
+    home(watcher)
+
+    # 11) 놀이 한도(1.11.9 부터 맞춰지던 표시가 그대로인지). 다른 기기에서 부모가 두 마리 한도를 정하고, 두 마리를 잡고, 다시 놀기를 누른다.
+    limit_value = watcher.locator('#play-limit-status .play-limit-value')
+    change(actor, "(await GameStorage.confirmPlayLimit('%s')).start('catches', 2)" % PIN)
+    came_back(watcher)
+    check('놀이 한도 표시', watcher, watcher_kind, lambda: expect(limit_value).to_have_text('0/2', timeout=8000))
+    change(actor, "GameStorage.completeCapture(153)")
+    came_back(watcher)
+    check('놀이 한도 잡은 수', watcher, watcher_kind, lambda: expect(limit_value).to_have_text('1/2', timeout=8000))
+    change(actor, "GameStorage.completeCapture(154)")
+    came_back(watcher)
+    check('놀이 한도에 닿아 쉼', watcher, watcher_kind, lambda: expect(watcher.locator('body')).to_have_attribute('data-screen', 'rest', timeout=8000))
+    change(actor, "await GameStorage.restartPlayLimit('%s')" % PIN)
+    came_back(watcher)
+
+    def play_again():
+        expect(watcher.locator('body')).to_have_attribute('data-screen', 'title', timeout=8000)
+        expect(limit_value).to_have_text('0/2')
+    check('다른 기기에서 다시 놀기', watcher, watcher_kind, play_again)
     watcher.context.close()
     actor.context.close()
 
