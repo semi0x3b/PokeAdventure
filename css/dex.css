@@ -9,7 +9,8 @@
   --grade-basic: #c9bfd6;
   --grade-advanced: var(--c-green);
   --grade-rare: var(--c-blue);
-  --grade-legend: var(--c-gold-press);
+  /* 전설 칸·상세의 무지개(2026-12-13). 다섯 색을 돌아 처음 색으로 끝나 이어 붙여도 끊기지 않는다. */
+  --legend-rainbow: var(--c-primary), var(--c-gold) 20%, var(--c-green) 40%, var(--c-blue) 60%, var(--c-purple) 80%, var(--c-primary);
   /* 칸 테두리끼리 이만큼 겹친다(48px 칸을 45px 간격으로 놓던 참고 화면의 촘촘함). */
   --cell-overlap: 3px;
   /* 잡은 포켓몬을 칸에서 오려 낸 스티커처럼: 흰 테두리 세 겹 + 살짝 뜬 그림자. */
@@ -136,7 +137,7 @@ body[data-screen="dex"] { background: var(--c-sky); }
 .dex-screen.is-searching :is(.dex-check, .dex-progress) { display: none; }
 
 /* 스티커 칸: 지금까지의 도감 칸만큼 크게(아이가 누르기 좋게, 2026-11-29 사용자) — 폰 3열·PC 칸 130px 안팎, 칸마다 번호·스티커·이름.
-   칸 테두리 색이 등급(일반 연보라 회색·고급 연두·희귀 파랑·전설 금색), 칸끼리 테두리가 살짝 겹친다.
+   칸 테두리 색이 등급(일반 연보라 회색·고급 연두·희귀 파랑·전설 무지개), 칸끼리 테두리가 살짝 겹친다.
    못 잡은 칸은 점선 빈자리에 흐린 그림자와 「???」(스티커 앨범의 빈칸). 넘치면 목록 안에서 넘기고 세대 탭마다 위치를 기억한다(game.js dexScroll). */
 .dex-grid {
   flex: 1 1 auto;
@@ -166,7 +167,6 @@ body[data-screen="dex"] { background: var(--c-sky); }
 }
 .dex-entry[data-grade="advanced"] { --grade: var(--grade-advanced); }
 .dex-entry[data-grade="rare"] { --grade: var(--grade-rare); }
-.dex-entry[data-grade="legend"] { --grade: var(--grade-legend); background: #fff7d6; }
 .dex-entry img { width: 100%; max-width: 120px; aspect-ratio: 1; object-fit: contain; pointer-events: none; filter: var(--sticker-cut); }
 .dex-entry strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dex-entry.unknown { border-style: dashed; background: transparent; }
@@ -206,7 +206,69 @@ body[data-screen="dex"] { background: var(--c-sky); }
 .dex-plate-grade { padding: 2px 10px; border: 2px solid var(--c-ink); border-radius: 6px; background: var(--grade-basic); font-size: var(--fs-s); font-weight: var(--fw-heavy); }
 .dex-detail[data-grade="advanced"] .dex-plate-grade { background: var(--c-green); }
 .dex-detail[data-grade="rare"] .dex-plate-grade { background: var(--c-blue); color: var(--c-on-primary); }
-.dex-detail[data-grade="legend"] .dex-plate-grade { background: var(--c-gold); }
+
+/* ---------- 전설(tier legend 35마리, 환상 포함): 무지개 홀로그램 스티커(lat.md/dex-legend-holo-2026-12-13.md).
+   잡은 칸 = 무지개 테두리 + 종이 위를 흐르는 옅은 무지개와 흰 줄무늬. 못 잡은 칸 = 옅은 무지개 점선 테두리만(그림·이름·칸 안은 다른 못 잡은 칸과 같다).
+   잡은 칸의 무지개 층은 칸의 ::before 에 그리고 번호·그림·이름을 그 위에 올린다. 칸에 isolation·overflow 를 주지 않는다 — NEW 표가 이웃 칸 위로 나와야 한다.
+   움직이는 것은 ::before 의 background-position 과 큰 스티커 뒤 고리의 opacity·scale 뿐이고, 칸·그림 자체는 움직이지 않는다(들어올 때 통통·고른 칸 기울임과 겹치지 않게). */
+.dex-entry[data-grade="legend"]:not(.unknown) {
+  border-color: transparent;
+  background: linear-gradient(var(--c-paper), var(--c-paper)) padding-box, linear-gradient(120deg, var(--legend-rainbow)) border-box;
+}
+.dex-entry[data-grade="legend"]:not(.unknown)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--corner) - 3px);
+  background:
+    repeating-linear-gradient(120deg, rgba(255, 255, 255, .55) 0 2px, rgba(255, 255, 255, 0) 2px 9px),
+    linear-gradient(120deg, var(--legend-rainbow)) 0 0 / 300% 100%;
+  opacity: .42;
+  pointer-events: none;
+  animation: dex-legend-flow 5s linear infinite alternate;
+}
+/* 이웃한 전설 칸이 똑같이 흐르지 않게 열마다 시작을 어긋나게 한다. */
+.dex-entry[data-grade="legend"]:nth-child(3n+2)::before { animation-delay: -1.5s; }
+.dex-entry[data-grade="legend"]:nth-child(3n)::before { animation-delay: -3s; }
+.dex-entry[data-grade="legend"]:not(.unknown) > :is(.dex-number, img, strong) { position: relative; }
+/* 무지개 위 번호는 이름과 같은 남색으로(흐린 남색은 무지개 위에서 3.2~4.2:1 이라 4.5:1 에 못 미친다). */
+.dex-entry[data-grade="legend"]:not(.unknown) .dex-number { color: var(--c-ink); }
+/* 못 잡은 칸: 테두리 자리(칸의 border 3px)에 옅은 무지개 점선만 그린다. 점선 사이와 칸 안은 다른 못 잡은 칸처럼 비친다(이웃 칸 테두리·모눈).
+   점선 모양은 SVG 를 마스크로 쓴다 — 선 굵기 6px 의 바깥 절반은 그림 밖이라 잘려 3px 만 보이고, rx 10 은 --corner 와 같은 값이다. */
+.dex-entry[data-grade="legend"].unknown { border-color: transparent; }
+.dex-entry[data-grade="legend"].unknown::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  background: linear-gradient(120deg, var(--legend-rainbow));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='10' fill='none' stroke='%23000' stroke-width='6' stroke-dasharray='9 6'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect width='100%25' height='100%25' rx='10' fill='none' stroke='%23000' stroke-width='6' stroke-dasharray='9 6'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  opacity: .7;
+  pointer-events: none;
+}
+.dex-entry[data-grade="legend"].is-selected { border-color: var(--c-ink); background: var(--c-paper); }
+.dex-detail[data-grade="legend"] .dex-portrait { isolation: isolate; }
+.dex-detail[data-grade="legend"] .dex-portrait::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(92%, 250px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: conic-gradient(var(--legend-rainbow));
+  -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, .25) 0, rgba(0, 0, 0, .85) 62%, transparent 100%);
+  mask: radial-gradient(closest-side, rgba(0, 0, 0, .25) 0, rgba(0, 0, 0, .85) 62%, transparent 100%);
+  pointer-events: none;
+  /* 돌리지 않는다 — 돌리면 폰 세로 상세 쪽에 가로 스크롤이 생긴다. */
+  animation: dex-legend-ring 5s ease-in-out infinite;
+}
+.dex-detail[data-grade="legend"] .dex-plate-grade { background: linear-gradient(rgba(255, 255, 255, .45), rgba(255, 255, 255, .45)), linear-gradient(120deg, var(--legend-rainbow)); }
+@media (prefers-reduced-motion: reduce) {
+  .dex-entry[data-grade="legend"]:not(.unknown)::before, .dex-detail[data-grade="legend"] .dex-portrait::before { animation: none; }
+}
 .dex-info { display: grid; gap: var(--gap-m); min-width: 0; }
 .dex-page--right .dex-description { font-size: var(--fs-m); }
 .dex-page--right .dex-facts div, .dex-page--right .evolution-preview { border: 2px solid var(--c-line); border-radius: var(--corner-s); background: var(--c-surface); }
@@ -427,5 +489,7 @@ body[data-screen="dex"] { background: var(--c-sky); }
 @keyframes dex-entry-in { from { transform: translateY(14px) scale(.8); opacity: 0; } }
 @keyframes dex-breathe { 50% { transform: scale(1.05) translateY(-2px); } }
 @keyframes dex-new-pulse { 50% { transform: scale(1.18); } }
+@keyframes dex-legend-flow { to { background-position: 0 0, 100% 0; } }
+@keyframes dex-legend-ring { 0%, 100% { opacity: .65; scale: .92; } 50% { opacity: 1; scale: 1; } }
 @keyframes dex-party-pop { 0% { transform: scale(1); } 35% { transform: scale(1.12); } 100% { transform: scale(1); } }
 
