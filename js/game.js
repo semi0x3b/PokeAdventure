@@ -1361,14 +1361,14 @@
   function currentQuestion() { return questions[battle.index]; }
   // 듣기 문제를 소리로 들려줄 수 있는지. 영어는 영어 음성, 한글(1.10.0)은 한국어 음성이 있어야 한다.
   function canListen(question) { return soundOn() && Boolean(question?.area === 'english' ? window.Narration?.englishVoice?.() : window.Narration?.voice?.()); }
-  // 문제 창 제목(배틀·오늘의 연습·시작 진단 공통). 듣기 문제(question.listen, 영어·한글)를 들려줄 수 없으면 들을 말을 글자로 보여 그대로 풀 수 있게 한다.
-  // 들을 말을 가린 문제(○○, QuestionBank.hidden)는 들려줄 수 없으면 아예 내지 않는다(QuestionBank.pick canListen). 고른 뒤에 소리가 꺼진 드문 경우에만
-  // 가린 자리에 그 말을 보인다.
+  // 문제 창 제목(배틀·오늘의 연습·시작 진단 공통). 듣기 문제(question.listen, 영어·한글)는 들려줄 수 없으면 아예 내지 않는다
+  // (QuestionBank.pick·placement 의 canListen). 문제를 고른 뒤에 소리가 꺼진 드문 경우(오늘의 연습 ☰ → 설정)에만 풀 수 있게 들을 말을 글자로 보인다 —
+  // 가린 문제(QuestionBank.hidden 을 글자 수만큼)는 가린 자리에, 그 밖의 듣기 문제는 제목 뒤에.
   function questionHeading(question) {
     const heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
     if (!question.listen || canListen(question)) return heading;
-    const hidden = QuestionBank.hidden;
-    return heading.includes(hidden) ? heading.replace(hidden, question.listen) : `${heading} ‘${question.listen}’`;
+    const hiddenWord = QuestionBank.hidden.repeat([...question.listen].length);
+    return heading.includes(hiddenWord) ? heading.replace(hiddenWord, question.listen) : `${heading} ‘${question.listen}’`;
   }
   function readBattle(repeat = false) {
     if (!window.Narration || !battle) return false;

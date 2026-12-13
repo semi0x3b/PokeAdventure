@@ -26,7 +26,7 @@
     return korean.find(voice => voice.localService && /^ko-KR$/i.test(voice.lang)) ||
       korean.find(voice => voice.localService) || korean.find(voice => /^ko-KR$/i.test(voice.lang)) || korean[0] || null;
   }
-  // 영어 음성(en-*): 영어 영역의 낱말·문장만 이 목소리로 읽는다(js/narration.js speak). 없으면 null — 영어 듣기 문제는 글자로 보인다(game.js).
+  // 영어 음성(en-*): 영어 영역의 낱말·문장만 이 목소리로 읽는다(js/narration.js speak). 없으면 null — 영어 듣기 문제는 내지 않는다(game.js canListen).
   // 맥·아이폰 목록에는 장난 목소리(Albert·Bad News·Bubbles 등, 이름순으로 앞에 옴)도 en-US 로 섞여 있어 빼고, 기본 목소리를 먼저 고른다
   // (2026-11-30 Aside 맥 크롬에서 첫 en-US 가 Albert 였다).
   const NOVELTY_VOICES = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Deranged|Good News|Hysterical|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Ralph|Kathy|Princess)\b/i;
@@ -93,9 +93,9 @@
     const choices = Array.isArray(question.options) && !question.silentOptions ? question.options.slice(0, 4) : [];
     const parts = prompt ? [prompt] : [];
     // 듣기 문제(question.listen): 질문 뒤에 들을 말을 읽는다. 영어는 영어 음성, 한글(1.10.0)은 한국어 음성으로.
-    // 그 음성이 없으면 화면에 글자로 보이므로(game.js canListen) 읽지 않는다.
-    // 들을 말을 가린 문제(화면 글에 ○○, js/data/questions.js HIDDEN)는 읽는 문장에 그 말이 이미 들어 있어 한 번 더 읽지 않는다.
-    const heardInPrompt = String(question.prompt).includes('○○');
+    // 그 음성이 없으면 듣기 문제를 내지 않고(game.js canListen), 고른 뒤에 못 들려주게 됐으면 화면에 글자로 보이므로 읽지 않는다.
+    // 들을 말을 가린 문제(화면 글에 ○, js/data/questions.js HIDDEN)는 읽는 문장에 그 말이 이미 들어 있어 한 번 더 읽지 않는다.
+    const heardInPrompt = String(question.prompt).includes('○');
     if (question.listen && !heardInPrompt && (question.area === 'english' ? englishVoice() : koreanVoice())) parts.push(String(question.listen));
     if (choices.length) parts.push('보기를 들어 보세요.');
     choices.forEach((choice, index) => parts.push(`${OPTION_NUMBERS[index]}번. ${clean(choice, question.area) || '그림 보기'}.`));

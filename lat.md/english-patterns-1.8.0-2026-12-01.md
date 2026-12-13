@@ -7,7 +7,7 @@
   - 단어(7·8세): 라임 `rhyme` 41(낱말 가족 10), 듣고 사이트 워드 `listen-sight-word` 37(Dolch 첫 단계에서 a·I·to 뺌), 듣고 수 `listen-number` 20, 수 → 영어 `number-word` 20(1~20), 그림 문장 빈칸 `picture-sentence` 44(‘This is ____.’ + a·an).
   - 초1~2(8세, 난이도 3): 이중자음 듣기 `listen-digraph` 21, 끝 e 듣기 `listen-magic-e` 32, 하나와 여럿 `plural` 48, 반대말 `opposite` 30.
 - 8세 구분(세미 님): 영어는 단계만으로 골라 7세와 8세가 같았다. 영어 난이도 3 은 도전+일 때만 내고, 단어 단계 + 도전+(8세)는 문장 단계(4) 문제도 섞는다(questions.js `fits`). 나이 표(core.js AGE_LEVELS)는 그대로라 저장된 설정·나이 칩 판정이 바뀌지 않는다. 나이별 영어 패턴: 5세 4→5, 6세 2→4, 7세 4→9, 8세 4→16.
-- 듣기 패턴은 1.6.0 과 같이 `listen` 을 영어 음성으로 읽고, 소리 꺼짐·영어 음성 없음이면 제목에 글자로 붙인다. 듣기 문제는 글이 같고 들을 말만 달라서 문제 검사(tools/validate-questions.mjs)의 중복 판정에 `listen` 을 넣었다.
+- 듣기 패턴은 1.6.0 과 같이 `listen` 을 영어 음성으로 읽고, 소리 꺼짐·영어 음성 없음이면 내지 않는다(2026-12-13, lat.md/answer-hidden-2026-12-13.md — 그 전에는 제목에 글자로 붙였다). 듣기 문제는 글이 같고 들을 말만 달라서 문제 검사(tools/validate-questions.mjs)의 중복 판정에 `listen` 을 넣었다.
 - 읽는 문장(세미 님 승인): 모든 문제에 `spoken`(읽는 문장)이 있다. js/data/questions.js `add` 가 수학 식은 `equationSpoken`(「3 × 4 = 얼마일까요?」 → 「3 곱하기 4는 얼마일까요?」, 「1 + □ = 2」 → 「1에 몇을 더하면 2가 될까요?」, 조사는 숫자 끝 소리로), 빈칸 표시는 `blankSpoken`(□·____ → 「빈칸」, 빈칸 뒤 조사를 「빈칸」에 맞춤)으로 만들고, 글자 합치기·알파벳 빈칸·CVC 는 패턴이 직접 준다. 보기를 읽을지는 그대로 `silentOptions`. 문제 읽기(js/narration.js `textFor`)는 `spoken` 을 읽고, 없는 글(안내·대사·힌트)만 화면 글을 `clean()` 으로 다듬는다. 순서 보기 「3 → 2 → 1」은 쉼표로 끊어 읽는다. game.js 는 화면 글과 같은 반말 다듬기(PokemonText.questionPrompt)를 읽는 문장에도 건다.
 - 검사 .test/english-patterns.test.mjs: 새 패턴 모든 조합의 정답을 낱말 목록·그림 이름·들을 말에서 다시 계산하고, 나이별 영어 패턴 수와 모든 문제 8,359개의 읽는 글에 □·×·÷·=·<·>·+·−·_·→ 가 남지 않는지 본다.
 - 미리 녹음한 음성 파일은 만들지 않는다(기기 목소리 유지).

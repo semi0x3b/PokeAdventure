@@ -180,7 +180,7 @@ function narration(voices) {
 }
 const flush = async () => { for (let step = 0; step < 20; step++) await Promise.resolve(); };
 
-test('한글 듣기 문제는 질문 뒤에 들을 말을 한국어 음성으로 읽고, 한국어 음성이 없으면 읽지 않는다(화면에 글자로 보임)', async () => {
+test('한글 듣기 문제는 질문 뒤에 들을 말을 한국어 음성으로 읽고, 한국어 음성이 없으면 읽지 않는다(그런 기기에는 듣기 문제를 내지 않는다)', async () => {
   const question = ofPattern('listen-tense')[1];
   const withVoice = narration([{ lang: 'ko-KR', localService: true, name: 'ko' }]);
   withVoice.Narration.read(question, { enabled: true });
