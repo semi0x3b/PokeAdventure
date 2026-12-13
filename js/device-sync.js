@@ -3,7 +3,8 @@
 // 실패는 아이 화면에 띄우지 않고 부모 설정의 「다른 기기와 같이 하기」 창에만 보인다. 설계: lat.md/device-sync-design-2026-11-29.md
 (function (root) {
   'use strict';
-  const LINK_KEY = 'poke-adventure:sync-link:v1';
+  // 묶음 열쇠 칸은 수첩마다 따로다(1.13.0 여러 수첩). 칸 이름은 js/storage.js 가 지금 열린 수첩 것으로 알려 준다(첫 수첩은 옛 칸 그대로).
+  const linkKey = () => root.GameStorage.linkKey;
   const PUSH_DELAY = 20 * 1000;
   const PULL_EVERY = 30 * 1000;
   const S = () => root.GameStorage;
@@ -15,13 +16,13 @@
 
   function readLink() {
     try {
-      const link = JSON.parse(localStorage.getItem(LINK_KEY) || 'null');
+      const link = JSON.parse(localStorage.getItem(linkKey()) || 'null');
       return link && /^[A-Za-z0-9_-]{43}$/.test(link.key) && Number.isSafeInteger(link.revision) && link.revision >= 1 ? link : null;
     } catch { return null; }
   }
   function writeLink(link) {
-    if (link) localStorage.setItem(LINK_KEY, JSON.stringify({ key: link.key, revision: link.revision }));
-    else localStorage.removeItem(LINK_KEY);
+    if (link) localStorage.setItem(linkKey(), JSON.stringify({ key: link.key, revision: link.revision }));
+    else localStorage.removeItem(linkKey());
   }
   // 서버(jsonb)가 객체 키 순서를 바꾸므로 비교는 키를 정렬해 한다.
   function stable(value) {
@@ -134,6 +135,8 @@
     return busy.get(name);
   }
   function needUser() { if (!S()?.user) throw new Error('부모님이 수첩을 열어 주세요.'); }
+  // 서버 답을 기다리는 사이 수첩이 바뀌었으면(로그아웃 뒤 다른 수첩) 받은 열쇠·기록을 그 수첩에 쓰지 않는다.
+  function sameNotebook(at) { if (!S()?.user || linkKey() !== at) throw new Error('수첩이 바뀌었어요. 다시 해 주세요.'); }
   async function request(method, body, key) {
     let result;
     try { result = await call(method, body, key); }
@@ -145,15 +148,18 @@
   function createCode() {
     return once('code', async () => {
       needUser();
+      const at = linkKey();
       let link = readLink();
       if (!link) {
         S().adoptDevice();
         const state = S().syncState();
         const created = await request('POST', { action: 'create', state });
         if (created.status !== 201) throw new Error(created.data?.error || '연결을 만들지 못했어요.');
+        sameNotebook(at);
         link = { key: created.data.key, revision: created.data.revision };
         writeLink(link); lastSynced = stable(state); setStatus('synced');
       } else await push();
+      sameNotebook(at);
       const paired = await request('POST', { action: 'pair' }, readLink()?.key);
       if (paired.status === 401) { failed(paired); throw new Error('연결이 끊겨 있었어요. 다시 눌러 주세요.'); }
       if (paired.status !== 201) throw new Error(paired.data?.error || '코드를 만들지 못했어요.');
@@ -164,9 +170,11 @@
   function join(code) {
     return once('join', async () => {
       needUser();
+      const at = linkKey();
       if (readLink()) throw new Error('이 기기는 이미 다른 기기와 같이 하고 있어요.');
       const joined = await request('POST', { action: 'join', code });
       if (joined.status !== 201) throw new Error(joined.data?.error || '연결하지 못했어요.');
+      sameNotebook(at);
       S().adoptDevice();
       S().applyRemote(joined.data.state, true);
       writeLink({ key: joined.data.key, revision: joined.data.revision });
@@ -182,6 +190,7 @@
       if (!link) return;
       const result = await request('DELETE', { scope }, link.key);
       if (result.status !== 200 && result.status !== 401) throw new Error(result.data?.error || '연결을 끊지 못했어요.');
+      if (readLink()?.key !== link.key) return;
       writeLink(null); lastSynced = ''; setStatus('idle');
     });
   }
@@ -201,7 +210,7 @@
           if (readLink() || S().state.resetAt !== resetAt) return 'locked';
           return S().buyFurniture(order);
         };
-        return root.navigator?.locks ? root.navigator.locks.request(LINK_KEY + ':purchase', buy) : buy();
+        return root.navigator?.locks ? root.navigator.locks.request(linkKey() + ':purchase', buy) : buy();
       }
       if (!shopAvailable()) return 'offline';
       try {
@@ -229,6 +238,12 @@
 
   root.addEventListener('savechange', () => {
     const user = Boolean(S()?.user);
+    // 수첩을 닫으면 맞추기 상태를 비운다. 다음에 여는 수첩이 다른 수첩이어도 앞 수첩의 비교 기준·예약·안내 문구가 넘어가지 않는다.
+    if (!user && wasUser) {
+      lastSynced = '';
+      if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      status = { state: 'idle', message: '', at: 0 };
+    }
     if (user && !wasUser) void syncNow();
     wasUser = user;
     if (user && readLink() && S().syncState && stable(S().state) !== lastSynced) schedulePush();
