@@ -479,8 +479,8 @@ body[data-screen=battle] .page-footer { display: none; }
   height: min(100cqw, 100cqh, 280px);
   vertical-align: middle;
 }
-/* 가로로 긴 문제 그림(자·블록, js/learning-art.js isWideFigure): 정사각형 칸 대신 2:1 로 그림 칸 가로를 다 쓴다. */
-.gb-visual .learning-picture.learning-wide {
+/* 가로로 긴 문제 그림 한 장(자·블록, js/learning-art.js isWideFigure): 정사각형 칸 대신 2:1 로 그림 칸 가로를 다 쓴다. 그림 줄 안 지폐(.learning-sequence 의 learning-wide)는 건드리지 않는다. */
+.gb-visual > span > .learning-picture.learning-wide {
   width: min(100cqw, 200cqh, 480px);
   height: auto;
   aspect-ratio: 2 / 1;
