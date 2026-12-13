@@ -26,7 +26,10 @@ RESET = """async ({pin, yard, party}) => {
   const day = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date());
   localStorage.setItem('pokemon-adventure:stamp-board:' + name, day);
   localStorage.setItem('pokemon-adventure:party-guide:' + name, '1');
-  GameStorage.update({caught, companions:party, companion:party[0], yard, seen:['toured','stamps','wordbook','yard','settings'],
+  // 마당 친구가 10마리를 넘으면 별로 자리를 넓힌 마당(12·14마리)으로 만든다
+  const steps = yard.length > 12 ? 2 : yard.length > 10 ? 1 : 0;
+  const furniture = steps ? {furniture: {expansions: {meadow: ['a', 'b'].slice(0, steps).map(mark => mark.repeat(32))}}} : {};
+  GameStorage.update({caught, companions:party, companion:party[0], yard, ...furniture, seen:['toured','stamps','wordbook','yard','settings'],
     settings:{sound:false, ...GameRules.ageSettings(7)}}, true);
 }"""
 HUD = """() => Array.from(document.querySelectorAll('.topbar button, .field-place, .play-limit-status, .field-mini')).filter(n => n.offsetParent !== null && !n.hidden).map(n => { const b = n.getBoundingClientRect(); return {cls: n.className, left: b.left, top: b.top, right: b.right, bottom: b.bottom}; })"""
