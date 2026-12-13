@@ -3,7 +3,7 @@
 왼쪽부터 6세 지금(main) · 6세 변경 후 · 7세 지금(main) · 7세 변경 후다. WebKit에서 로컬 시험 수첩으로 숲의 빨간 볼을 찾아 캐터피 그림자를 맞힌 뒤 「공격하기」를 눌렀고, 두 버전에 같은 문제 id 와 같은 보기 순서를 냈다(소리 끔). 수치의 단위는 CSS px이다.
 
 - 지금 화면: main `6590494` 의 빌드(리비전 `f21e68222e1c`, 운영 `/precache-manifest.js` 의 리비전과 같다. 운영에서는 이 파일만 읽었다).
-- 변경 후: 커밋 `a07bcbc` 의 빌드(리비전 `504d058dad92`). 같은 커밋을 Vercel 미리보기(대상 preview)에 올렸고 미리보기의 리비전이 이 값과 같다. 미리보기는 로그인 보호가 걸려 있어 브라우저로 열 수 없었다(Aside 는 접근 요청 화면에서 멈춤, 보호는 풀지 않았다). 그래서 화면은 같은 리비전의 로컬 빌드에서 찍었고, 인증된 CLI 로 미리보기의 `js/game.js`·`js/learning-art.js`·`js/data/questions.js`·`css/battle-view.css`·`sw.js` 를 받아 로컬 빌드와 해시가 같은 것을 확인했다(`index.html` 은 미리보기가 붙이는 Vercel 피드백 스크립트 한 줄만 다르다).
+- 변경 후: 커밋 `851b74d` 의 빌드(리비전 `8a912432804d`). 같은 커밋을 Vercel 미리보기(대상 preview)에 올렸고 미리보기의 리비전이 이 값과 같다. 미리보기는 로그인 보호가 걸려 있어 브라우저로 열 수 없었다(Aside 는 접근 요청 화면에서 멈춤, 보호는 풀지 않았다). 그래서 화면은 같은 리비전의 로컬 빌드에서 찍었고, 인증된 CLI 로 미리보기의 `precache-manifest.js`·`js/game.js`·`js/learning-art.js`·`js/data/questions.js`·`css/battle-view.css`·`sw.js` 를 받아 로컬 빌드와 해시가 같은 것을 확인했다.
 
 ## 아이패드 미니 5 가로 1024×768
 
@@ -24,7 +24,7 @@
 | 아이패드 미니 5 가로 1024×768 | 32–63 | 31.63 → 31.63 / 37.8 → 37.8 | 190 × 190 | 0 |
 | 아이폰 세로 390×844 | 27–63 | 28.22 → 28.22 / 31.86 → 31.86 | 160 × 128 | 0 |
 
-7세는 찍은 56장(두 화면 × 14문제 × 처음·첫 오답 뒤) 가운데 55장이 전후 픽셀 단위로 같았다. 다른 한 장(아이폰 `11 + 9`)은 문제 창 아래 배경의 우리 편 포켓몬이 찍는 순간 한쪽에만 그려진 것이고 문제 창 영역은 같았다.
+7세는 찍은 56장(두 화면 × 14문제 × 처음·첫 오답 뒤)이 모두 전후 픽셀 단위로 같았다.
 
 ## 6세 변경 후: 10묶음·0 셈·힌트 줄
 
@@ -74,7 +74,7 @@
 ## 다시 돌리기
 
 ```sh
-PORT=4393 npm start   # 변경 후
+PORT=4393 npm start   # 변경 후(전후 비교는 main 을 다른 포트에 띄워 --tag before 로 한 번 더)
 python3 .test/math-picture-hints/browser.py shots --url http://127.0.0.1:4393/ --out <폴더> --tag after
 python3 .test/math-picture-hints/browser.py sweep --url http://127.0.0.1:4393/ --out <폴더> --sizes ipad,phone,ipad-portrait,phone-landscape
 python3 .test/math-picture-hints/browser.py placement --url http://127.0.0.1:4393/ --out <폴더>

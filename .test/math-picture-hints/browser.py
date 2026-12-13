@@ -58,6 +58,8 @@ def settled(page, qid):
       if (source) await new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = source; });
       await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
     }''')
+    # 다시 그린 창의 아이콘·배경 그림이 화면에 올라올 틈을 준다(전후 픽셀 대조용).
+    page.wait_for_timeout(400)
 
 
 MEASURE = '''() => {
