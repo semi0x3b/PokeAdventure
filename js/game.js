@@ -545,10 +545,17 @@
   function stampBoardKey(name) { return 'pokemon-adventure:stamp-board:' + name; }
   // 서버 계정 확인(S.init)이 끝났는지. 그 전의 첫 처음 화면은 로그인 계정도 손님으로 그려지므로 기능 소개(js/feature-tour.js)를 띄우지 않는다.
   let booted = false;
+  // 잠긴 처음 화면(1.13.0, 2026-12-13 세미 님 「잠금 화면은 모험 시작 누를 때 나오게, 처음 말고」): 앱을 열거나 잠기면 수첩 기록 없는 처음 화면을
+  // 먼저 보여 주고, 「모험 시작」(또는 메뉴 카드)을 누를 때 수첩 고르기·비밀번호가 나온다(openNotebooks). 유휴 잠금·로그아웃·수첩 지운 뒤도 여기로 온다.
+  // 화면 이름은 그대로 'locked'(위쪽 막대 숨김, css/parent-lock.css).
   function lockedScreen() {
     document.body.dataset.screen = 'locked';
     updateHeader();
-    main.innerHTML = `<section class="parent-lock"><img class="parent-lock-logo" src="img/ui-art/adventure-logo.webp" alt="두근두근 모험"><div class="parent-lock-card"><span class="ui-icon icon-lock" aria-hidden="true"></span><h1>부모님과 함께 열어요</h1><p>이 기기의 모험 수첩은<br>이름과 비밀번호로 열 수 있어요.</p>${booted ? '<button class="button" data-action="account">'+(S.hasAccount ? '수첩 열기' : '부모 수첩 만들기')+'</button>' : '<p role="status">수첩을 준비하고 있어요…</p>'}</div><div class="parent-lock-links"><button class="button secondary small" data-action="install-help">홈 화면에 추가</button><button class="button secondary small" data-action="legal">이용 안내</button></div></section>`;
+    // 수첩 확인(S.init)이 끝난 뒤 처음 그릴 때만 톡톡 등장한다. 그 전의 한순간과 다시 그릴 때는 그대로 둔다.
+    const shown = main.querySelector?.('.title-scene.is-locked');
+    const entering = booted && (!shown || shown.dataset.waiting === 'true');
+    main.innerHTML = TitlePoster.render({ locked: true, entering, ambient: window.AmbientScene?.html('forest') || '' });
+    if (!booted) main.querySelector?.('.title-scene')?.setAttribute('data-waiting', 'true');
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
     document.querySelector('.gift-scene')?.remove();
     document.querySelector('#battle-speech')?.remove();
@@ -617,6 +624,9 @@
     wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;
     furnitureSession?.destroy(); furnitureSession = null; dailyPractice = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
+    // 다음에 여는 수첩이 다른 수첩일 수 있다: 만들어 둔 연결 코드·방금 잡은 친구·보던 도감 자리를 넘기지 않는다.
+    syncCode = null; questions = []; nameOptions = []; lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
+    dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     closeModal();screen='title';lockedScreen();
     try { await S.logout(); } catch (error) { toast(error.message); }
     lockedScreen();
@@ -648,7 +658,7 @@
     if (startLevelFirst('title')) { setScreen('title'); return; }
     const cycle = stampCycle();
     // 처음 들어올 때만 차례로 톡톡 등장한다. 로그인 확인 등으로 다시 그릴 때는 그대로 둔다.
-    const entering = !main.querySelector?.('.title-scene');
+    const entering = !main.querySelector?.('.title-scene:not(.is-locked)');
     main.innerHTML = TitlePoster.render({ ...titleInput(cycle), entering, ambient: window.AmbientScene?.html('forest') || '' });
     // 오늘 도장판이 저절로 뜨면(아래) 그 안내가 대신한다.
     if (entering) window.VoiceGuide?.say('title', { guard: () => screen === 'title' && !modalRoot.firstChild });
@@ -2122,8 +2132,30 @@
   }
   // 로그인·가입: 이름은 키보드로, 숫자 4자리 비밀번호는 화면 숫자판(또는 실물 키보드 숫자)으로 누른다. 4자리가 차면 확인 버튼이 켜지고 Enter 로도 연다.
   // 비밀번호 칸 자체는 보이지 않게 남겨 두어 키보드·화면 읽기·비밀번호 자동 입력도 그대로 된다(휴대폰 키보드는 띄우지 않음).
-  function authModal(register = false, next = null, confirmParent = false) {
-    register = !S.hasAccount;
+  // notebook: 고르기 창에서 누른 수첩({ id, name }) — 이름 칸 없이 비밀번호만 묻는다. 없으면 이름 칸이 있는 창(새 수첩, 또는 이름을 직접 적어 열기).
+  const REMEMBER_KEY = 'poke-adventure:remember-parent-name:v1';
+  // 「모험 시작」·메뉴 카드를 눌렀을 때: 이 기기에 수첩이 없으면 바로 새 수첩 만들기, 있으면 누구 수첩인지부터 고른다.
+  function startAdventure() { if (S.state.caught.length === POKEMON.length) startDailyPractice(); else void travelTo('regions', 'travel'); }
+  function openNotebooks(next = null) {
+    if (!booted) return;
+    if (S.hasAccount) notebookModal(next); else authModal(true, next);
+  }
+  // 「누구 수첩을 열까요?」(1.13.0 여러 수첩): 수첩마다 이름 버튼 하나, 아래에 「+ 새 수첩 만들기」(네 개가 차면 감춘다).
+  // 이름 저장을 끈 기기는 이름을 보이지 않고 「수첩 열기」(이름을 직접 적는 창)로 연다. 읽지 못한 칸은 누를 수 없는 버튼으로만 알린다.
+  function notebookModal(next = null) {
+    const list = S.notebooks;
+    const names = readLocal(REMEMBER_KEY) === 'false'
+      ? '<button class="button" data-action="notebook-typed">수첩 열기</button>'
+      : list.map((item, index) => item.name
+        ? `<button class="button" data-action="notebook-open" data-notebook="${index}">${escape(item.name)}</button>`
+        : '<button class="button" disabled>읽지 못한 수첩</button>').join('');
+    const add = S.canAddNotebook ? '<button class="button secondary notebook-new" data-action="notebook-new">+ 새 수첩 만들기</button>' : '';
+    showModal('<h2 id="modal-title">누구 수첩을 열까요?</h2>', `<div class="notebook-list">${names}${add}</div>`, 'modal--form modal--notebooks');
+    modalRoot.authNext = next;
+    modalRoot.notebooks = list;
+  }
+  function authModal(register = false, next = null, confirmParent = false, notebook = null) {
+    const typed = !confirmParent && !notebook;
     const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
     const submitLabel = confirmParent ? '확인' : icon('play') + (register ? '내 수첩 만들기' : '수첩 열기');
     const padKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => `<button type="button" data-pin-key="${digit}">${digit}</button>`).join('')
@@ -2131,18 +2163,18 @@
     const nameField = '<div class="form-field auth-name-row"><label for="auth-name">이름</label><input id="auth-name" name="name" required minlength="2" maxlength="16" autocomplete="username" enterkeyhint="done" placeholder="예: 별이탐험가"><label class="auth-remember"><input type="checkbox" name="rememberName" aria-label="이름 저장" checked>저장</label></div>';
     const help = '<p class="form-help">비밀번호는 부모님만 알아 두세요. 기록은 이 기기에 저장되고, 다른 기기와 같이 하기는 설정에서 해요.</p>';
     const autocomplete = confirmParent ? 'off' : register ? 'new-password' : 'current-password';
-    showModal(`<h2 id="modal-title">${confirmParent ? '부모님 확인' : '나의 모험 수첩'}</h2>`, `<form id="auth-form" class="auth-form">${confirmParent ? '' : nameField}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${confirmParent ? '' : help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel}</button></form>`, 'modal--form');
+    const heading = confirmParent ? '부모님 확인' : notebook ? escape(notebook.name) + '의 모험 수첩' : '나의 모험 수첩';
+    showModal(`<h2 id="modal-title">${heading}</h2>`, `<form id="auth-form" class="auth-form">${typed ? nameField : ''}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${confirmParent ? '' : help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel}</button></form>`, 'modal--form');
     if (!confirmParent) window.VoiceGuide?.say('auth');
     modalRoot.authNext = next;
     const form = modalRoot.querySelector('#auth-form');
     const pin = form.elements.pin;
-    const rememberKey = 'poke-adventure:remember-parent-name:v1';
     const rememberName = form.elements.rememberName;
     const submit = form.querySelector('[type=submit]');
     const nameInput = form.elements.name;
     if (rememberName) {
-      rememberName.checked = readLocal(rememberKey) !== 'false';
-      nameInput.value = !register && rememberName.checked ? (S.loginName || '') : '';
+      rememberName.checked = readLocal(REMEMBER_KEY) !== 'false';
+      nameInput.value = '';
     }
     let checking = false;
     const refresh = () => {
@@ -2171,10 +2203,10 @@
         // 숫자판 버튼에 초점이 있어도 Enter 로 그 숫자를 또 넣지 않는다(마우스로 누른 뒤 Enter 를 치면 마지막 숫자가 한 번 더 들어가던 것).
         event.preventDefault();
         if (pin.value.length === 4) { form.requestSubmit(); return; }
-        if (target === nameInput) { nameInput.blur(); pin.focus({ preventScroll: true }); }
+        if (nameInput && target === nameInput) { nameInput.blur(); pin.focus({ preventScroll: true }); }
         return;
       }
-      if (target === nameInput || target === pin) return;
+      if ((nameInput && target === nameInput) || target === pin) return;
       if (/^[0-9]$/.test(event.key)) { event.preventDefault(); pressPin(event.key); }
       else if (event.key === 'Backspace') { event.preventDefault(); pressPin('erase'); }
     });
@@ -2186,6 +2218,7 @@
       submit.textContent = '확인하고 있어요…';
       try {
         const choice = confirmParent ? await S.confirmPlayLimit(pin.value) :
+          notebook ? await S.authenticate('login', notebook.name, pin.value, true, notebook.id) :
           await S.authenticate(register ? 'register' : 'login', nameInput.value.trim(), pin.value, true);
         pin.value = '';
         if (!form.isConnected) return;
@@ -2196,10 +2229,11 @@
           return;
         }
         if (confirmParent) { playLimitModal(choice); return; }
-        const remember = rememberName.checked;
+        // 이름 저장은 이름 칸이 있는 창에서만 바꾼다(비밀번호만 묻는 창에는 체크가 없다).
+        const remember = rememberName ? rememberName.checked : null;
         const opened = (message, keep = false) => {
-          if (remember) removeLocal(rememberKey);
-          else writeLocal(rememberKey, 'false');
+          if (remember === true) removeLocal(REMEMBER_KEY);
+          else if (remember === false) writeLocal(REMEMBER_KEY, 'false');
           sessionLocked = false;
           closeModal();
           toast(message, keep);
@@ -2218,7 +2252,7 @@
         checking = false;
         modalRoot.querySelector('#auth-error').textContent = error.message;
         submit.innerHTML = submitLabel;
-        if (confirmParent) pin.value = '';
+        if (!typed) pin.value = '';
         refresh();
       }
     });
@@ -2309,13 +2343,13 @@
     // 수첩·안내(접힘): 로그아웃·처음부터 다시 하기(로그인했을 때만, 확인 창 resetModal)·소개 다시 보기(처음 화면 버튼을 가리키므로 처음 화면에서만)·안내.
     // 같은 아이콘이던 두 쌍(처음부터 다시 하기·소개 다시 보기, 이용 안내·출처)은 아이콘을 나눈다.
     const notebook = [
-      signedIn ? button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true) : '',
+      signedIn ? button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true) + button(icon('close') + '수첩 지우기', 'notebook-remove-open', true, true) : '',
       screen === 'title' ? button(icon('play') + '소개 다시 보기', 'feature-tour', true, true) : '',
       button(icon('hint') + '이용 안내', 'legal', true, true),
       button(icon('music-on') + '그림·소리 출처', 'credits', true, true),
       button(icon('pencil') + '부모님 제안·오류 제보', 'feedback', true, true)
     ].join('');
-    const notebookNote = [signedIn ? '로그아웃 · 처음부터 다시 하기' : '', '이용 안내 · 출처 · 제보'].filter(Boolean).join(' · ');
+    const notebookNote = [signedIn ? '로그아웃 · 다시 하기 · 지우기' : '', '이용 안내 · 출처 · 제보'].filter(Boolean).join(' · ');
     const changeLimit = signedIn ? '<button class="button secondary small" data-action="play-limit-open">한도 바꾸기</button>' : '';
     showModal(`<div class="settings-heading"><h2 id="modal-title">설정</h2>${changeLimit}</div>`, [
       row('캐릭터', Tutorial.LOOKS.map(lookChoice).join('')),
@@ -2448,11 +2482,20 @@
     const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
     const submitLabel = text => icon('retry') + text;
     showModal('<h2 id="modal-title">처음부터 다시 할까요?</h2>', `<form id="reset-form" class="reset-form" novalidate><p class="reset-note">잡은 포켓몬 ${S.state.caught.length}마리, 출석 도장, 기분 스티커, 글자 쓰기 기록이 지워져요.</p><p class="reset-note">학습 단계와 소리 설정은 그대로 남아요.</p><p class="reset-warning">되돌릴 수 없어요.</p><label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="reset-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${submitLabel('지우고 처음부터')}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
+    const owner = S.user?.name;
+    pinConfirmForm(modalRoot.querySelector('#reset-form'), submitLabel('지우고 처음부터'), submitLabel('지우고 있어요…'), async (value, form) => {
+      await S.reset(value);
+      // 보통은 'progressreset' 이 이미 창을 닫고 처음 화면으로 갔다. 신호가 없었던 경우에도 같은 정리를 한다.
+      if (form.isConnected && owner && owner === S.user?.name) startOver(owner);
+    });
+  }
+  // 비밀번호 4자리를 다 넣어야 확인 버튼이 켜지는 창의 공통 동작(처음부터 다시 하기·수첩 지우기). 요청 중에는 닫기·그만두기·확인을 모두 잠근다.
+  function pinConfirmForm(form, label, busyLabel, run) {
     // 머리의 X 는 「그만두기」와 같은 일이라 뺀다(Esc·창 바깥은 「그만두기」를 누른다).
     modalRoot.querySelector('.modal-header .close-button')?.remove();
-    const form = modalRoot.querySelector('#reset-form');
     const pin = form.elements.pin;
     const submit = form.querySelector('[type=submit]');
+    const errorLine = form.querySelector('.form-error');
     const refresh = () => {
       pin.value = pin.value.replace(/\D/g, '').slice(0, 4);
       form.querySelectorAll('.pin-dots i').forEach((dot, index) => dot.classList.toggle('on', index < pin.value.length));
@@ -2467,23 +2510,54 @@
       const value = pin.value;
       const controls = [...modalRoot.querySelectorAll('button'), pin];
       for (const control of controls) control.disabled = true;
-      submit.innerHTML = submitLabel('지우고 있어요…');
-      form.querySelector('#reset-error').textContent = '';
-      const owner = S.user?.name;
-      try {
-        await S.reset(value);
-        // 보통은 'progressreset' 이 이미 창을 닫고 처음 화면으로 갔다. 신호가 없었던 경우에도 같은 정리를 한다.
-        if (form.isConnected && owner && owner === S.user?.name) startOver(owner);
-      } catch (error) {
+      submit.innerHTML = busyLabel;
+      errorLine.textContent = '';
+      try { await run(value, form); }
+      catch (error) {
         if (!form.isConnected) return;
         for (const control of controls) control.disabled = false;
-        form.querySelector('#reset-error').textContent = error.message;
-        submit.innerHTML = submitLabel('지우고 처음부터');
+        errorLine.textContent = error.message;
+        submit.innerHTML = label;
         pin.value = '';
         refresh();
         pin.focus({ preventScroll: true });
       }
     });
+  }
+  // 수첩 지우기(1.13.0, 부모 안내라 존댓말): 지금 열린 수첩만 지운다. 비밀번호 4자리를 다시 넣고(이 창) 한 번 더 확인해야(다음 창) 지워진다.
+  // 다른 수첩은 그대로다. 다른 기기와 묶인 수첩이면 다음 창에 「이 기기 기록만」을 적는다.
+  function removeNotebookModal() {
+    if (!S.user) return;
+    const name = S.user.name;
+    const label = '<span class="ui-icon icon-close" aria-hidden="true"></span>';
+    showModal('<h2 id="modal-title">수첩을 지울까요?</h2>', `<form id="remove-form" class="reset-form" novalidate><p class="reset-note">「${escape(name)}」 수첩의 잡은 포켓몬 ${S.state.caught.length}마리와 모든 기록이 이 기기에서 지워져요.</p><p class="reset-warning">되돌릴 수 없어요.</p><label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="remove-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${label}다음</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
+    pinConfirmForm(modalRoot.querySelector('#remove-form'), label + '다음', label + '확인하고 있어요…', async (value, form) => {
+      const remove = await S.confirmRemove(value);
+      if (!form.isConnected || S.user?.name !== name) return;
+      const linked = Boolean(window.DeviceSync?.linked);
+      confirmModal({
+        title: '정말 지울까요?',
+        notes: [`「${name}」 수첩이 이 기기에서 지워져요.`, ...(linked ? ['다른 기기와 같이 하던 수첩이에요. 이 기기 기록만 지워지고 다른 기기 기록은 남아요.'] : [])],
+        confirmLabel: label + '수첩 지우기',
+        onCancel: closeModal,
+        onConfirm: () => void removeNotebook(remove, name)
+      });
+    });
+  }
+  const UNLINK_WAIT_MS = 5000;
+  async function removeNotebook(remove, name) {
+    // 이름별 기기 기록(안내를 본 기록·최근 낸 문제·도장판 본 날·글자 쓰기 하루 한도)의 칸 이름은 수첩이 열려 있을 때 모아 둔다.
+    const keys = [partyGuideKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), resultsKey(), stampBoardKey(name), 'pa.wordbook.day:' + encodeURIComponent(name)];
+    // 서버에서 이 기기를 먼저 뺀다(묶음 열쇠가 있어야 뺄 수 있다). 오프라인이거나 5초 안에 답이 없어도 이 기기 기록은 지운다.
+    // 그때 서버에 남는 이 기기 등록은 서버 기록이 지워질 때(12개월 안 쓰면) 함께 사라진다. 다른 기기와 서버 기록은 건드리지 않는다.
+    if (window.DeviceSync?.linked) await Promise.race([window.DeviceSync.unlinkDevice().catch(() => {}), new Promise(resolve => setTimeout(resolve, UNLINK_WAIT_MS))]);
+    try { remove(); }
+    catch (error) { closeModal(); toast(error.message); return; }
+    for (const key of keys) removeLocal(key);
+    window.FeatureTour?.forget?.(name);
+    window.VoiceGuide?.forget?.(name);
+    window.Wordbook?.forget?.(name);
+    toast('수첩을 지웠어요.');
   }
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
   // 이 기기에 남은 그 계정의 처음 한 번 기록(기능 소개·같이 다닐 친구 안내·도장판 본 날·음성 안내 횟수·글자 쓰기 다 쓴 낱말)을
@@ -2612,7 +2686,7 @@
     if (!moodBefore && todayMood() && board.classList.contains('stamp-auto') && !stampCycle().ready) closeStampBoardSoon();
   }
   function stampsModal(stampToday = false) {
-    if (!S.user) { authModal(false, () => stampsModal()); return; }
+    if (!S.user) { openNotebooks(() => stampsModal()); return; }
     // 그날 처음 저절로 뜬 오늘 도장판도 본 것으로 친다(2026-11-14 사용자 「메인에 알려주는 표시가 다 했던건데 또 나와」 — 아이는 도장판을 매일 본다).
     window.FeatureTour?.visited('stamps');
     const cycle = stampCycle();
@@ -3157,7 +3231,7 @@
     if(screen==='dex') highlightNewPokemon();
   }
   function goDex(caughtOnly = false) {
-    if (!S.user) { authModal(false, () => goDex(caughtOnly)); return; }
+    if (!S.user) { openNotebooks(() => goDex(caughtOnly)); return; }
     // 「이전」은 들어온 화면으로(☰ 에서 지도·마당 등 어디서든 들어온다). 배틀에서는 필드로.
     if (screen !== 'dex') returnScreen = screen === 'battle' ? 'field' : RETURNABLE.includes(screen) ? screen : 'title';
     if (caughtOnly) { dexFilter = 'caught'; dexGen = battle?.pokemon.gen || 1; }
@@ -3212,7 +3286,7 @@
   }, true);
   document.addEventListener('click', async event => {
     if (sessionLocked || !S.user) {
-      const allowed = ['account','auth-login','auth-register','close-modal','legal','install-help'];
+      const allowed = ['start','dex','wordbook','yard','account','notebook-open','notebook-typed','notebook-new','close-modal','legal','install-help'];
       if (!allowed.includes(event.target.closest('[data-action]')?.dataset.action)) return;
     }
     document.querySelector('#toast').classList.remove('visible');
@@ -3309,19 +3383,24 @@
     if (!actionElement) return;
     const action = actionElement.dataset.action;
     if (actionElement.closest('.menu-grid')) closeModal();
+    // 잠긴 처음 화면: 「모험 시작」과 메뉴 카드는 수첩 고르기·비밀번호를 거친 뒤 누른 곳으로 간다(수첩을 열기 전에는 어느 메뉴도 열리지 않는다).
+    if (sessionLocked || !S.user) {
+      const afterOpen = { start: startAdventure, dex: () => goDex(), wordbook: openWordbook, yard: () => { yardsReturn = 'title'; void travelTo('yards','travel','마당으로 가자!'); } }[action];
+      if (afterOpen) { openNotebooks(afterOpen); return; }
+    }
     switch(action) {
       case 'menu': menuModal(); break;
       case 'home': void travelTo('title', 'return'); break;
       case 'skip-tutorial': skipTutorial(); break;
       case 'tutorial-home': if (canSkipTutorial()) leaveTutorial(); else leaveAfterTutorial(); break;
-      case 'start': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
+      case 'start': startAdventure(); break;
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
       case 'play-limit-open': authModal(false, null, true); break;
       case 'wordbook': openWordbook(); break;
       case 'practice': startDailyPractice(); break;
-      case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; if (S.user) void travelTo('yards','travel','마당으로 가자!'); else authModal(false, () => void travelTo('yards','travel','마당으로 가자!')); break;
-      case 'regions': if (S.user) void travelTo('regions','travel'); else authModal(true, () => void travelTo('regions','travel')); break;
+      case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; void travelTo('yards','travel','마당으로 가자!'); break;
+      case 'regions': void travelTo('regions','travel'); break;
       case 'dex': goDex(); break;
       case 'map': goMap(); break;
       case 'caught-dex': goDex(true); break;
@@ -3344,9 +3423,14 @@
         afterDismiss?.();
         break;
       }
-      case 'auth-login': authModal(false, modalRoot.authNext); break;
-      case 'auth-register': authModal(true, modalRoot.authNext); break;
-      case 'account': authModal(); break;
+      case 'account': openNotebooks(); break;
+      case 'notebook-open': {
+        const notebook = modalRoot.notebooks?.[Number(actionElement.dataset.notebook)];
+        if (notebook?.name) authModal(false, modalRoot.authNext, false, notebook);
+        break;
+      }
+      case 'notebook-typed': authModal(false, modalRoot.authNext); break;
+      case 'notebook-new': authModal(true, modalRoot.authNext); break;
       case 'stamps': stampsModal(); break;
       case 'stamp-gift-open': openStampGift(); break;
       case 'mood': pickMood(actionElement.dataset.mood); break;
@@ -3413,6 +3497,10 @@
         // 로그아웃처럼 배틀 중(잡았다·도망 화면 전)에는 막는다.
         if (screen === 'battle' && !['caught','fled'].includes(battle.phase)) { toast('친구와의 만남을 끝낸 뒤 처음부터 다시 할 수 있어요.'); break; }
         resetModal();
+        break;
+      case 'notebook-remove-open':
+        if (screen === 'battle' && !['caught','fled'].includes(battle.phase)) { toast('친구와의 만남을 끝낸 뒤 수첩을 지울 수 있어요.'); break; }
+        removeNotebookModal();
         break;
     }
   });

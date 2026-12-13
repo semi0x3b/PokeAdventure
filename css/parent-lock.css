@@ -1,18 +1,16 @@
-.parent-lock { min-height: 100dvh; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: var(--c-sky, #bfeaff); text-align: center; }
-.parent-lock-logo { width: min(72vw, 400px); max-height: 24dvh; object-fit: contain; }
-.parent-lock-card { width: min(100%, 480px); padding: clamp(20px, 4vw, 36px); border-radius: 28px; background: var(--c-cream, #fffdf5); color: var(--c-ink, #4b3a5a); }
-.parent-lock-card > .ui-icon { width: 60px; height: 60px; }
-.parent-lock-card h1 { font-size: clamp(24px, 4vw, 34px); margin: 12px 0; word-break: keep-all; }
-.parent-lock-card p, .parent-notes p { font-size: 18px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
-.parent-lock-card .button { width: 100%; margin-top: 12px; }
-.parent-lock-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+/* 잠긴 처음 화면(1.13.0): 수첩을 열기 전에도 같은 처음 화면 장면을 쓴다(js/title-poster.js locked). 출석 카드 자리에 부모용 작은 버튼 둘. */
+.title-links { grid-area: stamps; display: flex; flex-wrap: wrap; justify-content: center; align-self: center; gap: var(--gap-m); }
+/* 「누구 수첩을 열까요?」: 이름 버튼은 창 너비 전체, 「+ 새 수첩 만들기」는 이름 묶음에서 한 칸 띄운다. */
+.notebook-list { display: grid; gap: var(--gap-s); }
+.notebook-list .button { width: 100%; overflow-wrap: anywhere; }
+.notebook-list .notebook-new:not(:first-child) { margin-top: var(--gap-m); }
+.parent-notes p { font-size: 18px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
 .parent-notes a { color: inherit; text-decoration: underline; }
 .policy-page { max-width: 760px; margin: auto; padding: 32px 24px 64px; color: var(--c-ink, #4b3a5a); }
 .policy-page h1 { font-size: 30px; margin: 28px 0; }
 .policy-page h2 { font-size: 23px; margin: 30px 0 12px; }
 .policy-page p, .policy-page a { font-size: 18px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; color: inherit; }
 body:is([data-screen="locked"], [data-screen="rest"]) .topbar { display: none; }
-@media (orientation: landscape) and (max-height: 520px) { .parent-lock { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(260px, 1.3fr); gap: 12px; } .parent-lock-logo { width: 100%; max-height: 55dvh; } .parent-lock-card { padding: 14px; } .parent-lock-card > .ui-icon { display: none; } .parent-lock-card h1 { margin: 0; font-size: 24px; } .parent-lock-card p { margin: 8px 0; font-size: 16px; } .parent-lock-links { grid-column: 1 / -1; } }
 
 .play-rest {
   display: grid;

@@ -111,17 +111,23 @@ test('Tutorial.needed: 로그인했고 잡은 포켓몬이 0마리일 때만 튜
   assert.equal(tutorial.needed({ user: null, state: { caught: [] } }), false, '로그인 전에는 판단하지 않는다(로그인 창이 먼저)');
 });
 
-test('부모 잠금 전에는 글자 쓰기·지역·마당·도감 직접 진입도 게임을 열지 않는다',()=>{
+// 잠긴 처음 화면(1.13.0): 수첩을 열기 전에는 처음 화면 장면만 그리고, 메뉴 카드는 수첩 고르기·비밀번호 창을 띄울 뿐 화면을 바꾸지 않는다.
+test('수첩을 열기 전에는 글자 쓰기·지역·마당·도감 직접 진입도, 처음 화면 메뉴 카드도 게임을 열지 않는다',async()=>{
   for(const target of ['wordbook','regions','yard','dex']){
     const env=harness([25]);env.storage.user=null;env.game.setScreen(target);
-    assert.match(env.main.innerHTML,/parent-lock/);assert.doesNotMatch(env.main.innerHTML,/data-action="wordbook"|field-canvas|dex-entry/);
+    assert.match(env.main.innerHTML,/title-scene/);assert.doesNotMatch(env.main.innerHTML,/field-canvas|dex-entry|wordbook-pad/);
     assert.equal(env.game.screen,'title');
+  }
+  for(const action of ['start','wordbook','yard','dex','settings','stamps','practice']){
+    const env=harness([25]);env.storage.user=null;env.game.setScreen('title');
+    await env.click('[data-action]',{action});
+    assert.equal(env.game.screen,'title',action);assert.doesNotMatch(env.main.innerHTML,/field-canvas|dex-entry|wordbook-pad/,action);
   }
 });
 
 test('완료된 선물 장면도 앱을 잠그면 제거되어 부모 화면을 가리지 않는다',async()=>{
  const env=harness([25]);const gift=env.node('.gift-scene');env.storage.logout=async()=>{env.storage.user=null;};
- await env.game.lockSession();assert.equal(gift.isConnected,false);assert.match(env.main.innerHTML,/parent-lock/);assert.equal(env.storage.user,null);
+ await env.game.lockSession();assert.equal(gift.isConnected,false);assert.match(env.main.innerHTML,/title-scene/);assert.equal(env.storage.user,null);
 });
 
 test('튜토리얼 건너뛰기: 카드/캐릭터 선택에서 피카츄 한 번 등록·대표 지정·지역 이동, 설정 유지', async () => {
