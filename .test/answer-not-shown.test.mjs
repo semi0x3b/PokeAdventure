@@ -71,6 +71,22 @@ function patternsMostly(check) {
   return [...counts].filter(([, row]) => row.hit * 2 >= row.total).map(([key]) => key).sort();
 }
 
+// 시계 그림을 보고 푸는 수학 문제는 시각을 글에 쓰지 않는다(2026-12-14): 「3시에서 30분 뒤는 몇 시 몇 분?」은
+// 답 「3시 30분」을 글의 두 말(「3시」「30분」)로 이어 붙여 맞힌다. 시작 시각은 시계 그림으로만 보인다.
+test('시계 그림이 있는 수학 문제(시간 뒤 포함)의 글과 읽는 문장에는 시각이 없다 — 소리 꺼짐으로 실제 나온 문제까지', () => {
+  const clocks = QUESTIONS.filter(question => question.area === 'math' && /^clockm?:/.test(question.visual || ''));
+  assert.ok(clocks.some(question => question.pattern === 'clock-later'));
+  for (const question of clocks) {
+    const shown = question.prompt.replace(/\u00a0/g, ' ');
+    assert.ok(!/\d\s*시(?!간)/.test(shown) && !/\d\s*시(?!간)/.test(question.spoken || ''), `${question.id} ${shown}`);
+  }
+  const AGE_MATH = [{ difficulty: 1, math: 20 }, { difficulty: 2, math: 20 }, { difficulty: 3, math: 100 }];
+  const served = AGE_MATH.flatMap(({ difficulty, ...levels }) => QuestionBank.pick({ area: 'math', difficulty, levels, count: 6000, allowTrace: false, canListen: () => false }));
+  const later = served.filter(question => question.pattern === 'clock-later');
+  assert.ok(later.length > 0);
+  for (const question of later) assert.ok(!/\d\s*시(?!간)/.test(question.prompt.replace(/\u00a0/g, ' ')), question.id);
+});
+
 test('정답이 문제 화면에 그대로 보이는 패턴은 글자 쪼개 보기 문제뿐이다', () => {
   assert.deepEqual(patternsMostly(answerShown), [...LOOK_AND_FIND].sort());
 });

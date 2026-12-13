@@ -1251,25 +1251,28 @@
   for (let start = 0; start <= 22; start++) alphabetGap(alphabet, start, 1 + start % 3);
   for (let start = 0; start <= 14; start++) alphabetGap(alphabet.toLowerCase(), start, 1 + (start + 1) % 3);
 
-  // 시계 보기(초1 2학기 「몇 시·몇 시 30분」이라 도전에서만). 시계 그림은 js/learning-art.js 가 ‘clock:3:00’ 값으로 그린다.
+  // 시계 보기(초1 2학기 「몇 시·몇 시 30분」). 6세부터(SIX_UP, 2026-12-13 세미 님 「시계는 6세부터」), 시계 그림은 js/learning-art.js 가 ‘clock:3:00’ 값으로 그린다.
+  const SIX_UP = { minLevel: 20 };
+  // 폰에서 「몇 / 시 몇 분」처럼 낱말 사이에서 줄이 바뀌지 않게, 시각을 묻는 말은 줄바꿈 없는 띄어쓰기(U+00A0)로 묶는다. 읽기는 그대로다.
+  const glue = text => text.replace(/ /g, '\u00a0');
   const hourAfter = (hour, step) => (hour - 1 + step + 12) % 12 + 1;
   const clockToken = (hour, minute) => `clock:${hour}:${String(minute).padStart(2, '0')}`;
   const distinct = (answer, candidates) => [...new Set(candidates.filter(value => value !== answer))].slice(0, 3);
   for (let hour = 1; hour <= 12; hour++) {
     const next = hourAfter(hour, 1), before = hourAfter(hour, -1);
     // 흔한 실수: 긴 바늘(12)을 몇 시로 읽기, 바늘 둘을 바꿔 읽기.
-    add('math', 2, '시계가 가리키는 시각은 몇 시일까요?', `${hour}시`, distinct(`${hour}시`, [`${next}시`, `${before}시`, '12시', '6시']), {
-      kind: 'clock', pattern: 'clock-hour', visual: clockToken(hour, 0), hint: '짧은 바늘이 가리키는 수가 몇 시야!'
+    add('math', 2, `시계가 가리키는 시각은 ${glue('몇 시일까요?')}`, `${hour}시`, distinct(`${hour}시`, [`${next}시`, `${before}시`, '12시', '6시']), {
+      ...SIX_UP, kind: 'clock', pattern: 'clock-hour', visual: clockToken(hour, 0), hint: '짧은 바늘이 가리키는 수가 몇 시야!'
     });
     const swapped = hour === 12 ? clockToken(6, 0) : clockToken(12, hour * 5);
-    add('math', 2, `${hour}시를 가리키는 시계는 어느 것일까요?`, clockToken(hour, 0), distinct(clockToken(hour, 0), [clockToken(next, 0), swapped, clockToken(before, 0)]), {
-      kind: 'clock', pattern: 'clock-hour-pick', silentOptions: true, hint: '짧은 바늘이 그 수를, 긴 바늘이 12를 가리키는 시계를 찾아보자!'
+    add('math', 2, `${hour}시를 가리키는 시계는 ${glue('어느 것일까요?')}`, clockToken(hour, 0), distinct(clockToken(hour, 0), [clockToken(next, 0), swapped, clockToken(before, 0)]), {
+      ...SIX_UP, kind: 'clock', pattern: 'clock-hour-pick', silentOptions: true, hint: '짧은 바늘이 그 수를, 긴 바늘이 12를 가리키는 시계를 찾아보자!'
     });
-    add('math', 2, '시계가 가리키는 시각은 몇 시 몇 분일까요?', `${hour}시 30분`, [`${next}시 30분`, `${before}시 30분`, `${hour}시`], {
-      kind: 'clock', pattern: 'clock-half', visual: clockToken(hour, 30), hint: '긴 바늘이 6이면 30분! 짧은 바늘은 지나온 수를 읽어.'
+    add('math', 2, `시계가 가리키는 시각은 ${glue('몇 시 몇 분일까요?')}`, `${hour}시 30분`, [`${next}시 30분`, `${before}시 30분`, `${hour}시`], {
+      ...SIX_UP, kind: 'clock', pattern: 'clock-half', visual: clockToken(hour, 30), hint: '긴 바늘이 6이면 30분! 짧은 바늘은 지나온 수를 읽어.'
     });
-    add('math', 2, `${hour}시 30분을 가리키는 시계는 어느 것일까요?`, clockToken(hour, 30), [clockToken(next, 30), clockToken(hour, 0), clockToken(before, 30)], {
-      kind: 'clock', pattern: 'clock-half-pick', silentOptions: true, hint: '긴 바늘은 6, 짧은 바늘은 두 수 사이에 있는 시계야!'
+    add('math', 2, `${glue(`${hour}시 30분`)}을 가리키는 시계는 ${glue('어느 것일까요?')}`, clockToken(hour, 30), [clockToken(next, 30), clockToken(hour, 0), clockToken(before, 30)], {
+      ...SIX_UP, kind: 'clock', pattern: 'clock-half-pick', silentOptions: true, hint: '긴 바늘은 6, 짧은 바늘은 두 수 사이에 있는 시계야!'
     });
   }
 
@@ -2004,14 +2007,15 @@
     });
   }
 
-  // 세 수 계산: 앞의 두 수(또는 뒤의 두 수)로 10을 만들거나 10에서 덜어 내게 짠다. 11~20(6·7세)과 21~50(8세).
+  // 세 수 계산: 앞의 두 수(또는 뒤의 두 수)로 10을 만들거나 10에서 덜어 내게 짠다. 11~20 과 21~50.
+  // 세 수 덧셈·뺄셈은 초1 2학기 내용이라 8세부터(2026-12-13 세미 님 「8세부터(교육과정대로)」): 세로셈·곱셈처럼 도전+(SECOND_GRADE)로 두고,
+  // fits 가 도전+ 수학 문제를 「그 수 범위 이상」에서 내므로 11~20 문제도 8세(100까지)에 나온다. id 는 그대로.
   for (let first = 1; first <= 9; first++) {
     const second = 10 - first;
     for (const last of [first % 9 + 1, (first + 4) % 9 + 1, 10 + first * 3, 20 + first * 2]) {
       const total = 10 + last;
       const level = mathLevel(total);
-      const difficulty = mathDifficulty(total);
-      add('math', difficulty, `${first} + ${second} + ${last} = 얼마일까요?`, total, rankedDistractors(total, total - 10, rankTurn++ % 4), {
+      add('math', SECOND_GRADE, `${first} + ${second} + ${last} = 얼마일까요?`, total, rankedDistractors(total, total - 10, rankTurn++ % 4), {
         kind: 'add', pattern: 'three-add', level, hint: `${first}과 ${second}을 먼저 모으면 10이야!`.replace(`${first}과`, numberWithJosa(first, '과', '와')).replace(`${second}을`, numberWithJosa(second, '을', '를'))
       });
       // 뺄셈: 낱개를 먼저 빼서 몇십을 만든 뒤 한 자리 수를 뺀다(15 − 5 − 3).
@@ -2019,7 +2023,7 @@
       const ones = start % 10;
       if (!ones) continue;
       const answer = start - ones - first;
-      add('math', mathDifficulty(start), `${start} − ${ones} − ${first} = 얼마일까요?`, answer, rankedDistractors(answer, start - first, rankTurn++ % 4), {
+      add('math', SECOND_GRADE, `${start} − ${ones} − ${first} = 얼마일까요?`, answer, rankedDistractors(answer, start - first, rankTurn++ % 4), {
         kind: 'subtract', pattern: 'three-subtract', level: mathLevel(start), hint: `${start}에서 ${ones}를 먼저 빼면 몇십이 돼!`.replace(`${ones}를`, numberWithJosa(ones, '을', '를'))
       });
     }
@@ -2029,7 +2033,7 @@
     for (let second = 11 - first; second <= 9; second++) {
       const last = (first * 3 + second) % 8 + 1;
       const answer = first + second - last;
-      add('math', 2, `${first} + ${second} − ${last} = 얼마일까요?`, answer, rankedDistractors(answer, first + second, rankTurn++ % 4), {
+      add('math', SECOND_GRADE, `${first} + ${second} − ${last} = 얼마일까요?`, answer, rankedDistractors(answer, first + second, rankTurn++ % 4), {
         kind: 'add', pattern: 'three-mixed', level: 20, hint: '앞에서부터 차례로 계산해 보자!'
       });
     }
@@ -2040,7 +2044,7 @@
     if (first % 10 + second < 10) continue;
     const last = (first + second) % 8 + 1;
     const answer = first + second - last;
-    add('math', 2, `${first} + ${second} − ${last} = 얼마일까요?`, answer, rankedDistractors(answer, first + second, rankTurn++ % 4), {
+    add('math', SECOND_GRADE, `${first} + ${second} − ${last} = 얼마일까요?`, answer, rankedDistractors(answer, first + second, rankTurn++ % 4), {
       kind: 'add', pattern: 'three-mixed', level: mathLevel(first + second), hint: '앞에서부터 차례로 계산해 보자!'
     });
   }
@@ -2455,6 +2459,138 @@
     add('korean', 2, '바르게 띄어 쓴 문장은?', sentence, others, { pattern: 'spacing', level: 7, silentOptions: true, hint: '낱말과 낱말 사이를 띄우고, ‘는·가·를’ 같은 말은 앞 낱말에 붙여!' });
   });
 
+  // 수학 측정·규칙 보강(2026-12-13, lat.md/thinking-math-measure-2026-12-13.md): 길이·들이 비교, 빠진 무늬, 블록·자로 재기, 몇 시 몇 분, 시간 뒤.
+  // 나이(세미 님 「시계는 6세부터」「cm 재기는 6세부터, 중간부터 재기는 7세」): 5세부터는 쉬움(1)·도전(2) 두 벌, 6세부터는 SIX_UP,
+  // 7세부터는 도전(2). 그림은 모두 코드 SVG(js/learning-art.js fig bar·ruler·units·cup, clockm). 답은 .test/thinking-math-measure.test.mjs 가 그림 값에서 다시 계산한다.
+  const BAR_COLORS = ['red', 'blue', 'yellow', 'green'];
+  // 가장 긴·짧은 막대(5세부터). 쉬움: 왼쪽 맞춤·2칸 이상 차이. 도전: 시작이 다르고 1칸 차이, 끝이 가장 먼(가까운) 막대가 답이 아닌 미끼.
+  const barOptions = (bars, turn) => bars.map(([n, s], index) => fig({ k: 'bar', n, s, u: bars.some(([, start]) => start) ? 12 : 10, c: BAR_COLORS[(index + turn) % 4] }));
+  [[2, 4, 6, 8], [3, 5, 7, 9], [4, 6, 8, 10], [1, 3, 6, 9], [2, 5, 7, 10], [3, 6, 8, 10]].forEach((lengths, turn) => {
+    for (const longest of [true, false]) {
+      const bars = barOptions(lengths.map(n => [n, 0]), turn);
+      const answerIndex = longest ? lengths.length - 1 : 0;
+      add('math', 1, `가장 ${longest ? '긴' : '짧은'} 막대는 ${glue('어느 것일까요?')}`, bars[answerIndex], bars.filter((_, index) => index !== answerIndex), {
+        kind: 'length', pattern: 'length-compare', silentOptions: true, hint: '왼쪽 끝이 같으니 오른쪽 끝을 견주어 보자!'
+      });
+    }
+  });
+  for (let size = 5; size <= 10; size++) {
+    // 가장 긴: 답(size, 0칸에서) · 미끼(size − 1, 2칸에서 — 끝이 가장 멂) · 나머지 둘.
+    const longBars = barOptions([[size, 0], [size - 1, 2], [size - 2, 1], [size - 3, 3]], size);
+    add('math', 2, `가장 긴 막대는 ${glue('어느 것일까요?')}`, longBars[0], longBars.slice(1), {
+      kind: 'length', pattern: 'length-compare', silentOptions: true, hint: '시작하는 곳이 달라! 막대가 차지한 칸을 세어 보자.'
+    });
+    // 가장 짧은: 답(short, 3칸에서) · 미끼(short + 1, 0칸에서 — 끝이 가장 가까움) · 나머지 둘.
+    const short = size - 3;
+    const shortBars = barOptions([[short, 3], [short + 1, 0], [short + 2, 1], [short + 3, 2]], size + 1);
+    add('math', 2, `가장 짧은 막대는 ${glue('어느 것일까요?')}`, shortBars[0], shortBars.slice(1), {
+      kind: 'length', pattern: 'length-compare', silentOptions: true, hint: '시작하는 곳이 달라! 막대가 차지한 칸을 세어 보자.'
+    });
+  }
+  // 물이 가장 많이 든 컵(5세부터). 쉬움: 같은 컵, 물 높이만 다름. 도전: 물 높이가 같고 컵 너비만 다름(높이·너비가 함께 다른 컵은 내지 않는다).
+  [[.3, .5, .7, .9], [.2, .4, .6, .8], [.25, .45, .65, .85], [.35, .55, .75, .95]].forEach(levels => {
+    for (const w of [36, 44]) {
+      const cups = levels.map(f => fig({ k: 'cup', w, f }));
+      add('math', 1, `물이 가장 많이 든 컵은 ${glue('어느 것일까요?')}`, cups[3], cups.slice(0, 3), {
+        kind: 'capacity', pattern: 'capacity-compare', silentOptions: true, hint: '같은 컵이면 물이 높이 찬 컵에 물이 많아!'
+      });
+    }
+  });
+  [.5, .6, .7, .8].forEach(f => {
+    for (const widths of [[24, 32, 40, 48], [28, 36, 44, 52]]) {
+      const cups = widths.map(w => fig({ k: 'cup', w, f }));
+      add('math', 2, `물이 가장 많이 든 컵은 ${glue('어느 것일까요?')}`, cups[3], cups.slice(0, 3), {
+        kind: 'capacity', pattern: 'capacity-compare', silentOptions: true, hint: '물 높이가 같으면 넓은 컵에 물이 더 많아!'
+      });
+    }
+  });
+  // 빠진 무늬(5세부터): 되풀이되는 모양 줄 가운데 빈칸. 쉬움 AB, 도전 ABC·AAB. 미끼는 모양 규칙(shape-next)처럼 색만·모양만 다른 것.
+  const GAP_FORMS = [['AB', [0, 1, 0, '?', 0, 1], 1], ['AB', [0, 1, '?', 1, 0, 1], 0], ['ABC', [0, 1, 2, 0, '?', 2], 1], ['AAB', [0, 0, 1, 0, '?', 1], 0]];
+  SHAPE_NAMES.slice(0, 6).forEach((_, shapeIndex) => {
+    GAP_FORMS.forEach(([name, order, answerIndex], formIndex) => {
+      const shapeAt = offset => SHAPE_NAMES[(shapeIndex + offset) % SHAPE_NAMES.length];
+      const colorAt = offset => SHAPE_COLORS[(shapeIndex + formIndex + offset) % SHAPE_COLORS.length];
+      const items = [0, 1, 2].map(index => [colorAt(index), shapeAt([0, 3, 5][index])]);
+      const used = name === 'ABC' ? 3 : 2;
+      const [answerColor, answerShape] = items[answerIndex];
+      const [otherColor, otherShape] = items[answerIndex === 0 ? 1 : 0];
+      const others = [...items.slice(0, used).filter((_, index) => index !== answerIndex), [otherColor, answerShape], [answerColor, otherShape]]
+        .map(item => item.join(' ')).slice(0, 3);
+      add('math', name === 'AB' ? 1 : 2, '빈칸에 들어갈 모양은 뭘까요?', items[answerIndex].join(' '), others, {
+        kind: 'shape', pattern: 'shape-gap', visual: order.map(index => index === '?' ? '?' : items[index].join(' ')).join(', '),
+        hint: '빈칸 앞뒤를 보고 되풀이되는 모양을 찾아보자!'
+      });
+    });
+  });
+  // 블록 몇 개만큼(6세부터): 연필 아래 블록 줄, 연필 끝까지 블록을 센다.
+  for (const blocks of [10, 9]) {
+    for (let length = 3; length <= 8; length++) {
+      const wrong = [length - 1, length + 1, length + 2 <= blocks ? length + 2 : length - 2];
+      add('math', 2, `연필의 길이는 ${glue('블록 몇 개만큼일까요?')}`, `${length}개`, wrong.map(value => `${value}개`), {
+        ...SIX_UP, kind: 'length', pattern: 'length-units', visual: fig({ k: 'units', n: length, u: blocks }), hint: '연필 끝까지 블록을 하나씩 세어 보자!'
+      });
+    }
+  }
+  // 자로 재기(cm): 0에서 시작한 막대는 6세부터, 2·3cm 에서 시작한 막대는 7세부터(도전). 미끼는 끝 눈금을 그대로 읽은 값·±1.
+  for (let length = 2; length <= 9; length++) {
+    add('math', 2, '막대의 길이는 몇 cm일까요?', `${length}cm`, [length + 1, length - 1, length + 2].map(value => `${value}cm`), {
+      ...SIX_UP, kind: 'length', pattern: 'length-ruler', visual: fig({ k: 'ruler', s: 0, n: length }), hint: '막대 오른쪽 끝이 가리키는 수를 읽어 보자!'
+    });
+  }
+  for (const start of [2, 3]) {
+    for (let length = 2; length <= 7; length++) {
+      add('math', 2, '막대의 길이는 몇 cm일까요?', `${length}cm`, [start + length, length + 1, length - 1].map(value => `${value}cm`), {
+        kind: 'length', pattern: 'length-ruler', visual: fig({ k: 'ruler', s: start, n: length }), hint: '0이 아닌 곳에서 시작했어! 1cm 칸을 하나씩 세어 보자.'
+      });
+    }
+  }
+  // 몇 시 몇 분(7세부터, 5분 단위, 0·30분은 몇 시·30분 패턴에 있다). 미끼: 긴 바늘 숫자를 그대로 분으로(3시 5분), 짧은 바늘 다음 수(4시 25분), ±5분.
+  const FIVE_MINUTES = [5, 10, 15, 20, 25, 35, 40, 45, 50, 55];
+  const minuteClock = (hour, minute) => `clockm:${hour}:${String(minute).padStart(2, '0')}`;
+  const nearMinute = minute => FIVE_MINUTES.includes(minute + 5) ? minute + 5 : minute - 5;
+  for (let hour = 1; hour <= 12; hour++) {
+    for (const minute of [FIVE_MINUTES[(hour * 3) % 10], FIVE_MINUTES[(hour * 3 + 5) % 10]]) {
+      const time = (h, m) => `${h}시 ${m}분`;
+      add('math', 2, `시계가 가리키는 시각은 ${glue('몇 시 몇 분일까요?')}`, time(hour, minute), [time(hour, minute / 5), time(hourAfter(hour, 1), minute), time(hour, nearMinute(minute))], {
+        kind: 'clock', pattern: 'clock-minutes', visual: minuteClock(hour, minute), hint: '긴 바늘이 1이면 5분, 2면 10분! 5씩 뛰어 세어 보자.'
+      });
+    }
+  }
+  // 시계 고르기(7세부터). 미끼: 두 바늘을 바꿔 놓은 시계, 좌우 거울(15분 ↔ 45분), 다음 시. 겹치면 ±5분·앞 시로 채운다. 0·30분 시계는 미끼로도 쓰지 않는다.
+  for (let hour = 1; hour <= 12; hour++) {
+    for (const minute of [FIVE_MINUTES[(hour * 7 + 2) % 10], FIVE_MINUTES[(hour * 7 + 7) % 10]]) {
+      const answer = minuteClock(hour, minute);
+      const swappedMinute = (hour * 5) % 60;
+      const candidates = [
+        FIVE_MINUTES.includes(swappedMinute) ? minuteClock(minute / 5, swappedMinute) : null,
+        minuteClock(hour, 60 - minute),
+        minuteClock(hourAfter(hour, 1), minute),
+        minuteClock(hour, nearMinute(minute)),
+        minuteClock(hourAfter(hour, -1), minute)
+      ];
+      add('math', 2, `${glue(`${hour}시 ${minute}분`)}을 가리키는 시계는 ${glue('어느 것일까요?')}`, answer, distinct(answer, candidates.filter(Boolean)), {
+        kind: 'clock', pattern: 'clock-minutes-pick', silentOptions: true, hint: '짧은 바늘은 몇 시를, 긴 바늘은 몇 분을 가리켜!'
+      });
+    }
+  }
+  // 시간 뒤: 정각에서 1시간 뒤는 6세부터, 30분 뒤는 7세부터. 시계 그림은 지금 시각(몇 시·30분 시계 그대로).
+  // 시작 시각은 문제 글에 쓰지 않고 그림으로만 보인다(2026-12-14): 「3시에서 30분 뒤」는 답 「3시 30분」을 글의 두 말로 이어 붙이게 된다.
+  for (let hour = 1; hour <= 12; hour++) {
+    const next = hourAfter(hour, 1);
+    add('math', 2, `시계에서 1시간 뒤는 ${glue('몇 시일까요?')}`, `${next}시`, [`${hour}시`, `${hourAfter(hour, -1)}시`, `${hour}시 30분`], {
+      ...SIX_UP, kind: 'clock', pattern: 'clock-later', visual: clockToken(hour, 0), hint: '1시간이 지나면 짧은 바늘이 다음 수로 가!'
+    });
+    if (hour % 2) {
+      add('math', 2, `시계에서 30분 뒤는 ${glue('몇 시 몇 분일까요?')}`, `${hour}시 30분`, [`${next}시`, `${next}시 30분`, `${hour}시`], {
+        kind: 'clock', pattern: 'clock-later', visual: clockToken(hour, 0), hint: '30분이 지나면 긴 바늘이 반 바퀴 돌아 6을 가리켜!'
+      });
+    } else {
+      add('math', 2, `시계에서 30분 뒤는 ${glue('몇 시일까요?')}`, `${next}시`, [`${hour}시`, `${next}시 30분`, `${hourAfter(hour, 2)}시`], {
+        kind: 'clock', pattern: 'clock-later', visual: clockToken(hour, 30), hint: '30분이 지나면 긴 바늘이 반 바퀴 돌아 12를 가리켜!'
+      });
+    }
+  }
+
   function shuffle(items, random = Math.random) {
     const shuffled = items.slice();
     for (let index = shuffled.length - 1; index > 0; index--) {
@@ -2525,6 +2661,9 @@
   function fits(question, difficulties, levels) {
     const difficulty = typeof difficulties === 'object' && difficulties ? difficulties[question.area] : difficulties;
     const level = levels[question.area];
+    // 6세부터 나오는 수 범위 없는 수학 문제(minLevel: 20 — 시계 몇 시·30분, 1시간 뒤, 블록·자 0부터 재기, 2026-12-13 세미 님):
+    // 수 범위가 그 이상이면 난이도와 상관없이 낸다. 도전(2) 이상이면 전처럼 내서 나이 없는 옛 기록(10까지·도전)도 보던 문제를 잃지 않는다.
+    if (question.area === 'math' && question.minLevel) return (level || 0) >= question.minLevel || difficulty >= 2;
     if (level && question.level !== undefined) {
       if (question.area !== 'math') {
         // 영어 초1~2 내용(난이도 3)은 도전+일 때만. 단어 단계 + 도전+(8세)는 문장 단계(4)도 섞는다(1.8.0 세미 님: 7세와 8세 영어가 같았다).
@@ -2534,6 +2673,8 @@
       }
       // 수학 초2 내용(난이도 3)은 도전+일 때만. 100까지는 21~50(50 단계)도 섞는다(2026-12-01 세미 님: 8세가 21~50 수를 못 봤다).
       if (question.difficulty === 3 && difficulty !== 3) return false;
+      // 도전+ 수학 문제는 그 수 범위 이상에서 낸다: 20까지의 세 수 계산(초1 2학기)도 8세(100까지)에 나온다.
+      if (question.difficulty === 3) return level >= question.level;
       return question.level === level || (level === 10 && question.level === 5) || (level === 100 && question.level === 50);
     }
     // 도전+(3)는 창의력 문제만 따로 있고, 다른 영역은 도전(2) 문제를 낸다.
