@@ -847,7 +847,8 @@
     const tile = FieldWorld.TILE * view.scale;
     // 동행 도트는 지도 타일 배율(확대·축소 단계 포함)을 기준으로 그린다(2026-11-13 사용자 「필드 동행 배율」).
     // 포켓몬마다 몸통이 같은 크기가 되게 배율을 고른다(companionShape, 2026-11-14 「다 같은 크기로해」).
-    return { tile, trainer: trainerHeight(view.scale), ball: 12 * view.scale, companion: view.scale };
+    // companionLine: 동행 선 높이(px). 세로 폰처럼 좁아 동행 셋이 안 들어가면 그만큼만 낮춘다(fittedCompanionLine).
+    return { tile, trainer: trainerHeight(view.scale), ball: 12 * view.scale, companion: view.scale, companionLine: fittedCompanionLine(view, tile) };
   }
   // 노치·홈 막대 안쪽 여백(px). 필드 안의 숨은 요소에 tokens.css 의 --safe-* 를 padding 으로 걸어 읽는다.
   function safeInsets(width, height) {
@@ -4000,11 +4001,29 @@
   }
   // 세로 폰은 화면이 좁아 동행 셋이 옆으로 한 줄로 서면 끝 동행이 화면 밖으로 나간다(카메라는 늘 트레이너가 가운데, 390px 폭이면
   // 반쪽 195px 에 트레이너 반폭 18 + 동행 셋 57×3 + 여유가 안 들어간다). 줄이 반쪽(room px)에 들어가도록 발밑 상자의 가로를
-  // 좁히는 비율(1이면 그대로)을 돌려준다. 끈 길이·겹침 판정이 모두 발밑 상자로 재므로 줄 전체가 그만큼 당겨지고,
-  // 옆 동행과는 그림이 조금 겹친다. 끝 동행뿐 아니라 가운데 동행의 날개 끝(shape.draw)도 화면 안에 들어오는 가장 작은 비율을 고른다.
-  // ponytail: 옆으로 아주 긴 동행 셋(롱스톤·갸라도스 등)은 LINE_SQUEEZE_MIN 에서 멈춰 끝이 조금 잘릴 수 있다. 문제가 되면 둘째 줄로 접기.
+  // 좁히는 비율(1이면 그대로)을 돌려준다. 끝 동행뿐 아니라 가운데 동행의 날개 끝(shape.draw)도 화면 안에 들어오는 가장 작은 비율을 고른다.
+  // 먼저 동행을 작게 그려(fittedCompanionLine) 비율이 1이 되게 하므로, 좁히기는 그래도 안 들어갈 때만 쓴다(좁히면 옆 동행과 겹친다).
   const LINE_SQUEEZE_MIN = .4;
   const LINE_EDGE = 6; // 끝 동행과 화면 끝 사이(px)
+  // 동행 선 높이(px): 보통은 COMPANION_BODY_DOTS × 지도 배율. 동행 셋이 그 크기로 화면 반쪽에 안 들어가면(세로 폰) 발밑 상자를
+  // 좁히지 않고도 들어갈 때까지 1px 씩 낮춘다 — 셋이 같은 높이로 같이 작아져 서로 겹치지 않는다(2026-12-13 세미 님 「아이폰 세로에서만
+  // 동행을 조금 작게」). 아이패드 가로처럼 들어가면 그대로. 절반까지만 낮추고, 그래도 안 들어가면 lineSqueeze 가 줄을 당긴다.
+  // 결과는 동행·화면 폭이 바뀔 때만 다시 센다.
+  let companionLineMemo = { key: '', line: 0 };
+  function fittedCompanionLine(view, tile) {
+    const full = COMPANION_BODY_DOTS * Math.max(1, Math.round(view.scale));
+    if (!window.CompanionView || !S.state) return full;
+    const ids = partyIds().slice(0, R.companionCapacity(S.state.caught)).filter(Boolean);
+    const insets = safeInsets(view.width, view.height);
+    const room = view.width / 2 - Math.max(insets.left, insets.right) - LINE_EDGE;
+    const key = [ids.join(','), room, view.scale, window.devicePixelRatio || 1, Boolean(window.FIELD_SPRITES)].join(':');
+    if (companionLineMemo.key === key) return companionLineMemo.line;
+    const trainerHalf = tile * 6 / 16, slack = tile * FOLLOW_SLACK_TILES;
+    let line = full;
+    while (line > Math.ceil(full / 2) && lineSqueeze(ids.map(id => companionShape(id, view.scale, tile, line)), trainerHalf, slack, room) < 1) line--;
+    companionLineMemo = { key, line };
+    return line;
+  }
   function lineSqueeze(shapes, trainerHalf, slack, room) {
     if (!(room > 0)) return 1;
     let squeeze = 1;
@@ -4027,7 +4046,7 @@
     const maxStep = trainerSpeed(view) * 1.6 * dt;
     const slack = sizes.tile * FOLLOW_SLACK_TILES;
     let leaderBox = footing(trainerBox(field.player, sizes, size), sizes, TRAINER_FOOT_TILES);
-    const shapes = window.CompanionView ? ids.slice(0, capacity).filter(Boolean).map(id => companionShape(id, sizes.companion, sizes.tile)) : [];
+    const shapes = window.CompanionView ? ids.slice(0, capacity).filter(Boolean).map(id => companionShape(id, sizes.companion, sizes.tile, sizes.companionLine)) : [];
     const squeeze = lineSqueeze(shapes, boxCenter(leaderBox).w, slack, view.width / 2 - Math.max(insets.left, insets.right) - LINE_EDGE);
     const narrowed = box => {
       const trim = (box.right - box.left) * (1 - squeeze) / 2;
@@ -4041,7 +4060,7 @@
     for (let slot = 0; slot < capacity; slot++) {
       const id = ids[slot];
       if (!id || !window.CompanionView) { field.followers[slot] = null; continue; }
-      const shape = companionShape(id, sizes.companion, sizes.tile);
+      const shape = companionShape(id, sizes.companion, sizes.tile, sizes.companionLine);
       const footOf = point => narrowed(footing(shapeBox(shape, point, size), sizes, COMPANION_FOOT_TILES));
       const lead = boxCenter(leaderBox);
       const reachX = lead.w + boxCenter(footOf({ x: 0, y: 0 })).w + slack;
@@ -4334,7 +4353,7 @@
       const id = ids[slot];
       if (!id || !window.CompanionView) { field.followers[slot] = null; continue; }
       const state = field.followers[slot]?.id === id ? field.followers[slot] : { id };
-      const shape = companionShape(id, sizes.companion, sizes.tile);
+      const shape = companionShape(id, sizes.companion, sizes.tile, sizes.companionLine);
       const seatX = slot === 2 ? 0 : (slot === 0 ? behind : -behind) * SEAT_DOTS;
       const seatY = slot === 2 ? SIT_DOTS - SEAT_DOTS : SIT_DOTS;
       const seat = Math.min(BOAT_HALF.x - shape.draw.right / pxPerDot, Math.max(-BOAT_HALF.x - shape.draw.left / pxPerDot, seatX));
@@ -4811,7 +4830,7 @@
       const state = field.followers[slot];
       if (!node) continue;
       if (!state || !window.POKEMON_DETAILS) { node.hidden = true; continue; }
-      placeCompanion(node, state.id, toScreen(state), { direction: state.direction, moving: state.moving, scale: sizes.companion, extent: sizes.tile });
+      placeCompanion(node, state.id, toScreen(state), { direction: state.direction, moving: state.moving, scale: sizes.companion, extent: sizes.tile, line: sizes.companionLine });
       node.style.zIndex = fieldDepth(state.y);
       seatClip(node, state, toScreen, view);
     }
@@ -4877,14 +4896,14 @@
     node.setAttribute('aria-label', POKEMON.find(pokemon => pokemon.id === id)?.name || '동행 포켓몬');
     if (stillLoading) {
       if (node.dataset.spriteKind !== 'pixel') { node.hidden = true; return; }
-      const draw = companionShape(id, pose.scale, pose.extent).draw;
+      const draw = companionShape(id, pose.scale, pose.extent, pose.line).draw;
       node.style.transform = 'translate(' + Math.round(foot.x + draw.left) + 'px,' + Math.round(foot.y + draw.top) + 'px)';
       return;
     }
     if (ready) {
       // 같은 포켓몬의 Walk/Idle·각 프레임에 같은 배율을 써서 크기가 출렁이지 않게 한다.
       // 칸 전체가 아니라 모든 프레임의 그림 경계를 합친 사각형(shape.draw)만큼만 보여 줘서, 빈 여백이 다른 그림·버튼 위에 걸치지 않게 한다.
-      const shape = companionShape(id, pose.scale, pose.extent);
+      const shape = companionShape(id, pose.scale, pose.extent, pose.line);
       const scale = shape.scale;
       const draw = shape.draw;
       const pixelWidth = frame.width * scale;
@@ -4939,6 +4958,7 @@
   // (2026-12-13 「파이어는 픽셀이 왜 이렇게 작아?」, docs/qa/pixel-pokemon-size). 가장 큰 장면 대신 중앙값을 쓰는 건 땅 파는 장면(디그다)
   // 한 장 때문에 몸이 작아지지 않게.
   // 배율은 기기 배율 단위(3배 폰은 1/3)로만 골라 도트 한 칸이 기기 픽셀 정수 개로 고르게 그려지고, 1배 아래로는 내려가지 않는다.
+  // line(px)은 선 높이 목표. 비우면 COMPANION_BODY_DOTS × 지도 배율, 세로 폰에서 그보다 낮추면(fittedCompanionLine) 기기 배율 한 단위까지 내려간다.
   // 픽셀 시트가 없으면 3D 대체 그림 크기 extent(px) 정사각.
   const COMPANION_BODY_DOTS = 19;
   // 걷기·쉬기 모든 장면 그림 경계의 중앙값(도트). index 2 는 폭, 3 은 높이.
@@ -4953,9 +4973,9 @@
     return values[Math.floor(values.length / 2)] || 0;
   }
   const companionShapes = new Map();
-  function companionShape(id, scale, extent) {
+  function companionShape(id, scale, extent, line) {
     const steps = Math.max(1, Math.round(window.devicePixelRatio || 1));
-    const key = id + ':' + scale + ':' + extent + ':' + steps;
+    const key = id + ':' + scale + ':' + extent + ':' + steps + ':' + (line || '');
     if (companionShapes.has(key)) return companionShapes.get(key);
     const data = window.FIELD_SPRITES?.[id];
     let widest = 0, tallest = 0;
@@ -4980,8 +5000,9 @@
     }
     let shape;
     if (widest && tallest) {
-      const mapScale = Math.max(1, Math.round(scale));
-      const whole = Math.max(1, Math.round(COMPANION_BODY_DOTS * mapScale / medianBound(data, 3) * steps) / steps);
+      const full = COMPANION_BODY_DOTS * Math.max(1, Math.round(scale));
+      const target = line && line < full ? line : full;
+      const whole = Math.max(target < full ? 1 / steps : 1, Math.round(target / medianBound(data, 3) * steps) / steps);
       // 몸통 상자: 가로는 장면별 그림 폭의 중앙값을 발 가운데에 둔 폭, 세로는 모든 장면을 합친 범위. 끈 길이·발밑 겹침
       // (updateCompanions)은 이 상자로 잰다. 모든 장면을 합친 폭은 옆모습 꼬리까지 들어가(피카츄 40도트, 중앙값 23) 끈이 길어지고
       // 세로 폰에서 옆으로 걸으면 둘째 동행이 화면 밖으로 밀려났다(2026-11-13). 꼬리·귀가 옆 동행과 조금 겹쳐 그려지는 건 괜찮다.

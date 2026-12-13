@@ -34,6 +34,13 @@ for label in sys.argv[1:]:
                         jump = max(jump, (dx * dx + dy * dy) ** .5 / dt * 16.7)
                 prev = f
             print(f'  walk frames {len(rec)}: 화면 밖 {out}프레임(최대 {worst_out:.0f}px) · HUD 겹침 {hudhit}프레임 · 몸통 상자 가로 겹침 최대 {overlap_max:.0f}px · 프레임당 이동 최대 {jump:.1f}px/16.7ms')
+            # 동행끼리 그림 상자(모든 장면을 합친 상자) 겹침: 멈춘 뒤(마지막 프레임)·걷는 중 전체에서 작은 쪽 넓이의 25% 넘게 겹친 프레임
+            def drawn_ratio(f):
+                boxes = [c['drawn'] for c in f['c']]
+                return max([inter(a, b) / max(1, min(area(a), area(b))) for i, a in enumerate(boxes) for b in boxes[i + 1:]] or [0])
+            rest = [drawn_ratio(rec[m['at']]) for m in marks if m['phase'] == 'stopped']
+            heavy = sum(drawn_ratio(f) > .25 for f in rec)
+            print(f'  동행 그림 상자 겹침: 멈춘 뒤 6번 {[f"{r:.0%}" for r in rest]} · 25% 넘게 겹친 프레임 {heavy}/{len(rec)} · 배율 {[c["scale"] for c in r["field0"]["companions"]] if "field0" in r else "-"}')
             for m in marks:
                 f = rec[m['at']]
                 print('   ', m['key'], m['phase'], 'player', round(f['player']['x']), round(f['player']['y']), [(c['id'], round(c['drawn']['left']), round(c['drawn']['right']), round(c['drawn']['top']), round(c['drawn']['bottom'])) for c in f['c']])

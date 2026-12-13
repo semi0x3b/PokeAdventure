@@ -46,7 +46,7 @@ function gameHarness(count, companions = [1, 2], liveStorage = null) {
   const gameSource = source('js/game.js');
   const startup = gameSource.lastIndexOf('  title();\n');
   assert.ok(startup > 0);
-  const exposed = `window.__party = { partyIds, chooseParty, partyPanel, partyPicker, setPartner, clearPartner, updateCompanions, seatCompanions, createField, fieldScreen, battleScreen, throwBall, companionShape, lineSqueeze,
+  const exposed = `window.__party = { partyIds, chooseParty, partyPanel, partyPicker, setPartner, clearPartner, updateCompanions, seatCompanions, createField, fieldScreen, battleScreen, throwBall, companionShape, lineSqueeze, fittedCompanionLine,
     get field() { return field; }, set field(value) { field = value; }, get battle() { return battle; }, set battle(value) { battle = value; }, set screen(value) { screen = value; },
     set region(value) { region = value; } };})();`;
   vm.runInContext(gameSource.slice(0, startup) + exposed, context);
@@ -188,4 +188,27 @@ test('세로 폰에서 동행 줄 당기기: 끝 동행의 그림 끝이 화면 
     assert.ok(center + item.draw.right <= 189 + 1e-6, String(center + item.draw.right));
   }
   assert.equal(env.party.lineSqueeze([shape(60, 90), shape(60, 90), shape(60, 90)], trainerHalf, slack, 189), .4, '옆으로 아주 긴 셋은 0.4에서 멈춘다');
+});
+
+test('세로 폰에서만 동행 셋을 같이 작게 그려 줄을 당기지 않고도 화면 안에 선다', () => {
+  const env = gameHarness(50, [1, 2, 3]);
+  const frame = (width, height) => ({ frameWidth: 96, frameHeight: 96, frameGeometry: [[{ ground: [48, 80], bounds: [48 - width / 2, 80 - height, width, height] }]] });
+  // 날개 넓은 셋(파이어·만타인과 비슷한 비율)
+  env.window.FIELD_SPRITES = { 1: { walk: frame(61, 45) }, 2: { walk: frame(64, 34) }, 3: { walk: frame(56, 40) } };
+  env.window.devicePixelRatio = 3;
+  const tile = 48, trainerHalf = tile * 6 / 16, slack = tile * .1;
+  const full = 19 * 3;
+  const fit = width => env.party.fittedCompanionLine({ scale: 3, width, height: 844 }, tile);
+  const squeezeAt = (width, line) => env.party.lineSqueeze([1, 2, 3].map(id => env.party.companionShape(id, 3, tile, line)), trainerHalf, slack, width / 2 - 6);
+  assert.equal(fit(1024), full, '넓은 화면은 그대로');
+  assert.equal(env.party.companionShape(1, 3, tile, fit(1024)).scale, env.party.companionShape(1, 3, tile).scale, '넓은 화면의 배율은 전과 같다');
+  assert.ok(squeezeAt(390, full) < 1, '시험 셋은 원래 크기로는 390px 에 안 들어간다');
+  const line = fit(390);
+  assert.ok(line < full && line >= full / 2, String(line));
+  assert.equal(squeezeAt(390, line), 1, '줄인 크기에서는 줄을 당기지 않는다');
+  assert.ok(squeezeAt(390, line + 1) < 1, '들어가는 가장 큰 높이를 고른다');
+  for (const id of [1, 2, 3]) assert.ok(env.party.companionShape(id, 3, tile, line).scale < env.party.companionShape(id, 3, tile).scale);
+  // 동행 둘이면 덜 줄인다
+  env.storage.state.companions = [1, 2];
+  assert.ok(fit(390) > line, String(fit(390)));
 });
