@@ -268,19 +268,41 @@
     };
   }
 
-  // 다른 포켓몬과 가장 멀리 떨어진 빈 곳을 몇 번 뽑아 고른다(처음 놓을 때·새 목적지).
+  // 발 자리 a·b 에 선 두 그림 상자(발 기준 px)가 겹친 넓이. 상자가 없는 쪽이 있으면 0.
+  function boxOverlap(a, boxA, b, boxB) {
+    if (!boxA || !boxB) return 0;
+    const width = Math.min(a.x + boxA.right, b.x + boxB.right) - Math.max(a.x + boxA.left, b.x + boxB.left);
+    const height = Math.min(a.y + boxA.bottom, b.y + boxB.bottom) - Math.max(a.y + boxA.top, b.y + boxB.top);
+    return width > 0 && height > 0 ? width * height : 0;
+  }
+
+  // 설 자리를 tries 번 뽑아 고른다(처음 놓을 때·새 목적지).
+  // 1) 다른 포켓몬과 그림 상자(box·other.box)가 겹치지 않는 자리를 먼저 고른다. tries 번 안에 그런 자리가 안 뽑히면 나올 때까지
+  //    SPOT_TRIES_MAX 번까지 더 뽑고, 그래도 없을 때만 겹친 넓이가 가장 작은 자리로 겹침을 허용한다.
+  // 2) 안 겹치는 자리가 여럿이면 다른 포켓몬 그림과의 사이(가운데 거리 − 두 반폭)가 가장 넓은 자리.
   // allowed 가 있으면 그 자리(모서리 버튼 밑이 아닌 곳)만 고른다. 뽑은 자리가 모두 안 되면 처음 뽑은 자리.
-  // half(그림 반폭 px)를 주면 다른 포켓몬 그림과의 사이(가운데 거리 − 두 반폭)가 가장 넓은 곳을 고른다.
-  function freeSpot(bounds, others, random, tries = 10, allowed = null, half = 0) {
+  // 도트 배율이 같아진 뒤 가운데 거리만 재서는 날개 넓은·키 큰 포켓몬끼리 쉬는 자리가 포개졌다(2026-12-13).
+  // 처음부터 많이 뽑아 사이가 가장 넓은 자리만 고르면 늘 자기가 비운 자리 근처라 마당을 돌아다니지 않는다 — 넉넉히 뽑는 것은 빈 자리를 못 찾았을 때만.
+  const SPOT_TRIES_MAX = 60;
+  function freeSpot(bounds, others, random, tries = 10, allowed = null, box = null) {
+    const half = box ? (box.right - box.left) / 2 : 0;
     let best = randomPoint(bounds, random);
-    let bestDistance = allowed && !allowed(best) ? -Infinity : -1;
-    for (let attempt = 0; attempt < tries; attempt++) {
+    let bestOverlap = Infinity;
+    let bestDistance = -Infinity;
+    for (let attempt = 0; attempt < Math.max(tries, SPOT_TRIES_MAX); attempt++) {
+      if (attempt >= tries && bestOverlap === 0) break;
       const candidate = randomPoint(bounds, random);
       if (allowed && !allowed(candidate)) continue;
+      let overlap = 0;
       let nearest = Infinity;
-      for (const other of others) nearest = Math.min(nearest, Math.hypot(candidate.x - other.x, candidate.y - other.y) - half - (other.half || 0));
-      if (nearest > bestDistance) {
+      for (const other of others) {
+        overlap += boxOverlap(candidate, box, other, other.box);
+        const otherHalf = other.box ? (other.box.right - other.box.left) / 2 : 0;
+        nearest = Math.min(nearest, Math.hypot(candidate.x - other.x, candidate.y - other.y) - half - otherHalf);
+      }
+      if (overlap < bestOverlap || (overlap === bestOverlap && nearest > bestDistance)) {
         best = candidate;
+        bestOverlap = overlap;
         bestDistance = nearest;
       }
     }
@@ -347,8 +369,9 @@
         }
         return null;
       }
-      const taken = others.filter(other => other !== actor).map(other => other.target ? { ...other.target, half: other.half } : other);
-      actor.target = freeSpot(bounds, taken, random, 12, options.allowed, actor.half);
+      // 걷고 있는 포켓몬은 가서 쉴 자리(목적지)를 차지한 것으로 본다.
+      const taken = others.filter(other => other !== actor).map(other => other.target ? { ...other.target, box: other.box } : other);
+      actor.target = freeSpot(bounds, taken, random, 12, options.allowed, actor.box);
       actor.mode = 'walk';
       actor.boost = 1;
     }
@@ -1059,7 +1082,8 @@
         scale: 1, frameKey: '', fallback: !data || !companionView, leaving: false
       };
       measureActor(actor);
-      Object.assign(actor, freeSpot(actor.bounds, actors, random, 12, actor.canRest, actor.half));
+      // 처음 놓을 때는 넉넉히 뽑아 고르게 흩어 놓는다(뒤에 놓는 포켓몬이 설 빈 자리가 남게).
+      Object.assign(actor, freeSpot(actor.bounds, actors, random, SPOT_TRIES_MAX, actor.canRest, actor.box));
       actor.wait = .6 + random() * 2.5;
       actor.clock = random() * 3;
       if (data) {
@@ -1824,7 +1848,7 @@
   }
 
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
     pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);

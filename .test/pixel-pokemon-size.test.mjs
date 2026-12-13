@@ -84,7 +84,7 @@ test('서로 비키기: 큰 포켓몬끼리는 더 멀리, 키 큰 포켓몬 뒤
   assert.equal(push({ id: 2, x: 0, y: 390, half: 20, tall: 30 }, tall), 0);
 });
 
-test('쉴 자리 고르기: 안 되는 자리(모서리 버튼 밑)는 고르지 않고, 다른 포켓몬 그림과 사이가 넓은 곳을 고른다', () => {
+test('쉴 자리 고르기: 안 되는 자리(모서리 버튼 밑)는 고르지 않고, 다른 포켓몬과 그림 상자가 겹치지 않는 자리를 먼저 고른다', () => {
   const bounds = { left: 0, right: 100, top: 0, bottom: 100 };
   for (let seed = 1; seed <= 30; seed++) {
     const spot = Y.freeSpot(bounds, [], Y.seededRandom(seed), 6, point => point.x < 50);
@@ -93,7 +93,40 @@ test('쉴 자리 고르기: 안 되는 자리(모서리 버튼 밑)는 고르지
   // 뽑은 자리가 모두 안 되면 처음 뽑은 자리(멈추지 않는다).
   const fallback = Y.freeSpot(bounds, [], Y.seededRandom(3), 6, () => false);
   assert.ok(fallback.x >= 0 && fallback.x <= 100);
-  // 왼쪽 끝에 반폭 60px 큰 포켓몬이 있으면 오른쪽 자리를 고른다.
-  const picks = Array.from({ length: 30 }, (_, index) => Y.freeSpot(bounds, [{ x: 0, y: 50, half: 60 }], Y.seededRandom(index + 1), 12, null, 20));
-  assert.ok(picks.every(spot => spot.x > 40));
+  // 왼쪽 절반을 큰 포켓몬 그림이 차지하면, 그림 상자가 닿지 않는 오른쪽 자리를 고른다.
+  const small = { left: -10, right: 10, top: -20, bottom: 0 };
+  const big = { x: 0, y: 100, box: { left: -50, right: 50, top: -100, bottom: 0 } };
+  const overlaps = (spot, box, other) => spot.x + box.left < other.x + other.box.right && spot.x + box.right > other.x + other.box.left
+    && spot.y + box.top < other.y + other.box.bottom && spot.y + box.bottom > other.y + other.box.top;
+  for (let seed = 1; seed <= 30; seed++) {
+    const spot = Y.freeSpot(bounds, [big], Y.seededRandom(seed), 12, null, small);
+    assert.ok(!overlaps(spot, small, big), `씨앗 ${seed}: ${spot.x}, ${spot.y}`);
+  }
+  // 빈 자리가 없을 때만 겹침을 허용하고, 그때는 겹친 넓이가 가장 작은 자리(큰 그림에서 가장 먼 오른쪽 끝 쪽)를 고른다.
+  const wall = { x: 0, y: 100, box: { left: -50, right: 95, top: -200, bottom: 0 } };
+  for (let seed = 1; seed <= 30; seed++) {
+    const spot = Y.freeSpot(bounds, [wall], Y.seededRandom(seed), 12, null, small);
+    assert.ok(spot.x > 85, `씨앗 ${seed}: ${spot.x}`);
+  }
+});
+
+test('큰 포켓몬만 10마리를 처음 놓을 때 그림 상자가 겹치는 마당은 드물다(아이패드 가로)', () => {
+  // 루기아·파이어·프리져·썬더·롱스톤·갸라도스·망나뇽·리자몽·잠만보·뮤츠: 모든 장면을 합친 그림 상자 넓이의 합이 화면의 46%.
+  // 가운데 거리만 재던 때에는 씨앗 50개 모두에서 겹쳤다.
+  const ids = [249, 146, 144, 145, 95, 130, 149, 6, 143, 150];
+  const scale = Y.pokemonScale(PAD);
+  const boxes = ids.map(id => {
+    const reach = Y.spriteReach(SPRITES[id], id);
+    return { left: -reach.left * scale, right: reach.right * scale, top: -reach.up * scale, bottom: reach.down * scale };
+  });
+  const touching = (a, b) => a.x + a.box.left < b.x + b.box.right && a.x + a.box.right > b.x + b.box.left
+    && a.y + a.box.top < b.y + b.box.bottom && a.y + a.box.bottom > b.y + b.box.top;
+  let crowded = 0;
+  for (let seed = 1; seed <= 50; seed++) {
+    const random = Y.seededRandom(seed);
+    const placed = [];
+    for (const box of boxes) placed.push({ ...Y.freeSpot(Y.standRoom(PAD, box), placed, random, Y.SPOT_TRIES_MAX, null, box), box });
+    if (placed.some((a, index) => placed.slice(index + 1).some(b => touching(a, b)))) crowded++;
+  }
+  assert.ok(crowded <= 8, `겹친 마당 ${crowded}/50`);
 });
