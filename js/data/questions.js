@@ -112,8 +112,8 @@
       : (bundled ? '묶음 하나는 10개야. 묶음부터 세어 보자!' : '그림을 하나씩 세어 보자!');
     add('math', largest <= 10 ? 1 : 2, `${a} ${minus ? '−' : '+'} ${b} = 얼마일까요?`, answer, numberDistractors(answer), {
       kind: minus ? 'subtract' : 'add', pattern: minus ? 'subtract' : 'add', level: mathLevel(largest), counting: { left: a, right: b, minus }, hint,
-      // 6세 이하 그림 힌트는 떠난 친구를 같은 무더기 안에서 흐리게 그려 「오른쪽 그림」이 없다.
-      ...(minus ? { sumHint: '흐려진 친구는 떠났어. 남은 친구를 세어 보자!' } : {})
+      // 6세 이하 그림 힌트(sumHint): 떠난 친구를 같은 무더기 안에서 흐리게 그려 「오른쪽 그림」이 없고, 낱개가 늘 포켓몬이라 「개」 대신 「마리」.
+      ...(minus ? { sumHint: '흐려진 친구는 떠났어. 남은 친구를 세어 보자!' } : bundled ? { sumHint: '묶음 하나는 10마리야. 묶음부터 세어 보자!' } : {})
     });
   }
   for (let count = 1; count <= 10; count++) {
@@ -1169,7 +1169,8 @@
         kind: 'add', pattern: 'add-blank', level, hint: `${have}에서 ${total}까지 손가락을 하나씩 펴며 세어 보자!`
       });
       add('math', 1, `${total} − □ = ${have}`, answer, rankedDistractors(answer, total, rankTurn++ % 4), {
-        kind: 'subtract', pattern: 'subtract-blank', level, hint: `${total}개에서 몇 개를 덜어 내야 ${have}개가 남을까?`
+        kind: 'subtract', pattern: 'subtract-blank', level, hint: `${total}개에서 몇 개를 덜어 내야 ${have}개가 남을까?`,
+        sumHint: `${total}마리에서 몇 마리가 떠나야 ${have}마리가 남을까?`
       });
     }
   }
@@ -1948,7 +1949,7 @@
     add('math', 1, `${number} + 0 = 얼마일까요?`, number, numberDistractors(number), { kind: 'add', pattern: 'add', level, counting: { left: number, right: 0, minus: false }, hint: zeroHint });
     add('math', 1, `0 + ${number} = 얼마일까요?`, number, numberDistractors(number), { kind: 'add', pattern: 'add', level, counting: { left: 0, right: number, minus: false }, hint: zeroHint });
     add('math', 1, `${number} − 0 = 얼마일까요?`, number, numberDistractors(number), { kind: 'subtract', pattern: 'subtract', level, counting: { left: number, right: 0, minus: true }, hint: '하나도 덜어 내지 않으면 그대로야!' });
-    add('math', 1, `${number} − ${number} = 얼마일까요?`, 0, numberDistractors(0), { kind: 'subtract', pattern: 'subtract', level, counting: { left: number, right: number, minus: true }, hint: '모두 덜어 내면 몇 개가 남을까?' });
+    add('math', 1, `${number} − ${number} = 얼마일까요?`, 0, numberDistractors(0), { kind: 'subtract', pattern: 'subtract', level, counting: { left: number, right: number, minus: true }, hint: '모두 덜어 내면 몇 개가 남을까?', sumHint: '모두 떠나면 몇 마리가 남을까?' });
   }
 
   // 빈칸 셈 넓히기: 11~20 은 받아올림·받아내림(8 + □ = 15·13 − □ = 6·□ + 7 = 15·□ − 6 = 7),

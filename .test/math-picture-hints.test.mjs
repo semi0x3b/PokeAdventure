@@ -79,6 +79,8 @@ test('5·6세에 나오는 덧셈·뺄셈 문제는 모두 그림 힌트 값이 
       // 10마리는 한 묶음 상자: 낱개 줄은 아홉을 넘지 않는다.
       for (const ones of html.match(/gb-count-ones[^>]*>(?:<s>)?(?:<i><\/i>(?:<\/s><s>)?)+/g) || []) assert.ok(count(ones, /<i>/g) <= 9, `${label}: 낱개 줄`);
       assert.match(html, /is-sprite/, `${label}: 도트 포켓몬`);
+      // 그림이 늘 포켓몬이라 힌트 줄은 「개」로 세지 않는다.
+      assert.doesNotMatch(question.sumHint || question.hint, /\d개|몇 개|오른쪽 그림/, `${label}: 힌트 줄`);
     }
   }
 });
