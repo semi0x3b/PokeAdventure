@@ -35,7 +35,8 @@ def sign_in(browser, url, size, seed, target=None, age=5, limit=None, compare=Fa
     })()'''.replace('SEED', str(seed)))
     page = context.new_page()
     page.goto(url, wait_until='domcontentloaded')
-    click(page, 'account')
+    # 1.13.0 부터 잠긴 처음 화면의 「모험 시작」이 새 수첩 만들기를 연다.
+    page.locator('.title-scene.is-locked:not([data-waiting=true]) .title-menu [data-action=start]').tap()
     page.locator('#auth-name').fill('시험수첩')
     pin = f'{secrets.randbelow(10000):04}'
     for digit in pin:
