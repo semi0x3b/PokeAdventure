@@ -558,6 +558,26 @@ body[data-screen=battle] .page-footer { display: none; }
   background-position: calc(var(--ball) * var(--count-x) * -1) calc(var(--ball) * var(--count-y) * -1);
   image-rendering: pixelated;
 }
+/* 6세 이하 덧셈·뺄셈 그림 힌트(js/learning-art.js sumHtml): 한 무더기는 남은 친구 → 떠난 친구 순서로 나란히.
+   떠난 친구(<s>)는 어떤 친구인지 알아보게 색은 두고 흐리게만 하고, 그 위에 빨간 선 두 개로 X 를 긋는다(글자가 아니다). */
+.gb-count-group { display: flex; align-items: center; gap: calc(var(--ball) * .35); }
+/* game.js fitCounting 이 무더기를 위아래로 쌓는 쪽이 훨씬 클 때만 data-stack=column 으로 정한다.
+   쌓을 때는 세로셈처럼 + 를 줄 앞에 두고 무더기의 왼쪽 끝을 맞춘다. 한 무더기 안에서는 남은 친구 아래에 떠난 친구. */
+.gb-sum[data-stack=column] { display: grid; grid-template-columns: auto auto; justify-items: start; }
+.gb-sum[data-stack=column] > b { grid-column: 1; }
+.gb-sum[data-stack=column] > :not(b) { grid-column: 2; }
+.gb-sum[data-stack=column] .gb-count-group { flex-direction: column; align-items: flex-start; }
+.gb-count s { position: relative; display: block; width: var(--ball); height: var(--ball); text-decoration: none; }
+.gb-count s > i { opacity: .4; }
+.gb-count s::after {
+  --x-line: calc(var(--ball) * .05);
+  position: absolute;
+  inset: 10%;
+  background:
+    linear-gradient(45deg, transparent calc(50% - var(--x-line)), var(--c-primary-press) calc(50% - var(--x-line)) calc(50% + var(--x-line)), transparent calc(50% + var(--x-line))),
+    linear-gradient(-45deg, transparent calc(50% - var(--x-line)), var(--c-primary-press) calc(50% - var(--x-line)) calc(50% + var(--x-line)), transparent calc(50% + var(--x-line)));
+  content: '';
+}
 
 /* 보기 칸을 실제 너비와 높이에 맞춰 나눈다. 두 보기는 한 줄, 셋째 보기만 남으면 같은 크기로 가운데에 놓는다. */
 .gb-choices:has(> .gb-answers) {

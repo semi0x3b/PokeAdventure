@@ -1375,6 +1375,13 @@
     const tone = text => window.PokemonText && text ? PokemonText.questionPrompt(text, question.area) : text;
     return Narration.read({ ...question, prompt: tone(question.prompt), spoken: tone(question.spoken) }, { repeat, enabled: soundOn() });
   }
+  // 수학 나이 6세 이하에서는 덧셈·뺄셈에 세어 볼 그림 힌트(question.sum, js/learning-art.js sumHtml)를 그린다. 7세부터는 전과 같다.
+  // 시작 진단은 저장된 나이가 아니라 지금 진단하는 나이(placementAge)로 가른다(lat.md/math-picture-hints-2026-12-13.md).
+  const SUM_PICTURE_MAX_AGE = 6;
+  function sumPictured(question) {
+    if (!question?.sum) return false;
+    return (question.placementAge ?? R.subjectAge(S.state.settings, 'math')) <= SUM_PICTURE_MAX_AGE;
+  }
   function countingPicture({ left, right, minus, versus, split }, question = currentQuestion()) {
     if (split) return LearningArt.splittingHtml({ left, right }, question);
     // 식의 왼쪽 수는 왼쪽에, 오른쪽 수는 오른쪽에 그린다(낱개 그림은 countingArt). 10개는 한 묶음(다섯 개씩 두 줄 상자), 나머지는 낱개다.
@@ -1431,7 +1438,8 @@
       heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
       // 듣기 문제(question.listen, 영어·한글): 들려줄 수 없으면(소리 꺼짐·음성 없음) 들을 말을 글자로 덧붙여 그대로 풀 수 있게 한다.
       if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
-      artwork = question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
+      artwork = sumPictured(question) ? LearningArt.sumHtml(question)
+        : question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
       trace = Boolean(question.trace);
       controls = trace
         ? `<div class="gb-trace" data-guided="${guidedTrace(question.trace)}"><div class="gb-trace-box"><canvas class="gb-trace-pad" id="trace-canvas" aria-label="${escape(question.trace)} 따라 쓰기"></canvas></div><div class="gb-trace-buttons">${battleButton('한 획', 'undo-trace', 'undo', true, '한 획 지우기')}${battleButton('다 지우기', 'clear-trace', 'eraser', true)}${battleButton('다 썼어요', 'check-trace', 'done')}</div></div>`
@@ -1594,18 +1602,27 @@
     const ones = [...picture.querySelectorAll('.gb-count-ones')];
     // 묶음과 낱개를 위아래(column)로 둘지 나란히(row)로 둘지도 고른다. 세로 폰의 큰 수 비교(37 vs 27)는 위아래가 훨씬 크다(2026-11-13 Aside QA).
     const mixed = [...picture.querySelectorAll('.gb-count-block')].some(node => node.children.length > 1);
-    const layout = ({ flow, columns }) => {
+    // 6세 이하 그림 힌트(.gb-sum)는 무더기를 식처럼 옆으로 늘어놓고, 위아래로 쌓아야 훨씬 클 때만(세로 폰의 세 수 계산 등) 쌓는다.
+    const stacks = picture.classList.contains('gb-sum') ? ['row', 'column'] : [null];
+    const STACK_GAIN = 1.15;
+    const layout = ({ flow, columns, stack }) => {
       picture.dataset.flow = flow;
+      if (stack) picture.dataset.stack = stack;
       for (const node of packs) node.style.setProperty('--columns', Math.min(columns, node.children.length));
       for (const node of ones) node.style.setProperty('--columns', Math.min(5, node.children.length));
     };
-    let best = { size: 0, flow: 'column', columns: 1 };
-    for (const flow of mixed ? ['column', 'row'] : ['column']) {
-      for (let columns = 1; columns <= Math.min(most, 5); columns++) {
-        layout({ flow, columns });
-        const size = largest();
-        if (size > best.size) best = { size, flow, columns };
+    let best = { size: 0, flow: 'column', columns: 1, stack: stacks[0] };
+    for (const stack of stacks) {
+      const needed = stack === 'column' ? best.size * STACK_GAIN : best.size;
+      let found = null;
+      for (const flow of mixed ? ['column', 'row'] : ['column']) {
+        for (let columns = 1; columns <= Math.min(most, 5); columns++) {
+          layout({ flow, columns, stack });
+          const size = largest();
+          if (size > (found ? found.size : needed)) found = { size, flow, columns, stack };
+        }
       }
+      if (found) best = found;
     }
     layout(best);
     picture.style.setProperty('--ball', best.size + 'px');
@@ -1627,7 +1644,7 @@
       const code = first.charCodeAt(0) - 0xAC00;
       return `첫 글자는 ‘${first}’${code >= 0 && code < 11172 && code % 28 ? '이야' : '야'}!`;
     }
-    return question.hint || FALLBACK_HINTS[question.area] || '천천히 다시 생각해 보자!';
+    return (sumPictured(question) && question.sumHint) || question.hint || FALLBACK_HINTS[question.area] || '천천히 다시 생각해 보자!';
   }
   function selectAnswer(index) {
     if (busy || !battleQuestionOpen()) return;
@@ -3082,7 +3099,8 @@
     }
     let heading = PokemonText.questionPrompt(question.prompt, question.area);
     if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
-    const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
+    const artwork = sumPictured(question) ? LearningArt.sumHtml(question)
+      : question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, dailyPractice.wrong);
     main.innerHTML = `<section class="go-battle daily-practice" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>
       <h1>오늘의 연습 <span>${dailyPractice.index + 1} / 3</span></h1>
@@ -3224,7 +3242,8 @@
     const question = placement.question;
     let heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
     if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
-    const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
+    const artwork = sumPictured(question) ? LearningArt.sumHtml(question)
+      : question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, []);
     const steps = R.SUBJECTS.map((subject, index) => `<li class="placement-step${index < placement.subject ? ' is-done' : index === placement.subject ? ' is-now' : ''}"${index === placement.subject ? ' aria-current="step"' : ''}>` +
       `<span class="ui-icon icon-${subject}" aria-hidden="true"></span><span>${areas[subject]}</span></li>`).join('');
