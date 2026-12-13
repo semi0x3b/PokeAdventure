@@ -172,39 +172,47 @@
     return Math.max(2, Math.min(4, Math.round(shorter / (SOURCE_TILE * 8))));
   }
 
-  // 포켓몬 그림의 몸통 크기(걷기·서 있기 모든 프레임 중 가장 큰 경계). 같은 포켓몬은 늘 같은 배율로 그린다.
-  function spriteExtent(data) {
-    let widest = 0;
-    let tallest = 0;
-    for (const motion of [data?.walk, data?.idle]) {
-      const rows = Array.isArray(motion?.frameGeometry) ? motion.frameGeometry : [];
-      for (const row of rows) {
-        if (!Array.isArray(row)) continue;
-        for (const geometry of row) {
-          const bounds = geometry?.bounds;
-          if (Array.isArray(bounds) && Number.isFinite(bounds[2]) && Number.isFinite(bounds[3])) {
-            widest = Math.max(widest, bounds[2]);
-            tallest = Math.max(tallest, bounds[3]);
-          }
+  // 마당 포켓몬은 모두 같은 배율로 그린다(타일 배율보다 한 단계 작게: 아이패드 3배, 폰 2배). 도트 한 칸 크기가 모두 같아
+  // 그림이 큰 포켓몬은 크게, 작은 포켓몬은 작게 보인다(2026-12-13 세미 님이 고른 시안 3안, docs/qa/pixel-pokemon-size).
+  // 전에는 포켓몬마다 날개를 다 편 장면의 가장 긴 변이 키에 비례한 크기가 되게 배율을 따로 골라, 파이어처럼 날개 큰 포켓몬만 도트가 작았다.
+  function pokemonScale(layout) {
+    return Math.max(1, layout.scale - 1);
+  }
+
+  // 발(그릴 때 기준점)에서 그림이 왼쪽·오른쪽·위·아래로 가장 멀리 나가는 거리(도트). 걷기·서 있기 모든 장면을 합친다.
+  // mode('walk'|'idle')와 row(보는 쪽 줄)를 주면 그 자세의 장면만 합친다(누르는 상자·이름표 자리).
+  // 장면 정보가 빠진 칸은 그릴 때(companion.js animationFor)와 같은 기본값으로 센다. 시트 정보가 없으면 null.
+  function spriteReach(data, id, mode = null, row = null) {
+    const reach = { left: 0, right: 0, up: 0, down: 0 };
+    let found = false;
+    for (const motion of mode ? [data?.[mode]] : [data?.walk, data?.idle]) {
+      const frameWidth = motion?.frameWidth;
+      const frameHeight = motion?.frameHeight;
+      if (!(frameWidth > 0) || !(frameHeight > 0)) continue;
+      const rows = Array.isArray(motion.frameGeometry) && motion.frameGeometry.length ? motion.frameGeometry : [[null]];
+      const picked = row === null ? rows : [rows[row] || rows[0]];
+      for (const frames of picked) {
+        for (const geometry of Array.isArray(frames) && frames.length ? frames : [null]) {
+          const hasBounds = Array.isArray(geometry?.bounds) && geometry.bounds.length >= 4 && geometry.bounds.every(Number.isFinite);
+          const hasGround = Array.isArray(geometry?.ground) && geometry.ground.length >= 2 && geometry.ground.every(Number.isFinite);
+          const [boundsX, boundsY, boundsWidth, boundsHeight] = hasBounds ? geometry.bounds : [0, 0, frameWidth, frameHeight];
+          const ground = hasGround ? geometry.ground : [frameWidth / 2, frameHeight * .8];
+          // 피카츄는 꼬리 때문에 발 기준점이 몸 가운데에서 벗어나 몸 가운데로 맞춘다(drawActor 와 같은 기준).
+          const anchorX = id === 25 && Array.isArray(geometry?.body) && Number.isFinite(geometry.body[0]) ? geometry.body[0] : ground[0];
+          reach.left = Math.max(reach.left, anchorX - boundsX);
+          reach.right = Math.max(reach.right, boundsX + boundsWidth - anchorX);
+          reach.up = Math.max(reach.up, ground[1] - boundsY);
+          reach.down = Math.max(reach.down, boundsY + boundsHeight - ground[1]);
+          found = true;
         }
       }
     }
-    const fallback = Math.max(data?.walk?.frameWidth || 0, data?.walk?.frameHeight || 0);
-    return Math.max(widest, tallest) || fallback || 32;
+    return found ? reach : null;
   }
-
-  // 몸통이 target 픽셀쯤 되게 하는 배율(1~4). steps 는 기기 배율(정수): 3이면 1/3 단위라 도트 한 칸이 기기 픽셀 정수 개로
-  // 고르게 그려진다(그보다 잘게 나누면 도트가 뭉개진다). 반올림으로 목표의 80%보다 작아지면 한 단계 키운다
-  // (큰 그림이 1배로 떨어져 작게 보이는 것을 막는다).
-  function pixelScale(extent, target, steps = 1) {
-    if (!(extent > 0) || !(target > 0)) return 1;
-    let scale = Math.max(1, Math.min(4, Math.round(target / extent * steps) / steps));
-    if (extent * scale < target * .8 && scale < 4) scale += 1 / steps;
-    return scale;
+  // 도트 거리(spriteReach)를 발 기준 px 상자로.
+  function reachBox(reach, scale) {
+    return { left: -reach.left * scale, right: reach.right * scale, top: -reach.up * scale, bottom: reach.down * scale };
   }
-  // 마당에서 가장 큰 포켓몬(core.js bodySize 1)의 몸통 크기는 포켓몬 칸(pokemonSize)의 1.6배. 키 1m 포켓몬이 칸의 1.2배쯤이고,
-  // 피카츄·디그다는 작게, 잠만보·롱스톤은 크게 그려 키 차이가 보인다(2026-11-14 사용자 「포켓몬 끼리도 비율이 이상해」).
-  const YARD_FULL_SIZE = 1.6;
 
   // 화면 크기와 기기 안전 여백으로 타일 크기·울타리 줄·포켓몬이 걸을 수 있는 칸을 정한다.
   function yardLayout(width, height, safe = {}) {
@@ -223,7 +231,25 @@
       bottom: Math.round(height - bottom - tile * .4)
     };
     if (walk.bottom - walk.top < tile) walk.bottom = walk.top + tile;
-    return { width, height, scale, tile, fenceY, walk, pokemonSize: Math.round(tile * 1.35) };
+    // inside: 포켓몬 그림이 다 보여야 하는 화면 범위(위쪽은 모서리 버튼 줄 아래 끝).
+    const inside = { left, right: width - right, top: top + TOUCH + 8 };
+    return { width, height, scale, tile, fenceY, walk, inside, pokemonSize: Math.round(tile * 1.35) };
+  }
+
+  // 그림 상자(발 기준 px)가 화면 안에 다 보이는 발 자리 범위. 걷는 칸(layout.walk)보다 넓어지지는 않는다.
+  // 도트 배율이 같아진 뒤(pokemonScale) 날개 넓은 포켓몬은 가장자리에서 화면 밖으로, 키 큰 포켓몬은 위쪽 버튼 줄 뒤로 나갔다.
+  function standRoom(layout, box) {
+    const walk = layout.walk;
+    const room = {
+      left: Math.max(walk.left, layout.inside.left - box.left),
+      right: Math.min(walk.right, layout.inside.right - box.right),
+      top: Math.max(walk.top, layout.inside.top - box.top),
+      bottom: walk.bottom
+    };
+    // 그림이 걷는 칸보다 크면(좁은 구름 마을의 큰 포켓몬) 칸 가운데·아래 끝에 세운다.
+    if (room.left > room.right) room.left = room.right = (walk.left + walk.right) / 2;
+    if (room.top > room.bottom) room.top = room.bottom;
+    return room;
   }
 
   function clampPoint(point, bounds) {
@@ -243,13 +269,16 @@
   }
 
   // 다른 포켓몬과 가장 멀리 떨어진 빈 곳을 몇 번 뽑아 고른다(처음 놓을 때·새 목적지).
-  function freeSpot(bounds, others, random, tries = 10) {
+  // allowed 가 있으면 그 자리(모서리 버튼 밑이 아닌 곳)만 고른다. 뽑은 자리가 모두 안 되면 처음 뽑은 자리.
+  // half(그림 반폭 px)를 주면 다른 포켓몬 그림과의 사이(가운데 거리 − 두 반폭)가 가장 넓은 곳을 고른다.
+  function freeSpot(bounds, others, random, tries = 10, allowed = null, half = 0) {
     let best = randomPoint(bounds, random);
-    let bestDistance = -1;
+    let bestDistance = allowed && !allowed(best) ? -Infinity : -1;
     for (let attempt = 0; attempt < tries; attempt++) {
       const candidate = randomPoint(bounds, random);
+      if (allowed && !allowed(candidate)) continue;
       let nearest = Infinity;
-      for (const other of others) nearest = Math.min(nearest, Math.hypot(candidate.x - other.x, candidate.y - other.y));
+      for (const other of others) nearest = Math.min(nearest, Math.hypot(candidate.x - other.x, candidate.y - other.y) - half - (other.half || 0));
       if (nearest > bestDistance) {
         best = candidate;
         bestDistance = nearest;
@@ -259,21 +288,29 @@
   }
 
   // 가까운 포켓몬에게서 밀어내는 방향(겹칠수록 크다). 여러 마리면 합친다.
+  // 떨어질 거리는 포켓몬 크기를 따른다(half·tall: 지금 자세의 그림 반폭·키 px, 없으면 0). 옆으로는 radius 와 두 반폭 합의
+  // BODY_SPACING 배 중 큰 쪽, 위아래로는 radius/1.6(위아래로는 덜 떨어져도 겹쳐 보이지 않는다)과 앞에 선(아래쪽) 포켓몬 키의
+  // TALL_SPACING 배 중 큰 쪽 — 도트 배율이 같아진 뒤 큰 포켓몬이 뒤에 선 작은 포켓몬을 가리지 않게.
+  const BODY_SPACING = .85;
+  const TALL_SPACING = .7;
   function avoidance(self, others, radius) {
     let pushX = 0;
     let pushY = 0;
     for (const other of others) {
       if (other === self) continue;
-      const dx = self.x - other.x;
-      const dy = (self.y - other.y) * 1.6; // 위아래로는 덜 떨어져도 겹쳐 보이지 않는다
-      const distance = Math.hypot(dx, dy);
-      if (distance >= radius) continue;
+      const front = self.y > other.y ? self : other;
+      const roomX = Math.max(radius, ((self.half || 0) + (other.half || 0)) * BODY_SPACING);
+      const roomY = Math.max(radius / 1.6, (front.tall || 0) * TALL_SPACING);
+      const dx = (self.x - other.x) / roomX;
+      const dy = (self.y - other.y) / roomY;
+      const distance = Math.hypot(dx, dy); // 1이면 딱 떨어질 거리
+      if (distance >= 1) continue;
       if (distance < .001) {
         pushX += self.id > other.id ? 1 : -1;
         continue;
       }
       // 밀어내기 + 옆걸음(진행 방향의 오른쪽). 마주 걸어도 서로 반대쪽 옆으로 비켜 지나간다.
-      const strength = (radius - distance) / radius;
+      const strength = 1 - distance;
       const awayX = dx / distance;
       const awayY = dy / distance;
       pushX += (awayX - awayY * .8) * strength;
@@ -310,7 +347,8 @@
         }
         return null;
       }
-      actor.target = freeSpot(bounds, others.filter(other => other !== actor).map(other => other.target || other), random, 6);
+      const taken = others.filter(other => other !== actor).map(other => other.target ? { ...other.target, half: other.half } : other);
+      actor.target = freeSpot(bounds, taken, random, 12, options.allowed, actor.half);
       actor.mode = 'walk';
       actor.boost = 1;
     }
@@ -872,9 +910,9 @@
           actor.x = layout.walk.left + ratioX * (layout.walk.right - layout.walk.left);
           actor.y = layout.walk.top + ratioY * (layout.walk.bottom - layout.walk.top);
         }
-        Object.assign(actor, clampPoint(actor, layout.walk));
-        actor.target = actor.target ? clampPoint(actor.target, layout.walk) : null;
-        actor.scale = 0;
+        measureActor(actor);
+        Object.assign(actor, clampPoint(actor, actor.bounds));
+        actor.target = actor.target ? clampPoint(actor.target, actor.bounds) : null;
       }
       for (const berry of berries) {
         if (previous) {
@@ -885,7 +923,7 @@
         }
         Object.assign(berry, clampPoint(berry, layout.walk));
         placeBerry(berry);
-        if (berry.eater) berry.eater.target = { x: berry.x, y: berry.y };
+        if (berry.eater) berry.eater.target = clampPoint(berry, berry.eater.bounds);
       }
       return true;
     }
@@ -965,6 +1003,42 @@
     }
 
     // ---- 포켓몬 ----
+    // 발 자리 point 에 서면 그림 상자 box 가 아래쪽 모서리 버튼(꾸미기·먹이·친구)에 가려지는지.
+    function underButton(point, box) {
+      const rootBox = root.getBoundingClientRect();
+      for (const button of [decorateButton, decorateNote, feedButton, partyButton]) {
+        if (button.hidden) continue;
+        const rect = button.getBoundingClientRect();
+        if (!rect.width) continue;
+        const aside = point.x + box.right <= rect.left - rootBox.left || point.x + box.left >= rect.right - rootBox.left;
+        const above = point.y + box.bottom <= rect.top - rootBox.top;
+        if (!aside && !above) return true;
+      }
+      return false;
+    }
+    // 서로 비킬 때 재는 크기(avoidance): 그림 반폭과 키.
+    function bodySize(actor, box) {
+      actor.half = (box.right - box.left) / 2;
+      actor.tall = -box.top;
+    }
+    // 포켓몬 한 마리의 배율, 모든 장면을 합친 그림 상자(발 기준 px), 그 그림이 화면 안에 다 보이는 발 자리 범위.
+    // 화면 크기가 바뀌거나 픽셀 그림을 못 받아 3D 그림으로 바뀌면 다시 잰다.
+    function measureActor(actor) {
+      const reach = actor.fallback ? null : spriteReach(actor.data, actor.id);
+      if (reach) {
+        const scale = pokemonScale(layout);
+        actor.scale = scale;
+        actor.box = reachBox(reach, scale);
+      } else {
+        const size = Math.round(layout.pokemonSize * 1.05);
+        actor.scale = 1;
+        actor.box = { left: -size / 2, right: size / 2, top: -size, bottom: 0 };
+      }
+      bodySize(actor, actor.box);
+      actor.bounds = standRoom(layout, actor.box);
+      actor.canRest = point => !underButton(point, actor.box);
+      actor.frameKey = '';
+    }
     // order: 처음 들어올 때 하나씩 차례로 튀어나오게 하는 순번(나중에 더한 포켓몬은 0).
     function createActor(id, order) {
       const shadow = document.createElement('span');
@@ -978,13 +1052,16 @@
       sprite.className = 'yard-sprite';
       node.append(sprite);
       fieldLayer.append(shadow, node);
-      const spot = freeSpot(layout.walk, actors, random, 12);
       const data = sprites[id];
       const actor = {
-        id, x: spot.x, y: spot.y, target: null, mode: 'idle', wait: .6 + random() * 2.5,
-        dir: 'front', clock: random() * 3, boost: 1, node, sprite, shadow, data,
-        scale: 0, frameKey: '', fallback: !data || !companionView, leaving: false
+        id, x: 0, y: 0, target: null, mode: 'idle', wait: 0,
+        dir: 'front', clock: 0, boost: 1, node, sprite, shadow, data,
+        scale: 1, frameKey: '', fallback: !data || !companionView, leaving: false
       };
+      measureActor(actor);
+      Object.assign(actor, freeSpot(actor.bounds, actors, random, 12, actor.canRest, actor.half));
+      actor.wait = .6 + random() * 2.5;
+      actor.clock = random() * 3;
       if (data) {
         loadImage(global.PokemonAssets.sprite(data.walk) || '');
         loadImage(global.PokemonAssets.sprite(data.idle) || '');
@@ -1056,25 +1133,32 @@
       const moving = actor.mode === 'walk' && !reduced;
       const frame = !actor.fallback ? companionView.animationFor(actor.data, actor.dir, moving, actor.clock, reduced) : null;
       const record = frame ? loadImage(frame.src) : null;
+      const wasFallback = actor.fallback;
       if (record?.failed) actor.fallback = true;
       const ready = frame && record?.ready && record.image.naturalWidth === frame.width * frame.columns && record.image.naturalHeight === frame.height * frame.rows;
       if (frame && record?.ready && !ready) actor.fallback = true;
+      if (actor.fallback && !wasFallback) {
+        measureActor(actor);
+        Object.assign(actor, clampPoint(actor, actor.bounds));
+      }
       const node = actor.node;
       const sprite = actor.sprite;
       if (ready) {
-        if (!actor.scale) {
-          const size = global.GameRules?.bodySize?.(actor.id) ?? 1;
-          actor.scale = pixelScale(spriteExtent(actor.data), layout.pokemonSize * YARD_FULL_SIZE * size, Math.max(1, Math.round(browser.devicePixelRatio || 1)));
-        }
         const scale = actor.scale;
         const width = frame.width * scale;
         const height = frame.height * scale;
-        const sheetKey = frame.src + ':' + scale;
+        const sheetKey = frame.src + ':' + frame.row + ':' + scale;
         if (actor.frameKey !== sheetKey) {
           actor.frameKey = sheetKey;
+          // 노드(누르는 상자·강조 테두리·이름표 기준)는 지금 자세(걷기·서기, 보는 쪽)의 그림 상자다. 장면 칸 전체로 두면
+          // 파이어(80×96도트 칸)는 아이패드에서 240×288px 가 되어 둘레 땅과 뒤에 선 작은 포켓몬을 누를 수 없다.
+          actor.shown = reachBox(spriteReach(actor.data, actor.id, frame.mode, frame.row), scale);
+          bodySize(actor, actor.shown);
           node.classList.remove('is-fallback');
-          node.style.width = width + 'px';
-          node.style.height = height + 'px';
+          node.style.width = actor.shown.right - actor.shown.left + 'px';
+          node.style.height = actor.shown.bottom - actor.shown.top + 'px';
+          sprite.style.width = width + 'px';
+          sprite.style.height = height + 'px';
           sprite.style.backgroundImage = `url("${frame.src}")`;
           sprite.style.backgroundSize = `${width * frame.columns}px ${height * frame.rows}px`;
         }
@@ -1082,7 +1166,11 @@
         const anchorX = actor.id === 25 && frame.body ? frame.body[0] : frame.ground[0];
         const left = Math.round(actor.x - anchorX * scale);
         const top = Math.round(actor.y - frame.ground[1] * scale);
-        setStyle(node, 'transform', `translate(${left}px, ${top}px)`);
+        const nodeLeft = Math.round(actor.x + actor.shown.left);
+        const nodeTop = Math.round(actor.y + actor.shown.top);
+        setStyle(node, 'transform', `translate(${nodeLeft}px, ${nodeTop}px)`);
+        // 장면 칸은 노드 안에서 발 기준점이 맞는 자리에 둔다.
+        setStyle(sprite, 'translate', `${left - nodeLeft}px ${top - nodeTop}px`);
         const [boundsX, boundsY, boundsWidth, boundsHeight] = frame.bounds;
         actor.visible = { left: left + boundsX * scale, top: top + boundsY * scale, right: left + (boundsX + boundsWidth) * scale, bottom: top + (boundsY + boundsHeight) * scale };
         const shadowWidth = Math.round(Math.max(24, frame.bounds[2] * scale * .8));
@@ -1091,18 +1179,22 @@
         if (node.dataset.spriteKind !== 'pixel') node.dataset.spriteKind = 'pixel';
         if (node.dataset.direction !== actor.dir) node.dataset.direction = actor.dir;
       } else if (actor.fallback) {
-        const size = Math.round(layout.pokemonSize * 1.05);
+        const size = actor.box.right - actor.box.left;
         const sheetKey = 'model:' + size;
         if (actor.frameKey !== sheetKey) {
           actor.frameKey = sheetKey;
+          actor.shown = actor.box;
           node.classList.add('is-fallback');
           node.style.width = size + 'px';
           node.style.height = size + 'px';
+          sprite.style.width = size + 'px';
+          sprite.style.height = size + 'px';
           sprite.style.backgroundImage = `url("${global.PokemonAssets.image(actor.id)}")`;
           sprite.style.backgroundSize = 'contain';
           sprite.style.backgroundPosition = 'center bottom';
         }
         setStyle(sprite, 'scale', actor.dir === 'right' ? '-1 1' : '');
+        setStyle(sprite, 'translate', '');
         setStyle(node, 'transform', `translate(${Math.round(actor.x - size / 2)}px, ${Math.round(actor.y - size)}px)`);
         actor.visible = { left: actor.x - size / 2, top: actor.y - size, right: actor.x + size / 2, bottom: actor.y };
         setStyle(actor.shadow, 'width', Math.round(size * .6) + 'px');
@@ -1135,6 +1227,13 @@
       bubble.className = 'yard-name';
       bubble.textContent = pokemonName(actor.id);
       actor.node.append(bubble);
+      // 이름표가 위쪽 버튼 줄 뒤나 화면 옆으로 나가면 그만큼 안으로 옮긴다(머리 위에 자리가 없으면 머리에 겹쳐 보인다).
+      const box = actor.shown || actor.box;
+      const center = Math.round(actor.x + box.left) + (box.right - box.left) / 2;
+      const half = bubble.offsetWidth / 2;
+      const shiftX = Math.max(0, layout.inside.left + 4 - (center - half)) + Math.min(0, layout.inside.right - 4 - (center + half));
+      const shiftY = Math.max(0, layout.inside.top - (Math.round(actor.y + box.top) + bubble.offsetTop));
+      if (shiftX || shiftY) bubble.style.translate = `calc(-50% + ${Math.round(shiftX)}px) ${Math.round(shiftY)}px`;
       actor.talking = true;
       later(() => {
         if (!bubble.isConnected) return;
@@ -1206,7 +1305,7 @@
         best.berry = berry;
         showEmote(best, 'exclaim');
         if (reduced) continue;
-        best.target = { x: berry.x, y: berry.y };
+        best.target = clampPoint(berry, best.bounds);
         best.mode = 'walk';
         best.boost = 2.2;
       }
@@ -1256,7 +1355,7 @@
       for (const { actor, target } of picked) {
         showEmote(actor, 'exclaim');
         if (reduced) continue;
-        actor.target = target;
+        actor.target = clampPoint(target, actor.bounds);
         actor.mode = 'walk';
         actor.boost = 2.2;
       }
@@ -1477,8 +1576,8 @@
         for (const actor of actors) {
           if (actor.leaving) continue;
           // 쓰다듬기·부르기로 멈췄어도 먹이가 있으면 다시 그쪽으로 간다.
-          if (actor.berry && (actor.mode === 'idle' || !actor.target)) { actor.target = { x: actor.berry.x, y: actor.berry.y }; actor.mode = 'walk'; actor.boost = 2.2; }
-          const event = stepActor(actor, actors, dt, layout.walk, random, { speed, radius });
+          if (actor.berry && (actor.mode === 'idle' || !actor.target)) { actor.target = clampPoint(actor.berry, actor.bounds); actor.mode = 'walk'; actor.boost = 2.2; }
+          const event = stepActor(actor, actors, dt, actor.bounds, random, { speed, radius, allowed: actor.canRest });
           if (actor.berry && (event === 'arrived' || Math.hypot(actor.x - actor.berry.x, actor.y - actor.berry.y) < layout.pokemonSize * .35)) { eat(actor); continue; }
           if (event === 'arrived') { hop(actor); showEmote(actor, 'heart'); }
           else if (event === 'look' && random() < .03) showEmote(actor, 'question');
@@ -1532,7 +1631,7 @@
       // 시험용: 지금 마당 상태(걷는 칸, 포켓몬 발밑 위치와 그림이 보이는 상자)
       snapshot: () => ({
         layout,
-        actors: actors.filter(actor => !actor.leaving).map(({ id, x, y, mode, dir, fallback, visible }) => ({ id, x, y, mode, dir, fallback, visible }))
+        actors: actors.filter(actor => !actor.leaving).map(({ id, x, y, mode, dir, fallback, visible, scale, box, bounds }) => ({ id, x, y, mode, dir, fallback, visible, scale, box, bounds }))
       })
     };
     current = session;
@@ -1725,7 +1824,7 @@
   }
 
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, spriteExtent, pixelScale, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, yardLayout, clampPoint,
     pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
   });
 })(window);
