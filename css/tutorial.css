@@ -193,13 +193,15 @@ body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + 
 }
 /* 넓은 가로 화면에서 두 캐릭터가 양 끝으로 멀어지지 않게 폭을 묶는다. */
 .tutorial-looks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m); width: min(100%, 640px); min-height: 0; }
+/* 이름표(「남자」「여자」)는 버튼 아래에 붙이고 그 자리만큼 아래를 비워, 그림이 이름표 위에서 끝나게 한다.
+   그림 높이 100% 가 버튼 높이 전체로 잡혀 신발이 이름표 뒤로 들어가던 것을 고쳤다(1.13.0, 2026-12-13 세미 님). */
 .tutorial-look {
+  position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   justify-items: center;
-  gap: var(--gap-s);
   min-height: 0;
-  padding: 0;
+  padding: 0 0 calc(var(--touch) + var(--gap-s));
   border: 0;
   background: none;
 }
@@ -222,6 +224,10 @@ body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + 
 .tutorial-look[data-tutorial-look="boy"] img { translate: -5.2% 0; }
 .tutorial-look[data-tutorial-look="girl"] img { translate: -7.6% 0; }
 .tutorial-look span {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -240,6 +240,12 @@ body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
   right: calc(var(--safe-right) + var(--play-limit-width) + 2 * var(--gap-s));
 }
 @media (max-width: 520px) {
+  /* 폰 세로 첫 배틀: 상대 칸·「건너뛰기」·한도 칩이 한 줄에 다 들어가지 않아 「건너뛰기」가 상대 칸 끝을 덮었다(1.13.0, 2026-12-13 세미 님).
+     한도 칩이 있을 때만 「건너뛰기」를 칩 바로 아래 줄로 내린다. */
+  body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
+    top: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s));
+    right: calc(var(--safe-right) + var(--gap-s));
+  }
   body[data-screen="wordbook"] .play-limit-status {
     left: auto;
     right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-s));
