@@ -3,7 +3,7 @@
 왼쪽부터 6세 지금(main) · 6세 변경 후 · 7세 지금(main) · 7세 변경 후다. WebKit에서 로컬 시험 수첩으로 숲의 빨간 볼을 찾아 캐터피 그림자를 맞힌 뒤 「공격하기」를 눌렀고, 두 버전에 같은 문제 id 와 같은 보기 순서를 냈다(소리 끔). 수치의 단위는 CSS px이다.
 
 - 지금 화면: main `6590494` 의 빌드(리비전 `f21e68222e1c`, 운영 `/precache-manifest.js` 의 리비전과 같다. 운영에서는 이 파일만 읽었다).
-- 변경 후: 커밋 `851b74d` 의 빌드(리비전 `8a912432804d`). 같은 커밋을 Vercel 미리보기(대상 preview)에 올렸고 미리보기의 리비전이 이 값과 같다. 미리보기는 로그인 보호가 걸려 있어 브라우저로 열 수 없었다(Aside 는 접근 요청 화면에서 멈춤, 보호는 풀지 않았다). 그래서 화면은 같은 리비전의 로컬 빌드에서 찍었고, 인증된 CLI 로 미리보기의 `precache-manifest.js`·`js/game.js`·`js/learning-art.js`·`js/data/questions.js`·`css/battle-view.css`·`sw.js` 를 받아 로컬 빌드와 해시가 같은 것을 확인했다.
+- 변경 후: 커밋 `bd5a34a` 의 빌드(리비전 `6d6fe40dfa06`). 같은 커밋을 Vercel 미리보기(대상 preview)에 올렸고 미리보기의 리비전이 이 값과 같다. 미리보기는 로그인 보호가 걸려 있어 브라우저로 열 수 없었다(Aside 는 접근 요청 화면에서 멈춤, 보호는 풀지 않았다). 그래서 화면은 같은 리비전의 로컬 빌드에서 찍었고, 인증된 CLI 로 미리보기의 `precache-manifest.js`·`js/game.js`·`js/learning-art.js`·`js/data/questions.js`·`css/battle-view.css`·`sw.js` 를 받아 로컬 빌드와 해시가 같은 것을 확인했다.
 
 ## 아이패드 미니 5 가로 1024×768
 
@@ -33,6 +33,21 @@
 ![아이패드 6세 더 보기](ipad-1024x768-after-6-more.jpg)
 
 ![아이폰 6세 더 보기](phone-390x844-after-6-more.jpg)
+
+## 더한 뒤 빼는 섞기 (2026-12-13 고침)
+
+`9 + 2 − 6` 이 「다섯 · X 넷 · + X 둘」로 그려져 더한 두 마리가 떠난 것처럼 보였다. 이제 더한 친구를 한 무리로 모아 그리고 그 끝에서부터 X 를 긋는다. 이 그림에는 `+` 줄이 없다. 「지금」은 고치기 전 커밋 `87db847`(리비전 `8a912432804d`), 「변경 후」는 `bd5a34a` 이고 둘 다 6세다. 고른 여섯 문제는 신고된 문제, 뺄 수가 두 수 어느 쪽보다도 큰 것(`6 + 5 − 8`), 뺄 수가 첫 수보다 큰 것(`2 + 9 − 8`·`5 + 8 − 8`), 남은 친구가 10묶음이 되는 것(`8 + 9 − 2`·`9 + 9 − 5`)이다.
+
+![아이패드 섞기 전후](ipad-1024x768-mixed.jpg)
+
+![아이폰 섞기 전후](phone-390x844-mixed.jpg)
+
+| 화면 | 낱개 크기 전 → 후(6문제, 힌트 줄 포함) | 질문 / 보기 글씨 | 가장 작은 보기 칸 | 스크롤·잘림·겹침 |
+| --- | --- | --- | --- | --- |
+| 아이패드 미니 5 가로 1024×768 | 35–59 → 43–60 | 31.63 / 37.8 (같음) | 190 × 190 | 0 |
+| 아이폰 세로 390×844 | 29–57 → 36–58 | 28.22 / 31.86 (같음) | 160 × 128 | 0 |
+
+덧셈과 뺄셈이 같이 든 그림 문제는 문제 은행에 36개이고 모두 「a + b − c」 꼴이다(빼기가 앞에 오는 것, 빈칸이 든 것은 없다). 고치기 전에는 36개 모두 X 가 `+` 줄에 붙어 있었고, 그 가운데 9개는 앞줄에도 걸쳐 있었다. 지금은 X 가 있는 그림 전부가 한 무리인지 `.test/math-picture-hints.test.mjs` 가 761문제에서 확인하고, 36개 모두 아래 넘침 전수 검사에 들어 있다.
 
 ## 넘침 전수 검사
 
@@ -78,4 +93,5 @@ PORT=4393 npm start   # 변경 후(전후 비교는 main 을 다른 포트에 �
 python3 .test/math-picture-hints/browser.py shots --url http://127.0.0.1:4393/ --out <폴더> --tag after
 python3 .test/math-picture-hints/browser.py sweep --url http://127.0.0.1:4393/ --out <폴더> --sizes ipad,phone,ipad-portrait,phone-landscape
 python3 .test/math-picture-hints/browser.py placement --url http://127.0.0.1:4393/ --out <폴더>
+python3 .test/math-picture-hints/browser.py shots --url http://127.0.0.1:4393/ --out <폴더> --ages 6 --pairs mixed   # 더한 뒤 빼는 섞기 6문제
 ```
