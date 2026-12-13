@@ -305,6 +305,7 @@
       workspace.append(sample, stage);
 
       const actions = node('div', 'wordbook-actions');
+      const undo = node('button', 'button secondary');
       const clear = node('button', 'button secondary');
       const complete = node('button', 'button');
       const replay = node('button', 'button secondary wordbook-replay');
@@ -312,10 +313,12 @@
       replay.dataset.wordbookAction = 'replay';
       replay.setAttribute('aria-label', '획 쓰는 순서 보여 줘');
       replay.append(node('span', 'ui-icon icon-play'), node('span', '', '보여 줘'));
-      for (const [control, action, icon, label] of [[clear, 'clear', 'icon-eraser', '지우개'], [complete, 'complete', 'icon-done', '다 썼어요']]) {
+      // 지우는 버튼은 둘: 방금 쓴 한 획만(되돌리기), 전부(2026-12-12 사용자: 전체 지우기 등이 필요해). 문질러 지우는 지우개는 없앴다.
+      const controls = [[undo, 'undo', 'icon-undo', '한 획', '한 획 지우기'], [clear, 'clear', 'icon-eraser', '다 지우기', '다 지우기'], [complete, 'complete', 'icon-done', '다 썼어요', '다 썼어요']];
+      for (const [control, action, icon, label, spoken] of controls) {
         control.type = 'button';
         control.dataset.wordbookAction = action;
-        control.setAttribute('aria-label', label);
+        control.setAttribute('aria-label', spoken);
         const mark = node('span', 'ui-icon ' + icon);
         mark.setAttribute('aria-hidden', 'true');
         control.append(mark, node('span', '', label));
@@ -446,7 +449,7 @@
         stage.dataset.strokeProgress = String(progress.progress);
         if (progress.complete && pad && !autoFinish) {
           autoFinish = true;
-          // 그사이 지우개로 지워 끝까지 쓴 상태가 아니면 넘기지 않는다(그때는 다시 다 쓰면 또 예약).
+          // 그사이 지워서 끝까지 쓴 상태가 아니면 넘기지 않는다(그때는 다시 다 쓰면 또 예약).
           later(() => { autoFinish = false; if (acceptingInput && pad.progress.complete) finish(); }, AUTO_FINISH_MS);
         }
       }
@@ -462,18 +465,18 @@
       cleanups.push(stopWriting);
       listen(replay, 'click', () => {
         if (!acceptingInput || !pad?.replay) return;
-        pad.setEraser(false);
-        clear.classList.remove('is-on');
-        clear.setAttribute('aria-pressed', 'false');
         say('');
         pad.replay();
       });
+      // 지우면 화살표와 판정도 그만큼 되돌아간다(연습장 undo·clear).
+      listen(undo, 'click', () => {
+        if (!acceptingInput || !pad) return;
+        pad.undo();
+        say('');
+      });
       listen(clear, 'click', () => {
         if (!acceptingInput || !pad) return;
-        // 지우개 켜기/끄기: 켜면 문지른 곳의 획만 지워진다(2026-11-13 사용자: 통째 지우기 말고 지우개).
-        pad.setEraser(!pad.eraser);
-        clear.classList.toggle('is-on', pad.eraser);
-        clear.setAttribute('aria-pressed', String(pad.eraser));
+        pad.clear();
         say('');
       });
       listen(complete, 'click', () => finish());
@@ -484,7 +487,7 @@
         if (pad.score().pass) {
           pad.markCorrect?.();
           stopWriting();
-          complete.disabled = clear.disabled = replay.disabled = true;
+          complete.disabled = clear.disabled = undo.disabled = replay.disabled = true;
           if (!done.has(entry.id)) { done.add(entry.id); saveDone(browser, done, owner); }
           // onPass 는 { counted, capped, reveal } 를 돌려준다(옛 방식: 선물 장면 함수 하나). 세지 않은 통과(오늘 쓴 낱말·오늘 선물 끝)는 칸을 그대로 둔다.
           const result = typeof onPass === 'function' ? onPass(entry) : null;

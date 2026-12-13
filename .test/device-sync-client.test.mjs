@@ -58,7 +58,7 @@ function device(server, values = new Map(), code = sources) {
     setInterval() {},
     document: { hidden: false, addEventListener: on }
   };
-  const localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) };
+  const localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key), get length() { return values.size; }, key: index => [...values.keys()][index] ?? null };
   const context = vm.createContext({ window, localStorage, crypto: webcrypto, TextEncoder, Intl, CustomEvent: class { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } }, setTimeout: fn => timers.push(fn), clearTimeout() {} });
   for (const source of code) vm.runInContext(source, context);
   return {
@@ -472,4 +472,81 @@ test('가구 주문 응답이 끊겨도 다시 연결하면 결제 한 건을 �
   await phone.sync.syncNow();
   await phone.storage.importBackup(backup);
   assert.equal(phone.storage.state.furniture.moves.planter.length, 1);
+});
+
+// 여러 수첩(1.13.0): 기기 묶음은 수첩마다 따로다. 수첩을 바꿔도 앞 수첩의 기록·열쇠가 뒤 수첩으로 넘어가지 않는다.
+const LINK = 'poke-adventure:sync-link:v1';
+// settle: 맞추기 요청이 줄 서 있는 동안(멈춰 둔 응답을 기다리는 중)에는 false 로 불러 기다리지 않는다.
+async function second(d, name = '둘째수첩', settle = true) {
+  await d.storage.logout();
+  await d.storage.authenticate('register', name, PIN);
+  if (settle) await d.sync.syncNow();
+  return d.storage.notebooks.find(item => item.name === name).id;
+}
+
+test('수첩마다 따로 묶는다: 묶인 수첩을 닫고 다른 수첩을 열면 서버와 주고받지 않고, 그 수첩은 자기 열쇠로 따로 묶인다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: [25] });
+  await phone.sync.createCode();
+  const firstLink = phone.values.get(LINK);
+  const id = await second(phone);
+  assert.equal(phone.sync.linked, false); assert.equal(phone.sync.status.state, 'idle');
+  const before = server.requests;
+  phone.storage.update({ caught: [7] });
+  await phone.runTimers(); phone.fire('pagehide');
+  await phone.sync.syncNow();
+  assert.equal(server.requests, before, '안 묶인 수첩은 서버에 아무것도 보내지 않음');
+  assert.equal(phone.values.get(LINK), firstLink);
+  const code = await phone.sync.createCode();
+  const secondLink = JSON.parse(phone.values.get(LINK + ':' + id));
+  assert.notEqual(secondLink.key, JSON.parse(firstLink).key);
+  assert.equal(phone.values.get(LINK), firstLink, '첫 수첩의 열쇠 칸은 그대로');
+  // 둘째 수첩 코드로 묶은 다른 기기는 둘째 수첩 기록만 받는다.
+  const pad = await opened(server);
+  await pad.sync.join(code.code);
+  assert.deepEqual(pad.caught(), [7]);
+  // 첫 수첩으로 돌아오면 첫 수첩 열쇠로 다시 맞춘다.
+  await phone.storage.logout();
+  await phone.storage.authenticate('login', NAME, PIN, false, '');
+  await phone.sync.syncNow();
+  assert.equal(phone.sync.linked, true); assert.equal(phone.sync.status.state, 'synced'); assert.deepEqual(phone.caught(), [25]);
+});
+
+test('올리는 중에 수첩을 바꾸면 늦게 온 답을 새 수첩에 쓰지 않는다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: [25] });
+  await phone.sync.createCode();
+  const pad = await opened(server);
+  await pad.sync.join((await phone.sync.createCode()).code);
+  pad.storage.update({ caught: [25, 4] });
+  await pad.sync.syncNow();
+  // 폰이 올리는 동안(서버는 409 로 패드 기록을 돌려준다) 부모가 로그아웃하고 다른 수첩을 연다.
+  phone.storage.update({ caught: [25, 7] });
+  const put = server.pauseNext('PUT');
+  phone.sync.flush();
+  await put.ready;
+  const firstLink = phone.values.get(LINK);
+  const id = await second(phone, '둘째수첩', false);
+  put.respond();
+  await phone.sync.syncNow();
+  assert.deepEqual(phone.caught(), [], '앞 수첩 기록이 새 수첩에 합쳐지지 않음');
+  assert.equal(phone.values.has(LINK + ':' + id), false, '새 수첩에 열쇠가 생기지 않음');
+  assert.equal(phone.values.get(LINK), firstLink, '앞 수첩 열쇠의 판 번호도 그대로');
+  await phone.storage.logout();
+  await phone.storage.authenticate('login', NAME, PIN, false, '');
+  await phone.sync.syncNow();
+  assert.deepEqual(phone.caught(), [4, 7, 25], '앞 수첩은 다시 열 때 이어서 맞춘다');
+});
+
+test('코드를 만드는 중에 수첩을 바꾸면 받은 열쇠를 새 수첩에 쓰지 않는다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: [25] });
+  const post = server.pauseNext('POST');
+  const creating = phone.sync.createCode();
+  await post.ready;
+  const id = await second(phone, '둘째수첩', false);
+  post.respond();
+  await assert.rejects(creating, /수첩이 바뀌었어요/);
+  assert.equal(phone.values.has(LINK + ':' + id), false); assert.equal(phone.values.has(LINK), false);
+  assert.equal(phone.sync.linked, false);
 });

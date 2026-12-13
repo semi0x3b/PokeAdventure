@@ -17,7 +17,7 @@ const MINUTE=60*1000,HOUR=60*MINUTE;
 function harness(values=new Map(),options={}){
   let now=START,blocked=Boolean(options.blocked),readBlocked=Boolean(options.blockRead),writes=0,requests=0;
   const listeners=new Map(),events=[];
-  const localStorage={getItem(key){if(readBlocked)throw Error('읽기 차단');return values.get(key)??null;},setItem(key,value){if(blocked)throw Error('저장 용량 부족');writes++;values.set(key,value);},removeItem(key){values.delete(key);}};
+  const localStorage={getItem(key){if(readBlocked)throw Error('읽기 차단');return values.get(key)??null;},setItem(key,value){if(blocked)throw Error('저장 용량 부족');writes++;values.set(key,value);},removeItem(key){values.delete(key);},get length(){return values.size;},key(index){return [...values.keys()][index]??null;}};
   const window={crypto:options.noCrypto?undefined:webcrypto,addEventListener(name,fn){listeners.set(name,fn);},dispatchEvent(event){events.push(event);}};
   class Clock extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
   const context=vm.createContext({window,crypto:webcrypto,AbortSignal,localStorage,Date:Clock,Intl,TextEncoder,Uint8Array,CustomEvent:class{constructor(type,options={}){this.type=type;this.detail=options.detail;}},navigator:{onLine:true,sendBeacon(){requests++;throw Error('서버 요청 금지');}},fetch(){requests++;throw Error('서버 요청 금지');},setTimeout,clearTimeout});
@@ -38,11 +38,13 @@ test('1시간 넘게 안 쓴 뒤 새로 열면 부모 잠금으로 시작하고 
   assert.deepEqual(second.disk().state.caught,[25],'잠금은 기록을 지우지 않음');
 });
 
-test('PIN은 랜덤 salt·PBKDF2 해시로 저장하고 다른 수첩 등록으로 부모 잠금을 우회하지 못한다',async()=>{
+test('PIN은 랜덤 salt·PBKDF2 해시로 저장하고 다른 수첩을 만들어도 있던 수첩의 부모 잠금은 그대로다',async()=>{
   const a=await registered(),b=await registered();
   assert.notEqual(a.disk().credential.salt,b.disk().credential.salt);assert.notEqual(a.disk().credential.hash,b.disk().credential.hash);
   assert.equal(a.disk().credential.iterations,600000);assert.equal(a.disk().credential.algorithm,'PBKDF2-SHA256');assert.equal(a.disk().credential.pin,undefined);
-  await a.storage.logout();await assert.rejects(a.storage.authenticate('register','다른수첩','1234'),/이미|등록/);assert.equal(a.storage.user,null);
+  await a.storage.logout();const first=a.values.get(KEY);
+  await a.storage.authenticate('register','다른수첩','1234');assert.equal(a.storage.user.name,'다른수첩');assert.equal(a.values.get(KEY),first,'있던 수첩 칸은 건드리지 않음');
+  await a.storage.logout();await assert.rejects(a.storage.authenticate('login',NAME,'1234'),/맞지 않아요/);assert.equal(a.storage.user,null);
   assert.equal(a.values.has(LEGACY+'session'),false,'자동 로그인 상태를 쓰지 않음');
 });
 
@@ -178,7 +180,11 @@ test('디스크 읽기가 막히거나 기록이 손상돼도 오래된 사본�
   assert.deepEqual(plain(h.storage.state.caught),[7,25]);assert.equal(h.storage.pending,true);assert.equal(h.values.get(KEY),saved);assert.match(h.storage.status,/읽지 못|백업/);
   h.setReadBlocked(false);await h.storage.sync();assert.deepEqual(h.disk().state.caught,[7,25]);
   const damaged=new Map([[KEY,'{"broken":true}']]),next=harness(damaged);await next.storage.init();assert.equal(next.storage.user,null);assert.equal(next.storage.hasAccount,true);
-  await assert.rejects(next.storage.authenticate('register',NAME,PIN),/기록|덮어/);assert.equal(damaged.get(KEY),'{"broken":true}');
+  // 읽지 못하는 칸은 「읽지 못한 수첩」으로만 알리고, 새 수첩은 다른 칸에 만들어 그 칸을 덮어쓰지 않는다(1.13.0).
+  assert.deepEqual(plain(next.storage.notebooks),[{id:'',name:null}]);
+  await next.storage.authenticate('register',NAME,PIN);assert.equal(damaged.get(KEY),'{"broken":true}');assert.equal(next.storage.user.name,NAME);
+  const blockedRead=harness(new Map([[KEY,saved]]),{blockRead:true});await blockedRead.storage.init();assert.equal(blockedRead.storage.hasAccount,true);
+  await assert.rejects(blockedRead.storage.authenticate('register','새수첩',PIN),/기록|덮어/);
 });
 
 test('안전한 암호 계산이 없거나 PIN 형식이 틀리면 부모 수첩을 등록하지 않는다',async()=>{

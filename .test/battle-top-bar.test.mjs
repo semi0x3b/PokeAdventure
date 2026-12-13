@@ -34,12 +34,15 @@ test('도망가기는 문제 창 맨 아래(보기 다음) 글씨 하나, 그림
   assert.match(trace, /gb-card[^"]*is-trace.*data-action="run-away"/);
 });
 
-test('「어떻게 잡을까?」 창에도 같은 자리, 튜토리얼 첫 배틀에는 없다', () => {
+test('「어떻게 잡을까?」 창에도 같은 자리, 튜토리얼 첫 배틀은 그 자리에 「처음 화면」', () => {
   const choosing = render({ phase: 'question' }, { popup: true, choosing: true });
   assert.match(choosing, /<div class="gb-methods">.*<\/div><\/div><button class="gb-run-away" type="button" data-action="run-away">도망가기<\/button><\/div><\/div>/);
   assert.equal((choosing.match(/data-action="run-away"/g) || []).length, 1);
   const tutorial = render({ phase: 'silhouette', tutorial: true }, { popup: true });
-  assert.doesNotMatch(tutorial, /run-away/);
+  assert.doesNotMatch(tutorial, /data-action="run-away"/);
+  assert.match(popupOf(tutorial), /<div class="gb-choices">.*<\/div><button class="gb-run-away" type="button" data-action="tutorial-home">처음 화면<\/button><\/div><\/div>/);
+  assert.equal((tutorial.match(/data-action="tutorial-home"/g) || []).length, 1);
+  assert.doesNotMatch(render({ phase: 'question' }, { popup: true }), /tutorial-home/, '일반 배틀에는 없다');
   assert.match(tutorial, /<div class="gb-ask-head"><button class="gb-area gb-read-question"/);
 });
 
