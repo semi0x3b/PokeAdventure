@@ -32,8 +32,8 @@ function harness({ canRead = () => true, onPass } = {}) {
     WORDBOOK_WORDS: [{ id: 'ko-apple', language: 'ko', word: '사과' }, { id: 'ko-ball', language: 'ko', word: '공' }, { id: 'en-cat', language: 'en', word: 'cat' }],
     StrokeLetters: { supports: () => true },
     GuidedTracingPad: { create(canvas, options) {
-      const pad = { canvas, options, strokes: 1, progress: { glyphIndex: 0, complete: false }, eraser: false, destroyed: false,
-        setEraser(on) { this.eraser = on; }, score: () => ({ pass: true }), resize() {}, destroy() { this.destroyed = true; }, replay() {}, clear() {} };
+      const pad = { canvas, options, strokes: 1, progress: { glyphIndex: 0, complete: false }, destroyed: false,
+        undo() {}, score: () => ({ pass: true }), resize() {}, destroy() { this.destroyed = true; }, replay() {}, clear() {} };
       pads.push(pad); return pad;
     } }
   };
@@ -55,12 +55,12 @@ function harness({ canRead = () => true, onPass } = {}) {
   return { session, browser, reads, pads, observers, container, advance, click, select, now: () => now };
 }
 
-test('첫 낱말은 소개가 끝난 뒤 한 번만 읽고 진행·지우개·크기 변경·시범에서는 반복하지 않는다', () => {
+test('첫 낱말은 소개가 끝난 뒤 한 번만 읽고 진행·지우기·크기 변경·시범에서는 반복하지 않는다', () => {
   const env = harness();
   env.advance(2199); assert.deepEqual(env.reads, []);
   env.advance(1); assert.deepEqual(env.reads, [{ word: '사과', at: 2200 }]);
   env.pads.at(-1).options.onProgress({ glyphIndex: 1, strokeIndex: 1, progress: .5 });
-  env.click('clear'); env.click('replay');
+  env.click('undo'); env.click('clear'); env.click('replay');
   env.pads.at(-1).canvas.width = 400; env.observers.at(-1).callback();
   env.advance(5000); assert.equal(env.reads.length, 1);
 });
@@ -179,7 +179,7 @@ test('획 순서대로 끝까지 쓰면 「다 썼어요」 없이 0.5초 뒤 �
   next.progress = done; next.options.onProgress(done);
   next.progress = { glyphIndex: 1, strokeIndex: 3, progress: .5, complete: false };
   erased.advance(600);
-  assert.equal(passed, 1, '지우개로 완성 상태가 풀리면 넘기지 않는다');
+  assert.equal(passed, 1, '지워서 완성 상태가 풀리면 넘기지 않는다');
 });
 
 test('수동 확인이 자동 완료보다 빠르면 보상 처리 전에 입력을 막고 다음 낱말에서 다시 받는다', () => {

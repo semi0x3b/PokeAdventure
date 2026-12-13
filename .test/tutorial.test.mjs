@@ -291,7 +291,7 @@ test('피카츄 잡았다 카드의 보조 버튼 「처음 화면」: 「모험
   h.press('2');
   await h.advance(3800 + 9700);
   assert.equal(h.game.battle.phase, 'caught');
-  assert.match(h.main.innerHTML, /<div class="gb-result-actions"><button class="gb-button" data-action="regions">[^]*?모험 떠나기<\/span><\/button><button class="gb-button is-secondary" data-action="tutorial-home">[^]*?처음 화면<\/span><\/button><\/div>/);
+  assert.match(h.main.innerHTML, /<div class="gb-result-actions"><button class="gb-button" data-action="regions"[^>]*>[^]*?모험 떠나기<\/span><\/button><button class="gb-button is-secondary" data-action="tutorial-home"[^>]*>[^]*?처음 화면<\/span><\/button><\/div>/);
   const writes = h.writes.length;
   await h.click('[data-action]', { action: 'tutorial-home' });
   await h.advance(30000);
