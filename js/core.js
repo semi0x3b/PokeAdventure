@@ -637,8 +637,31 @@
     const harder = full.find(subject => misses(subject) === 0 && stepSubject(settings, subject, 1));
     return harder ? { subject: harder, step: 1 } : null;
   }
+  // 이름 찾기(도감·같이 다닐 친구 고르기 공용, 2026-12-13 세미 님 「데리고다닐 포켓몬 선택이랑 도감에 이름 검색 넣어줘」, lat.md/name-search-2026-12-13.md).
+  // 한글 자판은 「피카」를 ㅍ → 피 → 핔 → 피카 순서로 만든다. 글자 그대로 견주면 치는 도중(ㅍ·핔)에 맞는 이름이 사라졌다 나타나므로,
+  // 이름과 찾는 말을 자판에서 누르는 낱자 순서로 풀어 견준다(겹모음·겹받침도 누르는 낱자 둘로). 찾는 말이 이름 어느 글자의 첫 낱자부터 이어지면 맞는다.
+  // 자음만 치면 글자마다 첫소리끼리 견준다(ㅍㅋㅊ → 피카츄). 빈칸은 빼고 영어는 대소문자를 가리지 않는다. 빈 말은 모든 이름에 맞는다.
+  const NAME_FIRST = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const NAME_MIDDLE = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const NAME_LAST = ' ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
+  const NAME_TWO_KEYS = { 'ㅘ': 'ㅗㅏ', 'ㅙ': 'ㅗㅐ', 'ㅚ': 'ㅗㅣ', 'ㅝ': 'ㅜㅓ', 'ㅞ': 'ㅜㅔ', 'ㅟ': 'ㅜㅣ', 'ㅢ': 'ㅡㅣ',
+    'ㄳ': 'ㄱㅅ', 'ㄵ': 'ㄴㅈ', 'ㄶ': 'ㄴㅎ', 'ㄺ': 'ㄹㄱ', 'ㄻ': 'ㄹㅁ', 'ㄼ': 'ㄹㅂ', 'ㄽ': 'ㄹㅅ', 'ㄾ': 'ㄹㅌ', 'ㄿ': 'ㄹㅍ', 'ㅀ': 'ㄹㅎ', 'ㅄ': 'ㅂㅅ' };
+  // 한 글자를 누르는 낱자 순서로: 「핔」 → 「ㅍㅣㅋ」, 「과」 → 「ㄱㅗㅏ」. 한글 글자가 아니면 그대로(영어는 소문자).
+  function nameKeys(character) {
+    const syllable = character.charCodeAt(0) - 0xac00;
+    if (syllable < 0 || syllable > 11171) return NAME_TWO_KEYS[character] || character.toLowerCase();
+    const letters = NAME_FIRST[Math.floor(syllable / 588)] + NAME_MIDDLE[Math.floor(syllable % 588 / 28)] + NAME_LAST[syllable % 28].trim();
+    return [...letters].map(letter => NAME_TWO_KEYS[letter] || letter).join('');
+  }
+  function nameMatches(name, query) {
+    const wanted = [...String(query ?? '').replace(/\s/g, '')].map(nameKeys).join('');
+    if (!wanted) return true;
+    const letters = [...String(name)].map(nameKeys);
+    if (/^[ㄱ-ㅎ]+$/.test(wanted)) return letters.map(keys => keys[0]).join('').includes(wanted);
+    return letters.some((keys, start) => letters.slice(start).join('').startsWith(wanted));
+  }
   root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
     NEW_YARD_KEY_COSTS, GENERATION_YARDS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress,
     FURNITURE, YARD_EXPANSIONS, YARD_BASE, yardGeneration, yardAvailable, yardOpened, yardStage, yardSize, expansionOffer, stars, awardWord, awardPractice, buyFurniture, furnitureCells, footprint, furnitureFits, moveFurniture, mergeFurniture };
-  Object.assign(root.GameRules, { PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
+  Object.assign(root.GameRules, { nameMatches, PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
 })(window);
