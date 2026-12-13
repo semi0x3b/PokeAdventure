@@ -24,7 +24,7 @@ const ofPattern = name => math.filter(question => question.pattern === name);
 test('모든 문제에 패턴이 있고, 과목별 패턴 수는 정한 대로다', () => {
   assert.deepEqual([...QUESTIONS.filter(question => typeof question.pattern !== 'string' || !question.pattern).map(question => question.id)], []);
   const counts = Object.fromEntries(QuestionBank.areas.map(area => [area, new Set(QUESTIONS.filter(question => question.area === area).map(question => question.pattern)).size]));
-  assert.deepEqual(counts, { math: 49, korean: 55, english: 23, creative: 24 });
+  assert.deepEqual(counts, { math: 57, korean: 55, english: 23, creative: 24 });
 });
 
 // 나이 칩(GameRules.AGE_LEVELS) 그대로 고른 설정에서 나올 수 있는 패턴 수.
@@ -43,9 +43,10 @@ const patternsFor = (row, area) => {
   return seen.size;
 };
 
-test('나이별 수학 패턴 수: 5세 26 · 6세 34 · 7세 41 · 8세 46', () => {
+// 2026-12-13: 측정·규칙 8패턴 더함(5세 +3, 6세 +7, 7·8세 +8), 몇 시·30분 시계 4패턴은 6세부터, 세 수 계산 3패턴은 8세부터(6·7세 −3).
+test('나이별 수학 패턴 수: 5세 29 · 6세 41 · 7세 46 · 8세 54', () => {
   const counts = Object.fromEntries(R.AGE_LEVELS.map(row => [row.age, patternsFor(row, 'math')]));
-  assert.deepEqual(counts, { 5: 26, 6: 34, 7: 41, 8: 46 });
+  assert.deepEqual(counts, { 5: 29, 6: 41, 7: 46, 8: 54 });
 });
 
 test('한 바퀴: 나올 수 있는 패턴을 다 내기 전에는 같은 패턴을 다시 내지 않는다(나이·과목마다)', () => {
@@ -203,8 +204,16 @@ test('가장 큰·작은 수, 짝수·홀수는 보기에서 다시 고른 값�
 
 test('초2 내용(난이도 3)은 수 범위 100 + 도전+ 에서만, 100까지는 21~50 도 섞인다', () => {
   const secondGrade = math.filter(question => question.difficulty === 3);
-  assert.deepEqual([...new Set(secondGrade.map(question => question.pattern))].sort(), ['add', 'repeat-times', 'subtract', 'times', 'vertical-add', 'vertical-subtract']);
-  assert.ok(secondGrade.every(question => question.level === 100));
+  const threeNumbers = ['three-add', 'three-mixed', 'three-subtract'];
+  assert.deepEqual([...new Set(secondGrade.map(question => question.pattern))].sort(), ['add', 'repeat-times', 'subtract', 'times', 'vertical-add', 'vertical-subtract', ...threeNumbers].sort());
+  // 세 수 계산(8세부터, 2026-12-13 세미 님)만 20·50까지 문제이고, 도전+ 에서는 수 범위 이상이면 나온다.
+  assert.ok(secondGrade.every(question => question.level === 100 || threeNumbers.includes(question.pattern)));
+  const served = new Set();
+  for (let battle = 0; battle < 200; battle++) {
+    for (const question of QuestionBank.pick({ area: 'math', difficulty: 3, levels: { math: 100 }, count: 4 })) if (threeNumbers.includes(question.pattern)) served.add(question.level);
+    for (const question of QuestionBank.pick({ area: 'math', difficulty: 2, levels: { math: 20 }, count: 4 })) assert.ok(!threeNumbers.includes(question.pattern), '7세에는 세 수 계산 없음');
+  }
+  assert.deepEqual([...served].sort((a, b) => a - b), [20, 50, 100]);
   let seed = 5;
   const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const seenLevels = new Set();

@@ -142,7 +142,51 @@
     const plusX = left + size * (a.w + 0.5);
     return piece(a.cells, left, a.h) + `<text x="${round2(plusX)}" y="${round2(50 + size * 0.35)}" font-size="${round2(size)}" font-weight="700" text-anchor="middle" fill="#222">+</text>` + piece(b.cells, left + size * (a.w + 1), b.h);
   }
+  // 길이·들이(수학 측정, 2026-12-13). 가로로 긴 그림(자·블록)은 viewBox 100×50, 막대는 100×30 이라 보기 칸 가로를 다 쓴다.
+  // bar {n 길이 칸, s 시작 칸, u 전체 칸, c 색}: 옅은 칸 줄 위에 막대, 시작선(점선). 한 문제의 보기는 같은 u 라 칸 크기가 같다.
+  function barSvg({ n, s = 0, u = 10, c = 'blue' }) {
+    const unit = 92 / u, left = 4;
+    const track = Array.from({ length: u }, (_, index) => `<rect x="${round2(left + index * unit)}" y="6" width="${round2(unit)}" height="18" fill="none" stroke="#d6d8de" stroke-width="1"/>`).join('');
+    return track + `<line x1="${left}" y1="1" x2="${left}" y2="29" stroke="#888" stroke-width="1.5" stroke-dasharray="3 2"/>` +
+      `<rect x="${round2(left + s * unit)}" y="8" width="${round2(n * unit)}" height="14" rx="2" fill="${figColor(c)}" stroke="#222" stroke-width="2"/>`;
+  }
+  // ruler {s 시작 cm, n 길이 cm}: 0~10cm 자(1mm 가는 눈금, 5mm 중간, 1cm 긴 눈금과 수) 바로 위에 막대, 막대 양 끝에서 자까지 점선.
+  function rulerSvg({ s, n }) {
+    const unit = 8.6, zero = 7;
+    const at = cm => round2(zero + cm * unit);
+    let marks = '', labels = '';
+    for (let mm = 0; mm <= 100; mm++) {
+      const length = mm % 10 ? (mm % 5 ? 3 : 5) : 8;
+      marks += `<line x1="${at(mm / 10)}" y1="24" x2="${at(mm / 10)}" y2="${24 + length}" stroke="#222" stroke-width="${mm % 10 ? 0.4 : 0.9}"/>`;
+    }
+    for (let cm = 0; cm <= 10; cm++) labels += `<text x="${at(cm)}" y="42">${cm}</text>`;
+    const guide = cm => `<line x1="${at(cm)}" y1="18" x2="${at(cm)}" y2="24" stroke="#e5534b" stroke-width="1" stroke-dasharray="2 1.5"/>`;
+    return `<rect x="${at(s)}" y="5" width="${round2(n * unit)}" height="13" rx="2" fill="${figColor('blue')}" stroke="#222" stroke-width="1.5"/>${guide(s)}${guide(s + n)}` +
+      `<rect x="2" y="22" width="96" height="24" rx="2" fill="#fff4c9" stroke="#222" stroke-width="1.5"/>${marks}` +
+      `<g font-family="sans-serif" font-size="7" font-weight="700" text-anchor="middle" fill="#222">${labels}</g>`;
+  }
+  // units {n 연필 길이, u 블록 수}: 위에 연필(끝이 n 칸째 블록 끝), 아래에 같은 크기 블록 u 개를 같은 시작선에서.
+  function unitsSvg({ n, u = 10 }) {
+    const unit = 92 / u, left = 4, end = left + n * unit, tip = Math.min(unit * 0.8, 7);
+    const blocks = Array.from({ length: u }, (_, index) => `<rect x="${round2(left + index * unit)}" y="28" width="${round2(unit)}" height="${round2(Math.min(unit, 16))}" fill="#f2c230" stroke="#222" stroke-width="1.3"/>`).join('');
+    return `<polygon points="${left},8 ${round2(end - tip)},8 ${round2(end)},15 ${round2(end - tip)},22 ${left},22" fill="${figColor('green')}" stroke="#222" stroke-width="1.5" stroke-linejoin="round"/>` +
+      `<line x1="${round2(end - tip)}" y1="8" x2="${round2(end - tip)}" y2="22" stroke="#222" stroke-width="1"/>` +
+      `<line x1="${left}" y1="3" x2="${left}" y2="47" stroke="#888" stroke-width="1" stroke-dasharray="3 2"/>${blocks}`;
+  }
+  // cup {w 컵 너비, f 물 높이(0~1)}: 같은 높이의 곧은 컵(들이 = 너비 × 물 높이). 바닥선을 맞춰 보기끼리 높이를 견줄 수 있다.
+  function cupSvg({ w, f }) {
+    const bottom = 92, height = 78, left = 50 - w / 2, water = round2(height * f);
+    return `<rect x="${round2(left)}" y="${round2(bottom - water)}" width="${round2(w)}" height="${water}" fill="#7cc4f2"/>` +
+      `<path d="M${round2(left)} ${bottom - height} V${bottom} H${round2(left + w)} V${bottom - height}" fill="none" stroke="#222" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  const FIG_VIEW = { bar: '0 0 100 30', ruler: '0 0 100 50', units: '0 0 100 50' };
+  // 가로로 긴 문제 그림(자·블록): 그림 칸 가로를 넓게 쓴다(css/battle-view.css .gb-visual .learning-wide).
+  const isWideFigure = value => /^fig:\{"k":"(ruler|units)"/.test(String(value));
   function figureSvg(spec) {
+    if (spec.k === 'bar') return barSvg(spec);
+    if (spec.k === 'ruler') return rulerSvg(spec);
+    if (spec.k === 'units') return unitsSvg(spec);
+    if (spec.k === 'cup') return cupSvg(spec);
     if (spec.k === 'shape') return shapeSvg({ ...spec, x: 50, y: 52 });
     if (spec.k === 'scene') return spec.items.map(item => shapeSvg(item, 12)).join('');
     if (spec.k === 'cells') return cellsSvg(spec);
@@ -158,7 +202,7 @@
     if (!spec || typeof spec !== 'object') return null;
     const body = figureSvg(spec);
     if (!body) return null;
-    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`)}`;
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FIG_VIEW[spec.k] || '0 0 100 100'}">${body}</svg>`)}`;
   }
   // 시계(‘3:30’ = 3시 30분): 바늘 두 개짜리 둥근 시계를 SVG 로 그린다(그림 파일 없음). 짧은 바늘은 분만큼 다음 수 쪽으로 간다.
   function clockPicture(key) {
@@ -180,19 +224,51 @@
       hand(((hour % 12) + minute / 60) / 12, 18, 6, '#222') + hand(minute / 60, 27, 3.5, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
+  // 몇 시 몇 분 시계(‘clockm:3:25’, 7세부터 5분 단위, 2026-12-13): 테 안쪽에 분 눈금(5분 굵게·1분 가늘게)을 두고 숫자는 조금 안쪽(36→33),
+  // 바늘은 숫자를 덮지 않게 조금 짧게(18→16·27→25). 보기 시계(option)는 칸이 작아 1분 눈금을 빼고 숫자를 크고 굵게 한다.
+  // 몇 시·30분 시계(‘clock:’)는 위 clockPicture 그대로라 6세가 보는 시계는 바뀌지 않는다.
+  function minuteClockPicture(key, option = false) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(key);
+    if (!match) return null;
+    const hour = Number(match[1]), minute = Number(match[2]);
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    const at = (turn, radius) => [(50 + Math.sin(turn * 2 * Math.PI) * radius).toFixed(2), (50 - Math.cos(turn * 2 * Math.PI) * radius).toFixed(2)];
+    let ticks = '';
+    for (let step = 0; step < 60; step++) {
+      const five = step % 5 === 0;
+      if (option && !five) continue;
+      const [x1, y1] = at(step / 60, 43.5), [x2, y2] = at(step / 60, five ? 39.5 : 41.5);
+      ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#222" stroke-width="${five ? 1.8 : 0.8}"/>`;
+    }
+    const size = option ? 13 : 10.5, radius = option ? 32 : 33;
+    const numbers = Array.from({ length: 12 }, (_, index) => {
+      const [x, y] = at((index + 1) / 12, radius);
+      return `<text x="${x}" y="${(Number(y) + size * 0.36).toFixed(2)}">${index + 1}</text>`;
+    }).join('');
+    const hand = (turn, length, width, color) => {
+      const [x, y] = at(turn, length);
+      return `<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+    };
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#222" stroke-width="4"/>${ticks}` +
+      `<g font-family="sans-serif" font-size="${size}" font-weight="${option ? 900 : 700}" text-anchor="middle" fill="#222">${numbers}</g>` +
+      hand(((hour % 12) + minute / 60) / 12, 16, 6, '#222') + hand(minute / 60, 25, 3.5, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
   // ‘작은 ’으로 시작하고 그림이 있는 낱말. 그림을 작게 그린다(큰 것은 보통 크기).
   const isSmall = word => /^작은 /.test(String(word == null ? '' : word).trim()) && Boolean(picture(word));
   // 그림만 보이는 값(수학 같다·다르다): ‘pokemon:25’(PokeAPI 3D 앞모습)·‘learn:사과’(ARASAAC)·‘shape:빨간 세모’(도형).
   // 같은 그림 여러 장은 ‘#1’·‘#2’ 로만 구별한다(같은 파일·같은 크기). 그림 값이 아니거나 그림이 없으면 null.
-  // ‘clock:3:30’ 은 코드로 그린 시계, ‘position:table-on-cat’ 은 위치 문제 그림(img/art/position).
+  // ‘clock:3:30’·‘clockm:3:25’(몇 시 몇 분, 분 눈금) 은 코드로 그린 시계, ‘position:table-on-cat’ 은 위치 문제 그림(img/art/position).
   // ‘fig:{…}’ 는 사고력 문제 그림(도형·규칙 줄·칸 모양·반쪽·쌓기나무·조각), figurePicture 가 SVG 로 그린다.
-  const PICTURE_TOKEN = /^(pokemon|learn|shape|clock|position|fig):([^#]+)(?:#\d+)?$/;
-  function tokenPicture(value) {
+  const PICTURE_TOKEN = /^(pokemon|learn|shape|clockm|clock|position|fig):([^#]+)(?:#\d+)?$/;
+  // option: 보기 칸에 그리는 그림(몇 시 몇 분 시계만 보기용 얼굴이 따로 있다).
+  function tokenPicture(value, { option = false } = {}) {
     const match = PICTURE_TOKEN.exec(String(value == null ? '' : value));
     if (!match) return null;
     const [, kind, key] = match;
     if (kind === 'pokemon') return /^\d+$/.test(key) && Number(key) >= 1 && Number(key) <= 493 ? global.PokemonAssets.image(Number(key)) : null;
     if (kind === 'clock') return clockPicture(key);
+    if (kind === 'clockm') return minuteClockPicture(key, option);
     if (kind === 'fig') return figurePicture(key);
     if (kind === 'position') return /^[a-z]+-[a-z]+-[a-z]+$/.test(key) ? `img/art/position/${key}.webp` : null;
     if (kind === 'shape') return shapePicture(key);
@@ -206,7 +282,7 @@
   // 그림 값 보기(‘pokemon:25’ 등)는 그림 자체가 보기라 언제나 그림.
   function optionPictures(options, { shapesOnly = false } = {}) {
     if (!Array.isArray(options) || !options.length) return null;
-    if (options.every(tokenPicture)) return options.map(tokenPicture);
+    if (options.every(option => tokenPicture(option))) return options.map(option => tokenPicture(option, { option: true }));
     if (!shapesOnly && options.every(option => own(SHAPE_FILES, option))) return options.map(option => shapePicture(`파란 ${option}`));
     const sources = options.map(shapesOnly ? shapePicture : picture);
     return sources.every(Boolean) ? sources : null;
@@ -254,7 +330,7 @@
     if (vertical) return vertical;
     // 그림 값 하나(같다·다르다 문제 그림). 이름이 답의 실마리가 되지 않게 alt 는 ‘그림’만.
     const token = tokenPicture(value);
-    if (token) return `<img class="learning-picture" src="${token}" alt="그림" draggable="false">`;
+    if (token) return `<img class="learning-picture${isWideFigure(value) ? ' learning-wide' : ''}" src="${token}" alt="그림" draggable="false">`;
     const sequence = sequenceHtml(value);
     if (sequence) return sequence;
     let output = '';

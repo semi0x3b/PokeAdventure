@@ -479,6 +479,12 @@ body[data-screen=battle] .page-footer { display: none; }
   height: min(100cqw, 100cqh, 280px);
   vertical-align: middle;
 }
+/* 가로로 긴 문제 그림(자·블록, js/learning-art.js isWideFigure): 정사각형 칸 대신 2:1 로 그림 칸 가로를 다 쓴다. */
+.gb-visual .learning-picture.learning-wide {
+  width: min(100cqw, 200cqh, 480px);
+  height: auto;
+  aspect-ratio: 2 / 1;
+}
 
 /* 세로셈 세 줄과 테두리·여백이 예시 칸 안에 함께 들어가게 한다. */
 .gb-art:has(.is-vertical) {
