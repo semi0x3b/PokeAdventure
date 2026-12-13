@@ -94,7 +94,9 @@
     const parts = prompt ? [prompt] : [];
     // 듣기 문제(question.listen): 질문 뒤에 들을 말을 읽는다. 영어는 영어 음성, 한글(1.10.0)은 한국어 음성으로.
     // 그 음성이 없으면 화면에 글자로 보이므로(game.js canListen) 읽지 않는다.
-    if (question.listen && (question.area === 'english' ? englishVoice() : koreanVoice())) parts.push(String(question.listen));
+    // 들을 말을 가린 문제(화면 글에 ○○, js/data/questions.js HIDDEN)는 읽는 문장에 그 말이 이미 들어 있어 한 번 더 읽지 않는다.
+    const heardInPrompt = String(question.prompt).includes('○○');
+    if (question.listen && !heardInPrompt && (question.area === 'english' ? englishVoice() : koreanVoice())) parts.push(String(question.listen));
     if (choices.length) parts.push('보기를 들어 보세요.');
     choices.forEach((choice, index) => parts.push(`${OPTION_NUMBERS[index]}번. ${clean(choice, question.area) || '그림 보기'}.`));
     // 그림 이모지와 따라쓰기용 큰 글자는 본문과 중복해서 읽지 않는다.

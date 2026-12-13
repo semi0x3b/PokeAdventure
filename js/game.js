@@ -1285,7 +1285,7 @@
     // 문제 수는 만난 포켓몬의 세대와 볼로 정한다. 최근에 낸 문제는 되도록 다시 내지 않는다.
     // 과목마다 그 과목 나이의 단계·난이도로 고른다(GameRules.learning).
     const plan = R.learning(S.state.settings);
-    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns(), review: reviewQuestions() });
+    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns(), review: reviewQuestions(), canListen });
     rememberQuestions(questions.map(q => q.id));
     rememberPatterns(questions.map(QuestionBank.patternKey));
     sound('encounter');
@@ -1323,6 +1323,15 @@
   function currentQuestion() { return questions[battle.index]; }
   // 듣기 문제를 소리로 들려줄 수 있는지. 영어는 영어 음성, 한글(1.10.0)은 한국어 음성이 있어야 한다.
   function canListen(question) { return soundOn() && Boolean(question?.area === 'english' ? window.Narration?.englishVoice?.() : window.Narration?.voice?.()); }
+  // 문제 창 제목(배틀·오늘의 연습·시작 진단 공통). 듣기 문제(question.listen, 영어·한글)를 들려줄 수 없으면 들을 말을 글자로 보여 그대로 풀 수 있게 한다.
+  // 들을 말을 가린 문제(○○, QuestionBank.hidden)는 들려줄 수 없으면 아예 내지 않는다(QuestionBank.pick canListen). 고른 뒤에 소리가 꺼진 드문 경우에만
+  // 가린 자리에 그 말을 보인다.
+  function questionHeading(question) {
+    const heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
+    if (!question.listen || canListen(question)) return heading;
+    const hidden = QuestionBank.hidden;
+    return heading.includes(hidden) ? heading.replace(hidden, question.listen) : `${heading} ‘${question.listen}’`;
+  }
   function readBattle(repeat = false) {
     if (!window.Narration || !battle) return false;
     const question = battle.phase === 'silhouette'
@@ -1390,9 +1399,7 @@
       const question = currentQuestion();
       questionId = question.id;
       area = question.area;
-      heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
-      // 듣기 문제(question.listen, 영어·한글): 들려줄 수 없으면(소리 꺼짐·음성 없음) 들을 말을 글자로 덧붙여 그대로 풀 수 있게 한다.
-      if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
+      heading = questionHeading(question);
       artwork = question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
       trace = Boolean(question.trace);
       controls = trace
@@ -2984,7 +2991,7 @@
     const paid = S.state.furniture?.practice?.includes(day);
     const plan = R.learning(S.state.settings);
     const picked = paid ? [] : QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty,
-      levels: plan.levels, count: 3, allowTrace: false, exclude: recentQuestions(), recentPatterns: recentPatterns() });
+      levels: plan.levels, count: 3, allowTrace: false, exclude: recentQuestions(), recentPatterns: recentPatterns(), canListen });
     dailyPractice = { day, questions: picked, index: 0, wrong: [], paid };
     if (picked.length) {
       rememberQuestions(picked.map(question => question.id));
@@ -3001,8 +3008,7 @@
         <div class="furniture-content"><p class="furniture-empty" role="status">${message}</p></div></section>`;
       return;
     }
-    let heading = PokemonText.questionPrompt(question.prompt, question.area);
-    if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
+    const heading = questionHeading(question);
     const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, dailyPractice.wrong);
     main.innerHTML = `<section class="go-battle daily-practice" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>
@@ -3123,7 +3129,7 @@
       const age = R.placementNext(subject, placement.starts[subject], placement.history[subject]);
       if (age === null) continue;
       const below = R.placementBelow(subject, age);
-      const question = QuestionBank.placement({ area: subject, plan: R.learning(R.ageSettings(age)), below: below === null ? null : R.learning(R.ageSettings(below)), used: placement.used });
+      const question = QuestionBank.placement({ area: subject, plan: R.learning(R.ageSettings(age)), below: below === null ? null : R.learning(R.ageSettings(below)), used: placement.used, canListen });
       if (!question) continue;
       placement.question = { ...question, placementAge: age };
       placement.used.push(QuestionBank.patternKey(question));
@@ -3143,8 +3149,7 @@
     if (placementLost()) return;
     if (!placement.question) { setScreen('placementResult'); return; }
     const question = placement.question;
-    let heading = window.PokemonText ? PokemonText.questionPrompt(question.prompt, question.area) : question.prompt;
-    if (question.listen && !canListen(question)) heading += ` ‘${question.listen}’`;
+    const heading = questionHeading(question);
     const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, []);
     const steps = R.SUBJECTS.map((subject, index) => `<li class="placement-step${index < placement.subject ? ' is-done' : index === placement.subject ? ' is-now' : ''}"${index === placement.subject ? ' aria-current="step"' : ''}>` +
