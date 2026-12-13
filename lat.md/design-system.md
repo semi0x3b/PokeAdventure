@@ -30,7 +30,8 @@
 
 - 과목색(배틀 과목 칸 `.gb-area`, css/battle-view.css): 수학 빨강(`--c-primary`, 흰 글씨) · 한글 파랑(`--c-blue`, 흰 글씨) · 영어 연두(`--c-green`, 남색 글씨) · 창의력 연보라(`--c-purple`, 남색 글씨).
 - 하루 기분 스티커판(css/app.css `.mood-pick--*`): 기쁨 노랑(`--c-gold`) · 슬픔 파랑(`--c-blue`) · 편안함 연두(`--c-green`) · 화남 빨강(`--c-primary`). 고른 칸은 그 색 4px 바깥선 + `--c-paper` 바탕, 오늘 칸은 3px 빨강 바깥선. 스티커 그림은 `img/art/moods/*.webp`.
-- 도감 등급 테두리(css/dex.css): 기본 #c9bfd6 · 진화(advanced) 연두 · 희귀(rare) 파랑 · 전설(legend) 진한 노랑(`--c-gold-press`).
+- 도감 등급 테두리(css/dex.css): 기본 #c9bfd6 · 진화(advanced) 연두 · 희귀(rare) 파랑 · 전설(legend) 무지개(`--legend-rainbow` — 빨강·노랑·초록·파랑·보라 토큰 다섯 색).
+  - 전설 칸(환상 포함 35마리, lat.md/dex-legend-holo-2026-12-13.md): 잡은 칸은 무지개 테두리에 종이 위로 옅은 무지개와 흰 줄무늬가 5초에 한 번 흐르고, 번호는 이름과 같은 `--c-ink`. 못 잡은 칸은 옅은 무지개 점선 테두리만 다르고 그림자·「???」는 다른 못 잡은 칸과 같다. 고른 칸은 다른 등급처럼 남색 테두리. 상세 쪽은 큰 스티커 뒤 무지개 고리(커졌다 작아짐)와 옅은 무지개 등급 표(글씨 `--c-ink`). 움직임 줄이기에서는 멈춘다. 무지개는 전설에만 쓴다.
 - 글자 쓰기: 본보기 글자 `--trace-guide` = `--c-wrong-bg`, 파란 진행 `--trace-ink` = `--c-blue-press`.
 - 장면 효과(css/scene-fx.css `--scene-*`, css/adventure-motion.css `--adventure-motion-*`)와 사고력 그림(js/learning-art.js `FIG_COLORS` 7색)은 그 파일 안에서만 쓰는 따로 된 색이다.
 
