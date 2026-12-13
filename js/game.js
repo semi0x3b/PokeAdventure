@@ -4007,7 +4007,8 @@
   const LINE_EDGE = 6; // 끝 동행과 화면 끝 사이(px)
   // 동행 선 높이(px): 보통은 COMPANION_BODY_DOTS × 지도 배율. 동행 셋이 그 크기로 화면 반쪽에 안 들어가면(세로 폰) 발밑 상자를
   // 좁히지 않고도 들어갈 때까지 1px 씩 낮춘다 — 셋이 같은 높이로 같이 작아져 서로 겹치지 않는다(2026-12-13 세미 님 「아이폰 세로에서만
-  // 동행을 조금 작게」). 아이패드 가로처럼 들어가면 그대로. 절반까지만 낮추고, 그래도 안 들어가면 lineSqueeze 가 줄을 당긴다.
+  // 동행을 조금 작게」). 아이패드 가로처럼 들어가면 그대로. 어느 동행도 1.14.0 때 크기(shape.floor)보다 작아지지 않고(같은 날 「원래 크기
+  // 밑으로는 안 줄이기(조금 겹칠 수 있음)」), 셋 다 그 크기가 됐는데도 안 들어가면 lineSqueeze 가 줄을 당긴다(옆 동행과 겹친다).
   // 결과는 동행·화면 폭이 바뀔 때만 다시 센다.
   let companionLineMemo = { key: '', line: 0 };
   function fittedCompanionLine(view, tile) {
@@ -4020,7 +4021,12 @@
     if (companionLineMemo.key === key) return companionLineMemo.line;
     const trainerHalf = tile * 6 / 16, slack = tile * FOLLOW_SLACK_TILES;
     let line = full;
-    while (line > Math.ceil(full / 2) && lineSqueeze(ids.map(id => companionShape(id, view.scale, tile, line)), trainerHalf, slack, room) < 1) line--;
+    while (line > 1) {
+      const shapes = ids.map(id => companionShape(id, view.scale, tile, line));
+      if (lineSqueeze(shapes, trainerHalf, slack, room) >= 1) break;
+      if (shapes.every(shape => shape.scale <= shape.floor)) break;
+      line--;
+    }
     companionLineMemo = { key, line };
     return line;
   }
@@ -4958,7 +4964,7 @@
   // (2026-12-13 「파이어는 픽셀이 왜 이렇게 작아?」, docs/qa/pixel-pokemon-size). 가장 큰 장면 대신 중앙값을 쓰는 건 땅 파는 장면(디그다)
   // 한 장 때문에 몸이 작아지지 않게.
   // 배율은 기기 배율 단위(3배 폰은 1/3)로만 골라 도트 한 칸이 기기 픽셀 정수 개로 고르게 그려지고, 1배 아래로는 내려가지 않는다.
-  // line(px)은 선 높이 목표. 비우면 COMPANION_BODY_DOTS × 지도 배율, 세로 폰에서 그보다 낮추면(fittedCompanionLine) 기기 배율 한 단위까지 내려간다.
+  // line(px)은 선 높이 목표. 비우면 COMPANION_BODY_DOTS × 지도 배율, 세로 폰에서 그보다 낮춰도(fittedCompanionLine) 1.14.0 때 배율(floor) 밑으로는 안 간다.
   // 픽셀 시트가 없으면 3D 대체 그림 크기 extent(px) 정사각.
   const COMPANION_BODY_DOTS = 19;
   // 걷기·쉬기 모든 장면 그림 경계의 중앙값(도트). index 2 는 폭, 3 은 높이.
@@ -5000,21 +5006,24 @@
     }
     let shape;
     if (widest && tallest) {
-      const full = COMPANION_BODY_DOTS * Math.max(1, Math.round(scale));
+      const mapScale = Math.max(1, Math.round(scale));
+      const full = COMPANION_BODY_DOTS * mapScale;
       const target = line && line < full ? line : full;
-      const whole = Math.max(target < full ? 1 / steps : 1, Math.round(target / medianBound(data, 3) * steps) / steps);
+      // floor: 1.14.0 때 배율(그림 높이 대신 폭·높이 중 큰 쪽으로 재고 1배 아래로 안 내림). 좁은 화면에서 낮춰도 이 밑으로는 안 간다.
+      const floor = Math.max(1, Math.round(full / Math.max(medianBound(data, 2), medianBound(data, 3)) * steps) / steps);
+      const whole = Math.max(floor, Math.round(target / medianBound(data, 3) * steps) / steps);
       // 몸통 상자: 가로는 장면별 그림 폭의 중앙값을 발 가운데에 둔 폭, 세로는 모든 장면을 합친 범위. 끈 길이·발밑 겹침
       // (updateCompanions)은 이 상자로 잰다. 모든 장면을 합친 폭은 옆모습 꼬리까지 들어가(피카츄 40도트, 중앙값 23) 끈이 길어지고
       // 세로 폰에서 옆으로 걸으면 둘째 동행이 화면 밖으로 밀려났다(2026-11-13). 꼬리·귀가 옆 동행과 조금 겹쳐 그려지는 건 괜찮다.
       // 앞모습 폭만 쓰면 롱스톤(앞 24·옆 79도트)처럼 옆으로 긴 포켓몬이 앞 동행을 덮어 중앙값을 쓴다.
       const half = medianBound(data, 2) / 2;
       // left·right·top·bottom 은 몸통 상자, draw 는 그림을 자르지 않게 모든 장면을 합친 상자(placeCompanion 이 그 크기로 그린다).
-      shape = { scale: whole, left: -half * whole, right: half * whole, top: top * whole, bottom: bottom * whole,
+      shape = { scale: whole, floor, left: -half * whole, right: half * whole, top: top * whole, bottom: bottom * whole,
         draw: { left: left * whole, right: right * whole, top: top * whole, bottom: bottom * whole } };
     } else {
       // 픽셀 시트 정보가 없으면 3D 대체 그림 크기(extent 정사각, 발이 아래 끝).
       const square = { left: -extent / 2, right: extent / 2, top: -extent, bottom: 0 };
-      shape = { scale: 1, ...square, draw: square };
+      shape = { scale: 1, floor: 1, ...square, draw: square };
     }
     companionShapes.set(key, shape);
     return shape;

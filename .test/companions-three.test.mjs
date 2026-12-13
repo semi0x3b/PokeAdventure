@@ -190,25 +190,38 @@ test('세로 폰에서 동행 줄 당기기: 끝 동행의 그림 끝이 화면 
   assert.equal(env.party.lineSqueeze([shape(60, 90), shape(60, 90), shape(60, 90)], trainerHalf, slack, 189), .4, '옆으로 아주 긴 셋은 0.4에서 멈춘다');
 });
 
-test('세로 폰에서만 동행 셋을 같이 작게 그려 줄을 당기지 않고도 화면 안에 선다', () => {
+test('세로 폰에서만 동행 셋을 같이 작게 그리되 1.14.0 때 크기 밑으로는 줄이지 않는다', () => {
   const env = gameHarness(50, [1, 2, 3]);
   const frame = (width, height) => ({ frameWidth: 96, frameHeight: 96, frameGeometry: [[{ ground: [48, 80], bounds: [48 - width / 2, 80 - height, width, height] }]] });
-  // 날개 넓은 셋(파이어·만타인과 비슷한 비율)
-  env.window.FIELD_SPRITES = { 1: { walk: frame(61, 45) }, 2: { walk: frame(64, 34) }, 3: { walk: frame(56, 40) } };
   env.window.devicePixelRatio = 3;
   const tile = 48, trainerHalf = tile * 6 / 16, slack = tile * .1;
   const full = 19 * 3;
   const fit = width => env.party.fittedCompanionLine({ scale: 3, width, height: 844 }, tile);
-  const squeezeAt = (width, line) => env.party.lineSqueeze([1, 2, 3].map(id => env.party.companionShape(id, 3, tile, line)), trainerHalf, slack, width / 2 - 6);
+  const shapesAt = line => env.storage.state.companions.map(id => env.party.companionShape(id, 3, tile, line));
+  const squeezeAt = (width, line) => env.party.lineSqueeze(shapesAt(line), trainerHalf, slack, width / 2 - 6);
+  // 1.14.0 배율: 폭·높이 중 큰 쪽으로 19도트 × 지도 배율에 맞추고 1배 아래로 안 내림
+  const legacy = (width, height) => Math.max(1, Math.round(full / Math.max(width, height) * 3) / 3);
+  // 키 큰 둘 + 옆으로 넓은 하나: 넓은 쪽만 1안이 1.14.0 보다 커서 줄일 여유가 있다 → 바닥까지 줄여 들어간다
+  const tall = [[20, 26], [20, 26], [40, 30]];
+  env.window.FIELD_SPRITES = Object.fromEntries(tall.map(([w, h], index) => [index + 1, { walk: frame(w, h) }]));
   assert.equal(fit(1024), full, '넓은 화면은 그대로');
   assert.equal(env.party.companionShape(1, 3, tile, fit(1024)).scale, env.party.companionShape(1, 3, tile).scale, '넓은 화면의 배율은 전과 같다');
   assert.ok(squeezeAt(390, full) < 1, '시험 셋은 원래 크기로는 390px 에 안 들어간다');
-  const line = fit(390);
-  assert.ok(line < full && line >= full / 2, String(line));
+  let line = fit(390);
+  assert.ok(line < full, String(line));
   assert.equal(squeezeAt(390, line), 1, '줄인 크기에서는 줄을 당기지 않는다');
   assert.ok(squeezeAt(390, line + 1) < 1, '들어가는 가장 큰 높이를 고른다');
-  for (const id of [1, 2, 3]) assert.ok(env.party.companionShape(id, 3, tile, line).scale < env.party.companionShape(id, 3, tile).scale);
-  // 동행 둘이면 덜 줄인다
+  assert.ok(shapesAt(line)[2].scale < env.party.companionShape(3, 3, tile).scale, '넓은 쪽이 작아진다');
+  shapesAt(line).forEach((shape, index) => assert.ok(shape.scale >= legacy(...tall[index]), '1.14.0 크기 밑으로는 안 간다'));
   env.storage.state.companions = [1, 2];
-  assert.ok(fit(390) > line, String(fit(390)));
+  assert.ok(fit(390) > line, '동행 둘이면 덜 줄인다');
+  // 날개 넓은 셋(파이어·만타인과 비슷한 비율): 1.14.0 크기까지 줄여도 안 들어가면 거기서 멈추고 줄을 당긴다(조금 겹침).
+  // 그림 크기는 id 마다 기억하므로 다른 id 로 시험한다.
+  env.storage.state.companions = [4, 5, 6];
+  const wide = [[61, 45], [64, 34], [56, 40]];
+  env.window.FIELD_SPRITES = Object.fromEntries(wide.map(([w, h], index) => [index + 4, { walk: frame(w, h) }]));
+  line = fit(390);
+  shapesAt(line).forEach((shape, index) => assert.equal(shape.scale, legacy(...wide[index]), '1.14.0 크기에서 멈춘다'));
+  assert.ok(squeezeAt(390, line) < 1 && squeezeAt(390, line) > .4, String(squeezeAt(390, line)));
+  assert.equal(fit(1024), full, '넓은 화면은 그대로');
 });
