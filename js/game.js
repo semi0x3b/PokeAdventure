@@ -2550,8 +2550,13 @@
     // 이름별 기기 기록(안내를 본 기록·최근 낸 문제·도장판 본 날·글자 쓰기 하루 한도)의 칸 이름은 수첩이 열려 있을 때 모아 둔다.
     const keys = [partyGuideKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), resultsKey(), stampBoardKey(name), 'pa.wordbook.day:' + encodeURIComponent(name)];
     // 서버에서 이 기기를 먼저 뺀다(묶음 열쇠가 있어야 뺄 수 있다). 오프라인이거나 5초 안에 답이 없어도 이 기기 기록은 지운다.
-    // 그때 서버에 남는 이 기기 등록은 서버 기록이 지워질 때(12개월 안 쓰면) 함께 사라진다. 다른 기기와 서버 기록은 건드리지 않는다.
-    if (window.DeviceSync?.linked) await Promise.race([window.DeviceSync.unlinkDevice().catch(() => {}), new Promise(resolve => setTimeout(resolve, UNLINK_WAIT_MS))]);
+    // 그때 서버에 남는 이 기기 등록은 서버 기록이 지워질 때 함께 사라진다. 다른 기기와 서버 기록은 건드리지 않는다.
+    if (window.DeviceSync?.linked) {
+      // 답을 기다리는 동안(길면 5초) 눌린 확인 버튼에 진행을 적는다.
+      const ok = modalRoot.querySelector?.('[data-confirm-ok]');
+      if (ok) ok.textContent = '지우는 중…';
+      await Promise.race([window.DeviceSync.unlinkDevice().catch(() => {}), new Promise(resolve => setTimeout(resolve, UNLINK_WAIT_MS))]);
+    }
     try { remove(); }
     catch (error) { closeModal(); toast(error.message); return; }
     for (const key of keys) removeLocal(key);

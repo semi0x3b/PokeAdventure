@@ -1,5 +1,5 @@
 {
-  "checks": 161,
+  "checks": 163,
   "failed": [],
   "results": [
     {
@@ -108,7 +108,7 @@
       "size": "1024x768",
       "check": "첫 수첩은 옛 칸, 나머지 셋은 새 칸",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9klt973b44b6', 'poke-adventure:device-save:v1:0mxl9kmird3068c5', 'poke-adventure:device-save:v1:0mxl9kne98a88613']"
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla0jvxad10ff0', 'poke-adventure:device-save:v1:0mxla0klva81f6c9', 'poke-adventure:device-save:v1:0mxla0lhfba4be6d']"
     },
     {
       "size": "1024x768",
@@ -228,7 +228,7 @@
       "size": "1024x768",
       "check": "둘째 뒤 수첩을 지우면 처음 화면으로, 그 수첩 칸만 사라짐",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9klt973b44b6', 'poke-adventure:device-save:v1:0mxl9kmird3068c5', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla0jvxad10ff0', 'poke-adventure:device-save:v1:0mxla0klva81f6c9', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
     },
     {
       "size": "1024x768",
@@ -240,7 +240,7 @@
       "size": "1024x768",
       "check": "첫 수첩(옛 칸)을 지워도 남은 수첩은 제자리",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1:0mxl9klt973b44b6', 'poke-adventure:device-save:v1:0mxl9kmird3068c5']"
+      "detail": "['poke-adventure:device-save:v1:0mxla0jvxad10ff0', 'poke-adventure:device-save:v1:0mxla0klva81f6c9']"
     },
     {
       "size": "1024x768",
@@ -348,7 +348,7 @@
       "size": "1024x768",
       "check": "묶음: 열쇠는 서아 수첩 칸에만(연우 칸 없음)",
       "ok": true,
-      "detail": "['poke-adventure:sync-link:v1:0mxl9l4wf333b487']"
+      "detail": "['poke-adventure:sync-link:v1:0mxla107w4020439']"
     },
     {
       "size": "1024x768",
@@ -385,6 +385,12 @@
       "check": "한 번 더 확인 창(묶인 수첩): 글꼴 Adventure Round",
       "ok": true,
       "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶인 수첩 지우기: 서버 답을 기다리는 동안 「지우는 중…」",
+      "ok": true,
+      "detail": "['지우는 중…', True]"
     },
     {
       "size": "1024x768",
@@ -588,7 +594,7 @@
       "size": "390x844",
       "check": "첫 수첩은 옛 칸, 나머지 셋은 새 칸",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9m6y269a8254', 'poke-adventure:device-save:v1:0mxl9m7nkae9a5e0', 'poke-adventure:device-save:v1:0mxl9m8fdf202367']"
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla236g24771d9', 'poke-adventure:device-save:v1:0mxla23vh2e634ca', 'poke-adventure:device-save:v1:0mxla24md2650316']"
     },
     {
       "size": "390x844",
@@ -708,7 +714,7 @@
       "size": "390x844",
       "check": "둘째 뒤 수첩을 지우면 처음 화면으로, 그 수첩 칸만 사라짐",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9m6y269a8254', 'poke-adventure:device-save:v1:0mxl9m7nkae9a5e0', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla236g24771d9', 'poke-adventure:device-save:v1:0mxla23vh2e634ca', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
     },
     {
       "size": "390x844",
@@ -720,7 +726,7 @@
       "size": "390x844",
       "check": "첫 수첩(옛 칸)을 지워도 남은 수첩은 제자리",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1:0mxl9m6y269a8254', 'poke-adventure:device-save:v1:0mxl9m7nkae9a5e0']"
+      "detail": "['poke-adventure:device-save:v1:0mxla236g24771d9', 'poke-adventure:device-save:v1:0mxla23vh2e634ca']"
     },
     {
       "size": "390x844",
@@ -828,7 +834,7 @@
       "size": "390x844",
       "check": "묶음: 열쇠는 서아 수첩 칸에만(연우 칸 없음)",
       "ok": true,
-      "detail": "['poke-adventure:sync-link:v1:0mxl9molrfea97c8']"
+      "detail": "['poke-adventure:sync-link:v1:0mxla2jb12f1fd6f']"
     },
     {
       "size": "390x844",
@@ -865,6 +871,12 @@
       "check": "한 번 더 확인 창(묶인 수첩): 글꼴 Adventure Round",
       "ok": true,
       "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "묶인 수첩 지우기: 서버 답을 기다리는 동안 「지우는 중…」",
+      "ok": true,
+      "detail": "['지우는 중…', True]"
     },
     {
       "size": "390x844",

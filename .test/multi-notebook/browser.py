@@ -428,7 +428,11 @@ def sync_flow(browser, new, size, shots):
     shots['remove-linked'] = shot(a)
     unlinks = []
     a.on('request', lambda request: unlinks.append(request.post_data) if '/api/sync' in request.url and request.method == 'DELETE' else None)
+    # 서버 답이 늦어도 눌린 버튼이 진행을 보여 준다(답을 1.2초 늦춘다).
+    a.evaluate("() => { const unlink = DeviceSync.unlinkDevice; DeviceSync.unlinkDevice = async () => { await new Promise(resolve => setTimeout(resolve, 1200)); return unlink(); }; }")
     a.locator('[data-confirm-ok]').click()
+    waiting = a.evaluate("() => { const ok = document.querySelector('[data-confirm-ok]'); return ok && [ok.textContent, ok.disabled]; }")
+    check(size, '묶인 수첩 지우기: 서버 답을 기다리는 동안 「지우는 중…」', waiting == ['지우는 중…', True], str(waiting))
     locked(a)
     check(size, '묶인 수첩 지우기: 서버에는 「이 기기만 빼기」 한 번', unlinks == ['{"scope":"device"}'], str(unlinks))
     check(size, '묶인 수첩 지우기: 이 기기의 열쇠 칸도 사라짐', not storage_dump(a, LINK))
