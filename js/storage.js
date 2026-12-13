@@ -1,4 +1,6 @@
-// 개인 기기 수첩. 게임 기록과 부모 잠금은 localStorage 한 레코드에 남기고 이 기록이 정본이다.
+// 개인 기기 수첩. 게임 기록과 부모 잠금은 수첩마다 localStorage 한 레코드에 남기고 이 기록이 정본이다.
+// 여러 수첩(1.13.0, lat.md/multi-notebook-1.13.0-2026-12-13.md): 첫 수첩은 옛 칸(KEY) 그대로 두고 옮기지 않는다 — 이전 버전으로
+// 되돌려도 첫 수첩이 그대로 열린다. 둘째부터는 `KEY:<칸 id>` 에 둔다. 색인 칸 없이 키를 훑어 목록을 만든다.
 // 부모가 다른 기기와 묶으면(js/device-sync.js) 게임 기록만 서버를 거쳐 합친다. 이름·비밀번호 확인값은 이 기기에만 둔다.
 // 서버 인증이 아니므로 개발자 도구·기기 소유자를 막는 보안 경계로 쓰지 않는다.
 (function (root) {
@@ -14,6 +16,11 @@
   const WRONG_PIN_DELAY_MS = 1000;
   // 낱말 수와 놀이 시간을 기기별로 세는 이 기기의 id. 처음 묶거나 놀이 시간을 정할 때 만든다.
   const DEVICE_KEY = 'poke-adventure:device-id:v1';
+  // 기기 묶음 열쇠 칸(js/device-sync.js 가 읽고 쓴다). 수첩마다 따로 묶으므로 칸 이름을 여기서 정하고 수첩을 지울 때 같이 지운다.
+  const LINK_KEY = 'poke-adventure:sync-link:v1';
+  // 칸 id: 만든 시각(36진수 9자) + 무작위 7자. 정렬하면 만든 순서이고 첫 수첩('')이 맨 앞이다.
+  const SLOT_ID = /^[a-z0-9]{16}$/;
+  const MAX_NOTEBOOKS = 4;
   const PROGRESS_KEYS = ['caught', 'stamps', 'companion', 'companions', 'yard', 'yards', 'yardsOpen', 'yardKeySpent', 'seen', 'stampRewards', 'wordsWritten', 'wordRewards', 'wordsByDevice', 'moods', 'settings', 'updatedAt', 'preferencesUpdatedAt', 'resetAt', 'furniture'];
   const OPTIONAL_PROGRESS_KEYS = ['yards', 'yardsOpen', 'yardKeySpent', 'moods', 'wordsByDevice', 'furniture'];
   const STATE_KEYS = [...PROGRESS_KEYS, 'playLimit'];
@@ -35,6 +42,8 @@
   let user = null;
   let state = emptyState();
   let record = null;
+  // 지금 열려 있는(또는 마지막으로 열었던) 수첩의 칸 id. 첫 수첩은 ''.
+  let slot = '';
   let pending = false;
   let sessionLockVersion = 0;
   let accountEpoch = 0;
@@ -215,26 +224,50 @@
     // failedAttempts·lockedUntil 은 옛 15분 잠금 칸이다. 남아 있던 잠금은 읽을 때 버리고, 옛 앱이 읽어도 깨지지 않게 0으로만 쓴다.
     return { version: VERSION, revision: value.revision, user: { name }, credential: { ...credential }, state: validatedState(value.state), failedAttempts: 0, lockedUntil: 0, lockVersion: value.lockVersion };
   }
-  function stored() {
-    const raw = localStorage.getItem(KEY);
+  function slotKey(base, id = slot) { return id ? base + ':' + id : base; }
+  function slotIds() {
+    const ids = localStorage.getItem(KEY) === null ? [] : [''];
+    const prefix = KEY + ':';
+    for (let index = 0; index < localStorage.length; index++) {
+      const id = localStorage.key(index)?.startsWith(prefix) ? localStorage.key(index).slice(prefix.length) : '';
+      if (SLOT_ID.test(id)) ids.push(id);
+    }
+    return ids.sort();
+  }
+  function newSlotId() {
+    return Date.now().toString(36).padStart(9, '0').slice(-9) + hex(root.crypto.getRandomValues(new Uint8Array(4))).slice(0, 7);
+  }
+  function readSlot(id) {
+    const raw = localStorage.getItem(slotKey(KEY, id));
     return raw === null ? null : validatedRecord(JSON.parse(raw));
   }
+  // 고르기 화면에 쓸 목록: 칸 id 와 이름만. 읽지 못하는 칸은 이름 없이(null) 알려 주고 덮어쓰지 않는다.
+  // 이전 버전으로 되돌렸다 돌아오면 네 개를 넘을 수 있다. 그래도 전부 보여 주고 새로 만들기만 막는다.
+  function notebooks() {
+    return slotIds().map(id => {
+      try { return { id, name: readSlot(id).user.name }; } catch { return { id, name: null }; }
+    });
+  }
+  function findSlot(name) {
+    return notebooks().find(item => item.name && sameName(item.name, name)) || null;
+  }
+  function stored() { return readSlot(slot); }
   function save(next) {
     const serialized = JSON.stringify(next);
-    try { localStorage.setItem(KEY, serialized); }
+    try { localStorage.setItem(slotKey(KEY), serialized); }
     catch { throw new Error('이 기기에 저장하지 못했어요. 저장 공간을 확인하고 기록을 백업해 주세요.'); }
     record = next;
     return next;
   }
   function nextRecord(base, changes) { return { ...base, ...changes, revision: base.revision + 1 }; }
   function deviceId() {
-    try { const id = localStorage.getItem(DEVICE_KEY); return DEVICE_ID.test(id || '') ? id : null; } catch { return null; }
+    try { const id = localStorage.getItem(slotKey(DEVICE_KEY)); return DEVICE_ID.test(id || '') ? id : null; } catch { return null; }
   }
   function newDeviceId() {
     const existing = deviceId();
     if (existing) return existing;
     const id = hex(root.crypto.getRandomValues(new Uint8Array(10)));
-    localStorage.setItem(DEVICE_KEY, id);
+    localStorage.setItem(slotKey(DEVICE_KEY), id);
     return id;
   }
   // 묶인 적 있는 기기에서 낱말 수가 늘면 그 기기 칸만 늘린다(js/core.js mergeState 가 칸마다 큰 값으로 합친다).
@@ -258,9 +291,15 @@
       unlockWrittenAt = lastActive;
     } catch { /* 못 남기면 다시 불러올 때 부모님이 다시 연다 */ }
   }
+  // 잠금 유지 칸은 기기에 하나다. 다른 창이 다른 수첩을 열어 남긴 것이면 지우지 않는다(이 창의 로그아웃·잠금이 그 창을 잠그지 않게).
   function forgetUnlock() {
     lastActive = 0; unlockWrittenAt = -Infinity;
-    try { localStorage.removeItem(UNLOCK_KEY); } catch { /* 저장소가 막혀 있으면 남은 값도 못 읽는다 */ }
+    try {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(UNLOCK_KEY)); } catch { /* 깨진 값은 지운다 */ }
+      if (user && typeof saved?.name === 'string' && !sameName(saved.name, user.name)) return;
+      localStorage.removeItem(UNLOCK_KEY);
+    } catch { /* 저장소가 막혀 있으면 남은 값도 못 읽는다 */ }
   }
   function opened() { lastActive = Date.now(); writeUnlock(); return data(); }
   // 화면을 만지거나 내릴 때(game.js). flush 는 화면을 내릴 때 바로 남긴다. 시계가 뒤로 가도 마지막 시각을 당기지 않는다(idle 이 잠근다).
@@ -273,20 +312,24 @@
   function idle(now = Date.now()) { return Boolean(user) && !activeWithin(lastActive, lastActive + IDLE_LOCK_MS, now); }
   // 새로 불러온 페이지: 같은 수첩·같은 잠금 세대·1시간 안에 쓴 기록이 있을 때만 이어서 연다.
   function resumeUnlock() {
-    let saved = null;
+    let saved = null, found = null, latest = null;
     try { saved = JSON.parse(localStorage.getItem(UNLOCK_KEY)); } catch { /* 깨진 값은 잠금 */ }
-    const valid = record && !damaged && object(saved) && typeof saved.name === 'string' && sameName(saved.name, record.user.name) &&
-      saved.lockVersion === record.lockVersion && activeWithin(saved.lastActive, saved.expiresAt, Date.now());
+    // 잠금 유지 칸은 옛 모양 그대로(이름·잠금 세대·시각)라, 이름으로 그 수첩의 칸을 찾는다.
+    if (!damaged && object(saved) && typeof saved.name === 'string') {
+      try { found = findSlot(saved.name); latest = found && readSlot(found.id); } catch { /* 못 읽으면 잠금 */ }
+    }
+    const valid = latest && saved.lockVersion === latest.lockVersion && activeWithin(saved.lastActive, saved.expiresAt, Date.now());
     if (!valid) { forgetUnlock(); return false; }
+    slot = found.id; record = latest;
     user = { ...record.user }; state = copy(record.state); sessionLockVersion = record.lockVersion; pending = false;
     lastActive = saved.lastActive; unlockWrittenAt = saved.lastActive;
     return true;
   }
-  function freshRecord() {
+  function freshRecord(at = slot) {
     let latest;
-    try { latest = stored(); } catch { throw new Error('기기 저장 기록을 읽지 못했어요. 기록을 백업하고 저장 공간을 확인해 주세요.'); }
+    try { latest = readSlot(at); } catch { throw new Error('기기 저장 기록을 읽지 못했어요. 기록을 백업하고 저장 공간을 확인해 주세요.'); }
     check(Boolean(latest), '기기 수첩을 찾지 못했어요.');
-    if (user && latest.lockVersion !== sessionLockVersion) { record = latest; locked(); throw new Error('수첩이 잠겼어요. 부모님이 다시 로그인해 주세요.'); }
+    if (user && at === slot && latest.lockVersion !== sessionLockVersion) { record = latest; locked(); throw new Error('수첩이 잠겼어요. 부모님이 다시 로그인해 주세요.'); }
     return latest;
   }
   function mergeState(saved, current) {
@@ -328,15 +371,16 @@
     for (let i = 0; i < Math.max(a.length, b.length); i++) different |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
     return different === 0;
   }
-  async function verified(pin, name, epoch, mismatch = '이름 또는 비밀번호가 맞지 않아요.') {
-    const base = freshRecord();
+  async function wrongAnswer(mismatch) {
+    await new Promise(resolve => setTimeout(resolve, WRONG_PIN_DELAY_MS));
+    throw new Error(mismatch);
+  }
+  async function verified(pin, name, epoch, mismatch = '이름 또는 비밀번호가 맞지 않아요.', at = slot) {
+    const base = freshRecord(at);
     const computed = await pinHash(pin, base.credential.salt);
     check(epoch === accountEpoch, '수첩 상태가 바뀌었어요. 다시 로그인해 주세요.');
-    const latest = freshRecord();
-    if (!sameName(name, latest.user.name) || !sameHash(computed, latest.credential.hash)) {
-      await new Promise(resolve => setTimeout(resolve, WRONG_PIN_DELAY_MS));
-      throw new Error(mismatch);
-    }
+    const latest = freshRecord(at);
+    if (!sameName(name, latest.user.name) || !sameHash(computed, latest.credential.hash)) await wrongAnswer(mismatch);
     return latest;
   }
   function legacyState(name) {
@@ -351,8 +395,9 @@
     } catch { throw new Error('이전 기기 기록을 읽지 못했어요. 기록을 확인한 뒤 수첩을 만들어 주세요.'); }
   }
   async function init() {
-    user = null; state = emptyState(); pending = false; accountEpoch++;
-    try { record = stored(); damaged = false; }
+    user = null; state = emptyState(); pending = false; accountEpoch++; slot = ''; record = null;
+    // 저장소 자체를 읽지 못할 때만 막는다. 한 칸만 깨졌으면 그 수첩만 「읽지 못한 수첩」이고 다른 수첩은 열린다.
+    try { slotIds(); damaged = false; }
     catch { damaged = true; setStatus('기기 저장 기록을 읽지 못했어요. 저장 공간을 확인해 주세요.'); }
     if (resumeUnlock()) {
       setStatus('이 기기에 저장되어 있어요');
@@ -381,16 +426,26 @@
       }
     };
   }
-  function reopenNotebook(latest, play) {
+  function reopenNotebook(latest, play, at = slot) {
+    // 저장하지 못한 다른 수첩의 진행이 메모리에 남아 있으면 한 번 더 저장해 보고, 그래도 남으면 이 수첩을 열지 않는다(열면 그 진행을 잃는다).
+    if (pending && user && at !== slot) {
+      try { update({}); } catch { /* 잠겼거나 못 읽으면 아래에서 가른다 */ }
+      check(!(pending && user), '아직 저장하지 못한 다른 수첩 기록이 있어요. 그 수첩을 먼저 열어 백업해 주세요.');
+    }
     // 배경 잠금이 저장 공간 부족으로 끝나지 못한 경우, 인증한 같은 부모에게만
     // 메모리에 남은 새 진행을 돌려준다. 다른 창의 잠금/초기화 경계는 넘지 않는다.
-    const retainedPending = pending && user && sameName(user.name, latest.user.name) &&
+    const retainedPending = pending && user && at === slot && sameName(user.name, latest.user.name) &&
       sessionLockVersion === latest.lockVersion && state.resetAt === latest.state.resetAt;
+    const previousSlot = slot;
+    slot = at;
     const current = attendance(retainedPending ? mergeState(latest.state, state) : latest.state);
-    const next = play ? withNewPlayLimit(current, play.mode, play.amount) : current;
-    try { save(nextRecord(latest, { state: next })); }
+    let next;
+    try {
+      next = play ? withNewPlayLimit(current, play.mode, play.amount) : current;
+      save(nextRecord(latest, { state: next }));
+    }
     catch (error) {
-      if (!retainedPending || play) throw error;
+      if (!retainedPending || play) { slot = previousSlot; throw error; }
       record = latest; user = { ...latest.user }; state = copy(next);
       sessionLockVersion = latest.lockVersion; pending = true;
       setStatus(error.message);
@@ -398,38 +453,62 @@
     }
     return openNotebook();
   }
-  async function authenticateNow(action, name, pin, epoch, choosePlayLimit) {
+  async function authenticateNow(action, name, pin, epoch, choosePlayLimit, at) {
     name = nameOf(name);
     check(['register', 'login'].includes(action), '수첩 열기 방법을 확인해 주세요.');
     check(!damaged, '기기 저장 기록을 확인해 주세요. 기존 수첩을 덮어쓰지 않았어요.');
     if (action === 'register') {
-      check(!stored(), '이미 부모님 수첩이 있어요. 로그인해서 잠금을 열어 주세요.');
+      // 수첩은 기기에 네 개까지, 같은 이름은 하나만(이름별 기기 기록이 섞이지 않게). 저장 직전에 한 번 더 본다(다른 창이 먼저 만들었을 수 있다).
+      const others = () => {
+        const list = notebooks();
+        check(list.length < MAX_NOTEBOOKS, '이 기기에는 수첩을 네 개까지 만들 수 있어요.');
+        check(!list.some(item => item.name && sameName(item.name, name)), '이 이름의 수첩이 이미 있어요.');
+        return list;
+      };
+      others();
       const original = legacyState(name);
       check(root.crypto?.getRandomValues, '이 브라우저에서는 안전한 잠금을 만들 수 없어요.');
       const salt = hex(root.crypto.getRandomValues(new Uint8Array(16)));
       const hash = await pinHash(pin, salt);
       check(epoch === accountEpoch, '수첩 상태가 바뀌었어요. 다시 해 주세요.');
       const register = play => {
-        check(!stored(), '이미 부모님 수첩이 등록됐어요. 로그인해 주세요.');
-        const current = attendance(original);
-        const initial = play ? withNewPlayLimit(current, play.mode, play.amount) : current;
-        save({ version: VERSION, revision: 1, user: { name }, credential: { algorithm: 'PBKDF2-SHA256', iterations: ITERATIONS, salt, hash }, state: initial, failedAttempts: 0, lockedUntil: 0, lockVersion: 0 });
+        // 옛 칸은 이 기기에 수첩이 하나도 없을 때만 쓴다(읽지 못하는 칸도 있는 수첩으로 센다). 그 밖에는 늘 새 칸이라 있던 수첩을 덮지 않는다.
+        const target = others().length ? newSlotId() : '';
+        check(!(pending && user), '아직 저장하지 못한 다른 수첩 기록이 있어요. 그 수첩을 먼저 열어 백업해 주세요.');
+        const previousSlot = slot;
+        slot = target;
+        try {
+          const current = attendance(original);
+          const initial = play ? withNewPlayLimit(current, play.mode, play.amount) : current;
+          save({ version: VERSION, revision: 1, user: { name }, credential: { algorithm: 'PBKDF2-SHA256', iterations: ITERATIONS, salt, hash }, state: initial, failedAttempts: 0, lockedUntil: 0, lockVersion: 0 });
+        } catch (error) { slot = previousSlot; throw error; }
         return openNotebook();
       };
       return choosePlayLimit ? playChoice(original.playLimit, epoch, register) : register();
     }
-    const verifiedRecord = await verified(pin, name, epoch);
-    if (!choosePlayLimit) return reopenNotebook(verifiedRecord);
+    // 고르기 화면에서 이름을 눌렀으면 그 칸(at)의 비밀번호만 본다. 이름을 직접 적었으면 이름으로 칸을 찾고,
+    // 없는 이름도 틀린 비밀번호와 똑같이 1초 늦게 같은 문구로 답한다(이름·비밀번호 중 어느 쪽이 틀렸는지 가르지 않는다).
+    const picked = typeof at === 'string';
+    const mismatch = picked ? '비밀번호가 맞지 않아요.' : '이름 또는 비밀번호가 맞지 않아요.';
+    if (!picked) {
+      check(typeof pin === 'string' && /^\d{4}$/.test(pin), '비밀번호는 숫자 네 자리로 입력해 주세요.');
+      at = findSlot(name)?.id;
+      if (at === undefined) await wrongAnswer(mismatch);
+    }
+    check(at === '' || SLOT_ID.test(at), '수첩을 다시 골라 주세요.');
+    const verifiedRecord = await verified(pin, name, epoch, mismatch, at);
+    if (!choosePlayLimit) return reopenNotebook(verifiedRecord, undefined, at);
     // 선택하기 전에는 로그인 상태를 남기지 않는다. 선택 직전에 다시 읽어 다른 창에서 저장한 진행을 보존한다.
     return playChoice(verifiedRecord.state.playLimit, epoch, play => {
-      const latest = freshRecord();
+      const latest = freshRecord(at);
       check(latest.lockVersion === verifiedRecord.lockVersion && sameHash(latest.credential.hash, verifiedRecord.credential.hash), '수첩이 바뀌었어요. 부모님이 다시 로그인해 주세요.');
-      return reopenNotebook(latest, play);
+      return reopenNotebook(latest, play, at);
     });
   }
-  function authenticate(action, name, pin, choosePlayLimit = false) {
+  // at: 고르기 화면에서 누른 수첩의 칸 id(첫 수첩은 ''). 없으면 이름으로 찾는다.
+  function authenticate(action, name, pin, choosePlayLimit = false, at) {
     const epoch = accountEpoch;
-    const job = authQueue.catch(() => {}).then(() => authenticateNow(action, name, pin, epoch, choosePlayLimit));
+    const job = authQueue.catch(() => {}).then(() => authenticateNow(action, name, pin, epoch, choosePlayLimit, at));
     authQueue = job;
     return job;
   }
@@ -609,6 +688,28 @@
     save(nextRecord(latest, { state: next }));
     const name = user.name; state = copy(next); pending = false; setStatus('이 기기의 기록을 새로 시작했어요'); resetEvent(name); return data();
   }
+  // 수첩 지우기(1.13.0): 지금 열린 수첩만. 비밀번호를 다시 확인하면 지우는 함수를 돌려주고, 화면이 한 번 더 물은 뒤 그 함수를 부른다.
+  // 이 수첩의 기록·기기 id·기기 묶음 열쇠 칸과, 같은 이름으로 다시 만들 때 되살아날 옛 버전 임시 기록을 지운다.
+  // 첫 수첩(옛 칸)을 지워도 다른 수첩을 옛 칸으로 옮기지 않는다(옮기다 실패하면 기록을 잃는다). 다른 수첩은 건드리지 않는다.
+  async function confirmRemove(pin) {
+    needLogin();
+    const epoch = accountEpoch, at = slot;
+    await verified(pin, user.name, epoch, '비밀번호가 맞지 않아요.');
+    return () => {
+      needLogin();
+      check(epoch === accountEpoch && at === slot && !idle(), '부모님이 다시 확인해 주세요.');
+      freshRecord();
+      const name = user.name;
+      try {
+        for (const base of [KEY, DEVICE_KEY, LINK_KEY]) localStorage.removeItem(slotKey(base));
+        localStorage.removeItem(LEGACY + 'save:' + encodeURIComponent(name.normalize('NFKC').toLocaleLowerCase()));
+      } catch { throw new Error('이 기기에서 수첩을 지우지 못했어요. 저장 공간을 확인해 주세요.'); }
+      record = null;
+      locked();
+      slot = '';
+      return name;
+    };
+  }
   async function exportBackup() {
     needLogin();
     return JSON.stringify({ format: 'poke-adventure-device-backup', version: VERSION, exportedAt: Date.now(), state: validatedState(state) }, null, 2);
@@ -672,11 +773,13 @@
     return id;
   }
   root.addEventListener('storage', event => {
-    if (event.key !== KEY) return;
+    // 다른 창이 수첩을 만들거나 지우면 잠긴 화면의 수첩 목록을 다시 그리게 알린다. 열려 있는 창은 자기 수첩 칸만 따른다.
+    if (event.key !== KEY && !event.key?.startsWith(KEY + ':')) return;
+    if (!user) { emit(); return; }
+    if (event.key !== slotKey(KEY)) return;
     try {
       const latest = stored();
       if (!latest) { record = null; locked(); return; }
-      if (!user) { record = latest; emit(); return; }
       if (latest.lockVersion !== sessionLockVersion) { record = latest; locked(); return; }
       if (noticeReset(latest)) return;
       const merged = mergeState(latest.state, state);
@@ -687,10 +790,14 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
+  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, confirmRemove, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
-    // 잠금 해제 없이 로그인 폼에 쓸 별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
-    get loginName() { return record?.user.name || ''; },
-    get user() { return user; }, get state() { return state; }, get status() { return status; }, get pending() { return pending; }, get needsLogin() { return !user; }, get hasAccount() { return Boolean(record) || damaged; } };
+    // 잠금 해제 없이 고르기 화면에 쓸 칸 id·별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
+    get notebooks() { try { return notebooks(); } catch { return []; } },
+    get canAddNotebook() { try { return !damaged && slotIds().length < MAX_NOTEBOOKS; } catch { return false; } },
+    // 지금 수첩의 기기 묶음 열쇠 칸 이름(js/device-sync.js).
+    get linkKey() { return slotKey(LINK_KEY); },
+    get user() { return user; }, get state() { return state; }, get status() { return status; }, get pending() { return pending; }, get needsLogin() { return !user; },
+    get hasAccount() { try { return damaged || slotIds().length > 0; } catch { return true; } } };
 })(window);
