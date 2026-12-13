@@ -9,26 +9,6 @@ body[data-screen=battle] { overflow: hidden; }
 body[data-screen=battle] .topbar,
 body[data-screen=battle] .page-footer { display: none; }
 
-/* 공통 아이콘 부품(.ui-icon .icon-이름)의 배틀용 임시 정의. 공통 정의(app.css)가 있으면 그쪽이 이기도록 우선순위 0(:where).
-   아직 그림이 없는 이름은 가까운 그림으로 임시로 채운다(영역 4종·hint 는 학습 그림판 칸의 실루엣, eraser 는 X, map 은 화살표). */
-:where(.go-battle .ui-icon) {
-  display: inline-block;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  background: currentColor;
-  -webkit-mask: var(--icon) center / contain no-repeat;
-  mask: var(--icon) center / contain no-repeat;
-}
-:where(.go-battle .icon-close) { --icon: url('../img/ui/close.png'); }
-:where(.go-battle .icon-done) { --icon: url('../img/ui/check.png'); }
-:where(.go-battle .icon-eraser) { --icon: url('../img/ui/close.png'); }
-:where(.go-battle .icon-map) { --icon: url('../img/ui/arrow-right.png'); }
-:where(.go-battle .icon-hint) { --icon: url('../img/battle/icon-hint.webp'); }
-:where(.go-battle .icon-math) { --icon: url('../img/battle/icon-math.webp'); }
-:where(.go-battle .icon-korean) { --icon: url('../img/battle/icon-korean.webp'); }
-:where(.go-battle .icon-english) { --icon: url('../img/battle/icon-english.webp'); }
-:where(.go-battle .icon-creative) { --icon: url('../img/battle/icon-creative.webp'); }
 
 .go-battle {
   /* 포켓몬 게임 구도(2026-11-14 사용자 「뒷통수 보이는 내 거가 약간 상반신만 보이고 크고 상대방이 더 작고」):
@@ -206,8 +186,10 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-trainer {
   position: absolute;
   inset: 0;
-  background: var(--trainer-back) 50% 100% / contain no-repeat; /* 고른 캐릭터(app.css :root --trainer-back) */
+  background: url('../img/art/trainer-back-boy.webp') 50% 100% / contain no-repeat;
 }
+/* 고른 캐릭터(<html data-trainer-look>, game.js applyTrainerLook). 주소는 변수에 담지 않는다(app.css 공통 아이콘 설명). */
+:root[data-trainer-look="girl"] .gb-trainer { background-image: url('../img/art/trainer-back-girl.webp'); }
 .go-battle[data-phase=reveal] .gb-own { opacity: 0; }
 /* 도망 화면(세로): 아래 버튼 둘이 내 쪽 자리를 덮어 귀·모자 끝만 삐져나와 보여서 내 쪽은 흐려 없앤다. 가로는 버튼 옆이라 그대로.
    버튼이 있는 끝 화면만(피격 장면도 phase 는 fled 라 :has(.gb-dock) 로 가른다). */
