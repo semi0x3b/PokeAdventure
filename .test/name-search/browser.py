@@ -34,6 +34,14 @@ SETUP = """async ({name, pin, caught}) => {
     settings: {sound: false, ...GameRules.ageSettings(7)}}, true);
 }"""
 SEARCH = '[data-name-search]'
+# 둘째 수첩(1.13.0 여러 수첩): 이상해씨와 피츄만 잡았다. 첫 수첩의 피카츄·피죤은 여기서 찾아지면 안 된다.
+SECOND = '둘째 수첩'
+SECOND_SEED = """() => {
+  GameStorage.update({caught: [1, 172], companions: [172], companion: 172, seen: ['toured', 'stamps', 'wordbook', 'yard', 'settings'],
+    settings: {sound: false, ...GameRules.ageSettings(7)}}, true);
+  localStorage.setItem('pokemon-adventure:stamp-board:' + GameStorage.user.name, GameStorage.state.stamps.at(-1));
+  localStorage.setItem('pokemon-adventure:party-guide:' + GameStorage.user.name, '1');
+}"""
 
 
 def open_dex(browser, kind):
@@ -240,6 +248,66 @@ def remote(page, kind):
     check('칸에서 손을 뗀 뒤 모은 수도 맞는다(146 → 147)', kind, page.locator('.dex-progress b').inner_text() == '147' and field.input_value() == '')
 
 
+def lock(page):
+    page.evaluate('GameStorage.logout()')
+    page.locator('.title-scene.is-locked:not([data-waiting=true]) .title-menu [data-action=dex]').wait_for()
+    page.wait_for_function("() => document.body.dataset.screen === 'locked'")
+
+
+def pin_and_limit(page):
+    for digit in PIN:
+        page.locator(f'[data-pin-key="{digit}"]').click()
+    page.locator('#auth-form [type=submit]').click()
+    page.locator('.modal--play-limit [data-play-mode=none]').click()
+
+
+def open_dex_from_locked(page, name):
+    """잠긴 처음 화면의 「도감」 → 「누구 수첩을 열까요?」 → 이름 → 비밀번호 → 놀이 한도 → 곧바로 도감."""
+    page.locator('.title-menu [data-action=dex]').click()
+    page.locator('.modal--notebooks [data-action=notebook-open]', has_text=name).click()
+    pin_and_limit(page)
+    page.locator('.dex-book').wait_for()
+    page.wait_for_timeout(900)
+    to_book(page)
+
+
+def notebooks(page, kind):
+    """잠금은 「모험 시작」·「도감」을 누를 때(1.13.0): 찾는 말을 남긴 채 잠그고, 수첩을 바꿔 열어도 그 수첩의 친구만 찾는다."""
+    to_book(page)
+    page.locator('.dex-tools ' + SEARCH).fill('피')
+    lock(page)
+    check('찾는 중에 잠겨도 잠긴 처음 화면에는 찾기 칸·찾는 말이 없다', kind, page.locator(SEARCH).count() == 0 and page.locator('.dex-screen').count() == 0)
+    page.locator('.title-menu [data-action=dex]').click()
+    page.locator('.modal--notebooks [data-action=notebook-new]').click()
+    page.locator('#auth-name').fill(SECOND)
+    pin_and_limit(page)
+    page.wait_for_function("() => document.body.dataset.screen === 'tutorial'")
+    page.evaluate(SECOND_SEED)
+    lock(page)
+
+    open_dex_from_locked(page, SECOND)
+    field = page.locator('.dex-tools ' + SEARCH)
+    check('둘째 수첩을 「도감」으로 열면 곧바로 도감이고 찾기 칸은 비어 있다', kind, page.evaluate("document.body.dataset.screen") == 'dex' and field.input_value() == '' and page.locator('.dex-screen.is-searching').count() == 0)
+    field.fill('피')
+    check('둘째 수첩에서는 그 수첩이 잡은 친구만 찾는다(「피」 → 피츄)', kind, names(page, '.dex-grid .dex-entry') == ['피츄'], str(names(page, '.dex-grid .dex-entry')))
+    field.fill('피카')
+    check('첫 수첩만 잡은 친구는 둘째 수첩에서 찾아지지 않는다(「피카」 → 없음 한 줄)', kind, names(page, '.dex-grid .dex-entry') == [] and page.locator('.dex-grid .name-search-empty').inner_text() == '그런 친구는 아직 없어')
+    field.fill('')
+    page.locator('[data-party-slot="0"]').click()
+    page.locator('.party-picker').wait_for()
+    check('둘째 수첩의 고르기 창도 그 수첩 친구만 보인다', kind, sorted(names(page, '.party-choice')) == ['이상해씨', '피츄'], str(names(page, '.party-choice')))
+    page.locator('.modal [data-action=close-modal]').click()
+
+    lock(page)
+    open_dex_from_locked(page, NAME)
+    field = page.locator('.dex-tools ' + SEARCH)
+    empty = field.input_value() == ''
+    field.fill('피카')
+    check('첫 수첩을 다시 열면 찾기 칸은 비어 있고 그 수첩 친구를 찾는다(「피카」 → 피카츄)', kind, empty and names(page, '.dex-grid .dex-entry') == ['피카츄'], str(names(page, '.dex-grid .dex-entry')))
+    keys = page.evaluate("Object.keys(localStorage).filter(key => /search|query/i.test(key) || ['피', '피카'].includes(localStorage.getItem(key)))")
+    check('찾는 말은 어느 저장 칸에도 남지 않는다', kind, keys == [], str(keys))
+
+
 with sync_playwright() as playwright:
     browser = playwright.webkit.launch()
     if OUT:
@@ -252,6 +320,7 @@ with sync_playwright() as playwright:
         picker(page, kind)
         if not BEFORE:
             remote(page, kind)
+            notebooks(page, kind)
         check('스크립트 오류 없음', kind, not errors, '; '.join(errors)[:200])
         page.context.close()
     browser.close()
