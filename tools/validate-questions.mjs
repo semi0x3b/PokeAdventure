@@ -31,13 +31,14 @@ export function validateQuestions(questions, { minPerArea = 80, minPerDifficulty
     if (!nonempty(question.prompt)) errors.push(`${label}: 문제 문장이 비어 있거나 한글 정규화가 필요합니다.`);
     if (!nonempty(question.answer)) errors.push(`${label}: 정답이 비어 있거나 올바른 문자열이 아닙니다.`);
 
-    // 따라 쓰기는 보기 없이 쓴 글씨를 채점한다. 나머지는 모두 4지선다.
-    if (question.trace !== undefined) {
-      if (!Array.isArray(question.options) || question.options.length !== 0) errors.push(`${label}: 따라쓰기는 보기가 없어야 합니다.`);
+    // 따라 쓰기는 보기 없이 쓴 글씨를 채점하고, 같은 글자 만들기(build)는 자모판으로 만든다. 나머지는 모두 4지선다.
+    const noOptions = question.trace !== undefined || question.build !== undefined;
+    if (noOptions) {
+      if (!Array.isArray(question.options) || question.options.length !== 0) errors.push(`${label}: 따라쓰기·글자 만들기는 보기가 없어야 합니다.`);
     } else if (!Array.isArray(question.options) || question.options.length !== 4) {
       errors.push(`${label}: 보기는 정확히 4개여야 합니다.`);
     }
-    if (Array.isArray(question.options) && question.trace === undefined) {
+    if (Array.isArray(question.options) && !noOptions) {
       if (question.options.some(option => !nonempty(option))) errors.push(`${label}: 모든 보기는 비어 있지 않은 문자열이어야 합니다.`);
       if (new Set(question.options).size !== question.options.length) errors.push(`${label}: 보기가 중복됩니다.`);
       if (question.options.filter(option => option === question.answer).length !== 1) errors.push(`${label}: 정답이 보기 안에 정확히 한 번 있어야 합니다.`);

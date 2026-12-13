@@ -1314,7 +1314,7 @@
     // 대표 포켓몬 없이 트레이너뿐인 배틀(튜토리얼 첫 배틀 포함)은 「어떻게 잡을까?」를 묻지 않고 늘 열매로 마음을 연다.
     // 상대 칸도 먹이 주기처럼 처음부터 「마음」 막대가 0 에서 차오르게(예전에는 열매를 던지는데 HP 가 줄었다, 2026-11-14). 연출·HP 규칙은 그대로.
     if (battle.tutorial || !POKEMON.some(p => p.id === S.state.companion)) battle.method = 'feed';
-    battlePopup = false; battleHint = ''; battleLastWrong = null; battleCallout = '';
+    battlePopup = false; battleHint = ''; battleLastWrong = null; battleCallout = ''; building = null;
     battleChoosing = false;
     // 발견 순간에는 카메라가 상대 쪽으로 당겨져 있다가, 그림자 소개가 끝나면 전경으로 물러난다.
     battleCamera = 'enemy';
@@ -1436,7 +1436,7 @@
     // choosing: 문제 팝업 대신 「어떻게 잡을까?」 팝업(같은 자리). 그동안 문제는 그리지도 읽지도 않는다.
     const choosing = !options.scene && battlePopup && battleChoosing && phase === 'question';
     const popup = !options.scene && battlePopup && !choosing && ['silhouette', 'question'].includes(phase);
-    let heading = '', controls = '', artwork = '', questionId = null, trace = false, area = '';
+    let heading = '', controls = '', artwork = '', questionId = null, trace = false, build = false, area = '';
     if (phase === 'silhouette') {
       heading = '이 그림자는 누구일까?';
       artwork = `<img class="gb-art-silhouette" src="${modelImagePath(pokemon.id)}" alt="이름을 맞혀 볼 포켓몬 그림자" draggable="false">`;
@@ -1446,10 +1446,11 @@
       questionId = question.id;
       area = question.area;
       heading = questionHeading(question);
-      artwork = sumPictured(question) ? LearningArt.sumHtml(question)
+      build = Boolean(question.build);
+      artwork = build ? buildArtwork(question) : sumPictured(question) ? LearningArt.sumHtml(question)
         : question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
       trace = Boolean(question.trace);
-      controls = trace
+      controls = build ? buildControls(question) : trace
         ? `<div class="gb-trace" data-guided="${guidedTrace(question.trace)}"><div class="gb-trace-box"><canvas class="gb-trace-pad" id="trace-canvas" aria-label="${escape(question.trace)} 따라 쓰기"></canvas></div><div class="gb-trace-buttons">${battleButton('한 획', 'undo-trace', 'undo', true, '한 획 지우기')}${battleButton('다 지우기', 'clear-trace', 'eraser', true)}${battleButton('다 썼어요', 'check-trace', 'done')}</div></div>`
         // 그림이 문제에 이미 있으면(그림 보고 낱말 고르기) 보기에 그림을 붙이면 답이 드러나므로 글자만.
         : answerButtons(question.options, false, !question.visual && !question.counting);
@@ -1466,7 +1467,7 @@
     // 먹이 주기의 마음 막대(.gb-hp--heart)도 같은 방식으로 차오른다. 공격 → 마음으로 바뀌는 순간은 막대 이름이 달라 움직이지 않는다.
     const previousHeart = Number(document.querySelector('.gb-hp--heart')?.getAttribute?.('aria-valuenow'));
     main.innerHTML = BattleView.render({
-      battle, region, heading, controls, artwork, questionId, trace, popup, choosing, area, soundEnabled: soundOn(),
+      battle, region, heading, controls, artwork, questionId, trace, build, popup, choosing, area, soundEnabled: soundOn(),
       hint: popup ? battleHint : '', stay: options.stay === true, scene: options.scene === true, revealing: options.revealing === true,
       camera: battleCamera, userName: S.user?.name || '트레이너', ambient: window.AmbientScene?.html(region) || '',
       companion: companionPokemon ? {id:companionId,name:companionPokemon.name,backUrl:modelImagePath(companionId, true)} : null
@@ -1716,7 +1717,7 @@
     void playAnswer(right, fled, guard, index, markMs, asked);
   }
   async function playAnswer(right, fled, guard, index, markMs, asked) {
-    const chosen = index === null ? document.querySelector('.go-battle .gb-trace-box') : document.querySelector(`.go-battle .gb-answer[data-answer="${index}"]`);
+    const chosen = index === null ? document.querySelector('.go-battle .gb-trace-box, .go-battle .gb-build-box') : document.querySelector(`.go-battle .gb-answer[data-answer="${index}"]`);
     if (chosen?.classList) {
       chosen.classList.add(right ? 'is-right' : 'is-wrong');
       if (!await pause(markMs, guard, true) || !guard()) return;
@@ -2835,6 +2836,69 @@
     if (!deferBattleStep(play)) play();
   }
   // 다 썼어요·끝까지 따라 씀: 연습장 채점(GuidedTracingPad.judge — 획을 따라 썼고 글자 밖 낙서가 적음)을 통과하면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
+  // 같은 글자 만들기(한글 syllable-build, lat.md/syllable-build-2026-12-13.md): 낱말에서 강조한 글자를 자음판·모음판으로 차례대로 눌러 만든다.
+  // 맞는 자모는 만드는 칸에 바로 조립돼 보이고(GameRules.buildLetter), 다 만들면 따라 쓰기처럼 바로 공격한다. 틀린 자모는 칸에 넣지 않고
+  // 보기 오답과 같이 처리한다(첫 오답 힌트 줄, 둘째 오답 HP). 그 자모는 지금 칸에서만 잠그고 다음 칸으로 가면 푼다(초성에서 틀린 ㄱ 이 받침 정답일 수 있다).
+  // 누른 자모는 문제 id 별로 여기 둔다 — 오답 뒤 창을 다시 그려도 만들던 글자가 남는다. 배틀을 새로 시작하면 지운다.
+  let building = null;
+  function buildProgress(question) {
+    if (building?.id !== question.id) building = { id: question.id, made: [], locked: [] };
+    return building;
+  }
+  function buildArtwork(question) {
+    // name: 그림 낱말(따라 쓰기 낱말 `word` 와 겹치지 않게 다른 이름 — tools/tracing-font-characters.mjs 가 `word` 를 모은다).
+    const { name: word, at } = question.build;
+    const letters = [...word].map((letter, index) => index === at ? `<b class="gb-build-target">${escape(letter)}</b>` : `<span>${escape(letter)}</span>`).join('');
+    return `<div class="gb-build-word">${visualPicture(question.visual)}<p class="gb-build-text" style="--letter-length:${[...word].length}">${letters}</p></div>`;
+  }
+  function buildControls(question) {
+    const progress = buildProgress(question);
+    const done = progress.made.length === question.build.parts.length;
+    const letter = R.buildLetter(progress.made);
+    const key = (jamo, kind) => {
+      const locked = progress.locked.includes(jamo);
+      return `<button class="gb-build-key is-${kind}${locked ? ' is-locked' : ''}" type="button" data-jamo="${jamo}"${done || busy || locked ? ' disabled' : ''}><span>${jamo}</span></button>`;
+    };
+    const undo = battleButton('한 칸 지우기', 'build-undo', 'undo', true).replace('<button ', `<button${!progress.made.length || done || busy ? ' disabled' : ''} `);
+    return `<div class="gb-build"><div class="gb-build-top"><div class="gb-build-box" role="status" aria-label="만든 글자 ${letter || '없음'}">` +
+      `<span class="gb-build-letter${progress.made.length === 1 ? ' is-jamo' : ''}" aria-hidden="true">${letter}</span></div>${undo}</div>` +
+      `<div class="gb-build-keys is-consonant">${question.build.keys.consonants.map(jamo => key(jamo, 'consonant')).join('')}</div>` +
+      `<div class="gb-build-keys is-vowel">${question.build.keys.vowels.map(jamo => key(jamo, 'vowel')).join('')}</div></div>`;
+  }
+  function buildOpen() { return Boolean(!busy && battleQuestionOpen() && battle.phase === 'question' && currentQuestion()?.build); }
+  // 만드는 칸·자모판만 다시 그린다(창 전체를 다시 그리지 않아 누르는 즉시 보인다).
+  function redrawBuild() {
+    const choices = main.querySelector('.go-battle .gb-popup .gb-choices');
+    if (choices) choices.innerHTML = buildControls(currentQuestion());
+  }
+  function pressJamo(jamo) {
+    if (!buildOpen()) return;
+    const question = currentQuestion();
+    const progress = buildProgress(question);
+    if (progress.locked.includes(jamo) || progress.made.length === question.build.parts.length) return;
+    const made = R.buildPress(question.build.parts, progress.made, jamo);
+    if (!made) {
+      progress.locked.push(jamo);
+      // 오답 기록은 보기 이름으로 겹침을 막으므로 시도마다 다른 이름을 준다(따라 쓰기와 같다).
+      judgeAnswer(`만들기-${battle.wrong.length + 1}`, question.answer, null);
+      // 둘째 오답(창이 닫히고 HP)이면 다시 그리지 않으므로 여기서 잠근 모양을 보인다.
+      main.querySelector(`.go-battle .gb-build-key[data-jamo="${jamo}"]`)?.classList.add('is-locked');
+      return;
+    }
+    progress.made = made;
+    progress.locked = [];
+    redrawBuild();
+    main.querySelector(`.go-battle .gb-build-key[data-jamo="${jamo}"]`)?.classList.add('is-pressed');
+    if (made.length === question.build.parts.length) judgeAnswer(question.answer, question.answer, null);
+  }
+  function undoJamo() {
+    if (!buildOpen()) return;
+    const progress = buildProgress(currentQuestion());
+    if (!progress.made.length) return;
+    progress.made = progress.made.slice(0, -1);
+    progress.locked = [];
+    redrawBuild();
+  }
   function checkTrace(markMs = ANSWER_MARK_MS) {
     const pad = tracingPad;
     if (!pad || busy || !battleQuestionOpen() || battle.phase !== 'question' || !currentQuestion().trace) return;
@@ -3388,7 +3452,7 @@
     if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"], [data-action="tutorial-home"]'));
     if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="undo"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
     if (screen === 'practice') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="nav-back"]'));
-    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="undo-trace"], [data-action="clear-trace"], [data-action="read-question"], [data-action="run-away"]'));
+    return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="undo-trace"], [data-action="clear-trace"], [data-jamo], [data-action="build-undo"], [data-action="read-question"], [data-action="run-away"]'));
   }
   // 이름 찾기 칸(도감·같이 다닐 친구 고르기 창). 한글은 조합 중에도 input 이 오므로 낱자를 누를 때마다 목록을 맞춘다.
   document.addEventListener('input', event => {
@@ -3461,6 +3525,7 @@
     const actionElement = event.target.closest('[data-action]');
     const regionElement = event.target.closest('button.region-card[data-region]');
     const answerElement = event.target.closest('[data-answer]');
+    const jamoElement = event.target.closest('[data-jamo]');
     const filterElement = event.target.closest('[data-filter]');
     const genElement = event.target.closest('[data-gen]');
     const pokemonElement = event.target.closest('[data-pokemon]');
@@ -3479,6 +3544,7 @@
     }
     const methodElement = event.target.closest('button[data-method]');
     if (methodElement) { chooseMethod(methodElement.dataset.method); return; }
+    if (jamoElement) { pressJamo(jamoElement.dataset.jamo); return; }
     if (answerElement) {
       const index = Number(answerElement.dataset.answer);
       if (screen === 'placement') placementAnswer(index);
@@ -3612,6 +3678,7 @@
       case 'undo-trace': tracingPad?.undo(); break;
       case 'clear-trace': tracingPad?.clear(); break;
       case 'check-trace': checkTrace(); break;
+      case 'build-undo': undoJamo(); break;
       case 'placement-open':
         if (!S.user || S.needsLogin) break;
         closeModal();

@@ -60,7 +60,9 @@ function letterInsideAnswer(question) {
 function patternsMostly(check) {
   const counts = new Map();
   for (const question of QUESTIONS) {
-    if (question.trace) continue;
+    // 따라 쓰기와 같은 글자 만들기(syllable-build)는 보기가 없고, 보이는 글자를 그대로 쓰거나 만드는 문제라 글자를 일부러 보인다
+    // (맞히기가 아니라 만들기, 2026-12-13 세미 님 「같은 글자를 만들어보라는 느낌으로」, lat.md/syllable-build-2026-12-13.md).
+    if (question.trace || question.build) continue;
     const key = `${question.area}:${question.pattern}`;
     const row = counts.get(key) || counts.set(key, { hit: 0, total: 0 }).get(key);
     row.total++;

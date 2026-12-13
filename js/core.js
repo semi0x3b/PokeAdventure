@@ -660,8 +660,22 @@
     if (/^[ㄱ-ㅎ]+$/.test(wanted)) return letters.map(keys => keys[0]).join('').includes(wanted);
     return letters.some((keys, start) => letters.slice(start).join('').startsWith(wanted));
   }
+  // 같은 글자 만들기(한글 syllable-build, 2026-12-13 세미 님 「같은 글자를 만들어보라는 느낌으로」, lat.md/syllable-build-2026-12-13.md).
+  // 자모를 첫소리 → 모음 → 받침 차례로 눌러 보이는 글자를 똑같이 만든다. made 는 지금까지 맞게 누른 자모(차례대로).
+  // 누른 자모가 다음 차례 자모와 같으면 한 칸 더 채운 배열, 아니면 null(오답 — 칸에 넣지 않는다).
+  function buildPress(parts, made, jamo) {
+    if (made.length >= parts.length || parts[made.length] !== jamo) return null;
+    return [...made, jamo];
+  }
+  // 만드는 칸에 보일 글자: 첫소리만 있으면 그 자음, 모음까지 있으면 조립한 글자(받침 포함). 아무것도 없으면 빈 글자.
+  function buildLetter(made) {
+    const [first, middle, last = ''] = made;
+    if (!first) return '';
+    if (!middle) return first;
+    return String.fromCharCode(0xac00 + (NAME_FIRST.indexOf(first) * 21 + NAME_MIDDLE.indexOf(middle)) * 28 + NAME_LAST.indexOf(last || ' '));
+  }
   root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
     NEW_YARD_KEY_COSTS, GENERATION_YARDS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress,
     FURNITURE, YARD_EXPANSIONS, YARD_BASE, yardGeneration, yardAvailable, yardOpened, yardStage, yardSize, expansionOffer, stars, awardWord, awardPractice, buyFurniture, furnitureCells, footprint, furnitureFits, moveFurniture, mergeFurniture };
-  Object.assign(root.GameRules, { nameMatches, PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
+  Object.assign(root.GameRules, { nameMatches, buildPress, buildLetter,PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
 })(window);

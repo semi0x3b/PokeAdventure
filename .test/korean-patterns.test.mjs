@@ -126,14 +126,15 @@ test('헷갈리는 말·문장 부호·띄어쓰기', () => {
 
 test('묶음(more·harder·newer) 한글 문제는 모두 실제 틀 이름을 가진다', () => {
   assert.deepEqual([...korean.filter(question => ['more', 'harder', 'newer'].includes(question.pattern)).map(question => question.prompt)], []);
-  assert.equal(new Set(korean.map(question => question.pattern)).size, 55);
+  // 56: 1.10.0 의 55 + 같은 글자 만들기(syllable-build, 6·7세, .test/syllable-build.test.mjs).
+  assert.equal(new Set(korean.map(question => question.pattern)).size, 56);
 });
 
 // 나이 칩 그대로 고른 설정에서 나올 수 있는 한글 패턴(pick 의 거르기를 그대로 탄다).
 const koreanPatternsAt = row => new Set(QuestionBank.pick({ area: 'korean', difficulty: row.difficulty, levels: { korean: row.koreanLevel }, count: 200 }).map(question => question.pattern));
 test('나이별 한글 단계 섞기: 5세 자음+모음, 7세 받침+통글자, 8세 낱말+문장. 모든 한글 단계가 어느 나이에선가 나온다', () => {
   const counts = Object.fromEntries(R.AGE_LEVELS.map(row => [row.age, koreanPatternsAt(row).size]));
-  assert.deepEqual(counts, { 5: 15, 6: 9, 7: 16, 8: 16 });
+  assert.deepEqual(counts, { 5: 15, 6: 10, 7: 17, 8: 16 });
   const levelsShown = new Set(R.AGE_LEVELS.flatMap(row => QuestionBank.pick({ area: 'korean', difficulty: row.difficulty, levels: { korean: row.koreanLevel }, count: 400 }).map(question => question.level)));
   assert.deepEqual([...levelsShown].sort(), [1, 2, 3, 4, 5, 6, 7]);
   // 옛 기록의 2·5·6 단계는 그 단계만.
