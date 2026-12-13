@@ -159,6 +159,12 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+/* 작은 포켓몬(디그다 등)도 누르는 자리는 44px 아래로 내려가지 않는다. */
+.yard-pokemon::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
+}
 .yard-pokemon:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 2px; border-radius: var(--r-s); }
 .yard-pokemon.is-highlighted {
   outline: 3px solid var(--c-blue);
@@ -166,10 +172,15 @@
   border-radius: var(--r-s);
   box-shadow: 0 0 0 3px var(--c-surface);
 }
+/* 장면 칸. 누르기는 그림 상자(.yard-pokemon)만 받는다 — 칸의 빈 둘레가 땅·다른 포켓몬 누르기를 가로채지 않게. */
 .yard-sprite {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
   display: block;
+  pointer-events: none;
   background-repeat: no-repeat;
   image-rendering: pixelated;
   transform-origin: 50% 100%;
