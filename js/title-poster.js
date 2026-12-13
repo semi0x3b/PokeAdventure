@@ -26,10 +26,14 @@
     const badge=index=>`<img src="img/art/badges/badge-${index%5+1}${index<collected?'':'-off'}.png" alt=""${index<collected?' data-on="true"':''}>`;
     const badges=Array.from({length:per},(_,index)=>mood&&index===input.moodAt?`<span class="stamp-card-badge">${badge(index)}<img class="stamp-card-mood" src="img/art/moods/${mood}.webp" alt=""></span>`:badge(index)).join(dots);
     const stamps=`<button class="stamp-card${ready?' ready':''}${pop(6)}" data-action="stamps" aria-label="출석 도장 ${per}개 중 ${collected}개${mood?', 오늘 기분 '+MOOD_NAMES[mood]:''}${ready?', 선물 열기':''}"><span class="stamp-card-badges">${badges}${dots}<span class="stamp-card-gift"><img src="img/art/gift/${ready?'gift-box':'gift-box-off'}.webp" alt=""></span></span></button>`;
+    // 잠긴 처음 화면(1.13.0, 수첩을 열기 전): 이름 칸·출석 카드 없이 같은 장면과 메뉴만. 수첩의 기록은 하나도 싣지 않는다.
+    // 출석 카드 자리에는 부모용 작은 버튼 둘(홈 화면에 추가·이용 안내 — 열기 전에는 설정이 없다).
+    const locked=Boolean(input.locked);
+    const links=`<div class="title-links${pop(6)}"><button class="button secondary small" data-action="install-help">홈 화면에 추가</button><button class="button secondary small" data-action="legal">이용 안내</button></div>`;
     const start = input.complete ? 'practice' : 'start';
     const startLabel = input.complete ? '오늘의 연습' : '모험 시작';
     const menu=`<nav class="title-menu${pop(5)}" aria-label="메뉴"><button class="button menu-card menu-card--start" data-action="${start}">${icon('play')}<span>${startLabel}</span></button><button class="button menu-card menu-card--dex" data-action="dex">${icon('dex')}<span>도감</span></button><button class="button menu-card menu-card--words" data-action="wordbook">${icon('pencil')}<span>글자 쓰기</span></button><button class="button menu-card menu-card--yard" data-action="yard">${icon('yard')}<span>내 마당</span></button></nav>`;
-    return `<section class="title-scene${input.entering?' is-entering':''}"><div class="title-backdrop" aria-hidden="true"></div><span class="title-cloud title-cloud--one" aria-hidden="true"></span><span class="title-cloud title-cloud--two" aria-hidden="true"></span>${input.ambient||''}<div class="title-layout"><div class="title-heading${pop(0)}"><h1 aria-label="두근두근 모험"><img class="title-logo" src="img/ui-art/adventure-logo.webp" alt="" draggable="false"></h1>${trainer}</div><div class="title-party">${party}</div>${menu}${stamps}</div></section>`;
+    return `<section class="title-scene${input.entering?' is-entering':''}${locked?' is-locked':''}"><div class="title-backdrop" aria-hidden="true"></div><span class="title-cloud title-cloud--one" aria-hidden="true"></span><span class="title-cloud title-cloud--two" aria-hidden="true"></span>${input.ambient||''}<div class="title-layout"><div class="title-heading${pop(0)}"><h1 aria-label="두근두근 모험"><img class="title-logo" src="img/ui-art/adventure-logo.webp" alt="" draggable="false"></h1>${trainer}</div><div class="title-party">${party}</div>${menu}${locked?links:stamps}</div></section>`;
   }
   root.TitlePoster=Object.freeze({render,caughtText});
 })(window);

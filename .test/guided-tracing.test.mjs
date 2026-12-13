@@ -160,8 +160,7 @@ function environment() {
     getComputedStyle: () => ({ getPropertyValue: () => '', fontFamily: 'sans-serif' }),
     requestAnimationFrame(callback) { frames.set(++frameId, callback); return frameId; },
     cancelAnimationFrame(id) { frames.delete(id); },
-    StrokeLetters: { glyph: () => ({ strokes: [[p(0, 40), p(100, 40)]], advance: 100, kind: 'latin' }) },
-    TracingPad: { grade: () => ({ inside: .8, coverage: .6, outside: .2, pass: true }) }
+    StrokeLetters: { glyph: () => ({ strokes: [[p(0, 40), p(100, 40)]], advance: 100, kind: 'latin' }) }
   };
   vm.createContext(env);
   vm.runInContext(fs.readFileSync(file, 'utf8'), env);
@@ -199,26 +198,47 @@ test('회전하면 진행 위치와 잉크를 상대 좌표로 보존하며 poin
   pad.resize();
   assert.equal(pad.progress.progress, progress);
   assert.equal(pad.progress.marker.x, (start.x + 10) * 2);
-  assert.equal(pad.score().pass, true);
+  assert.equal(pad.score().pass, false, '획 앞부분만 쓴 글자는 통과가 아니다');
   pad.clear();
   assert.equal(pad.progress.progress, 0);
   pad.destroy();
 });
 
-test('입력 이벤트 사이 잉크를 지운 경우에도 그 전 위치로 진행을 되돌린다', () => {
-  const { env, canvas, holes } = environment();
-  const pad = env.GuidedTracingPad.create(canvas, { text: 'a' });
+test('되돌리기는 마지막 손짓과 그 손짓의 진행만 지우고 전체 지우기는 처음으로 돌린다', () => {
+  const { env, canvas } = environment();
+  let notified = 0;
+  const pad = env.GuidedTracingPad.create(canvas, { text: 'a', onProgress: () => { notified++; } });
   const start = pad.progress.marker;
-  canvas.emit('pointerdown', start);
-  canvas.emit('pointermove', { x: start.x + 10, y: start.y });
-  canvas.emit('pointerup', { x: start.x + 10, y: start.y });
-  pad.setEraser(true);
-  const erased = { x: Math.round(start.x + 5), y: Math.round(start.y) };
-  canvas.emit('pointerdown', erased);
-  // 실제 캔버스가 지우개를 적용한 뒤 반환하는 알파의 빈 구간.
-  holes.push(erased);
-  canvas.emit('pointerup', erased);
-  assert.ok(pad.progress.marker.x <= start.x + 7);
+  const stroke = (from, to) => {
+    canvas.emit('pointerdown', { x: start.x + from, y: start.y });
+    canvas.emit('pointermove', { x: start.x + to, y: start.y });
+    canvas.emit('pointerup', { x: start.x + to, y: start.y });
+  };
+  stroke(0, 30);
+  const first = pad.progress.progress;
+  stroke(30, 60);
+  assert.equal(pad.strokes, 2);
+  assert.ok(pad.progress.progress > first);
+  pad.undo();
+  assert.equal(pad.strokes, 1);
+  assert.equal(pad.progress.progress, first, '화살표도 그 손짓 전 자리로');
+  pad.undo();
+  assert.equal(pad.strokes, 0);
+  assert.equal(pad.progress.progress, 0);
+  const before = notified;
+  pad.undo();
+  assert.equal(notified, before, '지울 손짓이 없으면 아무 일도 없다');
+  stroke(0, 160);
+  assert.ok(pad.progress.complete);
+  assert.ok(pad.score().pass);
+  pad.undo();
+  assert.equal(pad.progress.complete, false, '다 쓴 뒤 되돌리면 판정도 처음으로');
+  assert.equal(pad.score().pass, false);
+  stroke(0, 60);
+  pad.clear();
+  assert.equal(pad.strokes, 0);
+  assert.equal(pad.progress.progress, 0);
+  assert.equal(pad.score().pass, false);
   pad.destroy();
 });
 
@@ -233,7 +253,7 @@ test('세로에서 낮은 가로로 회전해도 실제 잉크 끝이 화살표 
   const saved = pad.progress.progress;
   canvas.bounds = { left: 0, top: 0, width: 640, height: 150 };
   pad.resize();
-  const ink = contexts.at(-2);
+  const ink = contexts.at(-1);
   const end = ink.lines.at(-1);
   assert.equal(pad.progress.progress, saved);
   assert.ok(Math.abs(end.x - pad.progress.marker.x) < .1, JSON.stringify({ end, marker: pad.progress.marker }));
@@ -285,8 +305,8 @@ test('글씨 화면은 안내 옆에서도 실제 손가락 위치에 획을 그
   canvas.emit('pointermove', { x: start.x + 10, y: start.y });
   canvas.emit('pointerup', start);
   assert.ok(pad.progress.progress > 0);
-  assert.equal(pad.strokes, 1, '채점·지우개용 입력 기록은 유지');
-  assert.ok(contexts[0].images.some(([source]) => source.getContext('2d') === contexts.at(-2)), '실제 잉크 레이어를 화면에 그린다');
+  assert.equal(pad.strokes, 1, '채점·되돌리기용 입력 기록은 유지');
+  assert.ok(contexts[0].images.some(([source]) => source.getContext('2d') === contexts.at(-1)), '실제 잉크 레이어를 화면에 그린다');
   pad.destroy();
 });
 

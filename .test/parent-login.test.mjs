@@ -11,7 +11,7 @@ const MINUTE=60*1000,HOUR=60*MINUTE;
 const UNLOCK_KEY='poke-adventure:unlocked:v1';
 // clock 을 주면 storage 와 화면(gameHarness)이 같은 시계를 본다.
 async function realStorage(values=new Map(),clock=null) {
- const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
+ const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key),get length(){return values.size;},key:index=>[...values.keys()][index]??null};
  const window={crypto:webcrypto,addEventListener(){},dispatchEvent(){}};
  class Clock extends Date{constructor(...args){super(...(args.length?args:[clock.now]));}static now(){return clock.now;}}
  const context=vm.createContext({window,localStorage,TextEncoder,Uint8Array,Date:clock?Clock:Date,Intl,CustomEvent:class{},setTimeout,clearTimeout});
@@ -31,7 +31,7 @@ function gameHarness(storage,values=new Map(),clock={now:0}) {
    querySelector(selector){
     if(!children.has(selector)) {
      const child=element();
-     if(selector==='#auth-form') {
+     if(selector==='#auth-form'||selector==='#remove-form') {
       child.elements={};
       for(const match of html.matchAll(/<input\b([^>]*)>/g)) {
        const name=match[1].match(/\bname="([^"]+)"/)?.[1];if(!name)continue;
@@ -53,7 +53,7 @@ function gameHarness(storage,values=new Map(),clock={now:0}) {
  }
  const body=element();
  document={body,documentElement:body,hidden:false,activeElement:element(),createElement:element,querySelector(selector){if(!nodes.has(selector))nodes.set(selector,element());return nodes.get(selector);},querySelectorAll(){return[];},addEventListener(type,callback){listen(documentListeners,type,callback);}};
- const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key)};
+ const localStorage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),removeItem:key=>values.delete(key),get length(){return values.size;},key:index=>[...values.keys()][index]??null};
  const window={document,localStorage,innerWidth:390,innerHeight:844,matchMedia:()=>({matches:false,addEventListener(){}}),scrollTo(){},addEventListener(type,callback){listen(listeners,type,callback);},setInterval(callback){intervals.push(callback);},dispatchEvent(){}};
  class Clock extends Date{static now(){return clock.now;}}
  const context=vm.createContext({window,document,GameStorage:storage,Date:Clock,navigator:{},Image:class{},performance:{now:()=>clock.now},requestAnimationFrame(){},cancelAnimationFrame(){},setTimeout(){return 1;},clearTimeout(){},AbortController,getComputedStyle:()=>({}),TitlePoster:{render:()=>''},DexHint:{say:()=>''},QuestionBank:{levels:{math:[10],korean:['자음'],english:['알파벳']}}});
@@ -62,12 +62,13 @@ function gameHarness(storage,values=new Map(),clock={now:0}) {
  }
  const source=read('js/game.js'),startup=source.lastIndexOf('  title();\n');
  assert.ok(startup>=0);
- vm.runInContext(source.slice(0,startup)+'window.__login={authModal,lockSession,unlock(){sessionLocked=false;},get locked(){return sessionLocked;}};})();',context);
+ vm.runInContext(source.slice(0,startup)+'booted=true;window.__login={authModal,openNotebooks,removeNotebookModal,lockSession,unlock(){sessionLocked=false;},get locked(){return sessionLocked;}};})();',context);
  async function fire(map,type,event={}){for(const callback of map.get(type)||[])await callback(event);}
  return {storage,values,document,window,game:window.__login,
   form:()=>document.querySelector('#modal-root').querySelector('#auth-form'),
   choose:()=>document.querySelector('#modal-root').querySelector('#play-limit-none').fire('submit',{preventDefault(){}}),
-  open:()=>window.__login.authModal(false,()=>{}),
+  open:()=>window.__login.authModal(false,()=>{},false,storage.notebooks.find(item=>item.name)),
+  openTyped:()=>window.__login.authModal(false,()=>{}),openNew:()=>window.__login.authModal(true,()=>{}),
   setTime:value=>{clock.now=value;},tick:async()=>{for(const callback of intervals)await callback();await Promise.resolve();},
   documentEvent:(type,event)=>fire(documentListeners,type,event),windowEvent:(type,event)=>fire(listeners,type,event)};
 }
@@ -79,12 +80,14 @@ const key=(h,k,target)=>{let prevented=false;dialogOf(h).fire('keydown',{key:k,t
 async function registeredHarness(){
  const data=await realStorage();await data.storage.authenticate('register','별수첩','2468');await data.storage.logout();
  let calls=0,pending=Promise.resolve();const authenticate=data.storage.authenticate.bind(data.storage);data.storage.authenticate=(...args)=>{calls++;pending=authenticate(...args);return pending;};
- const h=gameHarness(data.storage,data.values);h.open();return {data,h,form:h.form(),calls:()=>calls,settled:()=>pending};
+ const h=gameHarness(data.storage,data.values);h.openTyped();const form=h.form();form.elements.name.value='별수첩';
+ return {data,h,form,calls:()=>calls,settled:()=>pending};
 }
 
-test('로그인 이름은 기본 체크로 미리 채우고, 비밀번호가 비었을 때 이름 Enter는 제출 대신 키보드를 닫고 PIN으로 초점을 옮긴다',async()=>{
- const {data,h,form,calls}=await registeredHarness();
- assert.equal(form.elements.name.value,'별수첩');assert.equal(form.elements.rememberName.checked,true);
+test('이름을 직접 적는 창은 이름을 미리 채우지 않고(저장은 기본 체크), 비밀번호가 비었을 때 이름 Enter는 제출 대신 키보드를 닫고 PIN으로 초점을 옮긴다',async()=>{
+ const {data,h,calls}=await registeredHarness();
+ h.openTyped();const form=h.form();
+ assert.equal(form.elements.name.value,'');assert.equal(form.elements.rememberName.checked,true);
  h.document.activeElement=form.elements.name;
  assert.equal(key(h,'Enter',form.elements.name),true);
  assert.equal(h.document.activeElement,form.elements.pin);assert.equal(calls(),0);assert.equal(data.storage.user,null);
@@ -115,19 +118,20 @@ test('실물 키보드 숫자·백스페이스는 비밀번호 칸 밖에서도 
 
 test('체크 해제는 성공한 로그인 뒤에만 반영하고 다음 폼의 이름·선택을 비운다',async()=>{
  const data=await realStorage();await data.storage.authenticate('register','별수첩','2468');await data.storage.logout();
- const h=gameHarness(data.storage,data.values);h.open();let form=h.form();
+ const h=gameHarness(data.storage,data.values);h.openTyped();let form=h.form();
  form.elements.rememberName.checked=false;form.elements.name.value='다른수첩';form.elements.pin.value='2468';await form.fire('input');await submit(form);
  assert.equal(data.values.has(REMEMBER_KEY),false,'실패 로그인에서는 기억 설정을 바꾸지 않음');
- assert.equal(data.storage.loginName,'별수첩','실패한 이름이 기존 계정 별명을 덮어쓰지 않음');
+ assert.deepEqual(JSON.parse(JSON.stringify(data.storage.notebooks)),[{id:'',name:'별수첩'}],'실패한 이름으로 수첩이 생기거나 바뀌지 않음');
  form.elements.name.value='별수첩';form.elements.pin.value='2468';await form.fire('input');await submit(form);
  assert.equal(data.values.has(REMEMBER_KEY),false,'선택 전에는 기억 설정을 바꾸지 않음');
  await h.choose();
  assert.equal(data.values.get(REMEMBER_KEY),'false');
- await data.storage.logout();h.open();form=h.form();
+ await data.storage.logout();h.openTyped();form=h.form();
  assert.equal(form.elements.name.value,'');assert.equal(form.elements.rememberName.checked,false);
  form.elements.name.value='별수첩';form.elements.pin.value='2468';form.elements.rememberName.checked=true;await form.fire('input');await submit(form);
  await h.choose();
- await data.storage.logout();h.open();assert.equal(h.form().elements.name.value,'별수첩');assert.equal(h.form().elements.rememberName.checked,true);
+ assert.equal(data.values.has(REMEMBER_KEY),false,'다시 체크하면 기본(이름 저장)으로');
+ await data.storage.logout();h.openTyped();assert.equal(h.form().elements.name.value,'');assert.equal(h.form().elements.rememberName.checked,true);
 });
 
 test('숫자판 입력·폼 제출을 유지하고 PIN 은 저장하지 않으며, 해제 상태는 이름·잠금 세대·시각만 남긴다',async()=>{
@@ -191,4 +195,139 @@ test('뒤로 가기로 복원된 페이지도 1시간 기준, 로그아웃은 �
  at(91);await h.windowEvent('pageshow',{persisted:true});assert.equal(h.game.locked,true);
  const again=await unlockedGame();await again.h.game.lockSession();assert.equal(again.h.game.locked,true);assert.equal(again.data.storage.user,null);
  const reloaded=await realStorage(again.data.values,again.clock);assert.equal(reloaded.storage.user,null,'로그아웃 뒤 새로 불러와도 잠김');
+});
+
+// 새 수첩 만들기(2026-12-12 「가입이 잘 안되네 새로운 계정」): 한도를 고르기 전에는 수첩을 저장하지 않으므로, 그 창이 말없이 닫히면 가입이 안 된 줄 모른다.
+async function registeringHarness(){
+ const data=await realStorage(),h=gameHarness(data.storage,data.values);h.openNew();const form=h.form();
+ form.elements.name.value='새수첩';form.elements.pin.value='2468';await form.fire('input');await submit(form);
+ const root=h.document.querySelector('#modal-root');
+ assert.match(root.innerHTML,/이번 놀이 한도/);
+ return {data,h,root};
+}
+const closeClick=()=>({target:{closest:selector=>selector==='[data-action]'?{dataset:{action:'close-modal'},closest:()=>null}:null},preventDefault(){},stopImmediatePropagation(){}});
+
+test('새 수첩을 만드는 중 한도 창은 바깥을 눌러도 닫히지 않는다(「내 수첩 만들기」 자리를 한 번 더 눌러도 가입이 이어짐)',async()=>{
+ const {data,h,root}=await registeringHarness();
+ const backdrop=root.querySelector('.modal-backdrop');let closed=0;
+ root.querySelector('[data-action=close-modal]').click=()=>{closed++;};
+ await backdrop.fire('click',{target:backdrop,currentTarget:backdrop});
+ assert.equal(closed,0);assert.match(root.innerHTML,/이번 놀이 한도/);
+ await h.choose();assert.equal(data.storage.user?.name,'새수첩');assert.equal(data.values.has(DEVICE_KEY),true);
+});
+
+test('새 수첩을 만드는 중 한도를 고르지 않고 닫으면 제한 없음으로 수첩을 만들고 그렇게 알린다',async()=>{
+ const {data,h,root}=await registeringHarness();
+ assert.equal(data.values.has(DEVICE_KEY),false);
+ await h.documentEvent('click',closeClick());
+ assert.equal(root.innerHTML,'');assert.equal(data.values.has(DEVICE_KEY),true);
+ assert.equal(data.storage.user?.name,'새수첩');assert.equal(data.storage.state.playLimit.mode,'none');
+ assert.equal(h.document.querySelector('#toast').textContent,'제한 없음으로 새 수첩을 만들었어요!');
+ // 이미 닫힌 창의 닫기가 한 번 더 와도 아무 일이 없다.
+ await h.documentEvent('click',closeClick());
+ assert.equal(data.storage.user?.name,'새수첩');assert.equal(h.document.querySelector('#toast').textContent,'제한 없음으로 새 수첩을 만들었어요!');
+});
+
+test('수첩을 여는 중 한도 창을 닫으면 열지 않았다고 알리고, 설정의 한도 바꾸기 창은 닫아도 알리지 않는다',async()=>{
+ const {h,form,data}=await registeredHarness();
+ form.elements.pin.value='2468';await form.fire('input');await submit(form);
+ await h.documentEvent('click',closeClick());
+ assert.match(h.document.querySelector('#toast').textContent,/아직 수첩을 열지 않았어요/);assert.equal(data.storage.user,null);
+ h.open();const again=h.form();again.elements.pin.value='2468';await again.fire('input');await submit(again);await h.choose();
+ assert.equal(data.storage.user?.name,'별수첩');
+ h.document.querySelector('#toast').textContent='';
+ h.game.authModal(false,null,true);const confirm=h.form();confirm.elements.pin.value='2468';await confirm.fire('input');await submit(confirm);
+ const root=h.document.querySelector('#modal-root');
+ assert.match(root.innerHTML,/이번 놀이 한도/);
+ assert.equal(root.querySelector('.modal-backdrop').dataset.outside,undefined);
+ await h.documentEvent('click',closeClick());
+ assert.equal(root.innerHTML,'');assert.equal(h.document.querySelector('#toast').textContent,'');
+});
+
+test('이름을 직접 적어 열 때 없는 이름은 틀린 비밀번호와 같은 문구로만 알린다(「수첩이 하나만」 문구 없음)',async()=>{
+ const {form,h}=await registeredHarness();
+ form.elements.name.value='다른수첩';form.elements.pin.value='1357';await form.fire('input');await submit(form);
+ assert.equal(h.document.querySelector('#modal-root').querySelector('#auth-error').textContent,'이름 또는 비밀번호가 맞지 않아요.');
+});
+
+// 여러 수첩(1.13.0): 「모험 시작」을 누르면 수첩이 없으면 바로 새 수첩 만들기, 있으면 「누구 수첩을 열까요?」(이름 버튼 + 새 수첩 만들기, 네 개면 감춤).
+const actionClick=(action,dataset={})=>({target:{closest:selector=>selector==='[data-action]'?{dataset:{action,...dataset},closest:()=>null}:null},preventDefault(){},stopImmediatePropagation(){}});
+async function notebooksHarness(names){
+ const data=await realStorage();
+ for(const name of names){await data.storage.authenticate('register',name,'2468');await data.storage.logout();}
+ const h=gameHarness(data.storage,data.values),root=h.document.querySelector('#modal-root');
+ return {data,h,root};
+}
+
+test('수첩이 없는 기기에서 「모험 시작」은 바로 새 수첩 만들기 창을 연다',async()=>{
+ const {h,root}=await notebooksHarness([]);
+ await h.documentEvent('click',actionClick('start'));
+ assert.match(root.innerHTML,/id="auth-name"/);assert.match(root.innerHTML,/내 수첩 만들기/);assert.doesNotMatch(root.innerHTML,/누구 수첩을 열까요/);
+});
+
+test('수첩이 있으면 「모험 시작」·메뉴 카드는 「누구 수첩을 열까요?」를 띄우고, 이름을 누르면 비밀번호만 묻는다',async()=>{
+ for(const action of ['start','dex','wordbook','yard']){
+  const {h,root}=await notebooksHarness(['연우']);
+  await h.documentEvent('click',actionClick(action));
+  assert.match(root.innerHTML,/<h2 id="modal-title">누구 수첩을 열까요\?<\/h2>/,action);
+  assert.match(root.innerHTML,/<button class="button" data-action="notebook-open" data-notebook="0">연우<\/button><button class="button secondary notebook-new" data-action="notebook-new">\+ 새 수첩 만들기<\/button>/,action);
+ }
+ const {data,h,root}=await notebooksHarness(['연우','서아']);
+ await h.documentEvent('click',actionClick('start'));
+ await h.documentEvent('click',actionClick('notebook-open',{notebook:'1'}));
+ assert.match(root.innerHTML,/<h2 id="modal-title">서아의 모험 수첩<\/h2>/);assert.doesNotMatch(root.innerHTML,/auth-name|rememberName/);
+ const form=h.form();form.elements.pin.value='1111';await form.fire('input');await submit(form);
+ assert.equal(root.querySelector('#auth-error').textContent,'비밀번호가 맞지 않아요.');assert.equal(form.elements.pin.value,'','틀리면 비밀번호 칸을 비움');
+ form.elements.pin.value='2468';await form.fire('input');await submit(form);await h.choose();
+ assert.equal(data.storage.user?.name,'서아');assert.equal(h.game.locked,false);
+ assert.equal(data.values.has(REMEMBER_KEY),false,'비밀번호만 묻는 창은 이름 저장 설정을 건드리지 않음');
+});
+
+test('수첩이 네 개면 「+ 새 수첩 만들기」를 감추고, 이름 저장을 끈 기기는 이름 대신 「수첩 열기」만 보인다',async()=>{
+ const {data,h,root}=await notebooksHarness(['연우','서아','하준','지호']);
+ await h.documentEvent('click',actionClick('start'));
+ assert.equal(root.innerHTML.match(/data-action="notebook-open"/g).length,4);assert.doesNotMatch(root.innerHTML,/notebook-new/);
+ data.values.set(REMEMBER_KEY,'false');
+ await h.documentEvent('click',actionClick('start'));
+ assert.doesNotMatch(root.innerHTML,/연우|서아|하준|지호|notebook-open/);assert.match(root.innerHTML,/data-action="notebook-typed">수첩 열기</);
+ await h.documentEvent('click',actionClick('notebook-typed'));
+ assert.match(root.innerHTML,/id="auth-name"/);assert.equal(h.form().elements.name.value,'');
+});
+
+test('이름에 든 꺾쇠·따옴표는 고르기 창과 비밀번호 창에 글자로만 나온다',async()=>{
+ const {h,root}=await notebooksHarness(['"별"&달']);
+ await h.documentEvent('click',actionClick('start'));
+ assert.match(root.innerHTML,/&quot;별&quot;&amp;달<\/button>/);
+ await h.documentEvent('click',actionClick('notebook-open',{notebook:'0'}));
+ assert.match(root.innerHTML,/&quot;별&quot;&amp;달의 모험 수첩/);
+});
+
+test('수첩을 열기 전에는 설정·출석·수첩 지우기 같은 동작을 받지 않는다',async()=>{
+ const {h,root}=await notebooksHarness(['연우']);
+ for(const action of ['settings','stamps','practice','notebook-remove-open','logout','reset-open','sync-open','backup-export']){
+  await h.documentEvent('click',actionClick(action));assert.equal(root.innerHTML,'',action);
+ }
+});
+
+// 수첩 지우기(1.13.0): 설정에서 지금 열린 수첩만. 비밀번호를 다시 넣고(창 1) 한 번 더 확인해야(창 2) 지워진다.
+test('수첩 지우기는 비밀번호 확인과 한 번 더 확인을 거쳐 그 수첩과 이름별 기기 기록만 지운다',async()=>{
+ const {data,h,root}=await notebooksHarness(['연우','서아']);
+ await data.storage.authenticate('login','서아','2468');h.game.unlock();
+ const mine=['party-guide','recent-questions','recent-patterns','review-questions','subject-results','stamp-board'].map(kind=>'pokemon-adventure:'+kind+':서아');
+ const others=mine.map(key=>key.replace('서아','연우'));
+ for(const key of [...mine,...others,'pa.wordbook.day:'+encodeURIComponent('서아')])data.values.set(key,'1');
+ h.game.removeNotebookModal();
+ assert.match(root.innerHTML,/<h2 id="modal-title">수첩을 지울까요\?<\/h2>/);assert.match(root.innerHTML,/「서아」 수첩의 잡은 포켓몬 0마리와 모든 기록이 이 기기에서 지워져요\./);
+ const form=root.querySelector('#remove-form');
+ form.elements.pin.value='0000';await form.fire('input');await submit(form);
+ assert.equal(form.querySelector('.form-error').textContent,'비밀번호가 맞지 않아요.');assert.equal(data.storage.user?.name,'서아');
+ form.elements.pin.value='2468';await form.fire('input');await submit(form);
+ assert.match(root.innerHTML,/<h2 id="modal-title">정말 지울까요\?<\/h2>/);assert.match(root.innerHTML,/「서아」 수첩이 이 기기에서 지워져요\./);
+ assert.doesNotMatch(root.innerHTML,/다른 기기/,'묶이지 않은 수첩에는 다른 기기 안내가 없음');
+ assert.equal(data.storage.notebooks.length,2,'한 번 더 확인하기 전에는 지우지 않음');
+ await root.querySelector('[data-confirm-ok]').fire('click');await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(JSON.parse(JSON.stringify(data.storage.notebooks)),[{id:'',name:'연우'}]);assert.equal(data.storage.user,null);
+ assert.equal(h.document.querySelector('#toast').textContent,'수첩을 지웠어요.');
+ assert.deepEqual([...data.values.keys()].filter(key=>key.includes('서아')||key.includes(encodeURIComponent('서아'))),[]);
+ for(const key of others)assert.equal(data.values.get(key),'1','다른 수첩의 기기 기록은 그대로');
 });

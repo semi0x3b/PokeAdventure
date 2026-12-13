@@ -83,12 +83,14 @@
   const METHODS = [['attack', '공격하기', HIT, 'is-hit'], ['feed', '먹이 주기', BERRY, 'is-berry']];
   // 도망가기: 문제 창·「어떻게 잡을까?」 창 왼쪽 아래에 테두리 없는 작은 글씨 하나(2026-12-03 세미 님 「도망가기가 너무 크게 보여 왼쪽 아래 글씨로만」).
   // 그 전(2026-11-30)에는 창 맨 위 줄 왼쪽의 네모 버튼이었다. 창 맨 위 줄은 가운데 영역 표시(다시 듣기·볼)만 남는다.
-  // 튜토리얼 첫 배틀에는 없다(game.js runAway 도 막음).
+  // 튜토리얼 첫 배틀은 도망갈 필드가 없어 같은 자리에 「처음 화면」을 둔다(game.js leaveTutorial, 2026-12-12 세미 님 「튜토리얼에도 … 버튼 만들어서 홈으로」).
   function askHead(center) {
     return `<div class="gb-ask-head">${center}</div>`;
   }
   function runAwayLink(tutorial) {
-    return tutorial ? '' : '<button class="gb-run-away" type="button" data-action="run-away">도망가기</button>';
+    return tutorial
+      ? '<button class="gb-run-away" type="button" data-action="tutorial-home">처음 화면</button>'
+      : '<button class="gb-run-away" type="button" data-action="run-away">도망가기</button>';
   }
   // 문제 창(배틀·시작 진단 공통). footer: 창 왼쪽 아래 작은 글씨 버튼(배틀 「도망가기」, 진단 「건너뛰기」·「그만하기」).
   function questionPopup(input, footer = '') {

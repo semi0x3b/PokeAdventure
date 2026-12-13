@@ -224,7 +224,7 @@ test('수첩 등록은 한도를 고를 때 완료하고, 가입 창이 겹쳐�
   assert.equal(values.has(KEY), false);
   assert.equal(storage.user, null);
   choice.start('time', 1440);
-  assert.throws(() => anotherChoice.start('none', 0), /등록|로그인/);
+  assert.throws(() => anotherChoice.start('none', 0), /이 이름의 수첩이 이미 있어요/);
   assert.equal(disk().state.playLimit.amount, 1440);
 });
 
