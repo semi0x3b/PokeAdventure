@@ -9,6 +9,11 @@
   // extra.spoken: 읽는 문장(1.8.0, lat.md/english-patterns-1.8.0-2026-12-01.md). 화면 글(prompt)의 □·×·= 같은 기호를 읽지 않고
   // 말로 바꾼 문장이다(화면 「3 × 4 = 얼마일까요?」 → 읽기 「3 곱하기 4는 얼마일까요?」). 패턴이 따로 주지 않으면 수학 식·빈칸 표시를
   // 여기서 말로 바꾼다. 문제 읽기(js/narration.js)는 spoken 이 없는 문제(그 밖의 읽기)만 화면 글을 clean() 으로 다듬어 읽는다.
+  // 가린 말(2026-12-13 세미 님 「문제에 보기의 답이 있잖아」 → 「기역 라 이런거만 oo으로 표시」, lat.md/answer-hidden-2026-12-13.md):
+  // 문제 글에 정답 보기와 같은 글자(자음 이름·모음 소리·글자)가 보이면 모양만 견줘 맞히므로, 그 말만 글자 수만큼 ○ 로 가리고(「글자수만큼 o」,
+  // ‘라’ → ‘○’, ‘기역’ → ‘○○’) 나머지 문구는 그대로 둔다. 읽는 문장(spoken)에는 실제 말을 넣어 그대로 읽어 주고, 들을 말(listen)도 같이 준다.
+  const HIDDEN = '○';
+  const hide = word => HIDDEN.repeat([...word].length);
   function add(area, difficulty, prompt, answer, distractors, extra = {}) {
     const sequence = ++counts[area];
     const options = [String(answer), ...distractors.map(String)];
@@ -395,7 +400,8 @@
   const consonantLetters = basicConsonants.map(([letter]) => letter);
   const consonantNames = basicConsonants.map(([, name]) => name);
   basicConsonants.forEach(([letter, name], index) => {
-    add('korean', 1, `‘${name}’은 어느 글자일까요?`, letter, neighbors(consonantLetters, index, [1, 5, 9]), { pattern: 'consonant-pick', level: 1, silentOptions: true });
+    const asked = shown => `‘${shown}’은 어느 글자일까요?`;
+    add('korean', 1, asked(hide(name)), letter, neighbors(consonantLetters, index, [1, 5, 9]), { pattern: 'consonant-pick', level: 1, silentOptions: true, listen: name, spoken: asked(name) });
     add('korean', 1, '이 글자의 이름은?', name, neighbors(consonantNames, index, [2, 6, 11]), { pattern: 'consonant-name', level: 1, visual: letter });
     add('korean', 1, `‘${syllable(letter, 'ㅏ')}’에 들어 있는 자음은?`, letter, neighbors(consonantLetters, index, [3, 7, 10]), { pattern: 'consonant-in-syllable', level: 1, visual: syllable(letter, 'ㅏ'), silentOptions: true });
   });
@@ -404,7 +410,8 @@
   const vowelLetters = basicVowels.map(([letter]) => letter);
   const vowelSounds = basicVowels.map(([, sound]) => sound);
   basicVowels.forEach(([letter, sound], index) => {
-    add('korean', 1, `‘${sound}’ 소리가 나는 글자는?`, letter, neighbors(vowelLetters, index, [1, 4, 7]), { pattern: 'vowel-sound-pick', level: 2, silentOptions: true });
+    const asked = shown => `‘${shown}’ 소리가 나는 글자는?`;
+    add('korean', 1, asked(hide(sound)), letter, neighbors(vowelLetters, index, [1, 4, 7]), { pattern: 'vowel-sound-pick', level: 2, silentOptions: true, listen: sound, spoken: asked(sound) });
     add('korean', 1, '이 글자는 어떤 소리가 날까요?', sound, neighbors(vowelSounds, index, [2, 5, 8]), { pattern: 'vowel-sound', level: 2, visual: letter });
     for (const first of ['ㄴ', 'ㅁ']) {
       add('korean', 1, `‘${syllable(first, letter)}’에 들어 있는 모음은?`, letter, neighbors(vowelLetters, index, [3, 6, 9]), { pattern: 'vowel-in-syllable', level: 2, visual: syllable(first, letter), silentOptions: true });
@@ -422,8 +429,9 @@
       ];
       add('korean', 1, `${first} + ${vowel} = 어떤 글자일까요?`, answer, others, { pattern: 'syllable-join', level: 3, silentOptions: true, spoken: `${first} 더하기 ${vowel}는 어떤 글자일까요?` });
     });
-    const spoken = syllable(first, 'ㅏ');
-    add('korean', 1, `‘${spoken}’는 어느 글자일까요?`, spoken, neighbors(consonantLetters, index, [2, 6, 11]).map(other => syllable(other, 'ㅏ')), { pattern: 'syllable-pick', level: 3, silentOptions: true });
+    const heard = syllable(first, 'ㅏ');
+    const asked = shown => `‘${shown}’는 어느 글자일까요?`;
+    add('korean', 1, asked(hide(heard)), heard, neighbors(consonantLetters, index, [2, 6, 11]).map(other => syllable(other, 'ㅏ')), { pattern: 'syllable-pick', level: 3, silentOptions: true, listen: heard, spoken: asked(heard) });
   });
 
   const easyFinals = ['ㄱ', 'ㄴ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅇ'];
@@ -439,9 +447,13 @@
   wordPictures.forEach(([visual, word], index) => {
     // 한 글자 낱말(벌·책)은 첫 글자가 낱말 자체라 묻지 않는다.
     if (word.length < 2) return;
-    const others = neighbors(wordPictures, index, [5, 11, 17]).map(([, other]) => other[0]).filter(letter => letter !== word[0]);
+    // 강아지 그림은 「개」라고도 부르므로 「개」는 오답에 두지 않는다(낱말을 보이지도 읽지도 않고 그림만 보고 풀어 답이 둘이 된다).
+    const otherName = { '강아지': '개' }[word];
+    const others = neighbors(wordPictures, index, [5, 11, 17]).map(([, other]) => other[0]).filter(letter => letter !== word[0] && letter !== otherName);
     const spare = ['고', '마', '두', '치'].filter(letter => letter !== word[0] && !others.includes(letter));
-    add('korean', 2, `‘${word}’의 첫 글자는?`, word[0], [...new Set(others), ...spare].slice(0, 3), { pattern: 'first-letter', visual, level: 6, silentOptions: true });
+    // 낱말을 글로 보이면 첫 글자를 그대로 베끼므로 그림만 보인다(2026-12-13 세미 님 「그림의 첫글자는 뭘까?」). 읽어 주는 말도 이 문구다.
+    // 듣기 문제(listen)가 아니라서 소리가 꺼져 있어도 나온다.
+    add('korean', 2, '그림의 첫 글자는?', word[0], [...new Set(others), ...spare].slice(0, 3), { pattern: 'first-letter', visual, level: 6, silentOptions: true });
   });
 
   const spellings = [
@@ -450,15 +462,18 @@
     ['사과', '사꽈', '사고', '서과'], ['우유', '우요', '오유', '유우'],
     ['모자', '모저', '무자', '모조'], ['가방', '가밧', '거방', '가뱅'],
     ['학교', '학고', '하교', '학쿄'], ['친구', '친고', '칭구', '친쿠'],
-    ['연필', '연피', '염필', '연풀'], ['공책', '공첵', '곰책', '공채'],
-    ['꽃', '꼿', '꼳', '꽂'], ['눈사람', '눈사랑', '눈서람', '눈사남'],
+    ['연필', '연피', '염필', '연풀'], ['공책', '공착', '곰책', '공채'],
+    ['꽃', '꽁', '꼭', '꼴'], ['눈사람', '눈사랑', '눈서람', '눈사남'],
     ['수박', '수밥', '수팍', '수빡'], ['별', '벌', '볕', '벨'],
-    ['장갑', '장감', '장갖', '장갚'], ['양말', '양마', '양망', '양멀'],
-    ['달팽이', '달팡이', '달팽히', '달펭이'], ['병아리', '벙아리', '병아니', '병어리'],
-    ['고구마', '고구머', '고쿠마', '거구마'], ['감자', '강자', '감저', '감쟈'],
-    ['시계', '시게', '시개', '시께'], ['바람', '바랑', '버람', '바럼']
+    ['장갑', '장감', '장갖', '장각'], ['양말', '양마', '양망', '양멀'],
+    ['달팽이', '달팡이', '달팽히', '달퐁이'], ['병아리', '벙아리', '병아니', '병어리'],
+    ['고구마', '고구머', '고쿠마', '거구마'], ['감자', '강자', '감저', '감조'],
+    ['시계', '시겨', '서계', '시께'], ['바람', '바랑', '버람', '바럼']
   ];
-  spellings.forEach(([answer, ...others]) => add('korean', 2, `‘${answer}’${objectJosa(answer)} 똑같이 쓴 낱말은?`, answer, others, { pattern: 'spelling', level: 5, silentOptions: true }));
+  // 낱말을 글로 보이면 같은 모양을 찾기만 하면 되므로 그림을 보고 바르게 쓴 낱말을 고른다(2026-12-13). 오답에 바르게 쓴 다른 낱말(너무·도끼·벌)이
+  // 있어 그림을 알아봐야 답이 하나다. 오답은 정답과 소리가 달라야 한다(꼿·시게처럼 소리가 같으면 7세가 그림 이름만으로 고를 수 없다,
+  // .test/answer-not-shown.test.mjs 가 받침 대표음·ㅐ=ㅔ 로 견준다). 오답 자리와 개수는 그대로 둬 id 가 바뀌지 않는다.
+  spellings.forEach(([answer, ...others]) => add('korean', 2, '그림을 보고, 바르게 쓴 낱말을 골라요.', answer, others, { pattern: 'spelling', level: 5, visual: `learn:${answer}`, silentOptions: true }));
 
   const finalSounds = [
     ['곰', 'ㅁ'], ['산', 'ㄴ'], ['달', 'ㄹ'], ['밥', 'ㅂ'], ['책', 'ㄱ'], ['공', 'ㅇ'],
@@ -539,7 +554,7 @@
     const soundAlike = { C: 'K', K: 'C', G: 'J', J: 'G' }[answer];
     const others = [3, 8, 17, 5].map(offset => alphabet[(start + offset) % 26]).filter(letter => letter !== soundAlike).slice(0, 3);
     // 1.6.0: 낱말을 글자로 보여 주면 소리 없이 베껴 맞히므로 영어 음성으로 들려준다(listen, js/narration.js). 영어 음성이 없거나
-    // 소리가 꺼져 있으면 game.js 가 낱말을 글자로 덧붙여 보인다. id 는 그대로.
+    // 소리가 꺼져 있으면 내지 않는다(pick·placement 의 canListen). id 는 그대로.
     add('english', 2, '잘 듣고, 맨 앞 영어 글자를 골라요.', answer, others, { pattern: 'listen-first-letter', visual, level: 2, silentOptions: true, listen: word });
   });
 
@@ -1886,7 +1901,7 @@
   }
 
   // 영어 듣기(1.6.0): 영어 음성으로 들려준 낱말·문장에 맞는 그림 고르기(보기는 그림만). 영어 음성이 없거나 소리가 꺼져 있으면
-  // game.js 가 들을 말(listen)을 글자로 덧붙여 보인다. 단어 단계는 낱말 그림 4장, 문장 단계는 위치 그림(1.5.2) 4장.
+  // 내지 않는다(pick·placement 의 canListen). 단어 단계는 낱말 그림 4장, 문장 단계는 위치 그림(1.5.2) 4장.
   const LISTEN_WORDS = englishWords.filter(([visual]) => !['☀️', '🌙'].includes(visual)); // 해·달은 학습 그림이 없다.
   LISTEN_WORDS.forEach(([visual, word], index) => {
     const others = [1, 7, 17].map(offset => `learn:${LISTEN_WORDS[(index + offset) % LISTEN_WORDS.length][0]}`);
@@ -2266,7 +2281,7 @@
   });
 
   // 2. 예사·된·거센소리 듣고 고르기(글자, 6세): 들려준 글자(한국어 목소리)를 같은 짝 글자 사이에서 고른다.
-  // 소리가 꺼져 있으면 game.js 가 들을 글자를 제목에 덧붙인다(영어 듣기와 같은 규칙).
+  // 소리가 꺼져 있으면 내지 않는다(영어 듣기와 같은 규칙, pick·placement 의 canListen).
   const SOUND_FAMILIES = [['ㄱ', 'ㄲ', 'ㅋ'], ['ㄷ', 'ㄸ', 'ㅌ'], ['ㅂ', 'ㅃ', 'ㅍ'], ['ㅈ', 'ㅉ', 'ㅊ'], ['ㅅ', 'ㅆ']];
   const FAMILY_SPARE = ['ㄴ', 'ㅁ', 'ㅎ', 'ㄹ'];
   SOUND_FAMILIES.forEach((family, familyIndex) => {
@@ -2484,15 +2499,27 @@
   // review 는 다시 풀 문제 id(처음 고른 답이 틀렸던 문제, 오래된 것부터, game.js 가 기기에 계정별로 둔다, GameRules.updateReview).
   // 한 판에 하나만, 지금 과목·단계에 맞고 최근 REVIEW_GAP 문제(약 다섯 판) 안에 내지 않은 것 중 가장 오래된 것을 먼저 낸다(review: true).
   const REVIEW_GAP = 10;
-  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true } = {}) {
+  // 듣기 문제(listen 이 있는 문제, 한글 6패턴·영어 8패턴)는 소리를 들어야 푸는 문제라 들려줄 수 없으면(canListen 이 거짓 —
+  // game.js canListen: 게임 설정의 소리가 꺼졌거나 그 말을 읽을 음성이 없는 브라우저) 내지 않고 같은 나이의 남은 패턴을 낸다
+  // (2026-12-13 세미 님, lat.md/answer-hidden-2026-12-13.md). 다시 풀 문제도 같이 빠진다.
+  const heardOnly = question => Boolean(question.listen);
+  // 영어 6세(영어 단계 2)는 소리가 꺼지면 듣기 두 패턴이 빠져 `more`·`cvc-vowel` 둘만 남는다. 그때만 5세 알파벳 문제(단계 1, 따라 쓰기 빼고 —
+  // 모두 글자를 보고 푸는 문제)를 같이 낸다(2026-12-13 세미 님 「5세 알파벳 문제도 섞기」). 다른 나이·과목에는 빌려 오지 않는다.
+  // 빌린 문제는 borrowed 를 붙여 내고, game.js 는 과목별 자동 조절 기록에 넣지 않는다(5세 문제로 6세 성적이 바뀌지 않게).
+  const ENGLISH_HEARD = questions.find(question => question.area === 'english' && heardOnly(question));
+  const borrowsAlphabet = (levels, canListen) => levels.english === 2 && !canListen(ENGLISH_HEARD);
+  const borrowedAlphabet = question => question.area === 'english' && question.level === 1 && !question.trace && !heardOnly(question);
+  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
     const patternSeenAt = new Map(recentPatterns.map((key, index) => [key, index]));
     const wanted = Math.max(0, Math.floor(count));
     const areaNames = !area || area === 'mixed' ? shuffle(AREAS, random) : [area];
+    const borrowing = borrowsAlphabet(levels, canListen);
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || !question.trace) &&
-      (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
+      (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
+      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)))));
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);
@@ -2534,14 +2561,15 @@
       const fresh = samePattern.filter(question => !seenAt.has(question.id));
       remember(fresh.length ? choose(fresh) : oldest(samePattern));
     }
-    return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}), options: shuffle(question.options, random) }));
+    return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}),
+      ...(borrowing && borrowedAlphabet(question) ? { borrowed: true } : {}), options: shuffle(question.options, random) }));
   }
 
   // 시작 진단(1.11.0, GameRules.placementNext): plan 나이에서 새로 나오는 문제 하나. below 는 한 칸 아래 나이의 출제 값(없으면 null)이고
   // 그 범위에서도 나오는 문제는 뺀다. 따라 쓰기는 처음 고른 답이 없어 뺀다. used(이 진단에서 낸 패턴, patternKey)는 피하고, 다 썼으면 다시 쓴다.
-  function placement({ area, plan, below = null, used = [], random = Math.random } = {}) {
+  function placement({ area, plan, below = null, used = [], random = Math.random, canListen = () => true } = {}) {
     const fitsPlan = (question, learning) => fits(question, learning.difficulty, learning.levels);
-    const pool = questions.filter(question => question.area === area && !question.trace && (!question.art || ART_READY[question.art]) &&
+    const pool = questions.filter(question => question.area === area && !question.trace && (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
       fitsPlan(question, plan) && !(below && fitsPlan(question, below)));
     const fresh = pool.filter(question => !used.includes(patternKey(question)));
     const list = fresh.length ? fresh : pool;
@@ -2554,5 +2582,5 @@
   }
 
   window.QUESTIONS = questions;
-  window.QuestionBank = Object.freeze({ pick, placement, shuffle, patternKey, artReady: ART_READY, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
+  window.QuestionBank = Object.freeze({ pick, placement, shuffle, patternKey, hidden: HIDDEN, artReady: ART_READY, areas: AREAS, levels: Object.freeze({ math: MATH_LEVELS, korean: KOREAN_LEVELS, english: ENGLISH_LEVELS }) });
 })();

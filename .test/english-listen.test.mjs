@@ -85,7 +85,7 @@ test('영어 영역은 한국어 조각과 영어 조각을 나눠 영어만 영
   assert.equal(spoken[1].text, question.listen);
 });
 
-test('영어 음성이 없으면 들을 말을 읽지 않고(화면에 글자로 보임) 한국어 음성으로 영어를 대신 읽지 않는다', async () => {
+test('영어 음성이 없으면 들을 말을 읽지 않고 한국어 음성으로 영어를 대신 읽지 않는다(그런 기기에는 듣기 문제를 내지 않는다)', async () => {
   const { Narration, spoken } = narration([KOREAN]);
   assert.equal(Narration.englishVoice(), null);
   const question = listening.find(item => item.level === 3);
@@ -93,9 +93,12 @@ test('영어 음성이 없으면 들을 말을 읽지 않고(화면에 글자로
   await flush();
   assert.equal(spoken.length, 1);
   assert.ok(!spoken[0].text.includes(question.listen), spoken[0].text);
-  // 다른 문제 화면 쪽(game.js)은 같은 조건에서 들을 말을 제목에 덧붙인다.
+  // 들려줄 수 없으면 듣기 문제를 아예 내지 않는다(.test/answer-not-shown.test.mjs). 문제를 고른 뒤에 소리가 꺼진 드문 경우에만
+  // 화면 쪽(game.js questionHeading)이 들을 말을 제목에 덧붙여 풀 수 있게 한다.
   const game = fs.readFileSync(new URL('js/game.js', root), 'utf8');
-  assert.match(game, /if \(question\.listen && !canListen\(question\)\) heading \+= ` ‘\$\{question\.listen\}’`;/);
+  assert.match(game, /if \(!question\.listen \|\| canListen\(question\)\) return heading;/);
+  assert.match(game, /: `\$\{heading\} ‘\$\{question\.listen\}’`;/);
+  assert.equal(game.match(/heading = questionHeading\(question\);/g)?.length, 3);
 });
 
 test('영어 음성은 장난 목소리(Albert·Bubbles 등)를 빼고 기본 목소리(Samantha 등)를 먼저 고른다', () => {
