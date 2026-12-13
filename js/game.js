@@ -166,11 +166,29 @@
     }
     return images.get(id);
   }
+  // 처음 화면(잠긴 화면 포함)은 아래쪽이 메뉴·출석 카드·부모용 버튼이라, 알림을 버튼이 없는 포켓몬 자리 아래쪽(메뉴 바로 위, 가로 화면은
+  // 오른쪽 칸 아래)에 띄운다(1.13.1 — 「수첩을 지웠어요.」가 「홈 화면에 추가」·「이용 안내」를 덮던 것). 포켓몬 자리는 화면 크기·방향마다
+  // 달라 처음 화면을 그릴 때와 알림을 띄울 때 재서 #toast 의 변수로 넘기고, 자리 규칙은 css/app.css 가 처음 화면에서만 쓴다.
+  function placeTitleToast() {
+    const box = main.querySelector?.('.title-party')?.getBoundingClientRect?.();
+    const style = document.querySelector('#toast')?.style;
+    if (!style?.setProperty) return;
+    // 창이 떠 있으면 포켓몬 자리가 창에 가려 있으니 원래 자리(아래 가운데)를 쓴다.
+    if (modalRoot.firstChild) {
+      for (const name of ['--title-toast-x', '--title-toast-bottom', '--title-toast-width']) style.removeProperty(name);
+      return;
+    }
+    if (!box?.width) return;
+    style.setProperty('--title-toast-x', `${Math.round(box.left + box.width / 2)}px`);
+    style.setProperty('--title-toast-bottom', `${Math.round(window.innerHeight - box.bottom)}px`);
+    style.setProperty('--title-toast-width', `${Math.round(box.width)}px`);
+  }
   // keep: 튜토리얼 첫 카드가 가입 알림을 거둘 때도 남길 알림(고르지 않은 한도를 적용했다는 안내).
   function toast(message, keep = false) {
     const element = document.querySelector('#toast');
     element.textContent = message;
     element.dataset.keep = String(keep);
+    placeTitleToast();
     element.classList.add('visible');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => element.classList.remove('visible'), 3300);
@@ -555,6 +573,7 @@
     const shown = main.querySelector?.('.title-scene.is-locked');
     const entering = booted && (!shown || shown.dataset.waiting === 'true');
     main.innerHTML = TitlePoster.render({ locked: true, entering, ambient: window.AmbientScene?.html('forest') || '' });
+    placeTitleToast();
     if (!booted) main.querySelector?.('.title-scene')?.setAttribute('data-waiting', 'true');
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
     document.querySelector('.gift-scene')?.remove();
@@ -660,6 +679,7 @@
     // 처음 들어올 때만 차례로 톡톡 등장한다. 로그인 확인 등으로 다시 그릴 때는 그대로 둔다.
     const entering = !main.querySelector?.('.title-scene:not(.is-locked)');
     main.innerHTML = TitlePoster.render({ ...titleInput(cycle), entering, ambient: window.AmbientScene?.html('forest') || '' });
+    placeTitleToast();
     // 오늘 도장판이 저절로 뜨면(아래) 그 안내가 대신한다.
     if (entering) window.VoiceGuide?.say('title', { guard: () => screen === 'title' && !modalRoot.firstChild });
     // 메뉴 반짝 표시와 한 번만 보는 기능 소개. 소개는 아래 오늘 도장판·선물 장면이 닫히고 안내 말이 끝난 뒤에 시작한다.
@@ -3056,7 +3076,7 @@
     window.VoiceGuide?.say('trainerPick', { guard: () => Boolean(document.querySelector('.tutorial-screen[data-guide="look"]')) });
   }
   // 고른 캐릭터(settings.trainerLook, 서버 선택 항목). 고르지 않은 옛 계정·손님은 남자.
-  // 필드 도트(TRAINER_SHEETS)는 그릴 때마다 이 값을 보고, 전투 뒷모습(css --trainer-back)은 <html data-trainer-look> 으로 바뀐다.
+  // 필드 도트(TRAINER_SHEETS)는 그릴 때마다 이 값을 보고, 전투 뒷모습(css/battle-view.css .gb-trainer)은 <html data-trainer-look> 으로 바뀐다.
   function trainerLook() { return S.state.settings.trainerLook === 'girl' ? 'girl' : 'boy'; }
   function applyTrainerLook() { document.documentElement.dataset.trainerLook = trainerLook(); }
   function setTrainerLook(look) {

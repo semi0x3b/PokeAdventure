@@ -282,17 +282,17 @@ body[data-screen="dex"] { background: var(--c-sky); }
 }
 
 /* 도감에서만 쓰는 작은 표시. 색 아이콘이 없는 이름이라 검은 그림을 모양(mask)으로 쓰고 글씨색으로 칠한다.
-   도감·동행·별·모험 시작 같은 이름은 공통 색 아이콘(app.css)을 그대로 쓴다. */
-.icon-check { --icon: url('../img/ui/check.png'); }
-.icon-heart { --icon: url('../img/ui/heart.png'); }
-.icon-arrow-right { --icon: url('../img/ui/arrow-right.png'); }
-.icon-height { --icon: url('../img/ui/arrow-right.png'); rotate: -90deg; }
-.icon-weight { --icon: url('../img/ui/book.png'); }
+   도감·동행·별·모험 시작 같은 이름은 공통 색 아이콘(app.css)을 그대로 쓴다. 그림 주소는 변수에 담지 않는다(app.css 공통 아이콘 설명). */
 .icon-check, .icon-heart, .icon-arrow-right, .icon-height, .icon-weight {
   background: currentColor;
-  -webkit-mask: var(--icon) center / contain no-repeat;
-  mask: var(--icon) center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
 }
+.icon-check { -webkit-mask-image: url('../img/ui/check.png'); mask-image: url('../img/ui/check.png'); }
+.icon-heart { -webkit-mask-image: url('../img/ui/heart.png'); mask-image: url('../img/ui/heart.png'); }
+.icon-arrow-right { -webkit-mask-image: url('../img/ui/arrow-right.png'); mask-image: url('../img/ui/arrow-right.png'); }
+.icon-height { -webkit-mask-image: url('../img/ui/arrow-right.png'); mask-image: url('../img/ui/arrow-right.png'); rotate: -90deg; }
+.icon-weight { -webkit-mask-image: url('../img/ui/book.png'); mask-image: url('../img/ui/book.png'); }
 .dex-filter .ui-icon, .party-tag .ui-icon, .dex-facts .ui-icon, .dex-stats .ui-icon { width: 16px; height: 16px; }
 .party-tag { display: inline-flex; align-items: center; gap: 2px; }
 .dex-facts dt, .dex-stats dt { display: flex; align-items: center; gap: 4px; }

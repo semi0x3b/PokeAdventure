@@ -1,9 +1,6 @@
 /* 내 마당. 도트(16px 타일·픽셀 포켓몬)는 정수배로만 키우고 image-rendering: pixelated 로 그린다.
    색·글씨 크기·모양은 tokens.css 값만 쓴다. */
 
-/* 아이콘: app.css 에 icon-partner 가 생기면 그쪽이 이긴다(:where 는 특이도 0). */
-:where(.icon-partner) { --icon: url('../img/ui/profile.png'); }
-
 .yard-screen {
   --yard-scale: 3;
   --yard-tile: 48px;

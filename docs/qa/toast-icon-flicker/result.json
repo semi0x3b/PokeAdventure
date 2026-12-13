@@ -1,0 +1,853 @@
+{
+  "checks": 49,
+  "failed": [],
+  "latency_ms": 100,
+  "measured": {
+    "1024x768": {
+      "toast_old": {
+        "removed": {
+          "box": [
+            395,
+            699,
+            629,
+            746
+          ],
+          "buttons": [],
+          "pokemon": 0,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            252,
+            652,
+            772,
+            746
+          ],
+          "buttons": [
+            "stamps"
+          ],
+          "pokemon": 2,
+          "inside": true
+        },
+        "over_modal": [
+          356,
+          699,
+          669,
+          746
+        ]
+      },
+      "toast_new": {
+        "removed": {
+          "box": [
+            629,
+            699,
+            863,
+            746
+          ],
+          "buttons": [],
+          "pokemon": 0,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            490,
+            652,
+            1002,
+            746
+          ],
+          "buttons": [],
+          "pokemon": 2,
+          "inside": true
+        },
+        "over_modal": [
+          356,
+          699,
+          669,
+          746
+        ]
+      },
+      "visit_old": {
+        "frames_after": 10,
+        "frames_missing": 2,
+        "menu_icon_requests": 12
+      },
+      "visit_new": {
+        "frames_after": 10,
+        "frames_missing": 0,
+        "menu_icon_requests": 4
+      }
+    },
+    "390x844": {
+      "toast_old": {
+        "removed": {
+          "box": [
+            106,
+            786,
+            285,
+            822
+          ],
+          "buttons": [
+            "install-help",
+            "legal"
+          ],
+          "pokemon": 0,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            22,
+            750,
+            368,
+            822
+          ],
+          "buttons": [
+            "stamps"
+          ],
+          "pokemon": 0,
+          "inside": true
+        },
+        "over_modal": [
+          75,
+          786,
+          315,
+          822
+        ]
+      },
+      "toast_new": {
+        "removed": {
+          "box": [
+            106,
+            551,
+            285,
+            587
+          ],
+          "buttons": [],
+          "pokemon": 2,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            22,
+            501,
+            368,
+            573
+          ],
+          "buttons": [],
+          "pokemon": 4,
+          "inside": true
+        },
+        "over_modal": [
+          75,
+          786,
+          315,
+          822
+        ]
+      },
+      "visit_old": {
+        "frames_after": 17,
+        "frames_missing": 3,
+        "menu_icon_requests": 16
+      },
+      "visit_new": {
+        "frames_after": 17,
+        "frames_missing": 0,
+        "menu_icon_requests": 4
+      }
+    },
+    "844x390": {
+      "toast_old": {
+        "removed": {
+          "box": [
+            323,
+            328,
+            521,
+            368
+          ],
+          "buttons": [
+            "legal"
+          ],
+          "pokemon": 0,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            162,
+            288,
+            682,
+            368
+          ],
+          "buttons": [
+            "dex",
+            "wordbook",
+            "yard",
+            "stamps"
+          ],
+          "pokemon": 2,
+          "inside": true
+        },
+        "over_modal": [
+          290,
+          328,
+          554,
+          368
+        ]
+      },
+      "toast_new": {
+        "removed": {
+          "box": [
+            564,
+            336,
+            762,
+            376
+          ],
+          "buttons": [],
+          "pokemon": 2,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            504,
+            256,
+            822,
+            376
+          ],
+          "buttons": [],
+          "pokemon": 4,
+          "inside": true
+        },
+        "over_modal": [
+          290,
+          328,
+          554,
+          368
+        ]
+      }
+    },
+    "768x1024": {
+      "toast_old": {
+        "removed": {
+          "box": [
+            294,
+            966,
+            474,
+            1002
+          ],
+          "buttons": [
+            "install-help",
+            "legal"
+          ],
+          "pokemon": 0,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            124,
+            930,
+            644,
+            1002
+          ],
+          "buttons": [
+            "stamps"
+          ],
+          "pokemon": 0,
+          "inside": true
+        },
+        "over_modal": [
+          264,
+          966,
+          504,
+          1002
+        ]
+      },
+      "toast_new": {
+        "removed": {
+          "box": [
+            294,
+            701,
+            474,
+            737
+          ],
+          "buttons": [],
+          "pokemon": 2,
+          "inside": true
+        },
+        "title_long": {
+          "box": [
+            124,
+            634,
+            644,
+            706
+          ],
+          "buttons": [],
+          "pokemon": 2,
+          "inside": true
+        },
+        "over_modal": [
+          264,
+          966,
+          504,
+          1002
+        ]
+      }
+    },
+    "icon_sources": {
+      "잠긴 처음 화면": {
+        "icon-play": [
+          "/img/art/icons/play.png",
+          "none",
+          "44x44"
+        ],
+        "icon-dex": [
+          "/img/art/icons/dex.png",
+          "none",
+          "40x40"
+        ],
+        "icon-pencil": [
+          "/img/art/icons/pencil.png",
+          "none",
+          "40x40"
+        ],
+        "icon-yard": [
+          "/img/art/icons/yard.png",
+          "none",
+          "40x40"
+        ]
+      },
+      "튜토리얼 첫 카드": {
+        "icon-home": [
+          "/img/art/icons/home.png",
+          "none",
+          "34x34"
+        ],
+        "icon-map": [
+          "/img/art/icons/map.png",
+          "none",
+          "48x48"
+        ],
+        "icon-play": [
+          "/img/art/icons/play.png",
+          "none",
+          "36x36"
+        ]
+      },
+      "수첩을 연 뒤 화면": {
+        "icon-home": [
+          "/img/art/icons/home.png",
+          "none",
+          "34x34"
+        ]
+      },
+      "열린 처음 화면": {
+        "icon-back": [
+          "/img/art/icons/back.png",
+          "none",
+          "34x34"
+        ],
+        "icon-settings": [
+          "/img/art/icons/settings.png",
+          "none",
+          "26x26"
+        ],
+        "icon-play": [
+          "/img/art/icons/play.png",
+          "none",
+          "44x44"
+        ],
+        "icon-dex": [
+          "/img/art/icons/dex.png",
+          "none",
+          "40x40"
+        ],
+        "icon-pencil": [
+          "/img/art/icons/pencil.png",
+          "none",
+          "40x40"
+        ],
+        "icon-yard": [
+          "/img/art/icons/yard.png",
+          "none",
+          "40x40"
+        ]
+      },
+      "설정(모두 펼침)": {
+        "icon-back": [
+          "/img/art/icons/back.png",
+          "none",
+          "24x24"
+        ],
+        "icon-settings": [
+          "/img/art/icons/settings.png",
+          "none",
+          "26x26"
+        ],
+        "icon-play": [
+          "/img/art/icons/play.png",
+          "none",
+          "24x24"
+        ],
+        "icon-dex": [
+          "/img/art/icons/dex.png",
+          "none",
+          "40x40"
+        ],
+        "icon-pencil": [
+          "/img/art/icons/pencil.png",
+          "none",
+          "24x24"
+        ],
+        "icon-yard": [
+          "/img/art/icons/yard.png",
+          "none",
+          "40x40"
+        ],
+        "icon-close": [
+          "/img/art/icons/close.png",
+          "none",
+          "24x24"
+        ],
+        "icon-sound-on": [
+          "/img/art/icons/sound-on.png",
+          "none",
+          "24x24"
+        ],
+        "icon-sound-off": [
+          "/img/art/icons/sound-off.png",
+          "none",
+          "24x24"
+        ],
+        "icon-star": [
+          "/img/art/icons/star.png",
+          "none",
+          "20x20"
+        ],
+        "icon-math": [
+          "/img/art/icons/math.png",
+          "none",
+          "24x24"
+        ],
+        "icon-korean": [
+          "/img/art/icons/korean.png",
+          "none",
+          "24x24"
+        ],
+        "icon-english": [
+          "/img/art/icons/english.png",
+          "none",
+          "24x24"
+        ],
+        "icon-creative": [
+          "/img/art/icons/creative.png",
+          "none",
+          "24x24"
+        ],
+        "icon-hint": [
+          "/img/art/icons/hint.png",
+          "none",
+          "24x24"
+        ],
+        "icon-partner": [
+          "/img/art/icons/partner.png",
+          "none",
+          "24x24"
+        ],
+        "icon-gift": [
+          "/img/art/icons/gift.png",
+          "none",
+          "24x24"
+        ],
+        "icon-map": [
+          "/img/art/icons/map.png",
+          "none",
+          "24x24"
+        ],
+        "icon-retry": [
+          "/img/art/icons/retry.png",
+          "none",
+          "24x24"
+        ],
+        "icon-music-on": [
+          "/img/art/icons/music-on.png",
+          "none",
+          "24x24"
+        ]
+      },
+      "도감 상세": {
+        "icon-home": [
+          "/img/art/icons/home.png",
+          "none",
+          "34x34"
+        ],
+        "icon-partner": [
+          "/img/art/icons/partner.png",
+          "none",
+          "16x16"
+        ],
+        "icon-lock": [
+          "/img/art/icons/lock.png",
+          "none",
+          "16x16"
+        ],
+        "icon-sound-on": [
+          "/img/art/icons/sound-on.png",
+          "none",
+          "28x28"
+        ],
+        "icon-height": [
+          "none",
+          "/img/ui/arrow-right.png",
+          "16x16"
+        ],
+        "icon-weight": [
+          "none",
+          "/img/ui/book.png",
+          "16x16"
+        ],
+        "icon-star": [
+          "/img/art/icons/star.png",
+          "none",
+          "16x16"
+        ],
+        "icon-heart": [
+          "none",
+          "/img/ui/heart.png",
+          "16x16"
+        ],
+        "icon-play": [
+          "/img/art/icons/play.png",
+          "none",
+          "16x16"
+        ],
+        "icon-check": [
+          "none",
+          "/img/ui/check.png",
+          "16x16"
+        ],
+        "icon-arrow-right": [
+          "none",
+          "/img/ui/arrow-right.png",
+          "16x16"
+        ]
+      },
+      "튜토리얼 첫 배틀(boy)": {
+        "gb-trainer@battle": [
+          "/img/art/trainer-back-boy.webp",
+          "none",
+          "317x676"
+        ],
+        "icon-sound-on@battle": [
+          "/img/art/icons/sound-on.png",
+          "none",
+          "24x24"
+        ]
+      },
+      "튜토리얼 첫 배틀(girl)": {
+        "gb-trainer@battle": [
+          "/img/art/trainer-back-girl.webp",
+          "none",
+          "317x676"
+        ],
+        "icon-sound-on@battle": [
+          "/img/art/icons/sound-on.png",
+          "none",
+          "24x24"
+        ]
+      }
+    }
+  },
+  "results": [
+    {
+      "size": "1024x768",
+      "check": "열린 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [490, 652, 1002, 746], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "1024x768",
+      "check": "처음부터 다시 한 뒤(열린 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [577, 699, 915, 746], \"buttons\": [], \"pokemon\": 0, \"inside\": true}"
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩을 지운 뒤(잠긴 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [629, 699, 863, 746], \"buttons\": [], \"pokemon\": 0, \"inside\": true}"
+    },
+    {
+      "size": "1024x768",
+      "check": "잠긴 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [490, 652, 1002, 746], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "1024x768",
+      "check": "오류 없음(알림 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "1024x768",
+      "check": "설정 창이 떠 있을 때의 알림 자리는 이전과 같음",
+      "ok": true,
+      "detail": "{\"\\uc804\": [356, 699, 669, 746], \"\\ud6c4\": [356, 699, 669, 746]}"
+    },
+    {
+      "size": "1024x768",
+      "check": "old-서비스 워커가 처음 방문 중에 페이지를 넘겨받음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "old-넘겨받기 전에는 메뉴 그림 넷이 보임",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "size": "1024x768",
+      "check": "(이전 코드) 넘겨받은 직후 메뉴 그림이 빔 — 재현",
+      "ok": true,
+      "detail": "2/10장"
+    },
+    {
+      "size": "1024x768",
+      "check": "(이전 코드) 메뉴 그림 넷을 한 번 넘게 요청 — 재현",
+      "ok": true,
+      "detail": "['play.png', 'dex.png', 'pencil.png', 'yard.png', 'play.png', 'dex.png', 'pencil.png', 'yard.png', 'play.png', 'dex.png', 'pencil.png', 'yard.png']"
+    },
+    {
+      "size": "1024x768",
+      "check": "서비스 워커가 처음 방문 중에 페이지를 넘겨받음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "넘겨받기 전에는 메뉴 그림 넷이 보임",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "size": "1024x768",
+      "check": "처음 방문: 넘겨받은 뒤에도 메뉴 그림이 비는 캡처 없음",
+      "ok": true,
+      "detail": "0/10장"
+    },
+    {
+      "size": "1024x768",
+      "check": "처음 방문: 메뉴 그림 넷을 한 번씩만 요청",
+      "ok": true,
+      "detail": "['play.png', 'dex.png', 'pencil.png', 'yard.png']"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩을 지운 뒤(잠긴 처음 화면): (이전 코드) 알림이 버튼을 덮음 — 재현",
+      "ok": true,
+      "detail": "{\"box\": [106, 786, 285, 822], \"buttons\": [\"install-help\", \"legal\"], \"pokemon\": 0, \"inside\": true}"
+    },
+    {
+      "size": "390x844",
+      "check": "열린 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [22, 501, 368, 573], \"buttons\": [], \"pokemon\": 4, \"inside\": true}"
+    },
+    {
+      "size": "390x844",
+      "check": "처음부터 다시 한 뒤(열린 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [66, 537, 324, 573], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩을 지운 뒤(잠긴 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [106, 551, 285, 587], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "390x844",
+      "check": "잠긴 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [22, 515, 368, 587], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "390x844",
+      "check": "오류 없음(알림 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "390x844",
+      "check": "설정 창이 떠 있을 때의 알림 자리는 이전과 같음",
+      "ok": true,
+      "detail": "{\"\\uc804\": [75, 786, 315, 822], \"\\ud6c4\": [75, 786, 315, 822]}"
+    },
+    {
+      "size": "390x844",
+      "check": "old-서비스 워커가 처음 방문 중에 페이지를 넘겨받음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "old-넘겨받기 전에는 메뉴 그림 넷이 보임",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "size": "390x844",
+      "check": "(이전 코드) 넘겨받은 직후 메뉴 그림이 빔 — 재현",
+      "ok": true,
+      "detail": "3/17장"
+    },
+    {
+      "size": "390x844",
+      "check": "(이전 코드) 메뉴 그림 넷을 한 번 넘게 요청 — 재현",
+      "ok": true,
+      "detail": "['play.png', 'dex.png', 'pencil.png', 'yard.png', 'play.png', 'dex.png', 'pencil.png', 'yard.png', 'play.png', 'dex.png', 'pencil.png', 'yard.png', 'play.png', 'dex.png', 'pencil.png', 'yard.png']"
+    },
+    {
+      "size": "390x844",
+      "check": "서비스 워커가 처음 방문 중에 페이지를 넘겨받음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "넘겨받기 전에는 메뉴 그림 넷이 보임",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "size": "390x844",
+      "check": "처음 방문: 넘겨받은 뒤에도 메뉴 그림이 비는 캡처 없음",
+      "ok": true,
+      "detail": "0/17장"
+    },
+    {
+      "size": "390x844",
+      "check": "처음 방문: 메뉴 그림 넷을 한 번씩만 요청",
+      "ok": true,
+      "detail": "['play.png', 'dex.png', 'pencil.png', 'yard.png']"
+    },
+    {
+      "size": "844x390",
+      "check": "열린 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [504, 256, 822, 376], \"buttons\": [], \"pokemon\": 4, \"inside\": true}"
+    },
+    {
+      "size": "844x390",
+      "check": "처음부터 다시 한 뒤(열린 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [521, 336, 805, 376], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "844x390",
+      "check": "수첩을 지운 뒤(잠긴 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [564, 336, 762, 376], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "844x390",
+      "check": "잠긴 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [504, 256, 822, 376], \"buttons\": [], \"pokemon\": 4, \"inside\": true}"
+    },
+    {
+      "size": "844x390",
+      "check": "오류 없음(알림 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "844x390",
+      "check": "설정 창이 떠 있을 때의 알림 자리는 이전과 같음",
+      "ok": true,
+      "detail": "{\"\\uc804\": [290, 328, 554, 368], \"\\ud6c4\": [290, 328, 554, 368]}"
+    },
+    {
+      "size": "768x1024",
+      "check": "열린 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [124, 634, 644, 706], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "768x1024",
+      "check": "처음부터 다시 한 뒤(열린 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [255, 670, 514, 706], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "768x1024",
+      "check": "수첩을 지운 뒤(잠긴 처음 화면): 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [294, 701, 474, 737], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "768x1024",
+      "check": "잠긴 처음 화면·두 줄 알림: 알림이 버튼과 겹치지 않고 화면 안",
+      "ok": true,
+      "detail": "{\"box\": [124, 665, 644, 737], \"buttons\": [], \"pokemon\": 2, \"inside\": true}"
+    },
+    {
+      "size": "768x1024",
+      "check": "오류 없음(알림 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "768x1024",
+      "check": "설정 창이 떠 있을 때의 알림 자리는 이전과 같음",
+      "ok": true,
+      "detail": "{\"\\uc804\": [264, 966, 504, 1002], \"\\ud6c4\": [264, 966, 504, 1002]}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 잠긴 처음 화면(4개)",
+      "ok": true,
+      "detail": "{\"전\": {\"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"44x44\"], \"icon-dex\": [\"/img/art/icons/dex.png\", \"none\", \"40x40\"], \"icon-pencil\": [\"/img/art/icons/pencil.png\", \"none\", \"40x40\"], \"icon-yard\": [\"/img/art/icons/yard.png\", \"none\", \"40x40\"]}, \"후\": {\"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"44x44\"], \"icon-dex\": [\"/img/art/icons/dex.png\", \"none\", \"40x40\"], \"icon-pencil\": [\"/img/art/icons/pencil.png\", \"none\", \"40x40\"], \"icon-yard\": [\"/img/art/icons/yard.png\", \"none\", \"40x40\"]}}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 튜토리얼 첫 카드(3개)",
+      "ok": true,
+      "detail": "{\"전\": {\"icon-home\": [\"/img/art/icons/home.png\", \"none\", \"34x34\"], \"icon-map\": [\"/img/art/icons/map.png\", \"none\", \"48x48\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"36x36\"]}, \"후\": {\"icon-home\": [\"/img/art/icons/home.png\", \"none\", \"34x34\"], \"icon-map\": [\"/img/art/icons/map.png\", \"none\", \"48x48\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"36x36\"]}}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 수첩을 연 뒤 화면(1개)",
+      "ok": true,
+      "detail": "{\"전\": {\"icon-home\": [\"/img/art/icons/home.png\", \"none\", \"34x34\"]}, \"후\": {\"icon-home\": [\"/img/art/icons/home.png\", \"none\", \"34x34\"]}}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 열린 처음 화면(6개)",
+      "ok": true,
+      "detail": "{\"전\": {\"icon-back\": [\"/img/art/icons/back.png\", \"none\", \"34x34\"], \"icon-settings\": [\"/img/art/icons/settings.png\", \"none\", \"26x26\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"44x44\"], \"icon-dex\": [\"/img/art/icons/dex.png\", \"none\", \"40x40\"], \"icon-pencil\": [\"/img/art/icons/pencil.png\", \"none\", \"40x40\"], \"icon-yard\": [\"/img/art/icons/yard.png\", \"none\", \"40x40\"]}, \"후\": {\"icon-back\": [\"/img/art/icons/back.png\", \"none\", \"34x34\"], \"icon-settings\": [\"/img/art/icons/settings.png\", \"none\", \"26x26\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"44x44\"], \"icon-dex\": [\"/img/art/icons/dex.png\", \"none\", \"40x40\"], \"icon-pencil\": [\"/img/art/icons/pencil.png\", \"none\", \"40x40\"], \"icon-yard\": [\"/img/art/icons/yard.png\", \"none\", \"40x40\"]}}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 설정(모두 펼침)(20개)",
+      "ok": true,
+      "detail": "{\"전\": {\"icon-back\": [\"/img/art/icons/back.png\", \"none\", \"24x24\"], \"icon-settings\": [\"/img/art/icons/settings.png\", \"none\", \"26x26\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"24x24\"], \"icon-dex\": [\"/img/art/icons/dex.png\", \"none\", \"40x40\"], \"icon-pencil\": [\"/img/art/icons/pencil.png\", \"none\", \"24x24\"], \"icon-yard\": [\"/img/art/icons/yard.png\", \"none\", \"40x40\"], \"icon-close\": [\"/img/art/icons/close.png\", \"none\", \"24x24\"], \"icon-sound-on\": [\"/img/art/icons/sound-on.png\", \"none\", \"24x24\"], \"icon-sound-off\": [\"/img/art/icons/sound-off.png\", \"none\", \"24x24\"], \"icon-star\": [\"/img/art/icons/star.png\", \"none\", \"20x20\"], \"icon-math\": [\"/img/art/icons/math.png\", \"none\", \"24x24\"], \"icon-korean\": [\"/img/art/icons/korean.png\", \"none\", \"24x24\"], \"icon-english\": [\"/img/art/icons/english.png\", \"none\", \"24x24\"], \"icon-creative\": [\"/img/art/icons/creative.png\", \"none\", \"24x24\"], \"icon-hint\": [\"/img/art/icons/hint.png\", \"none\", \"24x24\"], \"icon-partner\": [\"/img/art/icons/partner.png\", \"none\", \"24x24\"], \"icon-gift\": [\"/img/art/icons/gift.png\", \"none\", \"24x24\"], \"icon-map\": [\"/img/art/icons/map.png\", \"none\", \"24x24\"], \"icon-retry\": [\"/img/art/icons/retry.png\", \"none\", \"24x24\"], \"icon-music-on\": [\"/img/art/icons/music-on.png\", \"none\", \"24x24\"]}, \"후\": {\"icon-back\": [\"/img/art/icons/back.png\", \"none\", \"24x24\"], \"icon-settings\": [\"/img/art/icons/settings.png\", \"none\", \"26x26\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"24x24\"], \"icon-dex\": [\"/img/art/icons/dex.png\", \"none\", \"40x40\"], \"icon-pencil\": [\"/img/art/icons/pencil.png\", \"none\", \"24x24\"], \"icon-yard\": [\"/img/art/icons/yard.png\", \"none\", \"40x40\"], \"icon-close\": [\"/img/art/icons/close.png\", \"none\", \"24x24\"], \"icon-sound-on\": [\"/img/art/icons/sound-on.png\", \"none\", \"24x24\"], \"icon-sound-off\": [\"/img/art/icons/sound-off.png\", \"none\", \"24x24\"], \"icon-star\": [\"/img/art/icons/star.png\", \"none\", \"20x20\"], \"icon-math\": [\"/img/art/icons/math.png\", \"none\", \"24x24\"], \"icon-korean\": [\"/img/art/icons/korean.png\", \"none\", \"24x24\"], \"icon-english\": [\"/img/art/icons/english.png\", \"none\", \"24x24\"], \"icon-creative\": [\"/img/art/icons/creative.png\", \"none\", \"24x24\"], \"icon-hint\": [\"/img/art/icons/hint.png\", \"none\", \"24x24\"], \"icon-partner\": [\"/img/art/icons/partner.png\", \"none\", \"24x24\"], \"icon-gift\": [\"/img/art/icons/gift.png\", \"none\", \"24x24\"], \"icon-map\": [\"/img/art/icons/map.png\", \"none\", \"24x24\"], \"icon-retry\": [\"/img/art/icons/retry.png\", \"none\", \"24x24\"], \"icon-music-on\": [\"/img/art/icons/music-on.png\", \"none\", \"24x24\"]}}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 도감 상세(11개)",
+      "ok": true,
+      "detail": "{\"전\": {\"icon-home\": [\"/img/art/icons/home.png\", \"none\", \"34x34\"], \"icon-partner\": [\"/img/art/icons/partner.png\", \"none\", \"16x16\"], \"icon-lock\": [\"/img/art/icons/lock.png\", \"none\", \"16x16\"], \"icon-sound-on\": [\"/img/art/icons/sound-on.png\", \"none\", \"28x28\"], \"icon-height\": [\"none\", \"/img/ui/arrow-right.png\", \"16x16\"], \"icon-weight\": [\"none\", \"/img/ui/book.png\", \"16x16\"], \"icon-star\": [\"/img/art/icons/star.png\", \"none\", \"16x16\"], \"icon-heart\": [\"none\", \"/img/ui/heart.png\", \"16x16\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"16x16\"], \"icon-check\": [\"none\", \"/img/ui/check.png\", \"16x16\"], \"icon-arrow-right\": [\"none\", \"/img/ui/arrow-right.png\", \"16x16\"]}, \"후\": {\"icon-home\": [\"/img/art/icons/home.png\", \"none\", \"34x34\"], \"icon-partner\": [\"/img/art/icons/partner.png\", \"none\", \"16x16\"], \"icon-lock\": [\"/img/art/icons/lock.png\", \"none\", \"16x16\"], \"icon-sound-on\": [\"/img/art/icons/sound-on.png\", \"none\", \"28x28\"], \"icon-height\": [\"none\", \"/img/ui/arrow-right.png\", \"16x16\"], \"icon-weight\": [\"none\", \"/img/ui/book.png\", \"16x16\"], \"icon-star\": [\"/img/art/icons/star.png\", \"none\", \"16x16\"], \"icon-heart\": [\"none\", \"/img/ui/heart.png\", \"16x16\"], \"icon-play\": [\"/img/art/icons/play.png\", \"none\", \"16x16\"], \"icon-check\": [\"none\", \"/img/ui/check.png\", \"16x16\"], \"icon-arrow-right\": [\"none\", \"/img/ui/arrow-right.png\", \"16x16\"]}}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 튜토리얼 첫 배틀(boy)(2개)",
+      "ok": true,
+      "detail": "{\"전\": {\"gb-trainer@battle\": [\"/img/art/trainer-back-boy.webp\", \"none\", \"317x676\"], \"icon-sound-on@battle\": [\"/img/art/icons/sound-on.png\", \"none\", \"24x24\"]}, \"후\": {\"gb-trainer@battle\": [\"/img/art/trainer-back-boy.webp\", \"none\", \"317x676\"], \"icon-sound-on@battle\": [\"/img/art/icons/sound-on.png\", \"none\", \"24x24\"]}}"
+    },
+    {
+      "size": "1024x768",
+      "check": "아이콘 그림이 이전과 같음: 튜토리얼 첫 배틀(girl)(2개)",
+      "ok": true,
+      "detail": "{\"전\": {\"gb-trainer@battle\": [\"/img/art/trainer-back-girl.webp\", \"none\", \"317x676\"], \"icon-sound-on@battle\": [\"/img/art/icons/sound-on.png\", \"none\", \"24x24\"]}, \"후\": {\"gb-trainer@battle\": [\"/img/art/trainer-back-girl.webp\", \"none\", \"317x676\"], \"icon-sound-on@battle\": [\"/img/art/icons/sound-on.png\", \"none\", \"24x24\"]}}"
+    }
+  ]
+}
