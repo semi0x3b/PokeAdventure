@@ -46,7 +46,7 @@ function gameHarness(count, companions = [1, 2], liveStorage = null) {
   const gameSource = source('js/game.js');
   const startup = gameSource.lastIndexOf('  title();\n');
   assert.ok(startup > 0);
-  const exposed = `window.__party = { partyIds, chooseParty, partyPanel, partyPicker, setPartner, clearPartner, updateCompanions, seatCompanions, createField, fieldScreen, battleScreen, throwBall,
+  const exposed = `window.__party = { partyIds, chooseParty, partyPanel, partyPicker, setPartner, clearPartner, updateCompanions, seatCompanions, createField, fieldScreen, battleScreen, throwBall, companionShape, lineSqueeze,
     get field() { return field; }, set field(value) { field = value; }, get battle() { return battle; }, set battle(value) { battle = value; }, set screen(value) { screen = value; },
     set region(value) { region = value; } };})();`;
   vm.runInContext(gameSource.slice(0, startup) + exposed, context);
@@ -151,4 +151,41 @@ test('50번째 포획은 새 동행 칸을 자동으로 채우며 배틀에는 �
     assert.match(html, /back\/1\./);
     assert.doesNotMatch(html, /back\/(?:2|50)\./);
   }
+});
+
+test('필드 동행 크기는 선 높이로 맞춘다: 날개를 편 폭이 넓어도 작아지지 않는다', () => {
+  const env = gameHarness(50, [1, 2, 3]);
+  const frame = (width, height) => ({ frameWidth: 96, frameHeight: 96, frameGeometry: [[{ ground: [48, 80], bounds: [48 - width / 2, 80 - height, width, height] }]] });
+  // 1: 날개 넓은 새(폭 61·높이 45도트, 파이어와 같은 비율), 2: 폭과 높이가 비슷한 포켓몬(30×30), 3: 납작한 포켓몬(22×16)
+  env.window.FIELD_SPRITES = { 1: { walk: frame(61, 45) }, 2: { walk: frame(30, 30) }, 3: { walk: frame(22, 16) } };
+  env.window.devicePixelRatio = 2;
+  const [bird, round, flat] = [1, 2, 3].map(id => env.party.companionShape(id, 4, 64));
+  assert.equal(bird.scale, 1.5, '19도트×4배 ÷ 높이 45 = 1.69 → 기기 배율 단위 1.5배(폭 61로 재던 때는 1배)');
+  assert.equal(round.scale, 2.5);
+  assert.equal(flat.scale, 5);
+  // 선 높이(px)는 서로 비슷하다(모두 같은 크기, 2026-11-14).
+  for (const [shape, height] of [[bird, 45], [round, 30], [flat, 16]]) assert.ok(Math.abs(shape.scale * height - 76) <= 9, String(shape.scale * height));
+  assert.equal(bird.right - bird.left, 61 * 1.5, '몸통 상자 가로는 그림 폭의 중앙값');
+});
+
+test('세로 폰에서 동행 줄 당기기: 끝 동행의 그림 끝이 화면 반쪽 안에 들어오는 비율을 고른다', () => {
+  const env = gameHarness(50, [1, 2, 3]);
+  const shape = (half, tip) => ({ left: -half, right: half, draw: { left: -tip, right: tip } });
+  const trio = [shape(27, 45), shape(40, 52), shape(27, 42)];
+  const trainerHalf = 18, slack = 4.8;
+  assert.equal(env.party.lineSqueeze(trio, trainerHalf, slack, 512 - 6), 1, '아이패드 가로는 그대로');
+  assert.equal(env.party.lineSqueeze(trio, trainerHalf, slack, NaN), 1, '화면 폭을 모르면 그대로');
+  assert.equal(env.party.lineSqueeze([], trainerHalf, slack, 189), 1);
+  const squeeze = env.party.lineSqueeze(trio, trainerHalf, slack, 189);
+  assert.ok(squeeze > .6 && squeeze < 1, String(squeeze));
+  // 좁힌 발밑 상자로 줄을 세웠을 때 동행마다 그림 끝(가운데 + tip)이 189px 안.
+  let center = trainerHalf;
+  let previousHalf = 0;
+  for (const item of trio) {
+    const half = item.right * squeeze;
+    center += previousHalf + slack + half;
+    previousHalf = half;
+    assert.ok(center + item.draw.right <= 189 + 1e-6, String(center + item.draw.right));
+  }
+  assert.equal(env.party.lineSqueeze([shape(60, 90), shape(60, 90), shape(60, 90)], trainerHalf, slack, 189), .4, '옆으로 아주 긴 셋은 0.4에서 멈춘다');
 });

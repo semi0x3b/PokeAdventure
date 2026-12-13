@@ -3864,7 +3864,27 @@
     if (!horizontal && ay && ax < ay * 1.3) return dy > 0 ? 'front' : 'back';
     return CompanionView.directionOf(dx, dy, previous);
   }
-  function updateCompanions(dt, view, sizes, margin) {
+  // 세로 폰은 화면이 좁아 동행 셋이 옆으로 한 줄로 서면 끝 동행이 화면 밖으로 나간다(카메라는 늘 트레이너가 가운데, 390px 폭이면
+  // 반쪽 195px 에 트레이너 반폭 18 + 동행 셋 57×3 + 여유가 안 들어간다). 줄이 반쪽(room px)에 들어가도록 발밑 상자의 가로를
+  // 좁히는 비율(1이면 그대로)을 돌려준다. 끈 길이·겹침 판정이 모두 발밑 상자로 재므로 줄 전체가 그만큼 당겨지고,
+  // 옆 동행과는 그림이 조금 겹친다. 끝 동행뿐 아니라 가운데 동행의 날개 끝(shape.draw)도 화면 안에 들어오는 가장 작은 비율을 고른다.
+  // ponytail: 옆으로 아주 긴 동행 셋(롱스톤·갸라도스 등)은 LINE_SQUEEZE_MIN 에서 멈춰 끝이 조금 잘릴 수 있다. 문제가 되면 둘째 줄로 접기.
+  const LINE_SQUEEZE_MIN = .4;
+  const LINE_EDGE = 6; // 끝 동행과 화면 끝 사이(px)
+  function lineSqueeze(shapes, trainerHalf, slack, room) {
+    if (!(room > 0)) return 1;
+    let squeeze = 1;
+    let ahead = 0; // 앞 동행들의 몸통 폭 합(좁혀지는 길이)
+    shapes.forEach((shape, index) => {
+      const half = (shape.right - shape.left) / 2;
+      const tip = Math.max(-shape.draw.left, shape.draw.right);
+      const fixed = trainerHalf + slack * (index + 1) + tip;
+      squeeze = Math.min(squeeze, (room - fixed) / (ahead + half));
+      ahead += half * 2;
+    });
+    return Math.max(LINE_SQUEEZE_MIN, squeeze);
+  }
+  function updateCompanions(dt, view, sizes, margin, insets = NO_INSETS) {
     const ids = partyIds();
     const capacity = R.companionCapacity(S.state.caught);
     field.followers.length = capacity;
@@ -3873,6 +3893,12 @@
     const maxStep = trainerSpeed(view) * 1.6 * dt;
     const slack = sizes.tile * FOLLOW_SLACK_TILES;
     let leaderBox = footing(trainerBox(field.player, sizes, size), sizes, TRAINER_FOOT_TILES);
+    const shapes = window.CompanionView ? ids.slice(0, capacity).filter(Boolean).map(id => companionShape(id, sizes.companion, sizes.tile)) : [];
+    const squeeze = lineSqueeze(shapes, boxCenter(leaderBox).w, slack, view.width / 2 - Math.max(insets.left, insets.right) - LINE_EDGE);
+    const narrowed = box => {
+      const trim = (box.right - box.left) * (1 - squeeze) / 2;
+      return { ...box, left: box.left + trim, right: box.right - trim };
+    };
     // 앞 사람 모두(트레이너·앞 동행): 이들과 발밑이 겹치면 옆으로 비켜선다.
     const blockers = [leaderBox];
     const step = Math.hypot(field.step?.x || 0, field.step?.y || 0);
@@ -3882,7 +3908,7 @@
       const id = ids[slot];
       if (!id || !window.CompanionView) { field.followers[slot] = null; continue; }
       const shape = companionShape(id, sizes.companion, sizes.tile);
-      const footOf = point => footing(shapeBox(shape, point, size), sizes, COMPANION_FOOT_TILES);
+      const footOf = point => narrowed(footing(shapeBox(shape, point, size), sizes, COMPANION_FOOT_TILES));
       const lead = boxCenter(leaderBox);
       const reachX = lead.w + boxCenter(footOf({ x: 0, y: 0 })).w + slack;
       const reachY = lead.h + boxCenter(footOf({ x: 0, y: 0 })).h + slack;
@@ -4630,7 +4656,7 @@
       updateTracks(dt, view, moved);
     }
     if (field.riding) seatCompanions(sizes);
-    else updateCompanions(paused ? 0 : dt, view, sizes, margin);
+    else updateCompanions(paused ? 0 : dt, view, sizes, margin, insets);
     // 카메라는 부드럽게 따라가고(모션 줄이기에서는 바로), 지도 밖은 보여 주지 않는다. 도트가 흐려지지 않게 정수 px 로 옮긴다.
     followCamera(view, paused ? 0 : reduced ? 1 : Math.min(1, dt * 5));
     const cameraX = Math.round(field.camera.x * view.size), cameraY = Math.round(field.camera.y * view.size);
@@ -4774,8 +4800,10 @@
   }
   // 동행 그림의 배율과 발 기준 사각형(px). 걷기·쉬기 모든 프레임의 그림 경계를 합쳐 한 배율로 키운다(같은 포켓몬은 늘 같은 배율).
   // 필드 동행은 키와 상관없이 모두 같은 크기(2026-11-14 사용자 「여긴 크기 비례하지말고 다 같은 크기로해」, 키 비례는 배틀만):
-  // 몸통 크기(장면별 그림 폭·높이 중앙값 중 큰 쪽)가 지도 배율로 COMPANION_BODY_DOTS 도트가 되게, 트레이너(몸 21도트)보다 살짝 작게.
-  // 가장 긴 변 대신 중앙값을 쓰는 건 옆모습 꼬리(피카츄 30도트, 중앙값 24)·땅 파는 장면(디그다) 한 장 때문에 몸이 작아지지 않게.
+  // 선 높이(장면별 그림 높이의 중앙값)가 지도 배율로 COMPANION_BODY_DOTS 도트가 되게, 트레이너(몸 21도트)보다 살짝 작게.
+  // 폭은 재지 않는다 — 폭·높이 중 큰 쪽으로 재던 때는 날개를 편 폭(파이어 61도트, 높이 45)에 맞춰 줄여 날개 큰 포켓몬만 작았다
+  // (2026-12-13 「파이어는 픽셀이 왜 이렇게 작아?」, docs/qa/pixel-pokemon-size). 가장 큰 장면 대신 중앙값을 쓰는 건 땅 파는 장면(디그다)
+  // 한 장 때문에 몸이 작아지지 않게.
   // 배율은 기기 배율 단위(3배 폰은 1/3)로만 골라 도트 한 칸이 기기 픽셀 정수 개로 고르게 그려지고, 1배 아래로는 내려가지 않는다.
   // 픽셀 시트가 없으면 3D 대체 그림 크기 extent(px) 정사각.
   const COMPANION_BODY_DOTS = 19;
@@ -4819,8 +4847,7 @@
     let shape;
     if (widest && tallest) {
       const mapScale = Math.max(1, Math.round(scale));
-      const body = Math.max(medianBound(data, 2), medianBound(data, 3));
-      const whole = Math.max(1, Math.round(COMPANION_BODY_DOTS * mapScale / body * steps) / steps);
+      const whole = Math.max(1, Math.round(COMPANION_BODY_DOTS * mapScale / medianBound(data, 3) * steps) / steps);
       // 몸통 상자: 가로는 장면별 그림 폭의 중앙값을 발 가운데에 둔 폭, 세로는 모든 장면을 합친 범위. 끈 길이·발밑 겹침
       // (updateCompanions)은 이 상자로 잰다. 모든 장면을 합친 폭은 옆모습 꼬리까지 들어가(피카츄 40도트, 중앙값 23) 끈이 길어지고
       // 세로 폰에서 옆으로 걸으면 둘째 동행이 화면 밖으로 밀려났다(2026-11-13). 꼬리·귀가 옆 동행과 조금 겹쳐 그려지는 건 괜찮다.
