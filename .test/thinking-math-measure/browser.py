@@ -23,6 +23,7 @@ SHOTS = [
     ('clock-half-6', 6, "q => q.pattern === 'clock-half' && q.answer === '3시 30분'"),
     ('clock-hour-pick-6', 6, "q => q.pattern === 'clock-hour-pick' && q.answer === 'clock:4:00'"),
     ('clock-later-6', 6, "q => q.pattern === 'clock-later' && q.answer === '4시'"),
+    ('clock-later-7', 7, "q => q.pattern === 'clock-later' && q.answer === '3시 30분'"),
     ('clock-minutes', 7, "q => q.pattern === 'clock-minutes' && q.answer === '3시 25분'"),
     ('clock-minutes-pick', 7, "q => q.pattern === 'clock-minutes-pick' && q.answer === 'clockm:4:35'"),
     ('length-compare', 5, "q => q.pattern === 'length-compare' && q.difficulty === 1 && /긴/.test(q.prompt)"),

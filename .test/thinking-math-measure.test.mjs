@@ -151,13 +151,18 @@ test('몇 시 몇 분: 바늘이 가리키는 시각이 정답, 5분 단위이�
   }
 });
 
-test('시간 뒤: 그림 시각에 문제 글의 시간을 더하면 정답', () => {
+test('시간 뒤: 그림 시각에 문제 글의 시간을 더하면 정답이고, 시작 시각은 글에 없이 그림으로만 보인다', () => {
   for (const question of ofPattern('clock-later')) {
     const start = readClock(question.visual);
     const minutes = /1시간 뒤/.test(question.prompt) ? 60 : 30;
     const total = (start.hour % 12) * 60 + start.minute + minutes;
     assert.equal(question.answer, clockText({ hour: Math.floor(total / 60) % 12 || 12, minute: total % 60 }), question.id);
-    assert.ok(plain(question.prompt).startsWith(`${clockText(start)}에서`), question.id);
+    // 「3시에서 30분 뒤는 몇 시 몇 분?」처럼 시작 시각을 글에 쓰면 답 「3시 30분」을 글의 두 말로 이어 붙인다(2026-12-14).
+    assert.ok(plain(question.prompt).startsWith('시계에서'), question.id);
+    assert.ok(!/\d\s*시(?!간)/.test(plain(question.prompt)), `${question.id}: 문제 글에 시각`);
+    // 읽어 주는 말은 문제 뒤에 보기(시각)를 읽는다. 문제 부분만 본다.
+    const asked = Narration.textFor(question).split('보기를 들어')[0];
+    assert.ok(asked.startsWith('시계에서') && !/\d\s*시(?!간)/.test(asked), `${question.id}: 읽어 주는 문제에 시각 ${asked}`);
   }
 });
 
@@ -186,6 +191,8 @@ test('나이(2026-12-13 세미 님): 시계 몇 시·30분·1시간 뒤·블록�
     patternsAt[age] = new Set(served.map(question => question.pattern));
     const ruler = served.filter(question => question.pattern === 'length-ruler');
     const later = served.filter(question => question.pattern === 'clock-later');
+    // 소리 꺼짐으로 실제 나온 시간 뒤 문제도 시작 시각은 그림으로만 보인다(글·읽는 문장에 「몇 시」 없음).
+    assert.ok(later.every(question => !/\d\s*시(?!간)/.test(plain(question.prompt)) && !/\d\s*시(?!간)/.test(question.spoken || '')), `${age}세 시간 뒤: 글에 시각`);
     if (age === 6) {
       assert.ok(ruler.length && ruler.every(question => spec(question.visual).s === 0), '6세 자는 0부터만');
       assert.ok(later.length && later.every(question => /1시간 뒤/.test(question.prompt)), '6세는 1시간 뒤만');

@@ -2573,17 +2573,18 @@
     }
   }
   // 시간 뒤: 정각에서 1시간 뒤는 6세부터, 30분 뒤는 7세부터. 시계 그림은 지금 시각(몇 시·30분 시계 그대로).
+  // 시작 시각은 문제 글에 쓰지 않고 그림으로만 보인다(2026-12-14): 「3시에서 30분 뒤」는 답 「3시 30분」을 글의 두 말로 이어 붙이게 된다.
   for (let hour = 1; hour <= 12; hour++) {
     const next = hourAfter(hour, 1);
-    add('math', 2, `${glue(`${hour}시`)}에서 1시간 뒤는 ${glue('몇 시일까요?')}`, `${next}시`, [`${hourAfter(hour, -1)}시`, `${hourAfter(hour, 2)}시`, `${hour}시 30분`], {
+    add('math', 2, `시계에서 1시간 뒤는 ${glue('몇 시일까요?')}`, `${next}시`, [`${hour}시`, `${hourAfter(hour, -1)}시`, `${hour}시 30분`], {
       ...SIX_UP, kind: 'clock', pattern: 'clock-later', visual: clockToken(hour, 0), hint: '1시간이 지나면 짧은 바늘이 다음 수로 가!'
     });
     if (hour % 2) {
-      add('math', 2, `${glue(`${hour}시`)}에서 30분 뒤는 ${glue('몇 시 몇 분일까요?')}`, `${hour}시 30분`, [`${next}시`, `${next}시 30분`, `${hour}시`], {
+      add('math', 2, `시계에서 30분 뒤는 ${glue('몇 시 몇 분일까요?')}`, `${hour}시 30분`, [`${next}시`, `${next}시 30분`, `${hour}시`], {
         kind: 'clock', pattern: 'clock-later', visual: clockToken(hour, 0), hint: '30분이 지나면 긴 바늘이 반 바퀴 돌아 6을 가리켜!'
       });
     } else {
-      add('math', 2, `${glue(`${hour}시 30분`)}에서 30분 뒤는 ${glue('몇 시일까요?')}`, `${next}시`, [`${hour}시`, `${next}시 30분`, `${hourAfter(hour, 2)}시`], {
+      add('math', 2, `시계에서 30분 뒤는 ${glue('몇 시일까요?')}`, `${next}시`, [`${hour}시`, `${next}시 30분`, `${hourAfter(hour, 2)}시`], {
         kind: 'clock', pattern: 'clock-later', visual: clockToken(hour, 30), hint: '30분이 지나면 긴 바늘이 반 바퀴 돌아 12를 가리켜!'
       });
     }
