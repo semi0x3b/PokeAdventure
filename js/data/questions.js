@@ -21,6 +21,7 @@
       prompt,
       spoken: area === 'math' ? equationSpoken(prompt) : blankSpoken(prompt),
       ...extra,
+      ...sumPicture(area, prompt, answer, extra),
       // 따라 쓰기는 보기를 고르지 않고 쓴 글씨를 채점하므로 보기가 없다.
       options: extra.trace ? [] : options.slice(offset).concat(options.slice(0, offset)),
       answer: String(answer)
@@ -40,6 +41,38 @@
     if ((match = /^□ − (\d+) = (\d+)$/.exec(prompt))) return `어떤 수에서 ${numberWithJosa(match[1], '을', '를')} 빼면 ${numberWithJosa(match[2], '이', '가')} 될까요?`;
     if ((match = /^(.+) = (\d+) × □$/.exec(prompt))) return `${numberWithJosa(sayOperators(match[1]), '은', '는')} ${match[2]} 곱하기 몇일까요?`;
     return prompt;
+  }
+  // 6세 이하 그림 힌트(lat.md/math-picture-hints-2026-12-13.md): 20까지의 덧셈·뺄셈 식을 세어 볼 무더기로 바꿔 question.sum 에 둔다.
+  // 그리는 쪽은 js/learning-art.js sumHtml, 수학 나이 6세 이하에서만 쓴다(game.js sumPictured). 7세부터는 이 값을 보지 않는다.
+  // + 는 새 무더기, − 는 지금까지 그린 것의 끝에서부터 떠나는 친구(gone, 뺀 차례대로). □ 는 정답 수만큼 그리고 ask 로 표시한다
+  // (all: 그 무더기 전체가 빈칸, gone: 떠난 친구가 빈칸). 세로셈처럼 글이 식이 아니면 없다.
+  const SUM_KINDS = ['add', 'subtract'];
+  const SUM_MAX = 20;
+  function sumPicture(area, prompt, answer, extra) {
+    if (area !== 'math' || !SUM_KINDS.includes(extra.kind) || !(extra.level <= SUM_MAX)) return null;
+    const tokens = prompt.split(' = ')[0].match(/□|\d+|[+−]/g);
+    if (!tokens || !/^(□|\d+)( [+−] (□|\d+))+ = /.test(prompt)) return null;
+    const groups = [];
+    let minus = false;
+    for (const token of tokens) {
+      if (token === '+' || token === '−') { minus = token === '−'; continue; }
+      const blank = token === '□';
+      const count = blank ? Number(answer) : Number(token);
+      if (!minus) {
+        groups.push({ count, gone: [], ...(blank ? { ask: 'all' } : {}) });
+        continue;
+      }
+      let leaving = count;
+      for (let index = groups.length - 1; index >= 0 && leaving > 0; index--) {
+        const group = groups[index];
+        const here = Math.min(leaving, group.count - group.gone.reduce((total, value) => total + value, 0));
+        if (!here) continue;
+        group.gone.push(here);
+        if (blank) group.ask = 'gone';
+        leaving -= here;
+      }
+    }
+    return { sum: groups };
   }
   // 빈칸 표시(□·____) → 「빈칸」. 빈칸 뒤 조사는 「빈칸」에 맞춘다(‘나는 □□로’ → ‘나는 빈칸으로’).
   // 그림 이름 빈칸(‘그림 이름 나□의 빈칸에는’)은 이름을 먼저 끊어 읽는다.
@@ -78,7 +111,9 @@
       ? (bundled ? '왼쪽 그림에서 오른쪽 그림만큼 덜어 내자. 10개 묶음부터!' : '왼쪽 그림에서 오른쪽 그림만큼 덜어 내 보자!')
       : (bundled ? '묶음 하나는 10개야. 묶음부터 세어 보자!' : '그림을 하나씩 세어 보자!');
     add('math', largest <= 10 ? 1 : 2, `${a} ${minus ? '−' : '+'} ${b} = 얼마일까요?`, answer, numberDistractors(answer), {
-      kind: minus ? 'subtract' : 'add', pattern: minus ? 'subtract' : 'add', level: mathLevel(largest), counting: { left: a, right: b, minus }, hint
+      kind: minus ? 'subtract' : 'add', pattern: minus ? 'subtract' : 'add', level: mathLevel(largest), counting: { left: a, right: b, minus }, hint,
+      // 6세 이하 그림 힌트는 떠난 친구를 같은 무더기 안에서 흐리게 그려 「오른쪽 그림」이 없다.
+      ...(minus ? { sumHint: '흐려진 친구는 떠났어. 남은 친구를 세어 보자!' } : {})
     });
   }
   for (let count = 1; count <= 10; count++) {

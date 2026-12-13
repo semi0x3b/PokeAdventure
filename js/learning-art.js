@@ -307,11 +307,11 @@
     const source = picture(word);
     return source ? { className: 'is-learn', style: `--count-art:${fullUrl(source)}` } : null;
   }
+  const questionNumber = question => Number(String(question?.id || '').replace(/\D/g, '')) || 0;
   function countingArt(question) {
     const prompt = String(question?.prompt || '');
     const pool = [...(/몇 개/.test(prompt) ? [] : COUNT_POKEMON), ...COUNT_THINGS];
-    const number = Number(String(question?.id || '').replace(/\D/g, '')) || 0;
-    const choice = pool[number % pool.length];
+    const choice = pool[questionNumber(question) % pool.length];
     if (choice === '몬스터볼') return null;
     return typeof choice === 'number' ? spriteArt(choice) : wordArt(choice);
   }
@@ -332,5 +332,32 @@
     return `<div class="gb-count gb-count--large${art ? ' ' + art.className : ''}"${art ? ` style="${art.style}"` : ''} aria-hidden="true"><span class="gb-count-part">${block(left)}</span><span class="gb-count-part is-unknown"><b class="gb-count-mark">?</b>${block(right)}</span></div>`;
   }
 
-  global.LearningArt = Object.freeze({ html, picture, optionPictures, shapePicture, isSmall, countingArt, tokenPicture, splittingHtml, figurePicture });
+  // 6세 이하 덧셈·뺄셈 그림 힌트(questions.js sumPicture → question.sum, lat.md/math-picture-hints-2026-12-13.md).
+  // 무더기마다 남은 친구 → 떠난 친구(<s>: 흐리게 + X, css/battle-view.css) 순서로 그리고 무더기 사이에 + 를 둔다.
+  // 한 문제 안에서는 같은 도트 포켓몬(문제 id 로 고정, 물건은 쓰지 않는다). 10마리는 다섯씩 두 줄 한 묶음 상자, 나머지는 한 줄 다섯까지 낱개.
+  // 빈칸(□)이 가리키는 쪽은 가르기처럼 점선 테두리 위에 ? 를 단다. 크기(--ball)는 그린 뒤 game.js fitCounting 이 칸에 맞춘다.
+  function sumHtml(question) {
+    const groups = (question?.sum || []).filter(group => group.count > 0);
+    if (!groups.length) return '';
+    const pile = (count, cell) => {
+      if (!count) return '';
+      const tens = Math.floor(count / 10), ones = count % 10;
+      const packs = tens ? `<span class="gb-count-packs" style="--columns:${Math.min(3, tens)}">${`<span class="gb-ten">${cell.repeat(10)}</span>`.repeat(tens)}</span>` : '';
+      const singles = ones ? `<span class="gb-count-ones" style="--columns:${Math.min(5, ones)}">${cell.repeat(ones)}</span>` : '';
+      return `<span class="gb-count-block">${packs}${singles}</span>`;
+    };
+    const row = html => `<span class="gb-count-group">${html}</span>`;
+    const asked = html => `<span class="gb-count-part is-unknown"><b class="gb-count-mark">?</b>${row(html)}</span>`;
+    const groupHtml = ({ count, gone, ask }) => {
+      const kept = pile(count - gone.reduce((total, value) => total + value, 0), '<i></i>');
+      const away = gone.map(value => pile(value, '<s><i></i></s>')).join('');
+      if (ask === 'all') return asked(kept + away);
+      return row(kept + (ask === 'gone' ? asked(away) : away));
+    };
+    // 걷기 그림을 못 찾으면 CSS 기본 낱개(몬스터볼)로 그린다.
+    const art = spriteArt(COUNT_POKEMON[questionNumber(question) % COUNT_POKEMON.length]);
+    return `<div class="gb-count gb-count--large gb-sum${art ? ' ' + art.className : ''}"${art ? ` style="${art.style}"` : ''} aria-hidden="true">${groups.map(groupHtml).join('<b>+</b>')}</div>`;
+  }
+
+  global.LearningArt = Object.freeze({ html, picture, optionPictures, shapePicture, isSmall, countingArt, tokenPicture, splittingHtml, figurePicture, sumHtml, countPokemon: Object.freeze([...COUNT_POKEMON]) });
 })(typeof window === 'undefined' ? globalThis : window);
