@@ -63,6 +63,7 @@ test('5·6세에 나오는 덧셈·뺄셈 문제는 모두 그림 힌트 값이 
       assert.equal(gone, expression.removed, `${label}: 떠난 수`);
       assert.ok(drawn <= 20, `${label}: 20마리까지만 그린다`);
       for (const group of question.sum) assert.ok(total(group.gone) <= group.count, `${label}: 무더기보다 많이 떠날 수 없다`);
+      if (gone) assert.equal(question.sum.length, 1, `${label}: 떠난 친구가 있으면 한 무리로 그린다(「+」 줄에 X 가 없다)`);
       // 아이가 세어서 얻는 수가 정답이다: 빈칸 무더기 전체, 빈칸만큼 떠난 친구, 또는 남은 친구.
       const asked = question.sum.filter(group => group.ask);
       assert.equal(asked.length, expression.blank ? 1 : 0, `${label}: 빈칸 표시`);
@@ -99,8 +100,8 @@ test('뺀 차례대로 떠난 친구를 나누고, 빈칸은 정답만큼 그린
   assert.deepEqual(sumOf('□ − 2 = 9'), [{ count: 11, gone: [2], ask: 'all' }]);
   assert.deepEqual(sumOf('1 + 9 + 2 = 얼마일까요?'), [{ count: 1, gone: [] }, { count: 9, gone: [] }, { count: 2, gone: [] }]);
   assert.deepEqual(sumOf('12 − 2 − 1 = 얼마일까요?'), [{ count: 12, gone: [2, 1] }]);
-  // 뒤 무더기보다 많이 빼면 앞 무더기에서도 떠난다.
-  assert.deepEqual(sumOf('9 + 2 − 6 = 얼마일까요?'), [{ count: 9, gone: [4] }, { count: 2, gone: [2] }]);
+  // 더한 뒤에 빼면 한 무리로 모아 그 끝에서 떠난다. 「+」 줄에 X 가 붙지 않는다.
+  assert.deepEqual(sumOf('9 + 2 − 6 = 얼마일까요?'), [{ count: 11, gone: [6] }]);
   // 0 이 있는 셈: 빈 무더기는 그리지 않는다.
   assert.equal(count(LearningArt.sumHtml(calculation.find(question => question.prompt === '0 + 3 = 얼마일까요?')), /<b>\+<\/b>/g), 0);
   assert.equal(count(LearningArt.sumHtml(calculation.find(question => question.prompt === '3 − 3 = 얼마일까요?')), /<s>/g), 3);

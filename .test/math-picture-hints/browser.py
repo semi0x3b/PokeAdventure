@@ -25,6 +25,13 @@ PAIRS = [
     ('add-ten', '11 + 9 = 얼마일까요?', 'subtract-ten', '20 − 3 = 얼마일까요?'),
     ('three-add-wide', '8 + 2 + 9 = 얼마일까요?', 'blank-subtract-ten', '□ − 9 = 11'),
 ]
+# 더한 뒤 빼는 섞기: 뺄 수가 더한 수보다 큰 것·두 수 어느 쪽보다도 큰 것·남은 친구가 10묶음이 되는 것.
+MIXED = [
+    ('mixed-9-2-6', '9 + 2 − 6 = 얼마일까요?', 'mixed-6-5-8', '6 + 5 − 8 = 얼마일까요?'),
+    ('mixed-2-9-8', '2 + 9 − 8 = 얼마일까요?', 'mixed-5-8-8', '5 + 8 − 8 = 얼마일까요?'),
+    ('mixed-8-9-2', '8 + 9 − 2 = 얼마일까요?', 'mixed-9-9-5', '9 + 9 − 5 = 얼마일까요?'),
+]
+PAIR_SETS = {'all': PAIRS, 'mixed': MIXED}
 
 
 def open_battle(browser, url, size, age, prompts):
@@ -95,11 +102,11 @@ MEASURE = '''() => {
 }'''
 
 
-def shots(browser, url, out, tag, sizes, ages):
+def shots(browser, url, out, tag, sizes, ages, pairs):
     results = {}
     for size_name in sizes:
         for age in ages:
-            for first_name, first, second_name, second in PAIRS:
+            for first_name, first, second_name, second in pairs:
                 context, page, ids = open_battle(browser, url, SIZES[size_name], age, [first, second])
                 try:
                     for name, qid in ((first_name, ids[0]), (second_name, ids[1])):
@@ -209,13 +216,14 @@ def main():
     parser.add_argument('--tag', default='after')
     parser.add_argument('--sizes', default='ipad,phone')
     parser.add_argument('--ages', default='6,7')
+    parser.add_argument('--pairs', default='all', choices=sorted(PAIR_SETS))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         browser = playwright.webkit.launch()
         try:
             if args.mode == 'shots':
-                shots(browser, args.url, args.out, args.tag, args.sizes.split(','), [int(age) for age in args.ages.split(',')])
+                shots(browser, args.url, args.out, args.tag, args.sizes.split(','), [int(age) for age in args.ages.split(',')], PAIR_SETS[args.pairs])
             elif args.mode == 'sweep':
                 sweep(browser, args.url, args.out, args.sizes.split(','))
             else:

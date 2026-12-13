@@ -44,7 +44,7 @@
   }
   // 6세 이하 그림 힌트(lat.md/math-picture-hints-2026-12-13.md): 20까지의 덧셈·뺄셈 식을 세어 볼 무더기로 바꿔 question.sum 에 둔다.
   // 그리는 쪽은 js/learning-art.js sumHtml, 수학 나이 6세 이하에서만 쓴다(game.js sumPictured). 7세부터는 이 값을 보지 않는다.
-  // + 는 새 무더기, − 는 지금까지 그린 것의 끝에서부터 떠나는 친구(gone, 뺀 차례대로). □ 는 정답 수만큼 그리고 ask 로 표시한다
+  // + 는 새 무더기, − 는 지금까지 모인 무리의 끝에서부터 떠나는 친구(gone, 뺀 차례대로). □ 는 정답 수만큼 그리고 ask 로 표시한다
   // (all: 그 무더기 전체가 빈칸, gone: 떠난 친구가 빈칸). 세로셈처럼 글이 식이 아니면 없다.
   const SUM_KINDS = ['add', 'subtract'];
   const SUM_MAX = 20;
@@ -61,6 +61,12 @@
       if (!minus) {
         groups.push({ count, gone: [], ...(blank ? { ask: 'all' } : {}) });
         continue;
+      }
+      // 더한 뒤에 빼면 모인 친구가 한 무리가 되고 그 끝에서 떠난다(9 + 2 − 6 → 11마리 가운데 끝 6마리).
+      // 무더기를 따로 두면 「+」 줄에 X 가 붙어 더한 친구가 떠난 것처럼 보인다.
+      if (groups.length > 1 && !groups.some(group => group.ask)) {
+        const herd = { count: groups.reduce((total, group) => total + group.count, 0), gone: groups.flatMap(group => group.gone) };
+        groups.splice(0, groups.length, herd);
       }
       let leaving = count;
       for (let index = groups.length - 1; index >= 0 && leaving > 0; index--) {
