@@ -2503,15 +2503,23 @@
   // game.js canListen: 게임 설정의 소리가 꺼졌거나 그 말을 읽을 음성이 없는 브라우저) 내지 않고 같은 나이의 남은 패턴을 낸다
   // (2026-12-13 세미 님, lat.md/answer-hidden-2026-12-13.md). 다시 풀 문제도 같이 빠진다.
   const heardOnly = question => Boolean(question.listen);
+  // 영어 6세(영어 단계 2)는 소리가 꺼지면 듣기 두 패턴이 빠져 `more`·`cvc-vowel` 둘만 남는다. 그때만 5세 알파벳 문제(단계 1, 따라 쓰기 빼고 —
+  // 모두 글자를 보고 푸는 문제)를 같이 낸다(2026-12-13 세미 님 「5세 알파벳 문제도 섞기」). 다른 나이·과목에는 빌려 오지 않는다.
+  // 빌린 문제는 borrowed 를 붙여 내고, game.js 는 과목별 자동 조절 기록에 넣지 않는다(5세 문제로 6세 성적이 바뀌지 않게).
+  const ENGLISH_HEARD = questions.find(question => question.area === 'english' && heardOnly(question));
+  const borrowsAlphabet = (levels, canListen) => levels.english === 2 && !canListen(ENGLISH_HEARD);
+  const borrowedAlphabet = question => question.area === 'english' && question.level === 1 && !question.trace && !heardOnly(question);
   function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
     const patternSeenAt = new Map(recentPatterns.map((key, index) => [key, index]));
     const wanted = Math.max(0, Math.floor(count));
     const areaNames = !area || area === 'mixed' ? shuffle(AREAS, random) : [area];
+    const borrowing = borrowsAlphabet(levels, canListen);
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || !question.trace) &&
-      (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) && fits(question, difficulty, levels)));
+      (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
+      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)))));
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);
@@ -2553,7 +2561,8 @@
       const fresh = samePattern.filter(question => !seenAt.has(question.id));
       remember(fresh.length ? choose(fresh) : oldest(samePattern));
     }
-    return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}), options: shuffle(question.options, random) }));
+    return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}),
+      ...(borrowing && borrowedAlphabet(question) ? { borrowed: true } : {}), options: shuffle(question.options, random) }));
   }
 
   // 시작 진단(1.11.0, GameRules.placementNext): plan 나이에서 새로 나오는 문제 하나. below 는 한 칸 아래 나이의 출제 값(없으면 null)이고

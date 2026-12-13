@@ -167,7 +167,7 @@ test('들려줄 수 없으면(소리 꺼짐·음성 없음) 듣기 문제 14패�
     assert.deepEqual([...loud].filter(key => !silent.has(key)).sort(), expected);
     assert.ok(drawn(area, () => false).every(question => !question.listen));
   }
-  // 소리 꺼짐에서도 나이마다 두 패턴 이상 남아 번갈아 낼 수 있다(가장 적은 칸은 영어 6세: 대문자·소문자 짝, 가운데 모음).
+  // 소리 꺼짐에서도 나이마다 두 패턴 이상 남아 번갈아 낼 수 있다(영어 6세는 5세 알파벳 문제를 섞어 다섯 패턴 — 아래 검사).
   for (const area of ['korean', 'english']) {
     for (const { difficulty, ...levels } of AGES) {
       const left = patterns(QuestionBank.pick({ area, difficulty, levels, count: 3000, allowTrace: false, canListen: () => false }));
@@ -217,6 +217,53 @@ test('들려줄 수 없으면(소리 꺼짐·음성 없음) 듣기 문제 14패�
   // 화면 쪽(game.js)은 세 곳 모두 같은 판정(canListen)을 넘긴다.
   const game = fs.readFileSync(new URL('js/game.js', root), 'utf8');
   assert.equal(game.match(/QuestionBank\.(?:pick|placement)\(\{[^;]*\bcanListen \}\);/g)?.length, 3);
+});
+
+test('소리 꺼짐 영어 6세에만 5세 알파벳 문제를 섞고, 패턴 한 바퀴와 6세 자동 조절 기록은 그대로다', () => {
+  const englishSix = { difficulty: 1, levels: { english: 2 } };
+  const all = canListen => QuestionBank.pick({ area: 'english', ...englishSix, count: 3000, canListen });
+  const keys = list => [...new Set(list.map(question => question.pattern))].sort();
+  // 소리 켬: 지금과 같다(6세 네 패턴 123문제, 빌린 문제 없음).
+  const loud = all(() => true);
+  assert.deepEqual(keys(loud), ['cvc-vowel', 'listen-first-letter', 'listen-last-letter', 'more']);
+  assert.equal(loud.length, 123);
+  assert.ok(loud.every(question => question.level === 2 && !question.borrowed));
+  // 소리 꺼짐: 6세 두 패턴 43문제 + 5세 알파벳 네 패턴(따라 쓰기 빼고) 122문제. 5세 `more`(대문자 짝)는 6세 `more` 와 패턴 이름이 같아 한 패턴으로 돈다.
+  const silent = all(() => false);
+  assert.deepEqual(keys(silent), ['abc-first', 'alphabet-gap', 'cvc-vowel', 'lowercase', 'more']);
+  assert.equal(silent.length, 165);
+  assert.ok(silent.every(question => !question.listen && !question.trace && (question.level === 2) !== Boolean(question.borrowed)));
+  assert.equal(silent.filter(question => question.borrowed).length, 122);
+  // 영어 음성만 없어도(소리는 켬) 같다. 한글 음성만 없으면 빌리지 않는다.
+  assert.equal(all(question => question.area !== 'english').length, 165);
+  assert.equal(all(question => question.area === 'english').length, 123);
+  // 다른 나이·과목은 빌려 오지 않는다.
+  for (const plan of [{ difficulty: 1, levels: { english: 1 } }, { difficulty: 2, levels: { english: 3 } }, { difficulty: 3, levels: { english: 3 } }]) {
+    const left = QuestionBank.pick({ area: 'english', ...plan, count: 3000, canListen: () => false });
+    assert.ok(left.every(question => !question.borrowed), JSON.stringify(plan));
+  }
+  assert.ok(QuestionBank.pick({ area: 'mixed', difficulty: 1, levels: { korean: 3, english: 2, math: 20 }, count: 3000, canListen: () => false })
+    .every(question => !question.borrowed || question.area === 'english'));
+  // 시작 진단은 6세에 새로 나오는 문제만 낸다(빌린 5세 문제 없음).
+  for (let turn = 0; turn < 50; turn++) {
+    const asked = QuestionBank.placement({ area: 'english', plan: englishSix, below: { difficulty: 1, levels: { english: 1 } }, random: () => turn / 50, canListen: () => false });
+    assert.equal(asked.level, 2, asked.id);
+  }
+  // 패턴 한 바퀴: 배틀처럼 낸 패턴을 recentPatterns 에 쌓으며 다섯 문제를 내면 다섯 패턴이 한 번씩, 다음 바퀴도 겹치지 않는다.
+  let recentPatterns = [];
+  for (let round = 0; round < 3; round++) {
+    const asked = [];
+    for (let turn = 0; turn < 5; turn++) {
+      const [question] = QuestionBank.pick({ area: 'english', ...englishSix, count: 1, recentPatterns, canListen: () => false, random: () => (round * 5 + turn) % 7 / 7 });
+      asked.push(QuestionBank.patternKey(question));
+      recentPatterns = [...recentPatterns.filter(key => key !== asked.at(-1)), asked.at(-1)];
+    }
+    assert.equal(new Set(asked).size, 5, asked.join());
+  }
+  // 6세 자동 조절 기록: 빌린 문제는 과목별 결과(GameRules.addResult)에 넣지 않는다.
+  const game = fs.readFileSync(new URL('js/game.js', root), 'utf8');
+  assert.match(game, /if \(!question\.borrowed\) recordResult\(question\.area, firstTry\);/);
+  assert.equal(game.match(/recordResult\(/g).length, 2, '결과를 적는 곳은 recordBattleResult 하나');
 });
 
 // 표준 발음으로 같은 소리가 되는 글자를 한 모양으로: 받침 대표음, ㅐ=ㅔ, 자음 뒤 ㅖ=ㅔ, ㅙ=ㅚ=ㅞ, ㅈ·ㅉ·ㅊ 뒤 ㅑㅕㅛㅠ=ㅏㅓㅗㅜ.

@@ -1663,7 +1663,8 @@
   }
   function recordBattleResult(question, firstTry) {
     if (!question || battle.tutorial) return;
-    recordResult(question.area, firstTry);
+    // 소리 꺼짐 영어 6세에 섞어 낸 5세 알파벳 문제(QuestionBank.pick borrowed)는 6세 자동 조절 기록에 넣지 않는다.
+    if (!question.borrowed) recordResult(question.area, firstTry);
     rememberReview(question.id, firstTry);
   }
   function finishBattleAnswer(incorrect = null) {
