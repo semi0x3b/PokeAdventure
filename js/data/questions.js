@@ -2525,7 +2525,7 @@
   for (const blocks of [10, 9]) {
     for (let length = 3; length <= 8; length++) {
       const wrong = [length - 1, length + 1, length + 2 <= blocks ? length + 2 : length - 2];
-      add('math', 2, '연필의 길이는 블록 몇 개만큼일까요?', `${length}개`, wrong.map(value => `${value}개`), {
+      add('math', 2, `연필의 길이는 ${glue('블록 몇 개만큼일까요?')}`, `${length}개`, wrong.map(value => `${value}개`), {
         ...SIX_UP, kind: 'length', pattern: 'length-units', visual: fig({ k: 'units', n: length, u: blocks }), hint: '연필 끝까지 블록을 하나씩 세어 보자!'
       });
     }
