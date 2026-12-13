@@ -1,16 +1,17 @@
 """픽셀 포켓몬 크기 확인(docs/qa/pixel-pokemon-size): 로컬 게임을 WebKit 으로 열어 같은 시험 수첩·같은 씨앗으로 찍고 잰다.
 
-  python3 browser.py http://127.0.0.1:포트 결과폴더 [static,walk,yardmove,tap] [동행 id 목록] [마당 id 목록]
+  python3 browser.py http://127.0.0.1:포트 결과폴더 [static,walk,yardmove,tap,feed] [동행 id 목록] [마당 id 목록]
 
 static: 마당·필드 첫 화면(움직임 줄이기). walk: 필드에서 네 방향으로 걷고 멈추며 매 프레임 동행 자리.
-yardmove: 마당 40초 표본. tap: 마당 버튼·이름표·먹이 누르기. static·walk·yardmove 수치는 analyze.py 가 읽는다.
+yardmove: 마당 40초 표본. tap: 마당 버튼·이름표·먹이 누르기. feed: 걷는 칸 네 귀퉁이에 놓은 먹이를 다 먹는지.
+static·walk·yardmove 수치는 analyze.py 가 읽는다.
 """
 import json, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL, OUT = sys.argv[1], Path(sys.argv[2])
-PARTS = sys.argv[3].split(',') if len(sys.argv) > 3 else ['static', 'walk', 'yardmove', 'tap']
+PARTS = sys.argv[3].split(',') if len(sys.argv) > 3 else ['static', 'walk', 'yardmove', 'tap', 'feed']
 PARTY = json.loads(sys.argv[4]) if len(sys.argv) > 4 else [25, 146, 150]
 YARD = json.loads(sys.argv[5]) if len(sys.argv) > 5 else [146, 150, 25, 50, 144, 95, 143, 6, 133, 249]
 assert URL.startswith('http://127.0.0.1:'), '시험 수첩은 로컬에서만'
@@ -157,6 +158,25 @@ with sync_playwright() as playwright:
             assert hit != 'pokemon', hit
             print('  먹이 모드: 큰 포켓몬', big['id'], '옆을 누르면', hit)
             result['errors_tap'] = errors
+            context.close()
+        if 'feed' in PARTS:
+            # 큰 포켓몬은 설 자리가 걷는 칸보다 좁다. 걷는 칸 귀퉁이(설 자리 밖)에 놓은 먹이도 가까이 가서 먹어야 한다
+            context, page, errors = setup(browser, options, False)
+            open_yard(page)
+            page.locator('[data-yard-action=feed]').click()
+            walk = page.evaluate('() => YardScene.current().layout.walk')
+            middle = (walk['top'] + walk['bottom']) / 2
+            dropped = 0
+            for spot in [[walk['left'] + 2, walk['top'] + 2], [walk['right'] - 2, walk['top'] + 2], [walk['left'] + 2, middle], [walk['right'] - 2, middle]]:
+                if 'yard-ground' not in str(page.evaluate(HIT, spot)):
+                    continue
+                page.mouse.click(*spot)
+                dropped += 1
+                page.wait_for_timeout(300)
+            assert dropped >= 2, dropped
+            page.wait_for_function("() => document.querySelectorAll('.yard-berry').length === 0", timeout=30000)
+            print(device, '먹이', dropped, '개를 걷는 칸 귀퉁이에 놓았고 모두 먹음')
+            result['errors_feed'] = errors
             context.close()
     browser.close()
     (OUT / 'data.json').write_text(json.dumps(results, ensure_ascii=False))
