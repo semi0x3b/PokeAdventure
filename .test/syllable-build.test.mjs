@@ -96,14 +96,15 @@ test('읽기: 낱말과 만들 글자를 읽고, 화면 글은 만들 글자를 
   }
 });
 
-test('출제: 6세·7세 배틀에 나오고 소리 꺼짐에서도 나온다. 오늘의 연습(보기만 그림)·시작 진단·5세·8세에는 나오지 않는다', () => {
+test('출제: 6세는 받침 없음, 7·8세는 받침 글자가 배틀에 나오고 소리 꺼짐에서도 나온다. 오늘의 연습·시작 진단·5세·옛 기록 5·6 단계에는 나오지 않는다', () => {
   const at = (koreanLevel, difficulty, extra = {}) => QuestionBank.pick({ area: 'korean', difficulty, levels: { korean: koreanLevel }, count: 400, ...extra })
     .filter(question => question.pattern === 'syllable-build');
   const silent = { canListen: () => false };
   assert.ok(at(3, 1).length && at(3, 1).every(question => question.level === 3));
   assert.ok(at(4, 2).length && at(4, 2).every(question => question.level === 4));
   assert.ok(at(3, 1, silent).length && at(4, 2, silent).length);
-  assert.equal(at(1, 1).length + at(7, 3).length, 0);
+  assert.ok(at(7, 3).length && at(7, 3).every(question => question.level === 4), '8세는 받침 글자');
+  assert.equal(at(1, 1).length + at(5, 2).length + at(6, 2).length, 0);
   assert.equal(at(3, 1, { allowTrace: false }).length + at(4, 2, { allowTrace: false }).length, 0);
   for (let index = 0; index < 200; index++) {
     const question = QuestionBank.placement({ area: 'korean', plan: { difficulty: 1, levels: { korean: 3 } }, random: () => index / 200 });

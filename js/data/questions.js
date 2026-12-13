@@ -2467,7 +2467,7 @@
   // ── 같은 글자 만들기(한글 syllable-build, 2026-12-13 세미 님 「이런문제도 좋네」·「같은 글자를 만들어보라는 느낌으로」,
   // lat.md/syllable-build-2026-12-13.md). 그림 낱말에서 강조한 글자 하나를 자음판·모음판으로 눌러 똑같이 만든다. 맞히기가 아니라 만들기라서
   // 만들 글자를 보여 준다(문제 글 답 가리기 규칙의 예외). 보기가 없고(따라 쓰기처럼) 다 만들면 바로 공격한다. 기존 한글 id 가 바뀌지 않게
-  // 모든 한글 add 뒤에서 만든다. 6세(단계 3)는 받침 없는 글자 — 2번, 7세(단계 4)는 받침 글자 — 3번 누른다.
+  // 모든 한글 add 뒤에서 만든다. 6세(단계 3)는 받침 없는 글자 — 2번, 7세(단계 4)·8세(pick 의 buildAbove)는 받침 글자 — 3번 누른다.
   // 기본 자음 14·기본 모음 10만 쓴다(쌍자음·겹모음·겹받침은 넣지 않는다). 낱말은 모두 학습 그림(LEARN_PICTURES)이 있다.
   // 판: 자음 6개·모음 4개(정답 자모 + 모양이 닮은 자모, 가나다 차례). 검사: .test/syllable-build.test.mjs.
   const BUILD_CONSONANTS = consonantLetters;
@@ -2562,6 +2562,9 @@
   const ENGLISH_HEARD = questions.find(question => question.area === 'english' && heardOnly(question));
   const borrowsAlphabet = (levels, canListen) => levels.english === 2 && !canListen(ENGLISH_HEARD);
   const borrowedAlphabet = question => question.area === 'english' && question.level === 1 && !question.trace && !heardOnly(question);
+  // 같은 글자 만들기의 받침 글자(단계 4, 3번 누름)는 8세(한글 단계 7)에도 낸다(2026-12-13 「단계 4 이상 — 3번 누름」).
+  // fits 는 그대로 두고 출제 후보에만 더한다(옛 기록의 5·6 단계는 그 단계만). 시작 진단에는 같은 글자 만들기가 없다.
+  const buildAbove = (question, levels) => Boolean(question.build) && question.level === 4 && levels.korean === 7;
   function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
@@ -2572,7 +2575,7 @@
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다. allowTrace 가 거짓(오늘의 연습)이면 따라 쓰기·같은 글자 만들기(배틀에만 있는 판)를 뺀다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || (!question.trace && !question.build)) &&
       (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
-      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)))));
+      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)) || buildAbove(question, levels))));
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);

@@ -134,7 +134,7 @@ test('묶음(more·harder·newer) 한글 문제는 모두 실제 틀 이름을 �
 const koreanPatternsAt = row => new Set(QuestionBank.pick({ area: 'korean', difficulty: row.difficulty, levels: { korean: row.koreanLevel }, count: 200 }).map(question => question.pattern));
 test('나이별 한글 단계 섞기: 5세 자음+모음, 7세 받침+통글자, 8세 낱말+문장. 모든 한글 단계가 어느 나이에선가 나온다', () => {
   const counts = Object.fromEntries(R.AGE_LEVELS.map(row => [row.age, koreanPatternsAt(row).size]));
-  assert.deepEqual(counts, { 5: 15, 6: 10, 7: 17, 8: 16 });
+  assert.deepEqual(counts, { 5: 15, 6: 10, 7: 17, 8: 17 });
   const levelsShown = new Set(R.AGE_LEVELS.flatMap(row => QuestionBank.pick({ area: 'korean', difficulty: row.difficulty, levels: { korean: row.koreanLevel }, count: 400 }).map(question => question.level)));
   assert.deepEqual([...levelsShown].sort(), [1, 2, 3, 4, 5, 6, 7]);
   // 옛 기록의 2·5·6 단계는 그 단계만.
