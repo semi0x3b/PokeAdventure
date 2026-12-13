@@ -29,6 +29,8 @@
 
 값은 `result.json`, 화면별 버튼 검수 표는 [기록](../../../lat.md/signup-close-tutorial-home-1.12.3-2026-12-12.md)에 있다.
 
+1.13.0 부터 로그아웃 뒤에는 잠금 카드 대신 처음 화면이 보이고 「모험 시작」이 「누구 수첩을 열까요?」 창을 연다(스크립트도 그 흐름을 따른다, [여러 수첩](../multi-notebook/README.md)). 위 「로그아웃 뒤」 그림은 1.12.3 때 것이다.
+
 다시 만들기: `python3 .test/tutorial-home/browser.py <1.12.2 주소> <고친 코드 주소>`
 
 못 본 것: 실기기 iPhone·iPad Safari, 홈 화면에 추가한 앱, 「어떻게 잡을까?」 창(단위 시험으로만 확인).

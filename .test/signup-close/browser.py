@@ -13,9 +13,10 @@ from playwright.sync_api import sync_playwright
 
 SIZES = ((390, 844), (844, 390), (768, 1024), (1024, 768))
 SAVE_KEY = 'poke-adventure:device-save:v1'
-STATES = ('「내 수첩 만들기」 자리를 한 번 더 누른 뒤', '한도 창을 닫기(X)로 닫은 뒤', '수첩이 있는 기기에서 다른 이름으로 열기')
+STATES = ('「내 수첩 만들기」 자리를 한 번 더 누른 뒤', '한도 창을 닫기(X)로 닫은 뒤', '수첩이 있는 기기에서 다른 이름으로')
 MADE_UNLIMITED = '제한 없음으로 새 수첩을 만들었어요!'
-ONE_NOTEBOOK = '이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.'
+# 1.12.2 는 잠금 카드의 버튼, 1.13.0 부터는 처음 화면의 「모험 시작」으로 이름·비밀번호 창을 연다.
+ENTRY = '[data-action=account], .title-scene.is-locked:not([data-waiting=true]) .title-menu [data-action=start]'
 
 
 def state(page):
@@ -30,7 +31,10 @@ def state(page):
 
 
 def fill(page, name, pin):
-    page.locator('[data-action=account]').tap()
+    page.locator(ENTRY).first.tap()
+    page.locator('#auth-form, .modal--notebooks').first.wait_for()
+    if page.locator('.modal--notebooks').count():
+        page.locator('[data-action=notebook-new]').tap()
     page.locator('#auth-name').fill(name)
     for digit in pin:
         page.locator(f'[data-pin-key="{digit}"]').tap()
@@ -56,7 +60,7 @@ def run(browser, url, size):
     requests = []
     page.on('request', lambda request: requests.append(request.url) if '/api/' in request.url else None)
     page.goto(url, wait_until='domcontentloaded')
-    page.locator('[data-action=account]').wait_for()
+    page.locator(ENTRY).first.wait_for()
     shots, states = [], []
     # 1. 창이 바뀐 뒤 같은 자리를 한 번 더 누른다.
     fill(page, '시험수첩', '2468')
@@ -83,10 +87,11 @@ def run(browser, url, size):
     made = state(page)
     # 3. 수첩이 있는 기기에서 다른 이름으로 연다.
     page.evaluate('() => GameStorage.logout()')
-    page.locator('[data-action=account]').wait_for()
+    page.locator(ENTRY).first.wait_for()
     fill(page, '둘째수첩', '1357')
     page.locator('#auth-form [type=submit]').tap()
-    page.wait_for_function("() => document.querySelector('#auth-error')?.textContent")
+    # 1.12.3 까지는 「…수첩이 하나만 있어요.」로 거절했고, 1.13.0 부터는 둘째 수첩을 만드는 한도 창이 뜬다.
+    page.wait_for_function("() => document.querySelector('#auth-error')?.textContent || document.querySelector('.modal--play-limit')")
     states.append(state(page)); shots.append(shot(page))
     context.close()
     return {'shots': shots, 'states': states, 'made': made, 'errors': errors, 'apiRequests': requests}
@@ -132,11 +137,11 @@ if __name__ == '__main__':
         for size in SIZES:
             before, after = run(browser, args.before, size), run(browser, args.after, size)
             name = f'{size[0]}x{size[1]}'
-            # 고친 뒤: 같은 자리를 다시 눌러도 창이 남고, 닫으면 「제한 없음」으로 수첩을 만들고 그렇게 알리며, 다른 이름에는 기기당 하나임을 알린다.
+            # 고친 뒤: 같은 자리를 다시 눌러도 창이 남고, 닫으면 「제한 없음」으로 수첩을 만들고 그렇게 알리며, 다른 이름이면 둘째 수첩을 만들 한도 창이 뜬다(1.13.0).
             assert after['states'][0]['limitOpen'] and not after['states'][0]['saved'], (name, after['states'][0])
             assert after['states'][1] == {'saved': True, 'limitOpen': False, 'toast': MADE_UNLIMITED, 'error': '', 'user': '시험수첩', 'limit': 'none'}, (name, after['states'][1])
             assert after['made']['saved'] and after['made']['user'] == '시험수첩', (name, after['made'])
-            assert after['states'][2]['error'] == ONE_NOTEBOOK and after['states'][2]['user'] is None, (name, after['states'][2])
+            assert after['states'][2]['limitOpen'] and not after['states'][2]['error'] and after['states'][2]['user'] is None, (name, after['states'][2])
             assert not after['errors'] and not after['apiRequests'], (name, after['errors'], after['apiRequests'])
             compare(before['shots'], after['shots'], size, out)
             result[name] = {kind: {'states': data['states'], 'made': data['made'], 'errors': data['errors'], 'apiRequests': data['apiRequests']} for kind, data in (('before', before), ('after', after))}

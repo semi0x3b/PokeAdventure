@@ -2342,14 +2342,15 @@
       : button(icon('trainer') + '로그인', 'account', false, true);
     // 수첩·안내(접힘): 로그아웃·처음부터 다시 하기(로그인했을 때만, 확인 창 resetModal)·소개 다시 보기(처음 화면 버튼을 가리키므로 처음 화면에서만)·안내.
     // 같은 아이콘이던 두 쌍(처음부터 다시 하기·소개 다시 보기, 이용 안내·출처)은 아이콘을 나눈다.
+    // 「수첩 지우기」는 「로그아웃」 바로 뒤: 폰 세로에서 둘이 한 줄에 들어가 줄 수가 늘지 않는다.
     const notebook = [
-      signedIn ? button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true) + button(icon('close') + '수첩 지우기', 'notebook-remove-open', true, true) : '',
+      signedIn ? button(icon('back') + '로그아웃', 'logout', true, true) + button(icon('close') + '수첩 지우기', 'notebook-remove-open', true, true) + button(icon('retry') + '처음부터 다시 하기', 'reset-open', true, true) : '',
       screen === 'title' ? button(icon('play') + '소개 다시 보기', 'feature-tour', true, true) : '',
       button(icon('hint') + '이용 안내', 'legal', true, true),
       button(icon('music-on') + '그림·소리 출처', 'credits', true, true),
       button(icon('pencil') + '부모님 제안·오류 제보', 'feedback', true, true)
     ].join('');
-    const notebookNote = [signedIn ? '로그아웃 · 다시 하기 · 지우기' : '', '이용 안내 · 출처 · 제보'].filter(Boolean).join(' · ');
+    const notebookNote = [signedIn ? '로그아웃 · 지우기 · 다시 하기' : '', '이용 안내 · 출처 · 제보'].filter(Boolean).join(' · ');
     const changeLimit = signedIn ? '<button class="button secondary small" data-action="play-limit-open">한도 바꾸기</button>' : '';
     showModal(`<div class="settings-heading"><h2 id="modal-title">설정</h2>${changeLimit}</div>`, [
       row('캐릭터', Tutorial.LOOKS.map(lookChoice).join('')),

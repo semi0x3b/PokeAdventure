@@ -1,0 +1,972 @@
+{
+  "checks": 161,
+  "failed": [],
+  "results": [
+    {
+      "size": "1024x768",
+      "check": "수첩 0개: 앱을 열면 잠금 카드가 아니라 처음 화면",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "잠긴 처음 화면: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "잠긴 처음 화면: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 0개: 「모험 시작」은 바로 새 수첩 만들기",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "연우: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 1개: 이름 버튼 1개와 「+ 새 수첩 만들기」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 1개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 1개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "서아: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 2개: 이름 버튼 2개와 「+ 새 수첩 만들기」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 2개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 2개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "하준: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 3개: 이름 버튼 3개와 「+ 새 수첩 만들기」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 3개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 3개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "지호: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "첫 수첩은 옛 칸, 나머지 셋은 새 칸",
+      "ok": true,
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9klt973b44b6', 'poke-adventure:device-save:v1:0mxl9kmird3068c5', 'poke-adventure:device-save:v1:0mxl9kne98a88613']"
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 4개: 「+ 새 수첩 만들기」 감춤",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 4개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "고르기 창(수첩 4개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "비밀번호 창: 제목 「서아의 모험 수첩」, 이름 칸 없음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "비밀번호 창: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "비밀번호 창: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "틀린 비밀번호: 「비밀번호가 맞지 않아요.」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "「모험 시작」으로 연 수첩은 곧바로 지역 고르기로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "기록이 섞이지 않음: 연우는 자기 포켓몬만",
+      "ok": true,
+      "detail": "[1, 25]"
+    },
+    {
+      "size": "1024x768",
+      "check": "기록이 섞이지 않음: 최근 낸 문제 칸도 이름별",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "기록이 섞이지 않음: 서아는 자기 포켓몬만",
+      "ok": true,
+      "detail": "[2, 4, 7, 25]"
+    },
+    {
+      "size": "1024x768",
+      "check": "둘째 수첩을 연 채 다시 불러오면 같은 수첩으로 이어 열림",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 지우기 창: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 지우기 창: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 지우기: 틀린 비밀번호는 지우지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 지우기: 비밀번호 뒤 한 번 더 묻고 아직 지우지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "한 번 더 확인 창: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "한 번 더 확인 창: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "수첩 지우기: 「그만두기」는 지우지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "둘째 뒤 수첩을 지우면 처음 화면으로, 그 수첩 칸만 사라짐",
+      "ok": true,
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9klt973b44b6', 'poke-adventure:device-save:v1:0mxl9kmird3068c5', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
+    },
+    {
+      "size": "1024x768",
+      "check": "지운 뒤: 이름 버튼 3개, 「+ 새 수첩 만들기」 다시 보임",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "첫 수첩(옛 칸)을 지워도 남은 수첩은 제자리",
+      "ok": true,
+      "detail": "['poke-adventure:device-save:v1:0mxl9klt973b44b6', 'poke-adventure:device-save:v1:0mxl9kmird3068c5']"
+    },
+    {
+      "size": "1024x768",
+      "check": "첫 수첩을 지운 뒤에도 서아 수첩이 그대로 열림",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "이름 저장을 끈 기기: 이름 대신 「수첩 열기」",
+      "ok": true,
+      "detail": "누구 수첩을 열까요?수첩 열기+ 새 수첩 만들기"
+    },
+    {
+      "size": "1024x768",
+      "check": "이름 저장을 끈 기기: 이름 칸이 비어 있음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "이름 저장을 끈 기기: 이름을 적고 비밀번호로 그 수첩이 열림",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "페이지 오류 없음(수첩 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "1024x768",
+      "check": "1시간 안에 다시 불러오면 잠금 없이 열린 처음 화면",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "1시간 넘게 안 쓰면 잠긴 처음 화면(잠금 카드 없음)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "유휴 잠금 뒤 「모험 시작」 → 「누구 수첩을 열까요?」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "설정에서 로그아웃하면 잠긴 처음 화면",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "로그아웃 뒤 「모험 시작」 → 「누구 수첩을 열까요?」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "비밀번호 창을 닫으면 잠긴 처음 화면 그대로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "잠긴 처음 화면의 「도감」 카드로 열면 연 뒤 도감으로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "놀이 한도에 닿으면 쉼 화면(그대로)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "쉼 화면에서 로그아웃 뒤 「모험 시작」 → 「누구 수첩을 열까요?」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "쉼 뒤 다시 열면 한도를 다시 고름",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "페이지 오류 없음(잠금 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶음: 기기 B 는 서아 수첩 기록만 받음",
+      "ok": true,
+      "detail": "[2, 3, 25]"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶음: 열쇠는 서아 수첩 칸에만(연우 칸 없음)",
+      "ok": true,
+      "detail": "['poke-adventure:sync-link:v1:0mxl9l4wf333b487']"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶음: 안 묶인 연우 수첩은 서버에 아무것도 보내지 않음",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶음: 연우가 잡은 것은 기기 B 로 가지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "묶음: 서아로 돌아오면 다시 맞춤",
+      "ok": true,
+      "detail": "[2, 3, 6, 25]"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶인 수첩 지우기: 「이 기기 기록만 지워지고 다른 기기 기록은 남아요」",
+      "ok": true,
+      "detail": "「서아」 수첩이 이 기기에서 지워져요.다른 기기와 같이 하던 수첩이에요. 이 기기 기록만 지워지고 다른 기기 기록은 남아요.수첩 지우기그만두기"
+    },
+    {
+      "size": "1024x768",
+      "check": "한 번 더 확인 창(묶인 수첩): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "한 번 더 확인 창(묶인 수첩): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶인 수첩 지우기: 서버에는 「이 기기만 빼기」 한 번",
+      "ok": true,
+      "detail": "['{\"scope\":\"device\"}']"
+    },
+    {
+      "size": "1024x768",
+      "check": "묶인 수첩 지우기: 이 기기의 열쇠 칸도 사라짐",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "묶인 수첩 지우기: 다른 기기는 기록이 남고 계속 맞춤",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "페이지 오류 없음(묶음)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "1024x768",
+      "check": "캐릭터 고르기: 이름표가 그림과 겹치지 않음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "첫 배틀: 「건너뛰기」·상대 칸·한도 칩·문제 창이 겹치지 않음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "첫 배틀 다음 창: 겹치지 않음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "1024x768",
+      "check": "페이지 오류 없음(튜토리얼)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "1024x768",
+      "check": "옛 1.12.2 기록: 첫 수첩으로 이름이 보임",
+      "ok": true,
+      "detail": "['시험수첩']"
+    },
+    {
+      "size": "1024x768",
+      "check": "옛 1.12.2 기록: 같은 비밀번호로 열리고 기록 그대로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "설정(수첩·안내 펼침): 「수첩 지우기」를 넣어도 창 높이가 1.12.2 와 같음",
+      "ok": true,
+      "detail": "797 → 797"
+    },
+    {
+      "size": "1024x768",
+      "check": "되돌림(1.12.2 화면): 첫 수첩 이름이 채워져 있음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "되돌림(1.12.2 화면): 첫 수첩이 열리고 1.13.0 에서 잡은 것도 있음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "되돌림(1.12.2 화면): 둘째 수첩 칸은 그대로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "1024x768",
+      "check": "페이지 오류 없음(되돌림)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "1024x768",
+      "check": "1.12.2: 이름표가 그림과 겹침(재현)",
+      "ok": true,
+      "detail": "[['[data-tutorial-look] img', '[data-tutorial-look] span', 112, 52], ['[data-tutorial-look] img', '[data-tutorial-look] span', 112, 52]]"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 0개: 앱을 열면 잠금 카드가 아니라 처음 화면",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "잠긴 처음 화면: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "잠긴 처음 화면: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 0개: 「모험 시작」은 바로 새 수첩 만들기",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "연우: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 1개: 이름 버튼 1개와 「+ 새 수첩 만들기」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 1개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 1개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "서아: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 2개: 이름 버튼 2개와 「+ 새 수첩 만들기」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 2개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 2개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "하준: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 3개: 이름 버튼 3개와 「+ 새 수첩 만들기」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 3개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 3개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "지호: 새 수첩은 튜토리얼 첫 카드부터",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "첫 수첩은 옛 칸, 나머지 셋은 새 칸",
+      "ok": true,
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9m6y269a8254', 'poke-adventure:device-save:v1:0mxl9m7nkae9a5e0', 'poke-adventure:device-save:v1:0mxl9m8fdf202367']"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 4개: 「+ 새 수첩 만들기」 감춤",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 4개): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "고르기 창(수첩 4개): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "비밀번호 창: 제목 「서아의 모험 수첩」, 이름 칸 없음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "비밀번호 창: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "비밀번호 창: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "틀린 비밀번호: 「비밀번호가 맞지 않아요.」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "「모험 시작」으로 연 수첩은 곧바로 지역 고르기로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "기록이 섞이지 않음: 연우는 자기 포켓몬만",
+      "ok": true,
+      "detail": "[1, 25]"
+    },
+    {
+      "size": "390x844",
+      "check": "기록이 섞이지 않음: 최근 낸 문제 칸도 이름별",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "기록이 섞이지 않음: 서아는 자기 포켓몬만",
+      "ok": true,
+      "detail": "[2, 4, 7, 25]"
+    },
+    {
+      "size": "390x844",
+      "check": "둘째 수첩을 연 채 다시 불러오면 같은 수첩으로 이어 열림",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 지우기 창: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 지우기 창: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 지우기: 틀린 비밀번호는 지우지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 지우기: 비밀번호 뒤 한 번 더 묻고 아직 지우지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "한 번 더 확인 창: 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "한 번 더 확인 창: 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "수첩 지우기: 「그만두기」는 지우지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "둘째 뒤 수첩을 지우면 처음 화면으로, 그 수첩 칸만 사라짐",
+      "ok": true,
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxl9m6y269a8254', 'poke-adventure:device-save:v1:0mxl9m7nkae9a5e0', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
+    },
+    {
+      "size": "390x844",
+      "check": "지운 뒤: 이름 버튼 3개, 「+ 새 수첩 만들기」 다시 보임",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "첫 수첩(옛 칸)을 지워도 남은 수첩은 제자리",
+      "ok": true,
+      "detail": "['poke-adventure:device-save:v1:0mxl9m6y269a8254', 'poke-adventure:device-save:v1:0mxl9m7nkae9a5e0']"
+    },
+    {
+      "size": "390x844",
+      "check": "첫 수첩을 지운 뒤에도 서아 수첩이 그대로 열림",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "이름 저장을 끈 기기: 이름 대신 「수첩 열기」",
+      "ok": true,
+      "detail": "누구 수첩을 열까요?수첩 열기+ 새 수첩 만들기"
+    },
+    {
+      "size": "390x844",
+      "check": "이름 저장을 끈 기기: 이름 칸이 비어 있음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "이름 저장을 끈 기기: 이름을 적고 비밀번호로 그 수첩이 열림",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "페이지 오류 없음(수첩 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "390x844",
+      "check": "1시간 안에 다시 불러오면 잠금 없이 열린 처음 화면",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "1시간 넘게 안 쓰면 잠긴 처음 화면(잠금 카드 없음)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "유휴 잠금 뒤 「모험 시작」 → 「누구 수첩을 열까요?」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "설정에서 로그아웃하면 잠긴 처음 화면",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "로그아웃 뒤 「모험 시작」 → 「누구 수첩을 열까요?」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "비밀번호 창을 닫으면 잠긴 처음 화면 그대로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "잠긴 처음 화면의 「도감」 카드로 열면 연 뒤 도감으로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "놀이 한도에 닿으면 쉼 화면(그대로)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "쉼 화면에서 로그아웃 뒤 「모험 시작」 → 「누구 수첩을 열까요?」",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "쉼 뒤 다시 열면 한도를 다시 고름",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "페이지 오류 없음(잠금 흐름)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "390x844",
+      "check": "묶음: 기기 B 는 서아 수첩 기록만 받음",
+      "ok": true,
+      "detail": "[2, 3, 25]"
+    },
+    {
+      "size": "390x844",
+      "check": "묶음: 열쇠는 서아 수첩 칸에만(연우 칸 없음)",
+      "ok": true,
+      "detail": "['poke-adventure:sync-link:v1:0mxl9molrfea97c8']"
+    },
+    {
+      "size": "390x844",
+      "check": "묶음: 안 묶인 연우 수첩은 서버에 아무것도 보내지 않음",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "390x844",
+      "check": "묶음: 연우가 잡은 것은 기기 B 로 가지 않음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "묶음: 서아로 돌아오면 다시 맞춤",
+      "ok": true,
+      "detail": "[2, 3, 6, 25]"
+    },
+    {
+      "size": "390x844",
+      "check": "묶인 수첩 지우기: 「이 기기 기록만 지워지고 다른 기기 기록은 남아요」",
+      "ok": true,
+      "detail": "「서아」 수첩이 이 기기에서 지워져요.다른 기기와 같이 하던 수첩이에요. 이 기기 기록만 지워지고 다른 기기 기록은 남아요.수첩 지우기그만두기"
+    },
+    {
+      "size": "390x844",
+      "check": "한 번 더 확인 창(묶인 수첩): 겹침·화면 밖·스크롤 없음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "한 번 더 확인 창(묶인 수첩): 글꼴 Adventure Round",
+      "ok": true,
+      "detail": "\"Adventure Round\", \"Apple SD Gothic Neo\", \"Noto Sans KR\", \"Malgun Gothic\", system-ui, sans-serif"
+    },
+    {
+      "size": "390x844",
+      "check": "묶인 수첩 지우기: 서버에는 「이 기기만 빼기」 한 번",
+      "ok": true,
+      "detail": "['{\"scope\":\"device\"}']"
+    },
+    {
+      "size": "390x844",
+      "check": "묶인 수첩 지우기: 이 기기의 열쇠 칸도 사라짐",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "묶인 수첩 지우기: 다른 기기는 기록이 남고 계속 맞춤",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "페이지 오류 없음(묶음)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "390x844",
+      "check": "캐릭터 고르기: 이름표가 그림과 겹치지 않음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "첫 배틀: 「건너뛰기」·상대 칸·한도 칩·문제 창이 겹치지 않음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "첫 배틀 다음 창: 겹치지 않음",
+      "ok": true,
+      "detail": "{\"overlaps\": [], \"outside\": [], \"scrolls\": [], \"page\": false, \"font\": \"\\\"Adventure Round\\\", \\\"Apple SD Gothic Neo\\\", \\\"Noto Sans KR\\\", \\\"Malgun Gothic\\\", system-ui, sans-serif\"}"
+    },
+    {
+      "size": "390x844",
+      "check": "페이지 오류 없음(튜토리얼)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "390x844",
+      "check": "옛 1.12.2 기록: 첫 수첩으로 이름이 보임",
+      "ok": true,
+      "detail": "['시험수첩']"
+    },
+    {
+      "size": "390x844",
+      "check": "옛 1.12.2 기록: 같은 비밀번호로 열리고 기록 그대로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "설정(수첩·안내 펼침): 「수첩 지우기」를 넣어도 창 높이가 1.12.2 와 같음",
+      "ok": true,
+      "detail": "1013 → 1013"
+    },
+    {
+      "size": "390x844",
+      "check": "되돌림(1.12.2 화면): 첫 수첩 이름이 채워져 있음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "되돌림(1.12.2 화면): 첫 수첩이 열리고 1.13.0 에서 잡은 것도 있음",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "되돌림(1.12.2 화면): 둘째 수첩 칸은 그대로",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "size": "390x844",
+      "check": "페이지 오류 없음(되돌림)",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "size": "390x844",
+      "check": "1.12.2: 이름표가 그림과 겹침(재현)",
+      "ok": true,
+      "detail": "[['[data-tutorial-look] img', '[data-tutorial-look] span', 112, 52], ['[data-tutorial-look] img', '[data-tutorial-look] span', 112, 52]]"
+    },
+    {
+      "size": "390x844",
+      "check": "1.12.2: 「건너뛰기」가 상대 칸을 덮음(재현)",
+      "ok": true,
+      "detail": "[['#tutorial-skip', '.gb-status--enemy', 14, 52]]"
+    }
+  ]
+}

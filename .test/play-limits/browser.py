@@ -73,7 +73,8 @@ def open_device(browser, width=390, height=844, trace_pass=False):
             response=route.fetch(), body=Path('js/guided-tracing.js').read_text() +
             '\nwindow.GuidedTracingPad = {create: () => ({strokes: 1, score: () => ({pass: true}), clear(){}, destroy(){}, replay(){}, resize(){}})};'))
     page.goto(URL)
-    click(page, 'account')
+    # 수첩이 없는 기기: 처음 화면의 「모험 시작」이 바로 새 수첩 만들기를 연다(1.13.0).
+    page.locator('.title-scene.is-locked:not([data-waiting=true]) [data-action="start"]').click()
     page.locator('#auth-name').fill('시험수첩')
     pin(page)
     page.locator(f'{AUTH} [type="submit"]').click()
@@ -105,12 +106,14 @@ def logout(page):
 
 
 def sign_in(page, wrong_first=False):
-    click(page, 'account')
+    # 「모험 시작」 → 「누구 수첩을 열까요?」 → 이름 → 비밀번호(1.13.0).
+    click(page, 'start')
+    click(page, 'notebook-open')
     submit = page.locator(f'{AUTH} [type="submit"]')
     if wrong_first:
         pin(page, '0000')
         submit.click()
-        expect(page.locator('#auth-error')).to_have_text('이름 또는 비밀번호가 맞지 않아요. 이 기기에는 수첩이 하나만 있어요.')
+        expect(page.locator('#auth-error')).to_have_text('비밀번호가 맞지 않아요.')
         expect(page.locator('.modal--play-limit')).to_have_count(0)
         # 올바른 비밀번호를 입력하기 전에 네 자리 입력을 비운다.
         for _ in range(4):
@@ -124,10 +127,18 @@ def sign_in(page, wrong_first=False):
 
 
 def choose(page, mode, amount=None):
+    opening = page.locator('body').get_attribute('data-screen') == 'locked'
     if amount is not None:
         page.locator(f'#play-limit-{mode} input').fill(str(amount))
     page.locator(f'[data-play-mode="{mode}"]').evaluate('(button) => { button.click(); button.click(); }')
     expect(page.locator('.modal--play-limit')).to_have_count(0)
+    if not opening:
+        return
+    # 「모험 시작」으로 연 수첩은 곧바로 지역 고르기에 내린다(1.13.0). 이 검사들은 처음 화면에서 이어 간다.
+    page.wait_for_function("() => document.body.dataset.screen !== 'locked'")
+    if page.locator('body').get_attribute('data-screen') == 'regions':
+        page.locator('#home-button').click()
+        screen(page, 'title')
 
 
 def edit(page, mode, amount=None):

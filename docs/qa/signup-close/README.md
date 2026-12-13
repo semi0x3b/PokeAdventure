@@ -15,6 +15,8 @@
 | iPad mini 5 세로 768×1024 | ![768×1024](compare-768x1024.webp) |
 | iPad mini 5 가로 1024×768 | ![1024×768](compare-1024x768.webp) |
 
+1.13.0 부터 셋째 줄은 달라졌다: 수첩이 있는 기기에서 다른 이름이면 둘째 수첩을 만든다(스크립트도 그 흐름을 따른다, [여러 수첩](../multi-notebook/README.md)). 위 그림은 1.12.3 때 것이다.
+
 다시 만들기: `python3 .test/signup-close/browser.py <1.12.2 주소> <고친 코드 주소>`
 
 못 본 것: 실기기 iPhone·iPad Safari, 홈 화면에 추가한 앱. 같은 자리를 다시 누르는 조작은 합성 터치로만 재현했다.

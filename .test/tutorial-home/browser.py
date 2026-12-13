@@ -91,7 +91,8 @@ def info(page):
 
 def register(page, url):
     page.goto(url, wait_until='domcontentloaded')
-    page.locator('[data-action=account]').tap()
+    # 1.12.2 는 잠금 카드의 버튼, 1.13.0 부터는 처음 화면의 「모험 시작」.
+    page.locator('[data-action=account], .title-scene.is-locked:not([data-waiting=true]) .title-menu [data-action=start]').first.tap()
     page.locator('#auth-name').fill('시험수첩')
     for digit in '2468':
         page.locator(f'[data-pin-key="{digit}"]').tap()
@@ -277,7 +278,7 @@ def run(browser, url, size, fixed):
     return {'shots': shots, 'later': later, 'states': states, 'errors': errors}
 
 
-# 처음 화면에서 설정 → 로그아웃 → 잠금 화면에 보이는 버튼(수첩 바꾸기·새 수첩 만들기로 갈 수 있는지).
+# 처음 화면에서 설정 → 로그아웃 → 잠긴 처음 화면의 「모험 시작」이 여는 창(수첩 바꾸기·새 수첩 만들기로 갈 수 있는지, 1.13.0).
 def lock_screen_after_logout(browser, url, size, out):
     context = browser.new_context(viewport={'width': size[0], 'height': size[1]}, device_scale_factor=2, has_touch=True, is_mobile=True, locale='ko-KR', service_workers='block', reduced_motion='reduce')
     page = context.new_page()
@@ -290,12 +291,14 @@ def lock_screen_after_logout(browser, url, size, out):
     if not logout.is_visible():
         page.locator('.modal summary').filter(has_text='수첩').tap()
     logout.tap()
-    page.locator('.parent-lock [data-action=account]').wait_for()
+    start = page.locator('.title-scene.is-locked .title-menu [data-action=start]')
+    start.wait_for()
     page.wait_for_timeout(500)
-    buttons = page.locator('.parent-lock button').all_text_contents()
-    page.locator('.parent-lock [data-action=account]').tap()
-    page.locator('#auth-form').wait_for()
-    form = {'title': page.locator('.modal h2').first.text_content(), 'submit': page.locator('#auth-form [type=submit]').text_content().strip()}
+    buttons = [text.strip() for text in page.locator('.title-scene.is-locked button').all_text_contents()]
+    start.tap()
+    page.locator('.modal--notebooks').wait_for()
+    page.wait_for_timeout(300)
+    form = {'title': page.locator('.modal h2').first.text_content(), 'buttons': [text.strip() for text in page.locator('.modal--notebooks .notebook-list button').all_text_contents()]}
     Image.open(io.BytesIO(page.screenshot())).convert('RGB').save(out / f'after-logout-{size[0]}x{size[1]}.webp', 'WEBP', quality=82)
     context.close()
     return {'lockButtons': buttons, 'form': form}
@@ -373,7 +376,7 @@ if __name__ == '__main__':
             compare(before['shots'], after['shots'], size, out)
             compare(before['later'], after['later'], size, out, AFTER_CATCH_ROWS, 'compare-after-catch')
             lock = lock_screen_after_logout(browser, args.after, size, out)
-            assert lock['lockButtons'][0] == '수첩 열기', (name, lock)
+            assert lock['form'] == {'title': '누구 수첩을 열까요?', 'buttons': ['시험수첩', '+ 새 수첩 만들기']}, (name, lock)
             result[name] = {'before': {'states': before['states'], 'errors': before['errors']}, 'after': {'states': states, 'errors': after['errors']}, 'afterLogout': lock}
         browser.close()
     (out / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n')
