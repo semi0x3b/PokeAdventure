@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'generation-quiz
 from browser import POPUP, QUESTION, answer_shadow, encounter, sign_in  # noqa: E402
 
 TARGET = 10  # 캐터피(1세대 일반 볼: 두 문제)
-SIZES = {'ipad': (1024, 768), 'phone': (390, 844)}
+SIZES = {'ipad': (1024, 768), 'phone': (390, 844), 'ipad-portrait': (768, 1024), 'phone-landscape': (844, 390)}
 # 한 배틀에 낼 두 문제(문제 글로 찾는다).
 PAIRS = [
     ('add', '8 + 5 = 얼마일까요?', 'subtract', '13 − 5 = 얼마일까요?'),
@@ -50,7 +50,8 @@ def settled(page, qid):
     page.evaluate('''() => Promise.all(document.getAnimations()
       .filter(animation => Number.isFinite(animation.effect?.getComputedTiming().iterations))
       .map(animation => animation.finished.catch(() => {})))''')
-    # 도트 포켓몬 걷기 그림(외부 자료)을 다 받은 뒤 찍는다.
+    # 아이콘·동행 그림과 도트 포켓몬 걷기 그림(외부 자료)을 다 받은 뒤 찍는다.
+    page.wait_for_load_state('networkidle')
     page.evaluate('''async () => {
       const art = document.querySelector('.gb-count.is-sprite');
       const source = art && getComputedStyle(art).getPropertyValue('--count-art').match(/url\\(['"]?(.+?)['"]?\\)/)?.[1];
