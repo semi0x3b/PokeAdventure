@@ -66,15 +66,18 @@ function readClock(source) {
 const clockText = ({ hour, minute }) => minute ? `${hour}시 ${minute}분` : `${hour}시`;
 
 test('시계 문제: 그린 바늘이 정답 시각을 가리키고, 보기 시계는 모두 다른 시각이다', () => {
-  const clocks = QUESTIONS.filter(question => question.kind === 'clock');
-  assert.equal(clocks.length, 48);
+  // 「1시간·30분 뒤」(clock-later)는 그림이 지금 시각이라 .test/thinking-math-measure.test.mjs 가 따로 본다.
+  const clocks = QUESTIONS.filter(question => question.kind === 'clock' && question.pattern !== 'clock-later');
+  assert.equal(clocks.length, 96);
   for (const question of clocks) {
-    assert.equal(question.difficulty, 2, '시계는 초1 내용이라 도전에서만');
+    // 몇 시·30분은 6세부터(minLevel 20, 2026-12-13 세미 님 「시계는 6세부터」), 몇 시 몇 분은 7세부터(도전).
+    assert.equal(question.difficulty, 2, question.id);
+    assert.equal(question.minLevel, /^clock-(hour|half)/.test(question.pattern) ? 20 : undefined, question.id);
     if (question.visual) {
       assert.equal(clockText(readClock(LearningArt.tokenPicture(question.visual))), question.answer, question.visual);
       continue;
     }
-    const target = question.prompt.split('를 가리키는')[0].split('을 가리키는')[0];
+    const target = question.prompt.replace(/\u00a0/g, ' ').split('를 가리키는')[0].split('을 가리키는')[0];
     const readings = question.options.map(option => clockText(readClock(LearningArt.tokenPicture(option))));
     assert.equal(new Set(readings).size, 4, question.prompt);
     assert.equal(clockText(readClock(LearningArt.tokenPicture(question.answer))), target, question.prompt);

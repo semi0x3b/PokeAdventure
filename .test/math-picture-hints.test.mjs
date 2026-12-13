@@ -51,7 +51,8 @@ test('5·6세에 나오는 덧셈·뺄셈 문제는 모두 그림 힌트 값이 
     const patterns = new Set(pool.map(question => question.pattern));
     assert.deepEqual([...patterns].sort(), (row.age === 5
       ? ['add', 'add-blank', 'subtract', 'subtract-blank']
-      : ['add', 'add-blank', 'blank-add', 'blank-subtract', 'subtract', 'subtract-blank', 'three-add', 'three-mixed', 'three-subtract']).sort());
+      // 세 수 계산은 8세부터(2026-12-13 세미 님)라 6세에 없다.
+      : ['add', 'add-blank', 'blank-add', 'blank-subtract', 'subtract', 'subtract-blank']).sort());
     for (const question of pool) {
       const label = `${question.id} ${question.prompt}`;
       assert.ok(Array.isArray(question.sum), `${label}: 그림 힌트 값`);
