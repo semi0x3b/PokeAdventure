@@ -31,56 +31,56 @@ noscript { display: block; padding: var(--gap-l); font-size: var(--fs-l); }
 /* ---------- 공통 아이콘 ----------
    쓰는 법: <span class="ui-icon icon-NAME" aria-hidden="true"></span>. 크기는 부모나 자신에게 --icon-size 를 준다(기본 28px).
    그림은 Codex 가 이 게임용으로 그린 색 아이콘(img/art/icons/NAME.png)을 그대로 그린다.
-   색 그림이 없는 이름(도감 상세의 작은 표시 등)은 각 화면 CSS 에서 .ui-icon--mono 처럼 mask 로 글씨색을 칠한다. */
+   색 그림이 없는 이름(도감 상세의 작은 표시 등)은 각 화면 CSS 에서 mask 로 글씨색을 칠한다(css/dex.css).
+   그림 주소는 변수(--icon)에 담지 않고 이름마다 background-image 로 바로 적는다. 변수에 담은 주소는 WebKit 이 스타일을 다시 계산할 때마다
+   새로 요청해서, 처음 방문 때 서비스 워커가 페이지를 넘겨받는 순간 그림이 비었다(1.14.0, lat.md/toast-icon-flicker-1.14.0-2026-12-13.md). */
 .ui-icon {
   display: inline-block;
   flex: none;
   width: var(--icon-size, 28px);
   height: var(--icon-size, 28px);
-  background: var(--icon) center / contain no-repeat;
+  background: center / contain no-repeat;
   -webkit-mask: none;
   mask: none;
 }
-.icon-home { --icon: url('../img/art/icons/home.png'); }
-.icon-back { --icon: url('../img/art/icons/back.png'); }
-.icon-close { --icon: url('../img/art/icons/close.png'); }
-.icon-settings { --icon: url('../img/art/icons/settings.png'); }
-.icon-sound-on { --icon: url('../img/art/icons/sound-on.png'); }
-.icon-sound-off { --icon: url('../img/art/icons/sound-off.png'); }
-.icon-music-on { --icon: url('../img/art/icons/music-on.png'); }
-.icon-music-off { --icon: url('../img/art/icons/music-off.png'); }
-.icon-dex { --icon: url('../img/art/icons/dex.png'); }
-.icon-map { --icon: url('../img/art/icons/map.png'); }
-.icon-pencil { --icon: url('../img/art/icons/pencil.png'); }
-.icon-eraser { --icon: url('../img/art/icons/eraser.png'); }
-.icon-done { --icon: url('../img/art/icons/done.png'); }
-.icon-retry { --icon: url('../img/art/icons/retry.png'); }
+.icon-home { background-image: url('../img/art/icons/home.png'); }
+.icon-back { background-image: url('../img/art/icons/back.png'); }
+.icon-close { background-image: url('../img/art/icons/close.png'); }
+.icon-settings { background-image: url('../img/art/icons/settings.png'); }
+.icon-sound-on { background-image: url('../img/art/icons/sound-on.png'); }
+.icon-sound-off { background-image: url('../img/art/icons/sound-off.png'); }
+.icon-music-on { background-image: url('../img/art/icons/music-on.png'); }
+.icon-music-off { background-image: url('../img/art/icons/music-off.png'); }
+.icon-dex { background-image: url('../img/art/icons/dex.png'); }
+.icon-map { background-image: url('../img/art/icons/map.png'); }
+.icon-pencil { background-image: url('../img/art/icons/pencil.png'); }
+.icon-eraser { background-image: url('../img/art/icons/eraser.png'); }
+.icon-done { background-image: url('../img/art/icons/done.png'); }
+.icon-retry { background-image: url('../img/art/icons/retry.png'); }
 /* 되돌리기(한 획 지우기): 다시 하기 화살표를 왼쪽으로 뒤집어 쓴다. */
-.icon-undo { --icon: url('../img/art/icons/retry.png'); transform: scaleX(-1); }
-.icon-play { --icon: url('../img/art/icons/play.png'); }
-.icon-gift { --icon: url('../img/art/icons/gift.png'); }
-.icon-stamp { --icon: url('../img/art/icons/stamp.png'); }
-.icon-star { --icon: url('../img/art/icons/star.png'); }
-.icon-lock { --icon: url('../img/art/icons/lock.png'); }
-.icon-unlock { --icon: url('../img/art/icons/unlock.png'); }
-.icon-partner { --icon: url('../img/art/icons/partner.png'); }
+.icon-undo { background-image: url('../img/art/icons/retry.png'); transform: scaleX(-1); }
+.icon-play { background-image: url('../img/art/icons/play.png'); }
+.icon-gift { background-image: url('../img/art/icons/gift.png'); }
+.icon-stamp { background-image: url('../img/art/icons/stamp.png'); }
+.icon-star { background-image: url('../img/art/icons/star.png'); }
+.icon-lock { background-image: url('../img/art/icons/lock.png'); }
+.icon-unlock { background-image: url('../img/art/icons/unlock.png'); }
+.icon-partner { background-image: url('../img/art/icons/partner.png'); }
 /* 설정: 서버 저장이 안 될 때만 뜨는 한 줄(평소에는 없음). */
 .setting-warning { display: flex; align-items: center; gap: var(--gap-s); margin: 0 0 var(--gap-s); color: var(--c-primary-press); font-size: var(--fs-m); font-weight: var(--fw-heavy); }
-.icon-bag { --icon: url('../img/art/icons/bag.png'); }
-.icon-trainer { --icon: url('../img/art/icons/trainer.png'); }
-:root[data-trainer-look="girl"] .icon-trainer { --icon: url('../img/art/icons/trainer-girl.png'); }
+.icon-bag { background-image: url('../img/art/icons/bag.png'); }
+.icon-trainer { background-image: url('../img/art/icons/trainer.png'); }
+:root[data-trainer-look="girl"] .icon-trainer { background-image: url('../img/art/icons/trainer-girl.png'); }
 /* 고른 캐릭터(settings.trainerLook → <html data-trainer-look>, game.js applyTrainerLook): 전투 뒷모습(battle-view.css .gb-trainer)과 설정의 작은 앞모습 두 개. */
-:root { --trainer-back: url('../img/art/trainer-back-boy.webp'); }
-:root[data-trainer-look="girl"] { --trainer-back: url('../img/art/trainer-back-girl.webp'); }
 .toggle-group .setting-look { padding-left: 6px; }
 .setting-look img { height: 40px; width: auto; }
-.icon-read-aloud { --icon: url('../img/art/icons/read-aloud.png'); }
-.icon-hint { --icon: url('../img/art/icons/hint.png'); }
-.icon-math { --icon: url('../img/art/icons/math.png'); }
-.icon-korean { --icon: url('../img/art/icons/korean.png'); }
-.icon-english { --icon: url('../img/art/icons/english.png'); }
-.icon-creative { --icon: url('../img/art/icons/creative.png'); }
-.icon-yard { --icon: url('../img/art/icons/yard.png'); }
+.icon-read-aloud { background-image: url('../img/art/icons/read-aloud.png'); }
+.icon-hint { background-image: url('../img/art/icons/hint.png'); }
+.icon-math { background-image: url('../img/art/icons/math.png'); }
+.icon-korean { background-image: url('../img/art/icons/korean.png'); }
+.icon-english { background-image: url('../img/art/icons/english.png'); }
+.icon-creative { background-image: url('../img/art/icons/creative.png'); }
+.icon-yard { background-image: url('../img/art/icons/yard.png'); }
 .ball-mark { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.2em; background: url('../img/art/balls/ball-red-small.png') center / contain no-repeat; }
 
 /* ---------- 버튼: 네모에 가까운 모서리(--r-s), 남색 테두리, 아래로 깔린 그림자. 누르면 내려앉는다. ---------- */
@@ -335,6 +335,13 @@ body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
   pointer-events: none;
 }
 #toast.visible { opacity: 1; transform: translate(-50%, 0); }
+/* 처음 화면(잠긴 화면 포함): 아래쪽은 메뉴·출석 카드·부모용 버튼 자리라, 알림을 버튼이 없는 포켓몬 자리 아래쪽에 띄운다(1.14.0).
+   자리 값은 game.js placeTitleToast 가 포켓몬 자리(.title-party)를 재서 넘긴다. 못 잰 동안은 원래 자리. */
+body:is([data-screen="title"], [data-screen="locked"]) #toast {
+  left: var(--title-toast-x, 50%);
+  bottom: var(--title-toast-bottom, calc(var(--safe-bottom) + var(--gap-l)));
+  max-width: min(var(--title-toast-width, 100%), calc(100% - 2 * var(--gap-l)), 520px);
+}
 /* 알림 글씨 뒤에 화면 폭의 어두운 그림자 띠를 깐다(위아래·양끝은 흐리게 사라져 상자처럼 보이지 않는다). 지역 카드 글자 같은 아래 글씨와 겹쳐도
    알림이 먼저 읽힌다(2026-11-13 Aside QA). 같은 그림자를 두 겹 깔아 가운데를 더 어둡게 한다. */
 #toast::before {
@@ -350,6 +357,10 @@ body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
   -webkit-mask: linear-gradient(90deg, transparent, var(--c-ink) 22%, var(--c-ink) 78%, transparent);
   mask: linear-gradient(90deg, transparent, var(--c-ink) 22%, var(--c-ink) 78%, transparent);
   pointer-events: none;
+}
+/* 가로 처음 화면은 포켓몬이 오른쪽 칸이라 그림자 띠도 그 칸 폭만(왼쪽 메뉴를 어둡게 덮지 않게). */
+@media (orientation: landscape) {
+  body:is([data-screen="title"], [data-screen="locked"]) #toast::before { width: var(--title-toast-width, 100vw); }
 }
 
 /* ---------- 창(로그인·설정·출처·도장판·도감·파트너) ---------- */

@@ -22,6 +22,9 @@
   let playPageHidden = false;
   let dexFilter = 'all';
   let dexGen = 1;
+  // 도감 이름 찾기 칸에 친 말. 말이 있는 동안은 세대·「친구들만」 대신 잡은 친구 전체에서 이름으로 찾는다.
+  let dexQuery = '';
+  let dexRefreshLater = false;
   // 스티커 수첩 도감(2026-11-29): 오른쪽 쪽에 펼친 포켓몬, 오른쪽 쪽 내용(상세 pokemon·친구 party),
   // 폰 세로에서 보이는 쪽(list 왼쪽·right 오른쪽), 세대 탭마다 목록 스크롤 위치.
   let dexSelected = null;
@@ -62,6 +65,13 @@
   }
   function button(label, action, secondary = false, small = false) {
     return `<button class="button${secondary ? ' secondary' : ''}${small ? ' small' : ''}" data-action="${action}">${label}</button>`;
+  }
+  // 이름 찾기 칸(2026-12-13 세미 님 「데리고다닐 포켓몬 선택이랑 도감에 이름 검색 넣어줘」): 도감과 같이 다닐 친구 고르기 창이 같은 칸·같은 규칙(R.nameMatches)을 쓴다.
+  // 모양은 로그인 이름 칸과 같은 .form-field 입력 칸. 치는 동안 이 칸은 다시 그리지 않고 목록만 바꾼다(칸을 새로 만들면 키보드가 닫히고 한글 조합이 끊긴다).
+  // 지우기 단추는 두지 않는다 — 고르기 창의 닫기(X)와 나란히 놓여 같은 모양 단추가 둘이 된다. 도감은 세대 탭을 누르면 찾기를 그만둔다.
+  const NAME_SEARCH_EMPTY = '그런 친구는 아직 없어';
+  function nameSearchField(value = '') {
+    return `<label class="form-field name-search"><input type="text" data-name-search value="${escape(value)}" placeholder="이름 찾기" aria-label="이름으로 찾기" maxlength="10" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>`;
   }
   function partyIds() {
     const stored = Array.isArray(S.state.companions) ? S.state.companions : (S.state.companion ? [S.state.companion] : []);
@@ -127,8 +137,16 @@
       const tag = assigned >= 0 ? `<span class="party-tag">${PARTY_ROLES[assigned]}</span>` : '';
       return `<button class="party-choice${p.id === current ? ' active' : ''}" data-party-pick="${p.id}" aria-pressed="${p.id === current}">${tag}<img src="${pokemonImage(p, true)}" alt="" loading="lazy"><span>${escape(p.name)}</span></button>`;
     }).join('');
-    showModal(`<h2 id="modal-title">${PARTY_ROLES[slot]} 포켓몬</h2>`, `<div class="party-picker">${choices}</div>${current ? `<div class="modal-actions">${button('비우기', 'party-clear', true)}</div>` : ''}`, 'modal--wide modal--pop');
+    // 이름 찾기 칸은 위에 붙어 있는 제목 줄에 둔다(목록을 내려도, 키보드가 올라와도 보인다). 창을 열 때 키보드가 저절로 뜨지 않게 처음 초점은 닫기 버튼(showModal).
+    showModal(`<h2 id="modal-title">${PARTY_ROLES[slot]} 포켓몬</h2>${nameSearchField()}`, `<div class="party-picker">${choices}</div><p class="name-search-empty" role="status" hidden>${NAME_SEARCH_EMPTY}</p>${current ? `<div class="modal-actions">${button('비우기', 'party-clear', true)}</div>` : ''}`, 'modal--wide modal--pop');
     window.VoiceGuide?.say('partyPick');
+  }
+  // 고르기 창 이름 찾기: 칸은 그대로 두고 맞지 않는 친구만 감춘다(그림을 다시 받지 않는다).
+  function filterPartyPicker(query) {
+    const choices = Array.from(modalRoot.querySelectorAll('[data-party-pick]'));
+    for (const choice of choices) choice.hidden = !R.nameMatches(POKEMON.find(p => p.id === Number(choice.dataset.partyPick)).name, query);
+    const empty = modalRoot.querySelector('.name-search-empty');
+    if (empty) empty.hidden = choices.some(choice => !choice.hidden);
   }
   // 지정한 칸이 톡 튀며 울음소리를 낸다. 목록을 다시 그린 뒤 부른다.
   function popPartySlot(slot, id) {
@@ -166,11 +184,29 @@
     }
     return images.get(id);
   }
+  // 처음 화면(잠긴 화면 포함)은 아래쪽이 메뉴·출석 카드·부모용 버튼이라, 알림을 버튼이 없는 포켓몬 자리 아래쪽(메뉴 바로 위, 가로 화면은
+  // 오른쪽 칸 아래)에 띄운다(1.14.0 — 「수첩을 지웠어요.」가 「홈 화면에 추가」·「이용 안내」를 덮던 것). 포켓몬 자리는 화면 크기·방향마다
+  // 달라 처음 화면을 그릴 때와 알림을 띄울 때 재서 #toast 의 변수로 넘기고, 자리 규칙은 css/app.css 가 처음 화면에서만 쓴다.
+  function placeTitleToast() {
+    const box = main.querySelector?.('.title-party')?.getBoundingClientRect?.();
+    const style = document.querySelector('#toast')?.style;
+    if (!style?.setProperty) return;
+    // 창이 떠 있으면 포켓몬 자리가 창에 가려 있으니 원래 자리(아래 가운데)를 쓴다.
+    if (modalRoot.firstChild) {
+      for (const name of ['--title-toast-x', '--title-toast-bottom', '--title-toast-width']) style.removeProperty(name);
+      return;
+    }
+    if (!box?.width) return;
+    style.setProperty('--title-toast-x', `${Math.round(box.left + box.width / 2)}px`);
+    style.setProperty('--title-toast-bottom', `${Math.round(window.innerHeight - box.bottom)}px`);
+    style.setProperty('--title-toast-width', `${Math.round(box.width)}px`);
+  }
   // keep: 튜토리얼 첫 카드가 가입 알림을 거둘 때도 남길 알림(고르지 않은 한도를 적용했다는 안내).
   function toast(message, keep = false) {
     const element = document.querySelector('#toast');
     element.textContent = message;
     element.dataset.keep = String(keep);
+    placeTitleToast();
     element.classList.add('visible');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => element.classList.remove('visible'), 3300);
@@ -555,6 +591,7 @@
     const shown = main.querySelector?.('.title-scene.is-locked');
     const entering = booted && (!shown || shown.dataset.waiting === 'true');
     main.innerHTML = TitlePoster.render({ locked: true, entering, ambient: window.AmbientScene?.html('forest') || '' });
+    placeTitleToast();
     if (!booted) main.querySelector?.('.title-scene')?.setAttribute('data-waiting', 'true');
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
     document.querySelector('.gift-scene')?.remove();
@@ -660,6 +697,7 @@
     // 처음 들어올 때만 차례로 톡톡 등장한다. 로그인 확인 등으로 다시 그릴 때는 그대로 둔다.
     const entering = !main.querySelector?.('.title-scene:not(.is-locked)');
     main.innerHTML = TitlePoster.render({ ...titleInput(cycle), entering, ambient: window.AmbientScene?.html('forest') || '' });
+    placeTitleToast();
     // 오늘 도장판이 저절로 뜨면(아래) 그 안내가 대신한다.
     if (entering) window.VoiceGuide?.say('title', { guard: () => screen === 'title' && !modalRoot.firstChild });
     // 메뉴 반짝 표시와 한 번만 보는 기능 소개. 소개는 아래 오늘 도장판·선물 장면이 닫히고 안내 말이 끝난 뒤에 시작한다.
@@ -1346,6 +1384,13 @@
     const tone = text => window.PokemonText && text ? PokemonText.questionPrompt(text, question.area) : text;
     return Narration.read({ ...question, prompt: tone(question.prompt), spoken: tone(question.spoken) }, { repeat, enabled: soundOn() });
   }
+  // 수학 나이 6세 이하에서는 덧셈·뺄셈에 세어 볼 그림 힌트(question.sum, js/learning-art.js sumHtml)를 그린다. 7세부터는 전과 같다.
+  // 시작 진단은 저장된 나이가 아니라 지금 진단하는 나이(placementAge)로 가른다(lat.md/math-picture-hints-2026-12-13.md).
+  const SUM_PICTURE_MAX_AGE = 6;
+  function sumPictured(question) {
+    if (!question?.sum) return false;
+    return (question.placementAge ?? R.subjectAge(S.state.settings, 'math')) <= SUM_PICTURE_MAX_AGE;
+  }
   function countingPicture({ left, right, minus, versus, split }, question = currentQuestion()) {
     if (split) return LearningArt.splittingHtml({ left, right }, question);
     // 식의 왼쪽 수는 왼쪽에, 오른쪽 수는 오른쪽에 그린다(낱개 그림은 countingArt). 10개는 한 묶음(다섯 개씩 두 줄 상자), 나머지는 낱개다.
@@ -1400,7 +1445,8 @@
       questionId = question.id;
       area = question.area;
       heading = questionHeading(question);
-      artwork = question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
+      artwork = sumPictured(question) ? LearningArt.sumHtml(question)
+        : question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
       trace = Boolean(question.trace);
       controls = trace
         ? `<div class="gb-trace" data-guided="${guidedTrace(question.trace)}"><div class="gb-trace-box"><canvas class="gb-trace-pad" id="trace-canvas" aria-label="${escape(question.trace)} 따라 쓰기"></canvas></div><div class="gb-trace-buttons">${battleButton('한 획', 'undo-trace', 'undo', true, '한 획 지우기')}${battleButton('다 지우기', 'clear-trace', 'eraser', true)}${battleButton('다 썼어요', 'check-trace', 'done')}</div></div>`
@@ -1563,18 +1609,27 @@
     const ones = [...picture.querySelectorAll('.gb-count-ones')];
     // 묶음과 낱개를 위아래(column)로 둘지 나란히(row)로 둘지도 고른다. 세로 폰의 큰 수 비교(37 vs 27)는 위아래가 훨씬 크다(2026-11-13 Aside QA).
     const mixed = [...picture.querySelectorAll('.gb-count-block')].some(node => node.children.length > 1);
-    const layout = ({ flow, columns }) => {
+    // 6세 이하 그림 힌트(.gb-sum)는 무더기를 식처럼 옆으로 늘어놓고, 위아래로 쌓아야 훨씬 클 때만(세로 폰의 세 수 계산 등) 쌓는다.
+    const stacks = picture.classList.contains('gb-sum') ? ['row', 'column'] : [null];
+    const STACK_GAIN = 1.15;
+    const layout = ({ flow, columns, stack }) => {
       picture.dataset.flow = flow;
+      if (stack) picture.dataset.stack = stack;
       for (const node of packs) node.style.setProperty('--columns', Math.min(columns, node.children.length));
       for (const node of ones) node.style.setProperty('--columns', Math.min(5, node.children.length));
     };
-    let best = { size: 0, flow: 'column', columns: 1 };
-    for (const flow of mixed ? ['column', 'row'] : ['column']) {
-      for (let columns = 1; columns <= Math.min(most, 5); columns++) {
-        layout({ flow, columns });
-        const size = largest();
-        if (size > best.size) best = { size, flow, columns };
+    let best = { size: 0, flow: 'column', columns: 1, stack: stacks[0] };
+    for (const stack of stacks) {
+      const needed = stack === 'column' ? best.size * STACK_GAIN : best.size;
+      let found = null;
+      for (const flow of mixed ? ['column', 'row'] : ['column']) {
+        for (let columns = 1; columns <= Math.min(most, 5); columns++) {
+          layout({ flow, columns, stack });
+          const size = largest();
+          if (size > (found ? found.size : needed)) found = { size, flow, columns, stack };
+        }
       }
+      if (found) best = found;
     }
     layout(best);
     picture.style.setProperty('--ball', best.size + 'px');
@@ -1596,7 +1651,7 @@
       const code = first.charCodeAt(0) - 0xAC00;
       return `첫 글자는 ‘${first}’${code >= 0 && code < 11172 && code % 28 ? '이야' : '야'}!`;
     }
-    return question.hint || FALLBACK_HINTS[question.area] || '천천히 다시 생각해 보자!';
+    return (sumPictured(question) && question.sumHint) || question.hint || FALLBACK_HINTS[question.area] || '천천히 다시 생각해 보자!';
   }
   function selectAnswer(index) {
     if (busy || !battleQuestionOpen()) return;
@@ -1913,39 +1968,76 @@
   // 도감은 「트레이너 스티커 수첩」(2026-11-29 사용자 「인스타 릴스 도감처럼, 다만 우리 게임에 맞게」): 왼쪽 쪽은 세대 탭·「친구들만」(잡은 포켓몬만, 2026-11-29 사용자 「잡은 것만-> 친구들만」)·모은 수·6열 스티커 칸,
   // 오른쪽 쪽은 고른 포켓몬 큰 스티커와 이름 카드. 폰 세로는 한 쪽씩 넘겨 본다(dexPage).
   // 맨 위 친구 줄과 바깥·안 두 스크롤은 폰·아이패드·가로 모두 같다(2026-11-29 사용자 「폰이랑 똑같이 맞춰」). 수첩 옆 「도감·친구」 색인은 없다 — 친구는 맨 위 줄.
+  // 이름 찾기: 말이 있으면 세대를 가리지 않고 잡은 친구 가운데 이름이 맞는 친구만 보여 준다(아이는 어느 세대인지 모르고 찾는다).
+  // 아직 못 만난 포켓몬은 이름이 「???」라 찾기에도 걸리지 않는다 — 걸리면 그림자의 이름이 샌다.
+  // 찾는 동안에는 고른 세대 표시·「친구들만」·모은 수를 감춘다(css .is-searching). 세대 탭을 누르면 찾기를 그만두고 그 세대로 간다.
+  function dexSearching() { return Boolean(dexQuery.trim()); }
+  function dexScrollKey() { return dexSearching() ? 'search' : dexGen; }
+  function dexGridContent() {
+    const caught = new Set(S.state.caught);
+    const searching = dexSearching();
+    const entries = searching
+      ? POKEMON.filter(p => caught.has(p.id) && R.nameMatches(p.name, dexQuery))
+      : POKEMON.filter(p => p.gen === dexGen && (dexFilter !== 'caught' || caught.has(p.id)));
+    if (!entries.length) return searching ? `<p class="name-search-empty" role="status">${NAME_SEARCH_EMPTY}</p>` : `<div class="empty-state"><h3>아직 잡은 포켓몬이 없어!</h3>${button('모험하러 가기','regions')}</div>`;
+    return entries.map((p, index) => {
+      const found = caught.has(p.id);
+      const badge = found && p.id === newBadgeId ? '<span class="dex-new">NEW</span>' : '';
+      const selected = found && p.id === dexSelected;
+      return `<button class="dex-entry${found ? '' : ' unknown'}${selected ? ' is-selected' : ''}" style="--i:${index}" data-grade="${R.grade(p)}" data-pokemon="${p.id}" aria-label="${found ? `${escape(p.name)} 자세히 보기` : `${p.id}번 아직 만나지 못한 포켓몬`}"${found ? ` aria-pressed="${selected}"` : ''}><span class="dex-number" aria-hidden="true">${String(p.id).padStart(3,'0')}</span><img class="${found ? '' : 'silhouette'}" src="${pokemonImage(p,true)}" srcset="${pokemonImage(p,true)} 128w, ${pokemonImage(p)} 360w" sizes="140px" alt="" loading="lazy" draggable="false"><strong aria-hidden="true">${found ? escape(p.name) : '???'}</strong>${badge}</button>`;
+    }).join('');
+  }
+  // 이름을 치는 동안: 찾기 칸은 건드리지 않고 목록과 세대 탭 표시만 맞춘다.
+  function renderDexList() {
+    const dex = main.querySelector('.dex-screen');
+    const grid = main.querySelector('.dex-grid');
+    if (!dex || !grid) return;
+    const searching = dexSearching();
+    if (grid.clientHeight && grid.dataset.scrollGen !== 'search') dexScroll[grid.dataset.scrollGen] = grid.scrollTop;
+    dexScroll.search = 0;
+    // 등장 연출은 화면에 들어올 때 한 번만(글자를 칠 때마다 칸이 튀어 오르지 않게).
+    dex.classList.remove('is-entering');
+    dex.classList.toggle('is-searching', searching);
+    main.querySelectorAll('.dex-tabs [data-gen]').forEach(tab => {
+      const active = !searching && Number(tab.dataset.gen) === dexGen;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-pressed', String(active));
+    });
+    grid.dataset.scrollGen = dexScrollKey();
+    grid.innerHTML = dexGridContent();
+    grid.scrollTop = dexScroll[dexScrollKey()] || 0;
+  }
   function dexScreen({ animate = true, remote = false } = {}) {
     const oldGrid = main.querySelector?.('.dex-grid');
     if (oldGrid?.clientHeight) dexScroll[oldGrid.dataset.scrollGen] = oldGrid.scrollTop;
+    // 도감에 새로 들어오면 지난번에 찾던 말은 지운다.
+    if (!main.querySelector?.('.dex-screen')) dexQuery = '';
+    dexRefreshLater = false;
+    const searching = dexSearching();
     const normalGen = R.generation(POKEMON, S.state.caught, false);
     const legendGen = R.generation(POKEMON, S.state.caught, true);
     const caught = new Set(S.state.caught);
     if (!remote && lastCaughtId) { newBadgeId = lastCaughtId; dexSelected = lastCaughtId; }
     if (!caught.has(dexSelected)) dexSelected = partyIds()[0] ?? S.state.caught[0] ?? null;
-    const entries = POKEMON.filter(p => p.gen === dexGen && (dexFilter !== 'caught' || caught.has(p.id)));
     const genAll = POKEMON.filter(p => p.gen === dexGen);
     const genCaught = genAll.filter(p => caught.has(p.id)).length;
     const unlocked = Math.max(normalGen, legendGen);
     const tabs = [1,2,3,4].map(gen => {
       const locked = gen > unlocked;
-      return `<button data-gen="${gen}" class="${dexGen === gen ? 'active' : ''}" aria-pressed="${dexGen === gen}"${locked ? ` data-locked="true" aria-label="${gen}세대 잠김"` : ''}>${locked ? '<span class="ui-icon icon-lock" aria-hidden="true"></span>' : ''}${gen}세대</button>`;
+      const active = !searching && dexGen === gen;
+      return `<button data-gen="${gen}" class="${active ? 'active' : ''}" aria-pressed="${active}"${locked ? ` data-locked="true" aria-label="${gen}세대 잠김"` : ''}>${locked ? '<span class="ui-icon icon-lock" aria-hidden="true"></span>' : ''}${gen}세대</button>`;
     }).join('');
     const caughtOnly = dexFilter === 'caught';
     // 「친구들만」은 누를 때마다 켜고 끈다. 눌렀을 때 바뀔 값을 data-filter 에 둔다(아래 [data-filter] 처리).
     const caughtToggle = `<button class="dex-check" data-filter="${caughtOnly ? 'all' : 'caught'}" aria-pressed="${caughtOnly}"><span class="dex-check-box" aria-hidden="true">${caughtOnly ? '<span class="ui-icon icon-check"></span>' : ''}</span>친구들만</button>`;
-    const grid = entries.length ? entries.map((p, index) => {
-      const found = caught.has(p.id);
-      const badge = found && p.id === newBadgeId ? '<span class="dex-new">NEW</span>' : '';
-      const selected = found && p.id === dexSelected;
-      return `<button class="dex-entry${found ? '' : ' unknown'}${selected ? ' is-selected' : ''}" style="--i:${index}" data-grade="${R.grade(p)}" data-pokemon="${p.id}" aria-label="${found ? `${escape(p.name)} 자세히 보기` : `${p.id}번 아직 만나지 못한 포켓몬`}"${found ? ` aria-pressed="${selected}"` : ''}><span class="dex-number" aria-hidden="true">${String(p.id).padStart(3,'0')}</span><img class="${found ? '' : 'silhouette'}" src="${pokemonImage(p,true)}" srcset="${pokemonImage(p,true)} 128w, ${pokemonImage(p)} 360w" sizes="140px" alt="" loading="lazy" draggable="false"><strong aria-hidden="true">${found ? escape(p.name) : '???'}</strong>${badge}</button>`;
-    }).join('') : `<div class="empty-state"><h3>아직 잡은 포켓몬이 없어!</h3>${button('모험하러 가기','regions')}</div>`;
     const entering = !main.querySelector?.('.dex-screen');
     // 맨 위 「같이 다닐 친구」 한 줄(세 칸), 아래로 밀면 수첩으로 휙 넘어가고 수첩 안 목록만 스크롤된다(css/dex.css scroll-snap,
     // 2026-11-29 사용자 「도감은 맨 위에 같이 다닐 친구 나오고 가로로 3마리」). 다시 그려도 보던 자리(친구 줄/수첩)를 지킨다.
     const oldScreen = main.querySelector?.('.dex-screen');
     const screenScroll = oldScreen ? oldScreen.scrollTop : 0;
     const friends = `<section class="dex-friends" aria-label="같이 다닐 친구"><h3>같이 다닐 친구</h3>${partyPanel()}</section>`;
-    main.innerHTML = `<section class="dex-screen${animate ? ' is-entering' : ''}" data-page="${dexPage}">${friends}<h2 class="dex-book-title">포켓몬 도감</h2><div class="dex-book"><div class="dex-page dex-page--left"><div class="dex-tabs generation-tabs">${tabs}</div><div class="dex-tools">${caughtToggle}<p class="dex-progress" aria-label="${dexGen}세대 ${genAll.length}마리 중 ${genCaught}마리"><img src="img/art/balls/ball-red-small.png" alt=""><b>${genCaught}</b> / ${genAll.length}</p></div><div class="dex-grid" data-scroll-gen="${dexGen}">${grid}</div></div><div class="dex-spine" aria-hidden="true"></div><div class="dex-page dex-page--right" aria-live="polite">${dexRightContent()}</div></div></section>`;
-    main.querySelector('.dex-grid').scrollTop = dexScroll[dexGen] || 0;
+    main.innerHTML = `<section class="dex-screen${animate ? ' is-entering' : ''}${searching ? ' is-searching' : ''}" data-page="${dexPage}">${friends}<h2 class="dex-book-title">포켓몬 도감</h2><div class="dex-book"><div class="dex-page dex-page--left"><div class="dex-tabs generation-tabs">${tabs}</div><div class="dex-tools">${nameSearchField(dexQuery)}${caughtToggle}<p class="dex-progress" aria-label="${dexGen}세대 ${genAll.length}마리 중 ${genCaught}마리"><img src="img/art/balls/ball-red-small.png" alt=""><b>${genCaught}</b> / ${genAll.length}</p></div><div class="dex-grid" data-scroll-gen="${dexScrollKey()}">${dexGridContent()}</div></div><div class="dex-spine" aria-hidden="true"></div><div class="dex-page dex-page--right" aria-live="polite">${dexRightContent()}</div></div></section>`;
+    main.querySelector('.dex-grid').scrollTop = dexScroll[dexScrollKey()] || 0;
     if (screenScroll) main.querySelector('.dex-screen').scrollTop = screenScroll;
     watchDexPreview();
     if (entering) window.VoiceGuide?.say(partyGuideSlot == null ? 'dex' : 'partySlot');
@@ -1979,6 +2071,8 @@
     const dex = main.querySelector('.dex-screen');
     if (!dex) return;
 
+    // 이름을 치는 중이면 목록만 맞춘다. 화면을 통째로 다시 그리면 찾기 칸이 새로 만들어져 키보드가 닫힌다. 나머지는 칸에서 손을 뗀 뒤(아래 focusout).
+    if (document.activeElement?.matches?.('[data-name-search]') && dex.contains(document.activeElement)) { dexRefreshLater = true; renderDexList(); return; }
     // 열린 창의 입력은 그대로 두고, 창을 닫을 때 돌아갈 버튼도 새 도감에서 찾는다.
     const modalOpen = Boolean(modalRoot.firstChild);
     const focused = modalOpen ? modalRoot.restoreFocus : document.activeElement;
@@ -2036,9 +2130,9 @@
     if (!page) return;
     const grid = main.querySelector('.dex-grid');
     const gridVisible = grid.clientHeight > 0;
-    if (gridVisible) dexScroll[dexGen] = grid.scrollTop;
+    if (gridVisible) dexScroll[dexScrollKey()] = grid.scrollTop;
     main.querySelector('.dex-screen').dataset.page = dexPage;
-    if (!gridVisible) grid.scrollTop = dexScroll[dexGen] || 0;
+    if (!gridVisible) grid.scrollTop = dexScroll[dexScrollKey()] || 0;
     main.querySelectorAll('.dex-entry.is-selected').forEach(entry => { entry.classList.remove('is-selected'); entry.setAttribute('aria-pressed', 'false'); });
     const selected = main.querySelector(`.dex-entry[data-pokemon="${dexSelected}"]`);
     if (selected) { selected.classList.add('is-selected'); selected.setAttribute('aria-pressed', 'true'); }
@@ -2071,6 +2165,8 @@
   async function showPokemon(id) {
     const pokemon = POKEMON.find(p => p.id === id);
     if (!pokemon) return;
+    // 아이폰은 칸을 눌러도 찾기 칸의 초점이 남아 키보드가 상세를 가린다. 고르면 키보드를 닫는다.
+    if (document.activeElement?.matches?.('[data-name-search]')) document.activeElement.blur();
     if (!S.state.caught.includes(id)) {
       const entry=main.querySelector('[data-pokemon="'+id+'"]'),owner=S.user?.name;
       const guard=()=>screen==='dex'&&S.user?.name===owner&&entry?.isConnected&&!modalRoot.firstChild;
@@ -2093,7 +2189,7 @@
     checkpointPlayTime();
     updatePlayLimitStatus();
     const dialog = modalRoot.querySelector('.modal');
-    dialog.querySelector('input,button,select')?.focus({ preventScroll: true });
+    dialog.querySelector('input:not([data-name-search]),button,select')?.focus({ preventScroll: true });
     dialog.addEventListener('keydown', event => {
       if (event.key === 'Escape') { event.stopPropagation(); dialog.querySelector('[data-action=close-modal]')?.click(); }
       if (event.key !== 'Tab') return;
@@ -2584,7 +2680,7 @@
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     encounterTargetId = null;
-    dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
+    dexFilter = 'all'; dexGen = 1; dexQuery = ''; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     returnScreen = 'title'; fieldHintShown = false;
     travelEpoch++;
     closeModal();
@@ -3009,7 +3105,8 @@
       return;
     }
     const heading = questionHeading(question);
-    const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
+    const artwork = sumPictured(question) ? LearningArt.sumHtml(question)
+      : question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, dailyPractice.wrong);
     main.innerHTML = `<section class="go-battle daily-practice" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>
       <h1>오늘의 연습 <span>${dailyPractice.index + 1} / 3</span></h1>
@@ -3062,7 +3159,7 @@
     window.VoiceGuide?.say('trainerPick', { guard: () => Boolean(document.querySelector('.tutorial-screen[data-guide="look"]')) });
   }
   // 고른 캐릭터(settings.trainerLook, 서버 선택 항목). 고르지 않은 옛 계정·손님은 남자.
-  // 필드 도트(TRAINER_SHEETS)는 그릴 때마다 이 값을 보고, 전투 뒷모습(css --trainer-back)은 <html data-trainer-look> 으로 바뀐다.
+  // 필드 도트(TRAINER_SHEETS)는 그릴 때마다 이 값을 보고, 전투 뒷모습(css/battle-view.css .gb-trainer)은 <html data-trainer-look> 으로 바뀐다.
   function trainerLook() { return S.state.settings.trainerLook === 'girl' ? 'girl' : 'boy'; }
   function applyTrainerLook() { document.documentElement.dataset.trainerLook = trainerLook(); }
   function setTrainerLook(look) {
@@ -3150,7 +3247,8 @@
     if (!placement.question) { setScreen('placementResult'); return; }
     const question = placement.question;
     const heading = questionHeading(question);
-    const artwork = question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
+    const artwork = sumPictured(question) ? LearningArt.sumHtml(question)
+      : question.counting ? countingPicture(question.counting, question) : question.visual ? visualPicture(question.visual) : '';
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, []);
     const steps = R.SUBJECTS.map((subject, index) => `<li class="placement-step${index < placement.subject ? ' is-done' : index === placement.subject ? ' is-now' : ''}"${index === placement.subject ? ' aria-current="step"' : ''}>` +
       `<span class="ui-icon icon-${subject}" aria-hidden="true"></span><span>${areas[subject]}</span></li>`).join('');
@@ -3290,6 +3388,42 @@
     if (screen === 'practice') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="nav-back"]'));
     return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="undo-trace"], [data-action="clear-trace"], [data-action="read-question"], [data-action="run-away"]'));
   }
+  // 이름 찾기 칸(도감·같이 다닐 친구 고르기 창). 한글은 조합 중에도 input 이 오므로 낱자를 누를 때마다 목록을 맞춘다.
+  document.addEventListener('input', event => {
+    if (!event.target.matches?.('[data-name-search]')) return;
+    if (modalRoot.contains(event.target)) { filterPartyPicker(event.target.value); return; }
+    dexQuery = event.target.value;
+    renderDexList();
+  });
+  // 키보드의 「검색」(Enter)은 키보드만 닫는다(결과는 이미 보인다).
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && event.target.matches?.('[data-name-search]')) event.target.blur();
+  });
+  // 결과를 손가락으로 밀면 키보드를 닫는다(아이폰 앱의 찾기 화면과 같은 동작) — 키보드 위 좁은 칸에서 넘기지 않고 화면 전체로 결과를 본다.
+  document.addEventListener('touchmove', event => {
+    const field = document.activeElement;
+    if (field?.matches?.('[data-name-search]') && event.target !== field) field.blur();
+  }, { passive: true });
+  // 치는 동안 미뤄 둔 다른 기기 기록(refreshCaughtDisplay)은 칸에서 손을 뗀 뒤에 그린다. 바로 그리면 방금 누른 버튼이 새로 만들어져 누른 것이 사라진다.
+  document.addEventListener('focusout', event => {
+    if (!dexRefreshLater || !event.target.matches?.('[data-name-search]')) return;
+    setTimeout(() => {
+      if (!dexRefreshLater || screen !== 'dex' || !main.querySelector('.dex-screen') || document.activeElement?.matches?.('[data-name-search]')) return;
+      const detailScroll = main.querySelector('.dex-page--right').scrollTop;
+      dexScreen({ animate: false, remote: true });
+      main.querySelector('.dex-page--right').scrollTop = detailScroll;
+    }, 300);
+  });
+  // 화면 키보드(아이폰·아이패드 Safari)는 화면 크기를 줄이지 않고 아래쪽을 덮는다. 덮인 높이를 --keyboard 에 넣어
+  // 도감 수첩과 고르기 창이 그만큼 줄어 결과가 키보드 뒤로 들어가지 않게 한다(css/dex.css, MDN VisualViewport).
+  const visibleArea = window.visualViewport;
+  function measureKeyboard() {
+    const covered = visibleArea.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - visibleArea.height - visibleArea.offsetTop));
+    document.documentElement.style.setProperty('--keyboard', covered + 'px');
+    document.documentElement.classList.toggle('keyboard-open', covered > 0);
+  }
+  visibleArea?.addEventListener?.('resize', measureKeyboard);
+  visibleArea?.addEventListener?.('scroll', measureKeyboard);
   document.addEventListener('click', event => {
     if (playClickAllowed(event.target)) return;
     event.preventDefault();
@@ -3359,7 +3493,7 @@
         genElement.classList.add('is-shaking');
         return;
       }
-      dexGen = Number(genElement.dataset.gen); dexScreen();
+      dexGen = Number(genElement.dataset.gen); dexQuery = ''; dexScreen();
       const gen = POKEMON.filter(p => p.gen === dexGen);
       if (gen.every(p => S.state.caught.includes(p.id))) toast(DexHint.say('complete'));
       return;

@@ -9,26 +9,6 @@ body[data-screen=battle] { overflow: hidden; }
 body[data-screen=battle] .topbar,
 body[data-screen=battle] .page-footer { display: none; }
 
-/* 공통 아이콘 부품(.ui-icon .icon-이름)의 배틀용 임시 정의. 공통 정의(app.css)가 있으면 그쪽이 이기도록 우선순위 0(:where).
-   아직 그림이 없는 이름은 가까운 그림으로 임시로 채운다(영역 4종·hint 는 학습 그림판 칸의 실루엣, eraser 는 X, map 은 화살표). */
-:where(.go-battle .ui-icon) {
-  display: inline-block;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  background: currentColor;
-  -webkit-mask: var(--icon) center / contain no-repeat;
-  mask: var(--icon) center / contain no-repeat;
-}
-:where(.go-battle .icon-close) { --icon: url('../img/ui/close.png'); }
-:where(.go-battle .icon-done) { --icon: url('../img/ui/check.png'); }
-:where(.go-battle .icon-eraser) { --icon: url('../img/ui/close.png'); }
-:where(.go-battle .icon-map) { --icon: url('../img/ui/arrow-right.png'); }
-:where(.go-battle .icon-hint) { --icon: url('../img/battle/icon-hint.webp'); }
-:where(.go-battle .icon-math) { --icon: url('../img/battle/icon-math.webp'); }
-:where(.go-battle .icon-korean) { --icon: url('../img/battle/icon-korean.webp'); }
-:where(.go-battle .icon-english) { --icon: url('../img/battle/icon-english.webp'); }
-:where(.go-battle .icon-creative) { --icon: url('../img/battle/icon-creative.webp'); }
 
 .go-battle {
   /* 포켓몬 게임 구도(2026-11-14 사용자 「뒷통수 보이는 내 거가 약간 상반신만 보이고 크고 상대방이 더 작고」):
@@ -206,8 +186,10 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-trainer {
   position: absolute;
   inset: 0;
-  background: var(--trainer-back) 50% 100% / contain no-repeat; /* 고른 캐릭터(app.css :root --trainer-back) */
+  background: url('../img/art/trainer-back-boy.webp') 50% 100% / contain no-repeat;
 }
+/* 고른 캐릭터(<html data-trainer-look>, game.js applyTrainerLook). 주소는 변수에 담지 않는다(app.css 공통 아이콘 설명). */
+:root[data-trainer-look="girl"] .gb-trainer { background-image: url('../img/art/trainer-back-girl.webp'); }
 .go-battle[data-phase=reveal] .gb-own { opacity: 0; }
 /* 도망 화면(세로): 아래 버튼 둘이 내 쪽 자리를 덮어 귀·모자 끝만 삐져나와 보여서 내 쪽은 흐려 없앤다. 가로는 버튼 옆이라 그대로.
    버튼이 있는 끝 화면만(피격 장면도 phase 는 fled 라 :has(.gb-dock) 로 가른다). */
@@ -575,6 +557,26 @@ body[data-screen=battle] .page-footer { display: none; }
   background-size: calc(var(--ball) * var(--count-sheet-w)) calc(var(--ball) * var(--count-sheet-h));
   background-position: calc(var(--ball) * var(--count-x) * -1) calc(var(--ball) * var(--count-y) * -1);
   image-rendering: pixelated;
+}
+/* 6세 이하 덧셈·뺄셈 그림 힌트(js/learning-art.js sumHtml): 한 무더기는 남은 친구 → 떠난 친구 순서로 나란히.
+   떠난 친구(<s>)는 어떤 친구인지 알아보게 색은 두고 흐리게만 하고, 그 위에 빨간 선 두 개로 X 를 긋는다(글자가 아니다). */
+.gb-count-group { display: flex; align-items: center; gap: calc(var(--ball) * .35); }
+/* game.js fitCounting 이 무더기를 위아래로 쌓는 쪽이 훨씬 클 때만 data-stack=column 으로 정한다.
+   쌓을 때는 세로셈처럼 + 를 줄 앞에 두고 무더기의 왼쪽 끝을 맞춘다. 한 무더기 안에서는 남은 친구 아래에 떠난 친구. */
+.gb-sum[data-stack=column] { display: grid; grid-template-columns: auto auto; justify-items: start; }
+.gb-sum[data-stack=column] > b { grid-column: 1; }
+.gb-sum[data-stack=column] > :not(b) { grid-column: 2; }
+.gb-sum[data-stack=column] .gb-count-group { flex-direction: column; align-items: flex-start; }
+.gb-count s { position: relative; display: block; width: var(--ball); height: var(--ball); text-decoration: none; }
+.gb-count s > i { opacity: .4; }
+.gb-count s::after {
+  --x-line: calc(var(--ball) * .05);
+  position: absolute;
+  inset: 10%;
+  background:
+    linear-gradient(45deg, transparent calc(50% - var(--x-line)), var(--c-primary-press) calc(50% - var(--x-line)) calc(50% + var(--x-line)), transparent calc(50% + var(--x-line))),
+    linear-gradient(-45deg, transparent calc(50% - var(--x-line)), var(--c-primary-press) calc(50% - var(--x-line)) calc(50% + var(--x-line)), transparent calc(50% + var(--x-line)));
+  content: '';
 }
 
 /* 보기 칸을 실제 너비와 높이에 맞춰 나눈다. 두 보기는 한 줄, 셋째 보기만 남으면 같은 크기로 가운데에 놓는다. */
