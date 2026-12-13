@@ -1,5 +1,5 @@
 // 그림 주소를 CSS 변수에 담으면 WebKit 은 스타일을 다시 계산할 때마다 그 그림을 새로 요청한다. 처음 방문 때 서비스 워커가 페이지를
-// 넘겨받는 순간 처음 화면 메뉴 카드 그림이 비던 원인이다(1.13.1, lat.md/toast-icon-flicker-1.13.1-2026-12-13.md).
+// 넘겨받는 순간 처음 화면 메뉴 카드 그림이 비던 원인이다(1.14.0, lat.md/toast-icon-flicker-1.14.0-2026-12-13.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
