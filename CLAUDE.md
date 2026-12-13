@@ -10,6 +10,7 @@
 - 도감은 스티커 수첩(css/dex.css): 왼쪽 세대 인덱스 탭·「친구들만」·스티커 칸(테두리=등급, 폰3열), 오른쪽 큰 스티커·이름 카드. 폰·아이패드·가로 모두 맨 위 같이 다닐 친구3칸 줄 → 바깥 스냅으로 수첩, 수첩 안 목록만 스크롤(스크롤 두 개), 「도감·친구」 색인·X 없음. 폰 세로만 한 쪽씩(lat.md/dex-sticker-notebook-2026-11-29.md, lat.md/menu-hamburger-2026-11-29.md).
 - 위쪽 막대: 왼쪽 「이전」, 오른쪽 ☰(처음 화면만 「설정」). ☰ 칸은 지금 화면·「이전」이 가는 곳과 같은 칸을 뺀다. 한 화면에 같은 곳·같은 일 버튼을 둘 두지 않는다(lat.md/menu-hamburger-2026-11-29.md).
 - 디자인 시스템: 값은 `css/tokens.css`, 쓰는 규칙(색·과목색·글자 크기·버튼·배치·코드와 어긋난 곳)은 lat.md/design-system.md. 화면을 바꾸면 이 문서도 같이 고친다.
+- 알림 글(`#toast`)은 아래 가운데, 처음 화면(잠긴 화면 포함)에서만 버튼이 없는 포켓몬 자리 아래쪽에 뜬다(game.js `placeTitleToast` 가 재서 넘김, 창이 떠 있으면 원래 자리). 그림 주소는 CSS 변수에 담지 않는다 — WebKit 이 스타일을 다시 계산할 때 그 그림을 다시 요청해 처음 방문 때 메뉴 그림이 비었다. `npm test` 의 .test/css-url-variables.test.mjs 가 잡고, 몬스터볼·가구 그림만 아직 변수다(1.13.1, lat.md/toast-icon-flicker-1.13.1-2026-12-13.md).
 - 화면 글씨는 `Adventure Round` 하나(css/tokens.css `--font`, css/fonts — 나눔스퀘어라운드 OFL 수정본, 예약 이름이라 이름 바꿈). 글자를 더하면 `npm test` 의 글자 대조가 잡고 `tools/build-ui-font.py` 로 다시 만든다. 브라우저 기본 확인 창 대신 game.js `confirmModal`.
 - `js/pokemon-assets.js`: 외부 자원 주소 검증. `js/pokemon-art.js`: 브라우저 메모리에서 원본 알파여백/피카츄 몸통 정렬.
 - `js/guided-tracing.js`, `js/data/strokes-font.js`: 글자 쓰기와 배틀 공통. 파란 펜은 실제 손가락 자리에 그린다. 빠른 입력은 합쳐진 자리와 손 뗀 자리를 모두 받고, 중간 위치가 없으면 관측한 두 점을 직선으로 잇는다. 획을 따라 쓰면 곧바로 초록 글자가 뜨고 배틀 공격 또는 글자 쓰기 칭찬·도장·다음 낱말이 이어진다. 획 순서나 방향을 바꿔 썼다면 「다 썼어요」로 채점할 수 있다. 회색 본보기와 초록 정답의 굵기·크기는 [글자 쓰기 전후 비교](docs/qa/tracing-input/README.md) 참고.
