@@ -28,7 +28,8 @@
       ...extra,
       ...sumPicture(area, prompt, answer, extra),
       // 따라 쓰기는 보기를 고르지 않고 쓴 글씨를 채점하므로 보기가 없다.
-      options: extra.trace ? [] : options.slice(offset).concat(options.slice(0, offset)),
+      // 같은 글자 만들기(extra.build)도 보기 없이 자모판으로 만든다.
+      options: extra.trace || extra.build ? [] : options.slice(offset).concat(options.slice(0, offset)),
       answer: String(answer)
     });
   }
@@ -2599,6 +2600,58 @@
     return shuffled;
   }
 
+  // ── 같은 글자 만들기(한글 syllable-build, 2026-12-13 세미 님 「이런문제도 좋네」·「같은 글자를 만들어보라는 느낌으로」,
+  // lat.md/syllable-build-2026-12-13.md). 그림 낱말에서 강조한 글자 하나를 자음판·모음판으로 눌러 똑같이 만든다. 맞히기가 아니라 만들기라서
+  // 만들 글자를 보여 준다(문제 글 답 가리기 규칙의 예외). 보기가 없고(따라 쓰기처럼) 다 만들면 바로 공격한다. 기존 한글 id 가 바뀌지 않게
+  // 모든 한글 add 뒤에서 만든다. 6세(단계 3)는 받침 없는 글자 — 2번, 7세(단계 4)·8세(pick 의 buildAbove)는 받침 글자 — 3번 누른다.
+  // 기본 자음 14·기본 모음 10만 쓴다(쌍자음·겹모음·겹받침은 넣지 않는다). 낱말은 모두 학습 그림(LEARN_PICTURES)이 있다.
+  // 판: 자음 6개·모음 4개(정답 자모 + 모양이 닮은 자모, 가나다 차례). 검사: .test/syllable-build.test.mjs.
+  const BUILD_CONSONANTS = consonantLetters;
+  const BUILD_VOWELS = vowelLetters;
+  const BUILD_CONSONANT_KEYS = 6, BUILD_VOWEL_KEYS = 4;
+  const CONSONANT_LOOKALIKES = { 'ㄱ': 'ㅋㄴㄷ', 'ㄴ': 'ㄷㄹㄱ', 'ㄷ': 'ㅌㄹㄴ', 'ㄹ': 'ㄷㄴㅌ', 'ㅁ': 'ㅂㅇㅍ', 'ㅂ': 'ㅁㅍㄷ', 'ㅅ': 'ㅈㅊㅇ',
+    'ㅇ': 'ㅎㅁㅅ', 'ㅈ': 'ㅅㅊㄷ', 'ㅊ': 'ㅈㅅㅎ', 'ㅋ': 'ㄱㅌㄹ', 'ㅌ': 'ㄷㄹㅋ', 'ㅍ': 'ㅂㅁㅌ', 'ㅎ': 'ㅇㅊㅅ' };
+  const VOWEL_LOOKALIKES = { 'ㅏ': 'ㅓㅑㅣ', 'ㅑ': 'ㅕㅏㅓ', 'ㅓ': 'ㅏㅕㅗ', 'ㅕ': 'ㅑㅓㅛ', 'ㅗ': 'ㅜㅛㅡ', 'ㅛ': 'ㅠㅗㅕ', 'ㅜ': 'ㅗㅠㅡ', 'ㅠ': 'ㅛㅜㅑ', 'ㅡ': 'ㅜㅣㅗ', 'ㅣ': 'ㅡㅏㅓ' };
+  // 정답 자모를 먼저 넣고, 닮은 자모(모자라면 닮은 자모의 닮은 자모)로 size 개를 채운 뒤 가나다 차례로 놓는다(위치로 답을 알 수 없게).
+  function buildKeys(wanted, lookalikes, order, size) {
+    const keys = [...new Set(wanted)];
+    for (let index = 0; keys.length < size && index < keys.length; index++) {
+      for (const near of lookalikes[keys[index]]) if (keys.length < size && !keys.includes(near)) keys.push(near);
+    }
+    return keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  }
+  const BUILD_WORDS = {
+    3: ['가지', '나비', '나무', '바나나', '사자', '모자', '오리', '오이', '기차', '우유', '포도', '피자', '토마토', '고구마', '바다', '비누', '지우개',
+      '무지개', '호랑이', '거북이', '버스', '치즈', '코', '소', '자', '우산', '사과', '가위', '부채', '사슴', '기린'],
+    4: ['곰', '공', '귤', '손', '발', '별', '컵', '눈', '물', '불', '돌', '밤', '솜', '풀', '수박', '연필', '당근', '우산', '풍선', '장갑', '양말', '감자',
+      '사슴', '달걀', '침대', '학교', '안경', '인형', '창문', '신발', '운동화', '목도리', '수건', '숟가락', '접시', '옷장', '동전', '청소기', '칫솔', '박수']
+  };
+  for (const [levelText, words] of Object.entries(BUILD_WORDS)) {
+    const level = Number(levelText);
+    const withFinal = level === 4;
+    for (const word of new Set(words)) {
+      const seen = new Set();
+      [...word].forEach((letter, at) => {
+        if (seen.has(letter)) return;
+        seen.add(letter);
+        const first = choseongOf(letter), vowel = jungseongOf(letter), final = jongseongOf(letter);
+        if (!BUILD_CONSONANTS.includes(first) || !BUILD_VOWELS.includes(vowel)) return;
+        if (withFinal ? !BUILD_CONSONANTS.includes(final) : final) return;
+        const parts = withFinal ? [first, vowel, final] : [first, vowel];
+        const keys = {
+          consonants: buildKeys(withFinal ? [first, final] : [first], CONSONANT_LOOKALIKES, BUILD_CONSONANTS, BUILD_CONSONANT_KEYS),
+          vowels: buildKeys([vowel], VOWEL_LOOKALIKES, BUILD_VOWELS, BUILD_VOWEL_KEYS)
+        };
+        const asked = shown => `${shown}‘${letter}’${objectJosa(letter)} 똑같이 만들어 볼까요?`;
+        add('korean', withFinal ? 2 : 1, asked(''), letter, [], {
+          pattern: 'syllable-build', level, visual: `learn:${word}`, build: { name: word, at, parts, keys }, silentOptions: true,
+          spoken: asked(`${word}의 `),
+          hint: withFinal ? '첫소리 자음, 모음, 받침 자음 차례로 눌러 보자!' : '첫소리 자음을 먼저 누르고, 그다음 모음을 눌러 보자!'
+        });
+      });
+    }
+  }
+
   const AREAS = ['math', 'korean', 'english', 'creative'];
   // 단계가 정해진 영역은 그 단계 문제만, 아니면 쉬움·도전으로 고른다. 수 범위 10은 5까지, 100은 50까지의 셈도 포함한다.
   // difficulty 는 모든 과목 같은 수 하나, 또는 과목별 { math, korean, english, creative }(1.9.0 과목별 나이, GameRules.learning).
@@ -2650,6 +2703,9 @@
   const ENGLISH_HEARD = questions.find(question => question.area === 'english' && heardOnly(question));
   const borrowsAlphabet = (levels, canListen) => levels.english === 2 && !canListen(ENGLISH_HEARD);
   const borrowedAlphabet = question => question.area === 'english' && question.level === 1 && !question.trace && !heardOnly(question);
+  // 같은 글자 만들기의 받침 글자(단계 4, 3번 누름)는 8세(한글 단계 7)에도 낸다(2026-12-13 「단계 4 이상 — 3번 누름」).
+  // fits 는 그대로 두고 출제 후보에만 더한다(옛 기록의 5·6 단계는 그 단계만). 시작 진단에는 같은 글자 만들기가 없다.
+  const buildAbove = (question, levels) => Boolean(question.build) && question.level === 4 && levels.korean === 7;
   function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
@@ -2657,10 +2713,10 @@
     const wanted = Math.max(0, Math.floor(count));
     const areaNames = !area || area === 'mixed' ? shuffle(AREAS, random) : [area];
     const borrowing = borrowsAlphabet(levels, canListen);
-    // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다.
-    const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || !question.trace) &&
+    // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다. allowTrace 가 거짓(오늘의 연습)이면 따라 쓰기·같은 글자 만들기(배틀에만 있는 판)를 뺀다.
+    const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || (!question.trace && !question.build)) &&
       (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
-      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)))));
+      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)) || buildAbove(question, levels))));
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);
@@ -2707,10 +2763,10 @@
   }
 
   // 시작 진단(1.11.0, GameRules.placementNext): plan 나이에서 새로 나오는 문제 하나. below 는 한 칸 아래 나이의 출제 값(없으면 null)이고
-  // 그 범위에서도 나오는 문제는 뺀다. 따라 쓰기는 처음 고른 답이 없어 뺀다. used(이 진단에서 낸 패턴, patternKey)는 피하고, 다 썼으면 다시 쓴다.
+  // 그 범위에서도 나오는 문제는 뺀다. 따라 쓰기는 처음 고른 답이 없어 뺀다. 같은 글자 만들기도 자모판이 배틀에만 있어 뺀다. used(이 진단에서 낸 패턴, patternKey)는 피하고, 다 썼으면 다시 쓴다.
   function placement({ area, plan, below = null, used = [], random = Math.random, canListen = () => true } = {}) {
     const fitsPlan = (question, learning) => fits(question, learning.difficulty, learning.levels);
-    const pool = questions.filter(question => question.area === area && !question.trace && (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
+    const pool = questions.filter(question => question.area === area && !question.trace && !question.build && (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
       fitsPlan(question, plan) && !(below && fitsPlan(question, below)));
     const fresh = pool.filter(question => !used.includes(patternKey(question)));
     const list = fresh.length ? fresh : pool;
