@@ -161,7 +161,7 @@ test('시간 뒤: 그림 시각에 문제 글의 시간을 더하면 정답', ()
   }
 });
 
-// 나이 칩(GameRules.AGE_LEVELS) 그대로 pick 을 돌려 실제로 나온 문제.
+// 나이 칩(GameRules.AGE_LEVELS) 그대로 pick 을 돌려 실제로 나온 문제(소리 꺼짐).
 function servedAt(age) {
   const row = R.AGE_LEVELS.find(item => item.age === age);
   const levels = { math: row.mathMax, korean: row.koreanLevel, english: row.englishLevel };
@@ -170,7 +170,8 @@ function servedAt(age) {
   const served = new Map();
   let recentPatterns = [], exclude = [];
   for (let battle = 0; battle < 2500; battle++) {
-    const picked = QuestionBank.pick({ area: 'math', difficulty: row.difficulty, levels, count: 4, recentPatterns, exclude, random });
+    // 소리 꺼짐(canListen 거짓)으로 센다: 새 문제는 듣기 문제가 아니라 소리를 꺼도 나와야 한다.
+    const picked = QuestionBank.pick({ area: 'math', difficulty: row.difficulty, levels, count: 4, recentPatterns, exclude, random, canListen: () => false });
     for (const question of picked) served.set(question.id, question);
     recentPatterns = [...recentPatterns, ...picked.map(QuestionBank.patternKey)].slice(-200);
     exclude = [...exclude, ...picked.map(question => question.id)].slice(-300);
