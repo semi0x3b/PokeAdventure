@@ -15,4 +15,3 @@ Ninja Adventure - Asset Pack(Pixel-boy·AAA, CC0 1.0, img/yard/LICENSE.txt)의 �
 
 다른 저작물을 복사하지 않았다. 포켓몬 등 원작 캐릭터·로고·글자·타일은 넣지 않았다.
 프롬프트와 검사 기록: docs/art/jump-prompts.md, docs/art/jump-art-report.md.
-tools/jump-placeholders.py를 다시 실행하면 이 그림이 자리 표시 그림으로 덮이므로 실행하지 않는다.

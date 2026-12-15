@@ -165,4 +165,7 @@ test('달리는 친구 크기: 오른쪽 걷기 장면의 가운데 높이를 �
   assert.equal(J.runnerScale(sheet([20, 21, 22]), 48, 3), 7 / 3);
   assert.equal(J.runnerScale(sheet([68, 70, 72]), 72, 2), 1);
   assert.ok(J.runnerScale({}, 72, 2) > 0, '장면 정보가 없어도 0 이 아니다');
+  // 납작하고 넓은 그림(디그다: 높이 8·폭 30도트)은 폭이 목표의 1.6배를 넘지 않게 줄인다
+  const flat = { walk: { frameHeight: 40, directionRows: { right: 0 }, frameGeometry: [[{ bounds: [4, 17, 30, 8], ground: [20, 24] }]] } };
+  assert.equal(J.runnerScale(flat, 72, 3), 4, '높이에 맞추면 9배(폭 270px), 폭 상한으로 4배(120px)');
 });

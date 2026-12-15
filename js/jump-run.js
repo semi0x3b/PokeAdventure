@@ -90,13 +90,18 @@
 
   // 달리는 친구의 도트 배율: 필드 동행처럼 선 높이(오른쪽 걷기 장면들의 가운데 높이)를 목표 px 에 맞춘다.
   // 기기 픽셀 단위로 반올림해 도트가 번지지 않는다. 마당식 같은 배율이면 종마다 여덟 배까지 달라 길 밖으로 나간다.
+  const WIDE_LIMIT = 1.6;
   function runnerScale(data, targetPixels, devicePixelRatio = 1) {
     const steps = Math.max(1, Math.round(devicePixelRatio || 1));
     const motion = data?.walk;
     const row = Number(motion?.directionRows?.right ?? 0);
-    const heights = (motion?.frameGeometry?.[row] || []).map(geometry => geometry?.bounds?.[3]).filter(value => value > 0).sort((a, b) => a - b);
+    const bounds = (motion?.frameGeometry?.[row] || []).map(geometry => geometry?.bounds).filter(Array.isArray);
+    const heights = bounds.map(box => box[3]).filter(value => value > 0).sort((a, b) => a - b);
     const line = heights[Math.floor(heights.length / 2)] || motion?.frameHeight * .6 || 24;
-    return Math.max(1 / steps, Math.round(targetPixels / line * steps) / steps);
+    // 걸을 때 땅속에 있는 디그다(높이 8·폭 30도트)처럼 납작한 그림은 높이에 맞추면 길을 다 덮는다. 폭이 목표의 WIDE_LIMIT 배를 넘지 않게 줄인다.
+    const widest = Math.max(0, ...bounds.map(box => box[2] || 0));
+    const fit = Math.min(targetPixels / line, widest ? targetPixels * WIDE_LIMIT / widest : Infinity);
+    return Math.max(1 / steps, Math.round(fit * steps) / steps);
   }
 
   // ---------- 이 기기에만 두는 기록 ----------

@@ -1,6 +1,6 @@
 # 폴짝 달리기 그림 생성 요청
 
-2026-12-15, Codex 내장 `image_gen` 사용. 별도 유료 API·추가 패키지 설치 없이 생성했다. 마을당 원화 한 장(길 + 장애물 세 개)과 공통 아이콘 한 장, 총 26장이다. 원화는 `/Users/semi/workspace/_reports/pokeadventure-jump-facemask-2026-12-15/art/source/`에 보관했다.
+2026-12-15, Codex 내장 `image_gen` 사용. 별도 유료 API·추가 패키지 설치 없이 생성했다. 마을당 원화 한 장(길 + 장애물 세 개)과 공통 아이콘 한 장, 총 26장이다. 원화는 레포 밖 작업 보고 폴더에 보관했다(레포에는 넣지 않았다).
 
 그림체 참고: `img/yard/tileset-nature.png`, `tileset-floor.png`, 24개 `board-<마을>.png`, 14개 `props-<마을>.png`를 나란히 열어 보았다. 참고 몽타주는 보고 폴더의 `reference-villages.png`이다. 참고 타일의 픽셀을 결과물에 복사하지 않았다.
 

@@ -2,7 +2,7 @@
 
 마당 안에서 여는 놀이 「폴짝 달리기」(`js/jump-run.js`)에 쓸 도트 그림이다. 고른 친구가 그 마을의 길 위를 달리고, 길에 놓인 장애물을 뛰어넘는다.
 
-지금 `img/jump/` 에는 자리 표시 그림이 들어 있다(`tools/jump-placeholders.py`). **같은 이름·같은 크기로 덮어쓰면 끝이고 코드는 고치지 않는다.** 이름·크기가 어긋나면 `node --test .test/jump-art.test.mjs` 가 잡는다.
+이 명세를 쓸 때 `img/jump/` 에는 자리 표시 그림이 들어 있었고, 2026-12-15 에 새 그림으로 바꿨다(docs/art/jump-art-report.md). **같은 이름·같은 크기로 덮어쓰면 끝이고 코드는 고치지 않는다.** 이름·크기가 어긋나면 `node --test .test/jump-art.test.mjs` 가 잡는다.
 
 ## 만들 것 — 그림 102개(파일 52개)
 
@@ -90,4 +90,3 @@
 - 브랜치: `feat/yard-jump-run` 에서 딴 `art/jump-obstacles`. 고치는 곳은 `img/jump/` 와 `docs/art/jump-*` 뿐이다(생성 원본·프롬프트·대조표). 코드·다른 그림은 건드리지 않는다. main 에 올리거나 배포하지 않는다.
 - `img/jump/LICENSE.txt` 를 고친다: 자리 표시 문단을 지우고, 만든 방법과 「다른 저작물을 복사하지 않았다」를 `img/yard/LICENSE.txt` 형식으로 적는다.
 - 확인: ① `node --test .test/jump-art.test.mjs` 통과 ② 마을마다 길 띠를 가로로 6번 이어 붙이고 그 위에 세 장애물을 놓은 대조표를 3배 확대로 만들어 `docs/art/jump-art-check.png` 로 넣는다(이음매·대비·테두리 굵기를 눈으로 본다) ③ 장애물 몸통 크기를 칸마다 재서 위 범위 안인지 적는다.
-- `tools/jump-placeholders.py` 는 새 그림이 들어오면 다시 돌리지 않는다(돌리면 자리 표시로 덮인다).

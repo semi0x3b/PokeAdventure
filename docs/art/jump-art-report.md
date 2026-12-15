@@ -36,7 +36,7 @@
 
 ## 그림·측정 파일
 
-보고 폴더: `/Users/semi/workspace/_reports/pokeadventure-jump-facemask-2026-12-15/art/`.
+아래 파일은 레포 밖 작업 보고 폴더에 보관했다(레포에는 넣지 않았다).
 
 - `compare-<마을>.png`: 마당 판·소품 + 새 길 + 장애물 세 개 나란히 비교, 25개.
 - `compare-group-1.png`부터 `compare-group-5.png`: 25마을을 5개씩 묶은 3배 비교.
