@@ -7,17 +7,14 @@
 
   // ---------- 규칙(순수 함수) ----------
   // 길이는 칸(도트 16개), 시간은 초. 다섯 살도 넘을 수 있게 잡은 시작값이고 기기 확인 뒤 여기 숫자만 고친다.
-  // 누르면 넘어가는 시간의 폭은 .test/jump-run.test.mjs 가 다시 계산한다(낮은 것 0.35초, 높은 것 0.27초부터).
+  // 누르면 넘어가는 시간의 폭은 .test/jump-run.test.mjs 가 단계마다 다시 계산한다(가장 느린 4.5칸에서 낮은 것 0.35초, 높은 것 0.27초).
   const RULES = Object.freeze({
-    SPEED_START: 4.5,        // 처음 속도(1초에 몇 칸)
-    SPEED_MAX: 6.5,          // 가장 빠른 속도
-    SPEED_FULL_AT: 20,       // 이만큼 넘으면 가장 빠른 속도
+    SPEED_FULL_AT: 20,       // 이만큼 넘으면 그 단계의 가장 빠른 속도
     AIR_TIME: .9,            // 한 번 뛰어 떠 있는 시간
     JUMP_HEIGHT: 2,          // 뛰는 높이
     RUNNER_WIDTH: .8,        // 달리는 친구 판정 폭(종과 상관없이 같다)
     OBSTACLE_WIDTH: 1,
     HEIGHTS: Object.freeze({ low: .6, high: .9 }),
-    REST_AFTER_LANDING: .6,  // 착지 뒤 다음 장애물까지 적어도 이만큼 쉰다
     GAP_EXTRA: .8,           // 장애물 사이를 이만큼(초)까지 더 벌린다
     BUFFER: .12,             // 착지 이만큼 전에 누르면 착지하자마자 뛴다
     EASY_COUNT: 5,           // 처음 이만큼은 낮은 장애물만
@@ -26,9 +23,23 @@
     SPAWN_AHEAD: 40          // 이만큼 앞까지 장애물을 미리 놓는다(어느 화면보다 넓다)
   });
 
-  function speedAt(cleared) {
+  // 난이도 세 단계(2026-12-15 세미 님 「난이도조절 넣어주고」). 단계마다 다른 것은 달리는 빠르기(출발·가장 빠를 때, 1초에 몇 칸)와
+  // 장애물 사이 간격(rest: 착지 뒤 다음 장애물까지 적어도 쉬는 초)뿐이다. 뛰는 높이·떠 있는 시간·판정은 모든 단계가 같다.
+  // 「천천히」보다 더 느리게 하지 않는다: 느릴수록 장애물 위에 오래 머물러 누를 수 있는 시간의 폭이 좁아진다(4.5칸에서 높은 것 0.27초).
+  // 「빠르게」의 가장 빠른 속도는 폰 화면(친구 앞 5.9칸)에 장애물이 보인 뒤 누를 때까지 0.4초가 남는 값이다.
+  const LEVELS = Object.freeze({
+    slow: Object.freeze({ label: '천천히', speedStart: 4.5, speedMax: 5.2, rest: 1 }),
+    normal: Object.freeze({ label: '보통', speedStart: 5.2, speedMax: 6.5, rest: .6 }),
+    fast: Object.freeze({ label: '빠르게', speedStart: 6, speedMax: 7.4, rest: .45 })
+  });
+  const DEFAULT_LEVEL = 'slow';
+  // 모르는 값(옛 기록·없는 단계)은 처음 값 「천천히」로 본다.
+  function levelKey(value) { return Object.hasOwn(LEVELS, value) ? value : DEFAULT_LEVEL; }
+
+  function speedAt(cleared, level) {
+    const { speedStart, speedMax } = LEVELS[levelKey(level)];
     const progress = Math.min(1, Math.max(0, cleared) / RULES.SPEED_FULL_AT);
-    return RULES.SPEED_START + (RULES.SPEED_MAX - RULES.SPEED_START) * progress;
+    return speedStart + (speedMax - speedStart) * progress;
   }
   // 지금 떠 있는 높이(칸). 땅에 있으면 0.
   function jumpHeight(run) {
@@ -36,8 +47,8 @@
     const progress = Math.min(1, Math.max(0, (run.time - run.jumpAt) / RULES.AIR_TIME));
     return 4 * RULES.JUMP_HEIGHT * progress * (1 - progress);
   }
-  function newRun() {
-    return { time: 0, distance: 0, cleared: 0, jumpAt: null, queued: false, obstacles: [], spawned: 0, nextX: RULES.FIRST_AT, flagX: null, over: false, finished: false };
+  function newRun(level) {
+    return { level: levelKey(level), time: 0, distance: 0, cleared: 0, jumpAt: null, queued: false, obstacles: [], spawned: 0, nextX: RULES.FIRST_AT, flagX: null, over: false, finished: false };
   }
   // 누름 한 번. 땅에 있으면 뛰고('jump'), 착지 직전이면 착지하자마자 뛰게 맡아 둔다('queued').
   function press(run) {
@@ -51,7 +62,7 @@
     const events = [];
     if (run.over || run.finished) return events;
     run.time += dt;
-    run.distance += speedAt(run.cleared) * dt;
+    run.distance += speedAt(run.cleared, run.level) * dt;
     if (run.jumpAt !== null && run.time >= run.jumpAt + RULES.AIR_TIME) {
       const landedAt = run.jumpAt + RULES.AIR_TIME;
       events.push('land');
@@ -64,8 +75,8 @@
       const kind = run.spawned < RULES.EASY_COUNT || random() >= RULES.HIGH_RATE ? 'low' : 'high';
       run.obstacles.push({ x: run.nextX, kind, art: kind === 'high' ? 2 : Math.floor(random() * 2), passed: false });
       run.spawned++;
-      const speed = speedAt(run.spawned);
-      run.nextX += speed * (RULES.AIR_TIME + RULES.REST_AFTER_LANDING + random() * RULES.GAP_EXTRA) + RULES.OBSTACLE_WIDTH + RULES.RUNNER_WIDTH;
+      const speed = speedAt(run.spawned, run.level);
+      run.nextX += speed * (RULES.AIR_TIME + LEVELS[run.level].rest + random() * RULES.GAP_EXTRA) + RULES.OBSTACLE_WIDTH + RULES.RUNNER_WIDTH;
     }
     const reach = (RULES.OBSTACLE_WIDTH + RULES.RUNNER_WIDTH) / 2;
     const height = jumpHeight(run);
@@ -109,8 +120,8 @@
   function loadRecord(owner) {
     try {
       const saved = JSON.parse(global.localStorage?.getItem(recordKey(owner)) || '{}');
-      return { best: Number.isInteger(saved.best) && saved.best > 0 ? saved.best : 0, runner: Number.isInteger(saved.runner) ? saved.runner : null, played: saved.played === true };
-    } catch (error) { return { best: 0, runner: null, played: false }; }
+      return { best: Number.isInteger(saved.best) && saved.best > 0 ? saved.best : 0, runner: Number.isInteger(saved.runner) ? saved.runner : null, played: saved.played === true, level: levelKey(saved.level) };
+    } catch (error) { return { best: 0, runner: null, played: false, level: DEFAULT_LEVEL }; }
   }
   function saveRecord(owner, record) {
     try { global.localStorage?.setItem(recordKey(owner), JSON.stringify(record)); } catch (error) { /* 저장이 막혀도 놀이는 계속한다 */ }
@@ -160,7 +171,8 @@
     let layout = null;
     let view = null;          // 길·친구 자리(화면 px)
     let phase = 'ready';      // ready(출발선) → running → result
-    let run = newRun();
+    let level = record.level; // 고른 단계(LEVELS 의 이름). 달리는 판의 단계는 run.level
+    let run = newRun(level);
     let outcome = '';         // 끝난 까닭: 'hit' | 'finish'
     let newBest = false;
     let runnerId = defaultRunner(storage?.state, options.yardIds, record.runner);
@@ -179,9 +191,11 @@
 <span class="yard-safe" aria-hidden="true"></span>
 <h1 class="jump-title" id="jump-title" tabindex="-1">폴짝 달리기</h1>
 <p class="jump-count" aria-hidden="true"></p>
+<p class="jump-level" aria-hidden="true"></p>
 <p class="jump-hint" aria-hidden="true" hidden>톡!</p>
 <div class="jump-card" role="status" aria-live="polite" hidden></div>
 <div class="jump-actions">
+  <div class="toggle-group jump-levels" role="group" aria-label="빠르기">${Object.entries(LEVELS).map(([key, { label }]) => `<button type="button" data-jump-level="${key}">${label}</button>`).join('')}</div>
   <button class="button jump-start" type="button" data-jump-action="start">출발!</button>
   <button class="button secondary" type="button" data-jump-action="friend">친구 바꾸기</button>
 </div>`;
@@ -190,6 +204,7 @@
     const laneCanvas = root.querySelector('.jump-lane');
     const safeProbe = root.querySelector('.yard-safe');
     const countElement = root.querySelector('.jump-count');
+    const levelElement = root.querySelector('.jump-level');
     const hintElement = root.querySelector('.jump-hint');
     const cardElement = root.querySelector('.jump-card');
     const startButton = root.querySelector('.jump-start');
@@ -337,12 +352,13 @@
       root.dataset.phase = next;
       startButton.textContent = next === 'result' ? '다시 달리기' : '출발!';
       countElement.textContent = next === 'running' ? String(run.cleared) : record.best && next === 'ready' ? `최고 기록 ${record.best}개` : '';
+      levelElement.textContent = next === 'running' ? LEVELS[run.level].label : '';
       cardElement.hidden = next !== 'result';
       hintElement.hidden = true;
     }
     function startRun() {
       if (phase === 'running' || runnerId === null) return;
-      run = newRun();
+      run = newRun(level);
       outcome = '';
       newBest = false;
       clock = 0;
@@ -360,7 +376,7 @@
       record.runner = runnerId;
       saveRecord(owner, record);
       const headline = (reason === 'finish' ? '도착! ' : '') + `${run.cleared}개 넘었어!`;
-      cardElement.innerHTML = `<strong>${headline}</strong>${newBest ? '<span class="jump-new">새 기록!</span>' : record.best ? `<span>최고 기록 ${record.best}개</span>` : ''}`;
+      cardElement.innerHTML = `<strong>${headline}</strong>${newBest ? '<span class="jump-new">새 기록!</span>' : record.best ? `<span>최고 기록 ${record.best}개</span>` : ''}<small class="jump-card-level">${LEVELS[run.level].label}</small>`;
       setPhase('result');
       sound(reason === 'hit' ? 'wrong' : 'correct');
       // 놀이 시간이 끝났으면 결과를 읽은 뒤(길어도 읽기 상한까지) 쉼 화면으로 간다(game.js enforcePlayLimit 이 holdsRest 를 본다).
@@ -385,6 +401,22 @@
       saveRecord(owner, record);
       nameFriend();
       draw();
+    }
+    // 단계 고르기: 달리는 중에는 버튼이 없다. 고른 단계는 다음 판부터 쓰고 이 기기에 기억한다.
+    function showLevel() {
+      for (const button of root.querySelectorAll('[data-jump-level]')) {
+        const chosen = button.dataset.jumpLevel === level;
+        button.classList.toggle('active', chosen);
+        button.setAttribute('aria-pressed', String(chosen));
+      }
+    }
+    function setLevel(next) {
+      if (phase === 'running' || !Object.hasOwn(LEVELS, next) || next === level) return;
+      level = next;
+      record.level = next;
+      saveRecord(owner, record);
+      showLevel();
+      sound('tap');
     }
     // 놀이 시간이 끝났다(game.js). 달리는 중이면 도착 깃발을 세우고, 결과를 다 읽을 때까지 쉼 화면을 미루게 true 를 돌려준다.
     function holdsRest() {
@@ -416,7 +448,7 @@
         // 처음 하는 판: 첫 장애물이 뛸 자리에 오면 「톡!」을 한 번 보여 준다.
         if (phase === 'running' && !record.played && !hintShown && run.cleared === 0 && run.obstacles[0]) {
           const offset = run.obstacles[0].x - run.distance;
-          if (offset < speedAt(0) * RULES.AIR_TIME / 2 + 2.5) {
+          if (offset < speedAt(0, run.level) * RULES.AIR_TIME / 2 + 2.5) {
             hintShown = true;
             hintElement.hidden = false;
             void read('톡!');
@@ -454,6 +486,8 @@
     });
     listen(root, 'click', event => {
       const action = event.target.closest('[data-jump-action]')?.dataset.jumpAction;
+      const picked = event.target.closest('[data-jump-level]')?.dataset.jumpLevel;
+      if (picked) { setLevel(picked); return; }
       if (action === 'start') startRun();
       else if (action === 'friend' && phase !== 'running') options.onPickFriend?.(runnerId, setRunner);
     });
@@ -489,17 +523,18 @@
       if (data && assets?.sprite) { loadImage(assets.sprite(data.walk) || ''); loadImage(assets.sprite(data.idle) || ''); }
     }
     nameFriend();
+    showLevel();
     setPhase('ready');
     start();
 
     const session = {
       destroy, holdsRest, setRunner,
       // 시험용: 지금 판과 화면 자리
-      snapshot: () => ({ phase, outcome, runnerId, cleared: run.cleared, best: record.best, flagX: run.flagX, resultBusy: Boolean(resultBusy), view, run })
+      snapshot: () => ({ phase, outcome, runnerId, level, cleared: run.cleared, best: record.best, flagX: run.flagX, resultBusy: Boolean(resultBusy), view, run })
     };
     current = session;
     return session;
   }
   let current = null;
-  global.JumpRun = Object.freeze({ RULES, speedAt, jumpHeight, newRun, press, step, finish, runnerScale, defaultRunner, forget, mount, current: () => current?.snapshot() || null });
+  global.JumpRun = Object.freeze({ RULES, LEVELS, DEFAULT_LEVEL, speedAt, jumpHeight, newRun, press, step, finish, runnerScale, defaultRunner, forget, mount, current: () => current?.snapshot() || null });
 })(window);

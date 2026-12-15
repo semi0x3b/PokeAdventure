@@ -3,8 +3,8 @@
   python3 browser.py http://127.0.0.1:포트 결과폴더 [yard,run,flow] [마을 id]
 
 yard: 마당 화면 다섯 상태(가구 안내 글·꾸미기·잡기 한도·시간 한도·빈 마당)의 버튼 자리. 달리기 버튼이 없는 옛 판에도 돌아 전후를 같은 상태로 찍는다.
-run: 달리기 화면 출발선·달리는 중·결과(세로 두 폭과 가로 두 폭).
-flow: 놀이 한도 세 경우(없음·잡기만·시간), 친구 고르기, 「이전」·☰ 칸, 앱을 떠날 때, 처음부터 다시 할 때 기록 지우기.
+run: 달리기 화면 출발선·달리는 중·결과(세로 두 폭과 가로 두 폭), 768×1024 는 「빠르게」를 골라 한 번 더. 단계 버튼이 없는 옛 판에도 돈다.
+flow: 놀이 한도 세 경우(없음·잡기만·시간), 친구 고르기, 단계 고르기, 「이전」·☰ 칸, 앱을 떠날 때, 처음부터 다시 할 때 기록 지우기.
 결과는 결과폴더의 png 와 report.json. flow 에서 하나라도 어긋나면 종료 코드 1.
 """
 import json, sys
@@ -47,12 +47,12 @@ BOXES = """(selector) => ({screen: document.body.dataset.screen, scrollH: docume
     .map(n => { const r = n.getBoundingClientRect(); return {label: (n.getAttribute('aria-label') || n.textContent.trim().replace(/\\s+/g, ' ')).slice(0, 24), cls: n.className.split(' ').slice(-1)[0],
       x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)}; })})"""
 YARD_BOXES = '.yard-screen button, .yard-screen .yard-decorate-note, .topbar button, .play-limit-status'
-JUMP_BOXES = '.jump-screen button, .jump-title, .jump-count, .jump-card, .jump-hint, .topbar button, .play-limit-status'
+JUMP_BOXES = '.jump-screen button, .jump-title, .jump-count, .jump-level, .jump-card, .jump-hint, .topbar button, .play-limit-status'
 # 장애물 한가운데에 맞춰 뛰는 손(시험용). stopAt 개를 넘으면 그만 눌러 부딪힌다.
 BOT = """(stopAt) => { clearInterval(window.__bot); window.__bot = setInterval(() => {
   const s = JumpRun.current(); if (!s || s.phase !== 'running' || s.cleared >= stopAt) return;
   const next = s.run.obstacles.find(o => !o.passed);
-  if (next && s.run.jumpAt === null && next.x - s.run.distance <= JumpRun.speedAt(s.run.cleared) * JumpRun.RULES.AIR_TIME / 2)
+  if (next && s.run.jumpAt === null && next.x - s.run.distance <= JumpRun.speedAt(s.run.cleared, s.run.level) * JumpRun.RULES.AIR_TIME / 2)
     document.body.dispatchEvent(new KeyboardEvent('keydown', {key: ' ', bubbles: true}));
 }, 8); }"""
 # 이번 놀이의 남은 시간을 ms 만 남긴다(시간 한도 시험을 한도 직전에서 시작한다).
@@ -61,6 +61,9 @@ LEAVE_TIME = """(ms) => { const limit = GameStorage.state.playLimit; GameStorage
 LANE = """() => { const s = JumpRun.current(); const lane = document.querySelector('.jump-lane').getBoundingClientRect(); const actions = document.querySelector('.jump-actions').getBoundingClientRect();
   const count = document.querySelector('.jump-count').getBoundingClientRect();
   return {tile: s.view.tile, laneTop: s.view.laneTop, laneBottom: s.view.laneTop + s.view.tile * 3, runnerX: s.view.runnerX, canvasTop: Math.round(lane.top), actionsTop: Math.round(actions.top), countBottom: Math.round(count.bottom)}; }"""
+# 달리는 중: 지금 판의 단계·속도와, 단계 이름 표시·단계 버튼이 보이는지
+LEVEL_RUNNING = """() => { const s = JumpRun.current(); const level = document.querySelector('.jump-level'); const buttons = document.querySelector('.jump-levels');
+  return {level: s.run.level, speed: JumpRun.speedAt(s.run.cleared, s.run.level), label: level.textContent, shown: level.offsetParent !== null, buttons: buttons.offsetParent !== null}; }"""
 
 RESULTS = []
 
@@ -138,14 +141,20 @@ def part_run(browser, report):
             report[name] = page.evaluate(BOXES, JUMP_BOXES)
             report[name]['lane'] = page.evaluate(LANE)
 
+        def play(suffix=''):
+            page.evaluate(BOT, 3)
+            page.locator('[data-jump-action=start]').click()
+            page.wait_for_function('() => { const s = JumpRun.current(); return s.run.jumpAt !== null && JumpRun.jumpHeight(s.run) > 1.6; }', timeout=20000)
+            shot('running' + suffix)
+            page.wait_for_function("() => JumpRun.current().phase === 'result'", timeout=40000)
+            page.wait_for_timeout(400)
+            shot('result' + suffix)
+
         shot('ready')
-        page.evaluate(BOT, 3)
-        page.locator('[data-jump-action=start]').click()
-        page.wait_for_function('() => { const s = JumpRun.current(); return s.run.jumpAt !== null && JumpRun.jumpHeight(s.run) > 1.6; }', timeout=20000)
-        shot('running')
-        page.wait_for_function("() => JumpRun.current().phase === 'result'", timeout=40000)
-        page.wait_for_timeout(400)
-        shot('result')
+        play()
+        if device == '768x1024' and page.locator('[data-jump-level=fast]').count():
+            page.locator('[data-jump-level=fast]').click()
+            play('-fast')
         report[f'run-{device}-errors'] = errors
         context.close()
 
@@ -261,7 +270,7 @@ def part_flow(browser):
     page.wait_for_function("() => JumpRun.current().phase === 'result'", timeout=40000)
     key = 'pokemon-adventure:jump-run:' + NAME
     saved = page.evaluate('(key) => JSON.parse(localStorage.getItem(key))', key)
-    check('최고 기록은 기기에만 남는다', saved == {'best': 2, 'runner': 7, 'played': True}, json.dumps(saved))
+    check('최고 기록은 기기에만 남는다', saved == {'best': 2, 'runner': 7, 'played': True, 'level': 'slow'}, json.dumps(saved))
     check('수첩 기록에는 달리기 칸이 없다', page.evaluate("() => !JSON.stringify(GameStorage.state).includes('jump')"))
     page.evaluate('(pin) => GameStorage.reset(pin)', PIN)
     page.wait_for_timeout(500)
@@ -269,7 +278,40 @@ def part_flow(browser):
     check('친구 고르기: 콘솔 오류 없음', not errors, '; '.join(errors)[:300])
     context.close()
 
-    # 6. 움직임 줄이기를 끄고(보통 움직임) 달려도 오류가 없다.
+    # 6. 단계 고르기: 처음은 「천천히」, 고르면 그 단계로 달리고 다음에도 그 단계. 달리는 중·결과에 단계 이름이 보인다.
+    context, page, errors = setup(browser, phone)
+    open_jump(page)
+    key = 'pokemon-adventure:jump-run:' + NAME
+    pressed = "() => Array.from(document.querySelectorAll('[data-jump-level]')).map(n => [n.textContent.trim(), n.getAttribute('aria-pressed'), n.classList.contains('active')])"
+    check('단계: 버튼 셋, 처음은 「천천히」', page.evaluate(pressed) == [['천천히', 'true', True], ['보통', 'false', False], ['빠르게', 'false', False]], str(page.evaluate(pressed)))
+    check('단계: 처음 달리는 판은 「천천히」 빠르기', page.evaluate("() => { const s = JumpRun.current(); return s.level === 'slow' && s.run.level === 'slow'; }"))
+    page.locator('[data-jump-level=fast]').click()
+    page.wait_for_timeout(200)
+    check('단계: 「빠르게」를 고르면 그것만 눌린 모양', page.evaluate(pressed) == [['천천히', 'false', False], ['보통', 'false', False], ['빠르게', 'true', True]], str(page.evaluate(pressed)))
+    check('단계: 고른 단계를 기기에 기억한다', page.evaluate('(key) => JSON.parse(localStorage.getItem(key)).level', key) == 'fast')
+    page.evaluate(BOT, 1)
+    page.locator('[data-jump-action=start]').click()
+    page.wait_for_timeout(600)
+    running = page.evaluate(LEVEL_RUNNING)
+    check('단계: 「빠르게」로 달린다(출발 6칸), 달리는 중 단계 이름이 보이고 고르는 버튼은 없다', running == {'level': 'fast', 'speed': 6, 'label': '빠르게', 'shown': True, 'buttons': False}, str(running))
+    page.wait_for_function("() => JumpRun.current().phase === 'result'", timeout=40000)
+    card = page.locator('.jump-card').inner_text()
+    check('단계: 끝 화면에 단계 이름', '빠르게' in card and '1개 넘었어!' in card, ' / '.join(card.split()))
+    check('단계: 끝 화면에서도 고를 수 있다', page.locator('.jump-levels').is_visible())
+    page.locator('[data-jump-level=normal]').click()
+    page.wait_for_timeout(200)
+    check('단계: 끝 화면의 단계 이름은 끝난 판의 것 그대로', '빠르게' in page.locator('.jump-card').inner_text())
+    page.locator('#home-button').click()
+    page.wait_for_timeout(500)
+    page.locator('[data-yard-action=jump]').click()
+    page.locator('.jump-screen').wait_for()
+    check('단계: 다시 열어도 마지막에 고른 단계', page.evaluate("() => JumpRun.current().level") == 'normal')
+    saved = page.evaluate('(key) => JSON.parse(localStorage.getItem(key))', key)
+    check('단계: 최고 기록은 단계와 상관없이 하나', sorted(saved.keys()) == ['best', 'level', 'played', 'runner'] and saved['best'] == 1, json.dumps(saved))
+    check('단계: 콘솔 오류 없음', not errors, '; '.join(errors)[:300])
+    context.close()
+
+    # 7. 움직임 줄이기를 끄고(보통 움직임) 달려도 오류가 없다.
     context, page, errors = setup(browser, pad, reduced=False)
     open_jump(page)
     page.evaluate(BOT, 12)

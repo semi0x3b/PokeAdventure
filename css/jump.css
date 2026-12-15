@@ -35,7 +35,7 @@
 }
 
 /* 위: 제목(출발선)·넘은 수(달리는 중)·결과 카드. 위쪽 막대(이전·남은 시간·☰) 아랫줄에 둔다. */
-.jump-title, .jump-count {
+.jump-title, .jump-count, .jump-level {
   position: absolute;
   z-index: 3;
   right: calc(var(--safe-right) + var(--gap-m));
@@ -60,6 +60,9 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
+/* 달리는 중 넘은 수 아래에 지금 단계 이름을 작게 둔다. 고르는 버튼은 달리는 동안 없다. */
+.jump-level { top: calc(var(--jump-top) + 72px + var(--gap-s)); font-size: var(--fs-m); }
+.jump-level:empty { display: none; }
 .jump-card {
   position: absolute;
   z-index: 3;
@@ -82,6 +85,7 @@
 .jump-card strong { font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
 .jump-card span { font-size: var(--fs-m); font-weight: var(--fw-bold); }
 .jump-card .jump-new { color: var(--c-primary-press); font-weight: var(--fw-heavy); }
+.jump-card .jump-card-level { color: var(--c-ink-soft); font-size: var(--fs-s); font-weight: var(--fw-bold); }
 
 /* 처음 하는 판의 「톡!」: 달리는 친구 앞 위쪽에 잠깐 뜬다. */
 .jump-hint {
@@ -102,7 +106,8 @@
 }
 .jump-hint[hidden] { display: none; }
 
-/* 아래: 주 버튼 하나(출발!·다시 달리기)와 「친구 바꾸기」. 달리는 동안에는 없다(화면 전체가 뛰기 버튼). */
+/* 아래: 윗줄에 단계 고르기 셋(고르기 묶음, 고른 것은 파랑), 아랫줄에 주 버튼 하나(출발!·다시 달리기)와 「친구 바꾸기」.
+   달리는 동안에는 없다(화면 전체가 뛰기 버튼). */
 .jump-actions {
   position: absolute;
   z-index: 3;
@@ -115,11 +120,20 @@
   translate: -50% 0;
 }
 .jump-actions .button { width: 100%; min-height: calc(var(--touch) + var(--gap-m)); }
+.jump-levels { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-m); }
+.jump-levels button { padding: 0 var(--gap-s); }
 .jump-start { font-size: var(--fs-xl); box-shadow: var(--press-strong); }
 .jump-screen[data-phase="running"] .jump-actions { display: none; }
 @media (orientation: portrait) and (max-width: 720px) {
   .jump-actions { grid-template-columns: minmax(0, 1fr); }
   .jump-screen[data-phase="running"] .jump-count { font-size: 56px; }
+  .jump-level { top: calc(var(--jump-top) + 56px + var(--gap-s)); }
+}
+/* 높이가 짧은 폰 가로: 두 줄이면 길을 가려, 단계 셋과 두 버튼을 한 줄에 놓는다. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .jump-actions { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.3fr) minmax(0, 1fr); width: min(calc(100% - 2 * var(--gap-l) - var(--safe-left) - var(--safe-right)), 780px); }
+  .jump-levels { grid-column: auto; gap: var(--gap-s); }
+  .jump-levels button { min-height: calc(var(--touch) + var(--gap-m)); }
 }
 
 /* 달리는 동안에는 모서리 버튼이 없다(배틀 장면과 같은 규칙: 마구 누르다 「이전」·☰ 를 누르지 않게). 남은 시간 표시는 그대로 보인다. */
