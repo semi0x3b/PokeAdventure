@@ -1,0 +1,8 @@
+폴짝 달리기(js/jump-run.js) 도트 그림 출처
+
+지금 있는 그림은 자리 표시다(tools/jump-placeholders.py 가 만든다). 마을별 새 그림은 같은 이름·같은 크기로 덮어쓴다(docs/art/jump-art-spec.md).
+
+- lane-<마을>.png, obstacles-<마을>.png
+  img/yard 의 Ninja Adventure - Asset Pack(Pixel-boy·AAA, CC0 1.0, img/yard/LICENSE.txt) 바닥·자연 타일을 잘라 다시 놓았다.
+- flag.png, button.png
+  이 프로젝트가 tools/jump-placeholders.py 에서 도트를 직접 찍었다. 다른 저작물을 복사하지 않았다.
