@@ -39,6 +39,7 @@
   let previousTime = 0;
   let wordbookSession = null;
   let yardSession = null;
+  let jumpSession = null;
   let yardTheme = 'meadow';
   let furnitureSession = null;
   let dailyPractice = null;
@@ -110,7 +111,7 @@
   const MENU_ITEMS = [
     ['home', '처음 화면', 'home', '--c-blue', ['title']],
     ['regions', '지도', 'map', '--c-green', ['regions']],
-    ['yard', '내 마당', 'yard', '--c-purple', ['yards', 'yard', 'furniture']],
+    ['yard', '내 마당', 'yard', '--c-purple', ['yards', 'yard', 'furniture', 'jump']],
     ['dex', '도감', 'dex', '--c-primary', ['dex']],
     ['wordbook', '글자 쓰기', 'pencil', '--c-gold', ['wordbook']],
     ['practice', '오늘의 연습', 'play', '--c-gold', ['practice']],
@@ -143,8 +144,8 @@
   }
   // 고르기 창 이름 찾기: 칸은 그대로 두고 맞지 않는 친구만 감춘다(그림을 다시 받지 않는다).
   function filterPartyPicker(query) {
-    const choices = Array.from(modalRoot.querySelectorAll('[data-party-pick]'));
-    for (const choice of choices) choice.hidden = !R.nameMatches(POKEMON.find(p => p.id === Number(choice.dataset.partyPick)).name, query);
+    const choices = Array.from(modalRoot.querySelectorAll('[data-party-pick], [data-jump-pick]'));
+    for (const choice of choices) choice.hidden = !R.nameMatches(POKEMON.find(p => p.id === Number(choice.dataset.partyPick ?? choice.dataset.jumpPick)).name, query);
     const empty = modalRoot.querySelector('.name-search-empty');
     if (empty) empty.hidden = choices.some(choice => !choice.hidden);
   }
@@ -254,7 +255,7 @@
     // 왼쪽 위 버튼: 처음 화면으로 가면 집 아이콘, 한 단계 뒤로 가면 화살표(몬스터볼은 뒤로 가기로 알아보기 어려웠다, 2026-11-13 사용자).
     const back = document.querySelector('#home-button');
     const toTitle = backDestination() === 'title';
-    if (back?.setAttribute) back.setAttribute('aria-label', ['yards', 'yard', 'furniture', 'practice'].includes(screen) ? '이전' : toTitle ? '처음 화면' : '뒤로');
+    if (back?.setAttribute) back.setAttribute('aria-label', ['yards', 'yard', 'furniture', 'jump', 'practice'].includes(screen) ? '이전' : toTitle ? '처음 화면' : '뒤로');
     back?.querySelector?.('.ui-icon')?.setAttribute?.('class', 'ui-icon ' + (toTitle ? 'icon-home' : 'icon-back'));
     updatePlayLimitStatus();
     syncAudio();
@@ -475,6 +476,8 @@
     }
     if ((screen === 'placement' && placement?.question) || (screen === 'wordbook' && wordbookSession?.questionOpen) ||
         (screen === 'practice' && dailyPractice?.questions[dailyPractice.index])) return;
+    // 폴짝 달리기: 달리던 판은 도착 깃발까지 가고 결과를 읽은 뒤 쉰다(js/jump-run.js holdsRest).
+    if (screen === 'jump' && jumpSession?.holdsRest()) return;
     enterPlayRest();
   }
   function setScreen(next) {
@@ -500,6 +503,7 @@
     countingResize?.disconnect();
     wordbookSession?.destroy();wordbookSession=null;
     yardSession?.destroy();yardSession=null;
+    jumpSession?.destroy(); jumpSession = null;
     furnitureSession?.destroy(); furnitureSession = null;
     if (next !== 'practice') dailyPractice = null;
     answerMotionId++;
@@ -660,6 +664,7 @@
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
     wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;
     furnitureSession?.destroy(); furnitureSession = null; dailyPractice = null;
+    jumpSession?.destroy(); jumpSession = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
     // 다음에 여는 수첩이 다른 수첩일 수 있다: 만들어 둔 연결 코드·방금 잡은 친구·보던 도감 자리를 넘기지 않는다.
     syncCode = null; questions = []; nameOptions = []; lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
@@ -2669,6 +2674,7 @@
     window.FeatureTour?.forget?.(name);
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
+    window.JumpRun?.forget?.(name);
     toast('수첩을 지웠어요.');
   }
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
@@ -2680,6 +2686,7 @@
     window.FeatureTour?.forget?.(name);
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
+    window.JumpRun?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     encounterTargetId = null;
@@ -3104,7 +3111,7 @@
   }
   function yardUnlockCard() {
     if ((!yardUnlocks.length && !shopOpening) || !S.user || sessionLocked || screen === 'rest') return;
-    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'practice'].includes(screen)) return;
+    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'jump', 'practice'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
     if (shopOpening) {
@@ -3137,7 +3144,8 @@
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
     yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard, onVisit: confirmYardVisit,
-      onDecorate: () => { if (R.yardGeneration(S.state) >= 2) setScreen('furniture'); } });
+      onDecorate: () => { if (R.yardGeneration(S.state) >= 2) setScreen('furniture'); },
+      jumpLocked: () => R.jumpRunLocked(S.state.playLimit), onJump: () => setScreen('jump') });
     window.FeatureTour?.visited('yard');
     window.VoiceGuide?.say('yard');
   }
@@ -3146,6 +3154,24 @@
     furnitureSession?.destroy();
     furnitureSession = FurnitureScene.mount(main, { storage: S, theme: yardTheme, notify: toast,
       sound: name => name === 'gift' ? jingle(name) : sound(name), leave: () => setScreen('yard') });
+  }
+  // 폴짝 달리기(js/jump-run.js): 마당의 「달리기」 버튼으로만 연다. 그 마당의 바닥·길·장애물 위를 잡은 친구가 달린다.
+  // 「잡기」 한도만 건 놀이에서는 열지 않는다(R.jumpRunLocked — 달리기는 한도가 줄지 않아 끝없이 할 수 있다).
+  // 시간 한도는 달리는 시간도 세고(checkpointPlayTime 은 화면을 가리지 않는다) 달리던 판을 마친 뒤 쉰다(enforcePlayLimit).
+  function jumpScreen() {
+    if (R.jumpRunLocked(S.state.playLimit) || !S.state.caught.length || !YardScene.themeOpen(yardTheme, S.state)) { setScreen('yard'); return; }
+    jumpSession?.destroy();
+    jumpSession = JumpRun.mount(main, { storage: S, owner: S.user.name, theme: yardTheme, yardIds: YardScene.yardIds(S.state, yardTheme), sound,
+      read: text => window.Narration?.readAndWait({ id: 'jump-' + text, prompt: text, options: [] }, { repeat: true, enabled: soundOn() }) ?? false,
+      onPickFriend: jumpFriendPicker });
+  }
+  // 「누구랑 달릴까?」: 같이 다닐 친구 고르기 창과 같은 모양·같은 이름 찾기. 이 마당 친구를 먼저, 나머지는 도감 순서로 보여 준다.
+  function jumpFriendPicker(current) {
+    const here = YardScene.yardIds(S.state, yardTheme);
+    const caught = POKEMON.filter(p => S.state.caught.includes(p.id));
+    const ordered = [...here.map(id => caught.find(p => p.id === id)).filter(Boolean), ...caught.filter(p => !here.includes(p.id))];
+    const choices = ordered.map(p => `<button class="party-choice${p.id === current ? ' active' : ''}" data-jump-pick="${p.id}" aria-pressed="${p.id === current}"><img src="${pokemonImage(p, true)}" alt="" loading="lazy"><span>${escape(p.name)}</span></button>`).join('');
+    showModal(`<h2 id="modal-title">누구랑 달릴까?</h2>${nameSearchField()}`, `<div class="party-picker">${choices}</div><p class="name-search-empty" role="status" hidden>${NAME_SEARCH_EMPTY}</p>`, 'modal--wide modal--pop');
   }
   function startDailyPractice() {
     if (S.state.caught.length !== POKEMON.length || enterPlayRest()) return;
@@ -3402,7 +3428,7 @@
     if (tutorialFirst(screen)) { setScreen('tutorial'); return; }
     if (startLevelFirst(screen)) { setScreen(screen); return; }
     updateHeader();
-    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen, furniture:furnitureScreen, practice:practiceScreen }[screen] || title)();
+    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen, furniture:furnitureScreen, jump:jumpScreen, practice:practiceScreen }[screen] || title)();
     if(screen==='dex') highlightNewPokemon();
   }
   function goDex(caughtOnly = false) {
@@ -3428,7 +3454,7 @@
   let yardsReturn = 'title';
   // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
   function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
-  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', practice: 'title' }[screen]; }
+  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', jump: 'yard', practice: 'title' }[screen]; }
   function goBack() {
     if (enterPlayRest()) return;
     if (screen === 'furniture' && furnitureSession) { furnitureSession.back(); return; }
@@ -3511,6 +3537,8 @@
     }
     const slotElement = event.target.closest('[data-party-slot]');
     if (slotElement) { partyPicker(Number(slotElement.dataset.partySlot)); return; }
+    const jumpPick = event.target.closest('[data-jump-pick]');
+    if (jumpPick) { closeModal(); jumpSession?.setRunner(Number(jumpPick.dataset.jumpPick)); return; }
     const pickElement = event.target.closest('[data-party-pick]');
     if (pickElement) {
       const id = Number(pickElement.dataset.partyPick);

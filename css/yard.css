@@ -335,6 +335,23 @@
   height: calc(var(--touch) + var(--gap-s));
 }
 .yard-feed-button img { width: 32px; height: 32px; object-fit: contain; }
+/* 폴짝 달리기(js/jump-run.js) 여는 버튼: 먹이·친구 버튼 왼쪽. 먹이 버튼이 없으면(빈 마당) 그 자리로 당긴다. */
+.yard-jump-button {
+  position: absolute;
+  z-index: 6;
+  right: calc(var(--safe-right) + var(--gap-m) * 3 + (var(--touch) + var(--gap-s)) * 2);
+  bottom: calc(var(--safe-bottom) + var(--gap-m));
+  min-width: calc(var(--touch) + var(--gap-s));
+  height: calc(var(--touch) + var(--gap-s));
+}
+.yard-screen:has(.yard-feed-button[hidden]) .yard-jump-button { right: calc(var(--safe-right) + var(--gap-m) * 2 + var(--touch) + var(--gap-s)); }
+.yard-jump-button img { width: 32px; height: 32px; image-rendering: pixelated; }
+.yard-jump-button[hidden] { display: none; }
+.yard-jump-button .icon-lock { display: none; }
+/* 「잡기」 한도만 건 놀이: 누를 수 없는 버튼과 같은 모양(회색·눌린 모양)에 자물쇠. 누르면 까닭을 말해 주려고 disabled 로 두지 않는다. */
+.yard-jump-button.is-locked { background: var(--c-disabled); box-shadow: var(--press-down); transform: translateY(3px); }
+.yard-jump-button.is-locked img { filter: grayscale(1) opacity(.5); }
+.yard-jump-button.is-locked .icon-lock { position: absolute; right: 2px; bottom: 2px; display: block; width: 24px; height: 24px; }
 .yard-feed-button[hidden] { display: none; }
 .yard-feed-button[aria-pressed="true"] { outline: 3px solid var(--c-blue); outline-offset: 2px; }
 .yard-screen.is-feeding { cursor: copy; }

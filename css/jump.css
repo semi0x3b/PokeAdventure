@@ -1,0 +1,126 @@
+/* 폴짝 달리기(js/jump-run.js). 마당과 같은 도트 바닥 위에 길 띠·장애물·달리는 친구를 정수배로 그린다(image-rendering: pixelated).
+   색·글씨 크기·모양은 tokens.css 값만 쓴다. 길 띠 자리(--jump-lane-top)와 칸 크기(--jump-tile)는 화면 크기에 맞춰 코드가 넣는다. */
+
+.jump-screen {
+  --jump-lane-top: 50%;
+  --jump-tile: 48px;
+  --jump-runner-x: 22%;
+  --jump-top: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s));
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--c-green);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+}
+.jump-ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.jump-lane {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  width: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* 위: 제목(출발선)·넘은 수(달리는 중)·결과 카드. 위쪽 막대(이전·남은 시간·☰) 아랫줄에 둔다. */
+.jump-title, .jump-count {
+  position: absolute;
+  z-index: 3;
+  right: calc(var(--safe-right) + var(--gap-m));
+  left: calc(var(--safe-left) + var(--gap-m));
+  margin: 0;
+  color: var(--c-surface);
+  font-weight: var(--fw-heavy);
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: var(--text-outline);
+  pointer-events: none;
+}
+.jump-title { top: var(--jump-top); font-size: var(--fs-xl); }
+.jump-title:focus { outline: none; }
+.jump-count { top: calc(var(--jump-top) + 1.5 * var(--fs-xl)); font-size: var(--fs-l); }
+.jump-count:empty { display: none; }
+.jump-screen[data-phase="running"] .jump-title,
+.jump-screen[data-phase="result"] .jump-title { display: none; }
+.jump-screen[data-phase="running"] .jump-count {
+  top: var(--jump-top);
+  font-size: 72px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.jump-card {
+  position: absolute;
+  z-index: 3;
+  top: var(--jump-top);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: var(--gap-s);
+  max-width: calc(100% - 2 * var(--gap-l));
+  padding: var(--gap-l) calc(var(--gap-l) * 1.5);
+  border: var(--border-strong);
+  border-radius: var(--r-l);
+  background: var(--c-paper);
+  box-shadow: var(--press-strong);
+  text-align: center;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.jump-card[hidden] { display: none; }
+.jump-card strong { font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.jump-card span { font-size: var(--fs-m); font-weight: var(--fw-bold); }
+.jump-card .jump-new { color: var(--c-primary-press); font-weight: var(--fw-heavy); }
+
+/* 처음 하는 판의 「톡!」: 달리는 친구 앞 위쪽에 잠깐 뜬다. */
+.jump-hint {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--jump-lane-top) - 2.2 * var(--jump-tile));
+  left: calc(var(--jump-runner-x) + var(--jump-tile));
+  margin: 0;
+  padding: var(--gap-s) var(--gap-m);
+  border: var(--border);
+  border-radius: var(--r-m);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-heavy);
+  line-height: 1.1;
+  pointer-events: none;
+}
+.jump-hint[hidden] { display: none; }
+
+/* 아래: 주 버튼 하나(출발!·다시 달리기)와 「친구 바꾸기」. 달리는 동안에는 없다(화면 전체가 뛰기 버튼). */
+.jump-actions {
+  position: absolute;
+  z-index: 3;
+  bottom: calc(var(--safe-bottom) + var(--gap-l));
+  left: 50%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--gap-m);
+  width: min(calc(100% - 2 * var(--gap-l) - var(--safe-left) - var(--safe-right)), 560px);
+  translate: -50% 0;
+}
+.jump-actions .button { width: 100%; min-height: calc(var(--touch) + var(--gap-m)); }
+.jump-start { font-size: var(--fs-xl); box-shadow: var(--press-strong); }
+.jump-screen[data-phase="running"] .jump-actions { display: none; }
+@media (orientation: portrait) and (max-width: 720px) {
+  .jump-actions { grid-template-columns: minmax(0, 1fr); }
+  .jump-screen[data-phase="running"] .jump-count { font-size: 56px; }
+}
+
+/* 달리는 동안에는 모서리 버튼이 없다(배틀 장면과 같은 규칙: 마구 누르다 「이전」·☰ 를 누르지 않게). 남은 시간 표시는 그대로 보인다. */
+.app-shell:has(.jump-screen[data-phase="running"]) .topbar .corner-button { visibility: hidden; }

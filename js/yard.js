@@ -425,7 +425,8 @@
     feedOff: ['먹이 주기 끝!', '배불리 먹었대!'],
     feedFull: ['먹이가 벌써 많아!', '다 먹고 나면 또 주자!'],
     enterSnow: ['눈의 마을에 왔다!', '하얀 눈이 펑펑!', '눈사람 만들자!', '발이 시려워도 신나!'],
-    eat: ['냠냠 맛있다!', '라즈베리 최고!', '고마워, 맛있어!', '배가 든든해!']
+    eat: ['냠냠 맛있다!', '라즈베리 최고!', '고마워, 맛있어!', '배가 든든해!'],
+    jumpLocked: ['달리기는 쉬는 날이야. 포켓몬을 만나러 가자!']
   };
 
   // 상황에 맞는 멘트 하나. 바로 전에 한 말은 다시 고르지 않는다.
@@ -633,6 +634,10 @@
     return { column, row, width, rows };
   }
 
+  // 바닥 시트 + 그 마을 바닥 판 그림(이름 → 주소). 마당과 폴짝 달리기(js/jump-run.js)가 같은 바닥을 그린다.
+  function groundSourcesFor(themeId) {
+    return boardSheet(themeId) ? { ...TILE_IMAGES, board: boardSheet(themeId) } : TILE_IMAGES;
+  }
   function drawGround(canvas, images, layout, devicePixelRatio, themeId = 'meadow') {
     const PIECES = piecesFor(themeId);
     const ratio = Math.max(1, Math.min(3, devicePixelRatio || 1));
@@ -807,6 +812,7 @@
 </header>
 <p class="yard-line" role="status" aria-live="polite"></p>
 <div class="yard-empty" hidden></div>
+<button class="corner-button yard-jump-button" type="button" data-yard-action="jump" aria-label="폴짝 달리기"><img src="img/jump/button.png" alt="" draggable="false"><span class="ui-icon icon-lock" aria-hidden="true"></span></button>
 <button class="corner-button yard-feed-button" type="button" data-yard-action="feed" aria-label="먹이 주기" aria-pressed="false"><img src="${escapeHtml(global.PokemonAssets?.berry?.() || '')}" alt="" draggable="false"></button>
 <button class="corner-button yard-party-button" type="button" data-yard-action="party" aria-label="마당 친구 고르기"><span class="ui-icon icon-partner" aria-hidden="true"></span></button>
 <button class="corner-button yard-decorate" type="button" data-yard-action="decorate" hidden>꾸미기</button>
@@ -822,9 +828,17 @@
     const emptyElement = root.querySelector('.yard-empty');
     const partyButton = root.querySelector('.yard-party-button');
     const feedButton = root.querySelector('.yard-feed-button');
+    const jumpButton = root.querySelector('.yard-jump-button');
     const safeProbe = root.querySelector('.yard-safe');
     const yardArrows = root.querySelectorAll('[data-yard-direction]');
 
+    // 폴짝 달리기 버튼: 「잡기」 한도만 건 놀이에서는 자물쇠를 달고, 누르면 열지 않고 까닭을 말해 준다(js/core.js jumpRunLocked).
+    // 한도는 다른 기기에서도 바뀌므로 저장이 바뀔 때마다 다시 본다.
+    function updateJump() {
+      const locked = Boolean(options.jumpLocked?.());
+      jumpButton.classList.toggle('is-locked', locked);
+      jumpButton.setAttribute('aria-label', locked ? '폴짝 달리기, 오늘은 쉬는 날' : '폴짝 달리기');
+    }
     function updateArrows() {
       const neighbors = adjacentThemes(storage?.state, themeId);
       for (const arrow of yardArrows) {
@@ -951,7 +965,7 @@
       return true;
     }
     // 바닥 시트 + 이 마을 바닥 그림. 바닥 그림을 못 받으면 흙밭으로 그린다(null).
-    const groundSources = boardSheet(themeId) ? { ...TILE_IMAGES, board: boardSheet(themeId) } : TILE_IMAGES;
+    const groundSources = groundSourcesFor(themeId);
     function paintGround() {
       if (!layout || Object.keys(groundSources).some(name => groundImages[name] === undefined)) return;
       drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId);
@@ -1029,7 +1043,7 @@
     // 발 자리 point 에 서면 그림 상자 box 가 아래쪽 모서리 버튼(꾸미기·먹이·친구)에 가려지는지.
     function underButton(point, box) {
       const rootBox = root.getBoundingClientRect();
-      for (const button of [decorateButton, decorateNote, feedButton, partyButton]) {
+      for (const button of [decorateButton, decorateNote, jumpButton, feedButton, partyButton]) {
         if (button.hidden) continue;
         const rect = button.getBoundingClientRect();
         if (!rect.width) continue;
@@ -1142,11 +1156,13 @@
         emptyElement.innerHTML = '<p>포켓몬을 잡아서 데려오자!</p><button class="button" type="button" data-action="regions">모험 가기</button>';
         partyButton.hidden = true;
         feedButton.hidden = true;
+        jumpButton.hidden = true;
         return;
       }
       emptyElement.hidden = true;
       emptyElement.replaceChildren();
       partyButton.hidden = false;
+      jumpButton.hidden = false;
       feedButton.hidden = !ids.length;
       if (!ids.length && feeding) setFeeding(false, true);
       partyButton.classList.toggle('is-calling', ids.length === 0);
@@ -1551,6 +1567,11 @@
         if (actor) pet(actor);
         return;
       }
+      if (event.target.closest('[data-yard-action="jump"]')) {
+        if (options.jumpLocked?.()) say('', LINES.jumpLocked[0]);
+        else options.onJump?.();
+        return;
+      }
       if (event.target.closest('[data-yard-action="feed"]')) { setFeeding(!feeding); return; }
       if (event.target.closest('[data-yard-action="party"]')) openPicker();
     });
@@ -1563,6 +1584,7 @@
     listen(browser, 'savechange', () => {
       if (destroyed) return;
       updateArrows();
+      updateJump();
       reconcile(false);
       updatePicker();
       const state = storage.state;
@@ -1632,6 +1654,7 @@
 
     // ---- 시작 ----
     updateArrows();
+    updateJump();
     relayout();
     let loaded = 0;
     for (const [name, source] of Object.entries(groundSources)) {
@@ -1849,6 +1872,7 @@
 
   global.YardScene = Object.freeze({
     LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
-    pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch
+    pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
+    drawGround, groundSources: groundSourcesFor
   });
 })(window);
