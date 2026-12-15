@@ -192,6 +192,9 @@
     return limit?.mode === 'time' && playTimeLeft(limit) === 0;
   }
   function playTimeLeft(limit) { return Math.max(0, limit.amount * PLAY_MINUTE_MS - playLimitUsed(limit)); }
+  // 폴짝 달리기(js/jump-run.js)는 포켓몬을 잡지 않아 「잡기」 한도가 줄지 않는다. 마릿수 한도만 건 놀이에서는 잠그고,
+  // 시간 한도는 달리는 시간도 세고, 한도가 없으면 자유롭게 한다(2026-12-15 세미 님).
+  function jumpRunLocked(limit) { return limit?.mode === 'catches'; }
   // 프레임이 끊긴 동안은 브라우저가 멈춰 있었을 수 있다. 숨김 경계에서도 마지막으로 보인 프레임부터만 센다.
   function playTimeDelta(previous, now) {
     const elapsed = Math.floor(now) - Math.floor(previous);
@@ -677,5 +680,5 @@
   root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
     NEW_YARD_KEY_COSTS, GENERATION_YARDS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress,
     FURNITURE, YARD_EXPANSIONS, YARD_BASE, yardGeneration, yardAvailable, yardOpened, yardStage, yardSize, expansionOffer, stars, awardWord, awardPractice, buyFurniture, furnitureCells, footprint, furnitureFits, moveFurniture, mergeFurniture };
-  Object.assign(root.GameRules, { nameMatches, buildPress, buildLetter,PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
+  Object.assign(root.GameRules, { nameMatches, buildPress, buildLetter,PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, jumpRunLocked, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
 })(window);

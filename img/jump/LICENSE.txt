@@ -1,0 +1,17 @@
+폴짝 달리기(js/jump-run.js) 도트 그림 출처
+
+이 프로젝트 전용으로 만든 그림 102개, PNG 파일 52개(2026-12-15).
+
+- lane-<마을>.png: 25마을의 가로 반복 길 띠, 32×48 RGBA 불투명.
+- obstacles-<마을>.png: 마을마다 낮은 물건 둘과 높은 물건 하나, 96×32 RGBA 투명 배경.
+- flag.png, button.png: 도착 깃발과 통나무를 넘어가는 화살표, 각 32×32 RGBA 투명 배경.
+
+만든 방법: OpenAI 이미지 생성(Codex 내장 image_gen)으로 마을별 원화 25장과 공통 아이콘 원화 한 장을 만들었다.
+그림체·색 참고는 이 프로젝트의 img/yard/board-<마을>.png·props-<마을>.png 및
+Ninja Adventure - Asset Pack(Pixel-boy·AAA, CC0 1.0, img/yard/LICENSE.txt)의 바닥·자연 시트다.
+참고 그림을 새 그림에 잘라 붙이지 않았다. tools/pixel-props.py·pixel-board.py의 블록 최빈색 방식을 따라
+색을 제한한 뒤 실제 도트 크기로 줄이고, 배경 투명화·1도트 테두리·아래 가운데 정렬·길의 양 끝을 정리했다.
+단풍 마을 짚단과 별빛 전망대 별 조각은 바닥과 구분되도록 밝기를 조정했다.
+
+다른 저작물을 복사하지 않았다. 포켓몬 등 원작 캐릭터·로고·글자·타일은 넣지 않았다.
+프롬프트와 검사 기록: docs/art/jump-prompts.md, docs/art/jump-art-report.md.
