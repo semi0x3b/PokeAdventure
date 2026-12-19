@@ -33,37 +33,53 @@
   pointer-events: none;
 }
 
-.yard-heading {
+.yard-title {
   position: absolute;
   z-index: 4;
   top: calc(var(--safe-top) + var(--gap-s));
   right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-s));
   left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-s));
-  display: grid;
-  grid-template-columns: var(--touch) minmax(0, max-content) var(--touch);
-  justify-content: center;
-  align-items: center;
-  gap: var(--gap-s);
-  min-height: var(--touch);
-  pointer-events: none;
-}
-.yard-title {
-  grid-area: 1 / 2;
   color: var(--c-surface);
   font-size: var(--fs-m);
   font-weight: var(--fw-heavy);
-  line-height: 1.2;
+  line-height: var(--touch);
   text-align: center;
+  white-space: nowrap;
   text-shadow: var(--text-outline);
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  pointer-events: none;
 }
-.yard-arrow { grid-area: 1 / 1; pointer-events: auto; }
+/* 옆 마당 화살표: 맵 양 끝, 세로 가운데. 마을 25곳이 같은 반투명 회색이고 흰 꺾쇠만 얹는다. */
+.yard-arrow {
+  position: absolute;
+  z-index: 4;
+  top: calc(50% - var(--touch) / 2);
+  left: calc(var(--safe-left) + var(--gap-s));
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--c-shade);
+  color: var(--c-surface);
+  cursor: pointer;
+}
 .yard-arrow[hidden] { display: none; }
-.yard-arrow[data-yard-direction="next"] { grid-column: 3; }
-.yard-arrow[data-yard-direction="next"] .ui-icon { scale: -1 1; }
+.yard-arrow:active { background: var(--c-shade-press); }
+.yard-arrow svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.yard-arrow[data-yard-direction="next"] { right: calc(var(--safe-right) + var(--gap-s)); left: auto; }
+.yard-arrow[data-yard-direction="next"] svg { scale: -1 1; }
 
-/* 두 화살표가 모두 있는 마당에서는 좁은 화면의 이름 줄 아래를 쓴다. */
+/* 좁은 화면은 놀이 한도 표시가 ☰ 옆에 있으면 마당 이름에 걸린다. 이름 줄 아래 가운데로 내린다. */
 @media (max-width: 520px) {
   body[data-screen="yard"] .play-limit-status {
     top: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s));
@@ -354,6 +370,11 @@
 .yard-jump-button.is-locked .icon-lock { position: absolute; right: 2px; bottom: 2px; display: block; width: 24px; height: 24px; }
 .yard-feed-button[hidden] { display: none; }
 .yard-feed-button[aria-pressed="true"] { outline: 3px solid var(--c-blue); outline-offset: 2px; }
+/* 남은 먹이 수: 먹이 주기를 켠 동안만 버튼 모서리에. 다 쓰면 잠긴 달리기 버튼과 같은 회색·눌린 모양. */
+.yard-meal-count { position: absolute; top: -12px; right: -12px; display: none; min-width: 28px; padding: 0 4px; border: var(--border); border-radius: var(--r-pill); background: var(--c-gold); color: var(--c-gold-ink); font-size: var(--fs-s); font-weight: var(--fw-heavy); line-height: 22px; text-align: center; }
+.yard-feed-button[aria-pressed="true"] .yard-meal-count { display: block; }
+.yard-feed-button.is-used-up { background: var(--c-disabled); box-shadow: var(--press-down); transform: translateY(3px); }
+.yard-feed-button.is-used-up img { filter: grayscale(1) opacity(.5); }
 .yard-screen.is-feeding { cursor: copy; }
 .yard-berry {
   position: absolute;
@@ -570,9 +591,14 @@
 .yard-tile { min-height: 0; overflow: hidden; animation: yard-tile-in .35s ease-out backwards; animation-delay: calc(var(--order) * 30ms); }
 @keyframes yard-tile-in { from { transform: scale(.85); opacity: 0; } }
 .yard-tile-art, .yard-tile-lock { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; height: 0; }
-.yard-tile-lock { position: relative; overflow: hidden; }
+/* 그림은 칸 위 끝에 붙인다: Safari 26.0 은 가운데 맞춤(place-items)이면 잠긴 칸 그림을 아래로 밀어 위쪽이 비었다. */
+.yard-tile-lock { position: relative; overflow: hidden; align-items: start; }
 .yard-tile-lock img { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; opacity: .45; filter: saturate(.5); }
 :is([data-yard-theme="pond"], [data-yard-theme="harbor"], [data-yard-theme="train"]) :is(.yard-tile-lock img, img.yard-tile-art) { object-position: center 26%; }
+/* 2~4세대 마을 판은 물건이 위쪽에 모여 있어, 카드 그림이 옆으로 긴 폰·가로 화면에서는 같은 자리를 보여 준다(아이패드 세로는 다 보인다). */
+@media (orientation: landscape), (max-width: 720px) {
+  :is([data-yard-theme="picnic"], [data-yard-theme="treehouse"], [data-yard-theme="coral"], [data-yard-theme="hotSpring"], [data-yard-theme="lantern"], [data-yard-theme="observatory"]) :is(.yard-tile-lock img, img.yard-tile-art) { object-position: center 26%; }
+}
 .yard-tile-lock .ui-icon { position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; }
 .yard-unlock-art {
   display: block;
@@ -643,14 +669,26 @@
 }
 
 /* ---------- 마당 방문·마을 열기·열림 축하 카드 ---------- */
-.yard-visit-modal .modal-header { justify-content: center; text-align: center; }
-.yard-visit-modal .confirm-body { text-align: center; }
-.yard-visit-modal .reset-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (orientation: portrait) and (max-width: 480px) {
-  .yard-visit-modal .modal-header h2 { font-size: var(--fs-l); }
-  .yard-visit-modal .reset-actions { grid-template-columns: minmax(0, 1fr); }
-}
+.yard-ask-modal { display: flex; flex-direction: column; overflow: hidden; }
+.yard-ask-modal .modal-header { flex: none; }
+.yard-ask-modal .modal-header h2 { display: flex; align-items: center; gap: var(--gap-s); word-break: keep-all; }
+.yard-ask-friend { flex: none; width: 56px; height: 56px; object-fit: contain; }
+/* 그 마을 그림 / 두 포켓몬이 바뀌는 모양을 같은 크기 카드로 나란히 둔다. */
+.yard-ask-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m); min-height: 0; padding-bottom: var(--gap-s); overflow: auto; }
+.yard-ask-choice { flex-direction: column; justify-content: flex-start; gap: var(--gap-s); height: auto; padding: var(--gap-s); white-space: normal; word-break: keep-all; line-height: 1.25; }
+.yard-ask-art { --icon-size: 24px; display: flex; align-items: center; justify-content: center; width: 100%; height: 104px; }
+.yard-ask-art .icon-yard { --icon-size: 56px; }
+/* 마을 물건(망원경·배·온천)이 잘리지 않는 너비와 보기 자리 */
+.yard-ask-place { width: 100%; max-width: 130px; height: 100%; border: var(--border); border-radius: var(--r-s); object-fit: cover; object-position: center 36%; image-rendering: pixelated; }
+.yard-ask-arrows { display: grid; gap: 2px; }
+.yard-ask-arrows > :last-child { rotate: 180deg; }
+/* 바꿀 친구 고르기: 이름 없이 그림 카드만 가운데로 모은다. */
+.yard-swap-list { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: var(--gap-s); min-height: 0; margin-inline: calc(var(--gap-s) * -1); padding: var(--gap-s); overflow: auto; overscroll-behavior: contain; }
+.yard-swap-list .yard-choice { width: 96px; }
 @media (orientation: landscape) and (max-height: 520px) {
+  /* 낮은 화면에서도 열네 마리까지 두 줄에 다 보인다. */
+  .yard-swap-list { display: grid; grid-template-columns: repeat(var(--columns), minmax(var(--touch), 96px)); }
+  .yard-swap-list .yard-choice { width: auto; }
   .yard-confirm-modal .yard-confirm-art { display: none; }
 }
 .yard-confirm, .yard-unlock-card { display: grid; justify-items: center; gap: var(--gap-m); text-align: center; font-size: var(--fs-l); }

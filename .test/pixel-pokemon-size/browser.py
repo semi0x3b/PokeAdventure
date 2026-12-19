@@ -33,7 +33,7 @@ RESET = """async ({pin, yard, party}) => {
     settings:{sound:false, ...GameRules.ageSettings(7)}}, true);
 }"""
 HUD = """() => Array.from(document.querySelectorAll('.topbar button, .field-place, .play-limit-status, .field-mini')).filter(n => n.offsetParent !== null && !n.hidden).map(n => { const b = n.getBoundingClientRect(); return {cls: n.className, left: b.left, top: b.top, right: b.right, bottom: b.bottom}; })"""
-YARD_UI = """() => Array.from(document.querySelectorAll('.yard-screen .corner-button, .yard-screen .topbar button, .yard-title, .yard-decorate-note, [data-yard-direction]')).filter(n => !n.hidden && n.getBoundingClientRect().width).map(n => { const b = n.getBoundingClientRect(); return {cls: n.className, left: b.left, top: b.top, right: b.right, bottom: b.bottom}; })"""
+YARD_UI = """() => Array.from(document.querySelectorAll('.yard-screen .corner-button, .yard-screen .topbar button, .yard-title, [data-yard-direction]')).filter(n => !n.hidden && n.getBoundingClientRect().width).map(n => { const b = n.getBoundingClientRect(); return {cls: n.className, left: b.left, top: b.top, right: b.right, bottom: b.bottom}; })"""
 # 매 프레임 필드 상태를 모은다
 RECORD = """() => { window.__rec = []; const tick = () => { const s = window.GameField?.snapshot?.(); if (s) window.__rec.push({t: performance.now(), cam: s.camera, player: s.player, tb: s.trainerBox, c: s.companions.map(c => ({id: c.id, x: c.x, y: c.y, box: c.box, drawn: c.drawn, moving: c.moving}))}); window.__recId = requestAnimationFrame(tick); }; tick(); }"""
 YARD_SAMPLE = """() => { const s = YardScene.current(); return s ? s.actors.map(a => ({id: a.id, x: a.x, y: a.y, mode: a.mode, v: a.visible})) : null; }"""

@@ -2600,12 +2600,12 @@
     return shuffled;
   }
 
-  // ── 같은 글자 만들기(한글 syllable-build, 2026-12-13 세미 님 「이런문제도 좋네」·「같은 글자를 만들어보라는 느낌으로」,
-  // lat.md/syllable-build-2026-12-13.md). 그림 낱말에서 강조한 글자 하나를 자음판·모음판으로 눌러 똑같이 만든다. 맞히기가 아니라 만들기라서
-  // 만들 글자를 보여 준다(문제 글 답 가리기 규칙의 예외). 보기가 없고(따라 쓰기처럼) 다 만들면 바로 공격한다. 기존 한글 id 가 바뀌지 않게
-  // 모든 한글 add 뒤에서 만든다. 6세(단계 3)는 받침 없는 글자 — 2번, 7세(단계 4)·8세(pick 의 buildAbove)는 받침 글자 — 3번 누른다.
-  // 기본 자음 14·기본 모음 10만 쓴다(쌍자음·겹모음·겹받침은 넣지 않는다). 낱말은 모두 학습 그림(LEARN_PICTURES)이 있다.
-  // 판: 자음 6개·모음 4개(정답 자모 + 모양이 닮은 자모, 가나다 차례). 검사: .test/syllable-build.test.mjs.
+  // ── 같은 글자 만들기(한글 syllable-build, lat.md/syllable-build-2026-12-13.md). 그림 낱말의 모든 글자를 첫 글자부터 차례로 자음판·모음판으로
+  // 눌러 똑같이 만든다(2026-12-19 세미 님 「아예 다 글자 쓰게 하면 안되나?」, 그 전에는 낱말에서 글자 하나만 만들었다). 맞히기가 아니라 만들기라서
+  // 만들 낱말을 보여 준다(문제 글 답 가리기 규칙의 예외). 보기가 없고(따라 쓰기처럼) 마지막 글자까지 만들면 바로 공격한다.
+  // 낱말 조건: 모든 글자가 기본 자음 14·기본 모음 10(쌍자음·겹모음·겹받침 없음)이고, 다른 자음이 6개·모음이 4개를 넘지 않아 판 하나로 끝까지 만들 수 있고,
+  // 학습 그림(LEARN_PICTURES)이 있다. 판: 자음 6개·모음 4개(정답 자모 + 모양이 닮은 자모, 가나다 차례), 한 문제 안에서 바뀌지 않는다.
+  // 검사: .test/syllable-build.test.mjs.
   const BUILD_CONSONANTS = consonantLetters;
   const BUILD_VOWELS = vowelLetters;
   const BUILD_CONSONANT_KEYS = 6, BUILD_VOWEL_KEYS = 4;
@@ -2620,34 +2620,36 @@
     }
     return keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
   }
-  const BUILD_WORDS = {
-    3: ['가지', '나비', '나무', '바나나', '사자', '모자', '오리', '오이', '기차', '우유', '포도', '피자', '토마토', '고구마', '바다', '비누', '지우개',
-      '무지개', '호랑이', '거북이', '버스', '치즈', '코', '소', '자', '우산', '사과', '가위', '부채', '사슴', '기린'],
-    4: ['곰', '공', '귤', '손', '발', '별', '컵', '눈', '물', '불', '돌', '밤', '솜', '풀', '수박', '연필', '당근', '우산', '풍선', '장갑', '양말', '감자',
-      '사슴', '달걀', '침대', '학교', '안경', '인형', '창문', '신발', '운동화', '목도리', '수건', '숟가락', '접시', '옷장', '동전', '청소기', '칫솔', '박수']
-  };
-  for (const [levelText, words] of Object.entries(BUILD_WORDS)) {
-    const level = Number(levelText);
-    const withFinal = level === 4;
-    for (const word of new Set(words)) {
-      const seen = new Set();
-      [...word].forEach((letter, at) => {
-        if (seen.has(letter)) return;
-        seen.add(letter);
-        const first = choseongOf(letter), vowel = jungseongOf(letter), final = jongseongOf(letter);
-        if (!BUILD_CONSONANTS.includes(first) || !BUILD_VOWELS.includes(vowel)) return;
-        if (withFinal ? !BUILD_CONSONANTS.includes(final) : final) return;
-        const parts = withFinal ? [first, vowel, final] : [first, vowel];
-        const keys = {
-          consonants: buildKeys(withFinal ? [first, final] : [first], CONSONANT_LOOKALIKES, BUILD_CONSONANTS, BUILD_CONSONANT_KEYS),
-          vowels: buildKeys([vowel], VOWEL_LOOKALIKES, BUILD_VOWELS, BUILD_VOWEL_KEYS)
-        };
-        const asked = shown => `${shown}‘${letter}’${objectJosa(letter)} 똑같이 만들어 볼까요?`;
-        add('korean', withFinal ? 2 : 1, asked(''), letter, [], {
-          pattern: 'syllable-build', level, visual: `learn:${word}`, build: { name: word, at, parts, keys }, silentOptions: true,
-          spoken: asked(`${word}의 `),
-          hint: withFinal ? '첫소리 자음, 모음, 받침 자음 차례로 눌러 보자!' : '첫소리 자음을 먼저 누르고, 그다음 모음을 눌러 보자!'
-        });
+  // levels: 그 낱말을 내는 한글 단계(나이 표 1·3·4·7 = 5·6·7·8세). 옛 기록의 2·5·6 단계에는 내지 않는다(fits).
+  // 낱말을 더할 때는 id 가 바뀌지 않게 이 표의 맨 끝에 새 줄로 붙인다.
+  const BUILD_WORDS = [
+    // 받침 없는 한 글자: 5세. 두 글자 이상: 5·6세.
+    { levels: [1], words: ['코', '소', '자', '이', '비'] },
+    { levels: [1, 3], words: ['가지', '나비', '나무', '바나나', '사자', '모자', '오리', '오이', '기차', '우유', '포도', '피자', '토마토', '고구마', '바다', '비누',
+      '버스', '치즈', '포크', '보라', '오토바이'] },
+    // 받침 글자가 든 한 글자: 7세. 두 글자 이상: 7·8세.
+    { levels: [4], words: ['곰', '공', '귤', '손', '발', '별', '컵', '눈', '물', '불', '돌', '밤', '솜', '풀', '말', '벌', '빗', '양', '입'] },
+    { levels: [4, 7], words: ['수박', '연필', '당근', '우산', '풍선', '장갑', '양말', '감자', '사슴', '달걀', '학교', '안경', '인형', '창문', '신발', '목도리', '수건',
+      '숟가락', '접시', '옷장', '동전', '청소기', '칫솔', '박수', '호랑이', '거북이', '기린', '가방', '강아지', '고양이', '병아리', '송아지', '물고기', '얼룩말',
+      '지렁이', '잠자리', '구름', '하늘', '바람', '얼음', '고드름', '눈사람', '낙엽', '장미', '튤립', '벌집', '복숭아', '양파', '자동차', '자전거', '로봇', '선풍기',
+      '돋보기', '상자', '식탁', '이불', '전등', '난로', '밥솥', '국자', '젓가락', '어항', '비옷', '잠옷', '반바지', '수영복', '슬리퍼', '발자국', '친구',
+      '검정', '노랑', '초록', '파랑'] }
+  ];
+  // 틀렸을 때 힌트: 지금 만들 글자의 칸 수(받침 없음 2·있음 3)로 고른다.
+  const BUILD_HINTS = { 2: '첫소리 자음, 모음 차례로 눌러 보자!', 3: '첫소리 자음, 모음, 받침 차례로 눌러 보자!' };
+  // 글자 하나만 만들던 옛 문제 109개(korean-1131 ~ korean-1239)의 번호는 다시 쓰지 않는다. 기기에 남은 옛 번호(최근 문제·다시 풀 문제)가 다른 낱말을
+  // 가리키지 않고, 없는 문제로 지나간다.
+  counts.korean += 109;
+  for (const { levels, words } of BUILD_WORDS) {
+    for (const word of words) {
+      const letters = [...word].map(letter => [choseongOf(letter), jungseongOf(letter), jongseongOf(letter)].filter(Boolean));
+      const keys = {
+        consonants: buildKeys(letters.flatMap(([first, , final]) => final ? [first, final] : [first]), CONSONANT_LOOKALIKES, BUILD_CONSONANTS, BUILD_CONSONANT_KEYS),
+        vowels: buildKeys(letters.map(([, vowel]) => vowel), VOWEL_LOOKALIKES, BUILD_VOWELS, BUILD_VOWEL_KEYS)
+      };
+      const hints = letters.map(parts => BUILD_HINTS[parts.length]);
+      add('korean', levels[0] < 4 ? 1 : 2, `‘${word}’${objectJosa(word)} 똑같이 만들어 볼까요?`, word, [], {
+        pattern: 'syllable-build', level: levels[0], visual: `learn:${word}`, build: { letters, keys, levels, hints }, silentOptions: true, hint: hints[0]
       });
     }
   }
@@ -2668,6 +2670,8 @@
       if (question.area !== 'math') {
         // 영어 초1~2 내용(난이도 3)은 도전+일 때만. 단어 단계 + 도전+(8세)는 문장 단계(4)도 섞는다(1.8.0 세미 님: 7세와 8세 영어가 같았다).
         if (question.difficulty === 3 && difficulty !== 3) return false;
+        // 같은 글자 만들기는 낱말마다 낼 단계를 적어 둔다(5세와 6세, 7세와 8세가 낱말을 같이 쓴다).
+        if (question.build) return question.build.levels.includes(level);
         if (question.area === 'korean') return (KOREAN_LEVEL_MIX[level] || [level]).includes(question.level);
         return question.level === level || (question.area === 'english' && level === 3 && difficulty === 3 && question.level === 4);
       }
@@ -2703,9 +2707,6 @@
   const ENGLISH_HEARD = questions.find(question => question.area === 'english' && heardOnly(question));
   const borrowsAlphabet = (levels, canListen) => levels.english === 2 && !canListen(ENGLISH_HEARD);
   const borrowedAlphabet = question => question.area === 'english' && question.level === 1 && !question.trace && !heardOnly(question);
-  // 같은 글자 만들기의 받침 글자(단계 4, 3번 누름)는 8세(한글 단계 7)에도 낸다(2026-12-13 「단계 4 이상 — 3번 누름」).
-  // fits 는 그대로 두고 출제 후보에만 더한다(옛 기록의 5·6 단계는 그 단계만). 시작 진단에는 같은 글자 만들기가 없다.
-  const buildAbove = (question, levels) => Boolean(question.build) && question.level === 4 && levels.korean === 7;
   function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
@@ -2716,7 +2717,7 @@
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다. allowTrace 가 거짓(오늘의 연습)이면 따라 쓰기·같은 글자 만들기(배틀에만 있는 판)를 뺀다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || (!question.trace && !question.build)) &&
       (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
-      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)) || buildAbove(question, levels))));
+      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)))));
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);

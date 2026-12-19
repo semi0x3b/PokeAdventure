@@ -1,7 +1,13 @@
 """가구 32px 원화와 새 마을 160×256 판을 만든다. Pillow 사용."""
 from pathlib import Path
-from random import Random
+import sys
+from importlib.util import module_from_spec, spec_from_file_location
 from PIL import Image, ImageDraw
+
+sys.dont_write_bytecode = True
+spec = spec_from_file_location("arrange", Path(__file__).with_name("arrange-boards.py"))
+arrange = module_from_spec(spec)
+spec.loader.exec_module(arrange)
 
 YARD = Path(__file__).resolve().parents[1] / "img" / "yard"
 INK = "#52394d"
@@ -133,45 +139,43 @@ def spring():
     return im
 
 
-def tile_board(tile):
-    result = Image.new("RGBA", (160, 256))
-    for x in range(0, 160, 16):
-        for y in range(0, 256, 16):
-            result.paste(tile, (x, y))
-    return result
-
-
 def paste(im, piece, x, y, times=1):
     if times != 1:
         piece = piece.resize((piece.width * times, piece.height * times), Image.Resampling.NEAREST)
     im.alpha_composite(piece, (x, y))
 
 
-def scene(name, source, colors, landmark):
-    board = Image.open(YARD / f"board-{source}.png").convert("RGBA")
-    center = board.width // 2
-    if name in ("picnic", "treehouse", "lantern", "observatory"):
-        floor = board.crop((center - 8, 110, center + 8, 126))
-    else:
-        floor = board.crop((center - 8, 163, center + 8, 179))
-    floor = Image.blend(floor, Image.new("RGBA", floor.size, colors[0]), 0.47)
-    result = tile_board(floor)
-    draw = ImageDraw.Draw(result)
-    rand = Random(name)
-    for _ in range(140):
-        x, y = rand.randrange(160), rand.randrange(75, 256)
-        draw.line((x, y, x + rand.randrange(1, 4), y), fill=rand.choice(colors[1:]))
-    top = board.crop((0, 0, board.width, 72))
-    top = Image.blend(top, Image.new("RGBA", top.size, colors[0]), 0.24)
-    paste(result, top, (160 - top.width) // 2, 0)
-    if name == "picnic":
-        tiles = Image.open(YARD / "tileset-house.png").convert("RGBA")
-        fence = tiles.crop((176, 80, 192, 96))
-        for x in range(0, 160, 16):
-            paste(result, fence, x, 62)
+def open_grass():
+    """온천 자리: 연못 판에서 연못·다리·길만 풀로 덮는다. 길에서 먼 풀 무늬는 그대로 둔다."""
+    board = arrange.pond().convert("RGB")
+    plain = board.getpixel((2, 60))
+    keep = [(16, 4, 98, 36), (50, 188, 82, 242), (112, 4, 144, 37), (16, 42, 48, 74), (16, 85, 34, 101), (112, 106, 144, 154), (16, 142, 48, 192),
+            (82, 124, 98, 140), (98, 150, 122, 168), (112, 168, 144, 240), (16, 210, 76, 242), (82, 217, 98, 233)]
+    inside = lambda x, y: any(l <= x < r and t <= y < b for l, t, r, b in keep)
+    pixels = {(x, y): board.getpixel((x, y)) for x in range(board.width) for y in range(board.height)}
+    tuft = next(color for color in pixels.values() if color != plain)
+    soil = [(x, y) for (x, y), c in pixels.items() if c not in (plain, tuft) and not inside(x, y)]
+    for x, y in soil:
+        for dx in range(-9, 10):
+            for dy in range(-9, 10):
+                if (x + dx, y + dy) in pixels and not inside(x + dx, y + dy):
+                    board.putpixel((x + dx, y + dy), plain)
+    return board.convert("RGBA")
+
+
+def scene(name, board, tint, clear, landmark):
+    """있는 마을 판을 바닥으로 쓰고 물건을 올린다.
+    전에는 판 가운데(길·징검돌 위)의 16도트를 오려 화면 아래를 채워, 반쪽 돌과 줄무늬가 되풀이됐다(2026-12-19)."""
+    for box, avoid in clear:
+        arrange.patch(board, box, avoid)
+    board = Image.blend(board, Image.new("RGBA", board.size, tint), 0.24)
     for art, (x, y), scale in landmark:
-        paste(result, art, x, y, scale)
-    result.convert("RGB").save(YARD / f"board-{name}.png", optimize=True)
+        paste(board, art, x, y, scale)
+    board.convert("RGB").save(YARD / f"board-{name}.png", optimize=True)
+
+
+def village(name):
+    return Image.open(YARD / f"board-{name}.png").convert("RGBA")
 
 
 def prop(sheet, index):
@@ -185,19 +189,27 @@ def main():
            "viewingChair": chair(True), "telescope": telescope()}
     for name, item in art.items():
         item.save(YARD / f"furniture-{name}.png", optimize=True)
-    scene("picnic", "flower", ("#87b768", "#73a158", "#9bc376"), [
-        (art["picnicTable"], (63, 39), 1), (prop("flower", 4), (20, 62), 1), (art["tent"], (112, 63), 1)])
-    scene("treehouse", "forest", ("#73a45d", "#65964f", "#82ad64"), [
-        (treehouse(), (48, 37), 2), (prop("forest", 0), (110, 70), 1)])
-    scene("coral", "sea", ("#efd295", "#ddbb85", "#f5dea5"), [
-        (coral(), (45, 44), 2), (coral(), (103, 67), 1), (prop("sea", 0), (16, 83), 1)])
-    scene("hotSpring", "pond", ("#b7a794", "#a99a87", "#d6c3a1"), [
-        (spring(), (48, 37), 2), (art["bathChair"], (111, 68), 1)])
-    scene("lantern", "cherry", ("#495b72", "#546280", "#68728b"), [
-        (prop("cherry", 4), (24, 65), 1), (prop("cherry", 4), (110, 65), 1),
-        (prop("cherry", 4), (63, 38), 1)])
-    scene("observatory", "cloud", ("#7889af", "#687a9e", "#a1a9ca"), [
-        (art["telescope"], (48, 37), 2), (prop("space", 2), (110, 58), 1)])
+    beds = [(0, 0, 25, 219), (120, 0, 145, 219), (58, 0, 88, 219)]  # 양옆 꽃밭과 가운데 징검돌
+    blooms = [(33, 44, 46, 56), (96, 49, 108, 62), (36, 86, 50, 100), (94, 94, 110, 106),
+              (34, 135, 45, 143), (99, 142, 111, 152), (36, 177, 48, 188), (100, 194, 112, 203)]
+    scene("picnic", village("flower"), "#87b768",
+          [(box, [*beds, *blooms]) for box in [(28, 44, 58, 78), (88, 44, 120, 78), (28, 84, 58, 118), (88, 92, 112, 108)]],
+          [(art["picnicTable"], (27, 42), 1), (prop("flower", 4), (27, 84), 1), (art["tent"], (88, 44), 1)])
+    # 나무집 위쪽 길은 풀과 나무로 덮어, 길이 집 앞에서 끝나게 한다.
+    road, woods = (40, 24, 96, 219), [(0, 0, 145, 19), (0, 0, 25, 219), (116, 0, 145, 219)]
+    scene("treehouse", village("forest"), "#73a45d",
+          [*[((left, 22, left + 14, 47), [road, *woods, (54, 0, 96, 70)]) for left in (54, 68, 82)], ((54, 0, 86, 22), [(54, 0, 94, 60)]), ((94, 80, 122, 108), [road])],
+          [(treehouse(), (27, 37), 2), (prop("forest", 0), (92, 76), 1)])
+    scene("coral", village("sea"), "#efd295", [((110, 92, 124, 108), []), ((12, 154, 34, 176), [])],
+          [(coral(), (40, 76), 2), (coral(), (104, 84), 1), (prop("sea", 0), (8, 124), 1)])
+    scene("hotSpring", open_grass(), "#b7a794", [], [(spring(), (48, 42), 2), (art["bathChair"], (112, 68), 1)])
+    lanterns = [(22, 34), (88, 88), (18, 144)]
+    road = [(54, 0, 112, 80), (24, 70, 80, 126), (58, 100, 112, 180), (34, 168, 80, 219)]
+    scene("lantern", village("cherry"), "#495b72", [((x + 2, y + 2, x + 30, y + 31), road) for x, y in lanterns],
+          [(prop("cherry", 4), at, 1) for at in lanterns])
+    steps = [(70, 48, 90, 60), (69, 58, 89, 70), (66, 69, 87, 81), (63, 80, 83, 92), (59, 91, 79, 103)]
+    scene("observatory", village("cloud"), "#7889af", [(box, [(56, 40, 92, 224)]) for box in steps],
+          [(art["telescope"], (48, 42), 2), (prop("space", 2), (100, 104), 1)])
 
 
 if __name__ == "__main__":

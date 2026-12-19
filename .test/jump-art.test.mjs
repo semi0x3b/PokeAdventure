@@ -6,7 +6,7 @@ import vm from 'node:vm';
 // 폴짝 달리기 그림은 마을마다 같은 이름·같은 크기여야 한다(새 그림은 파일만 덮어쓴다, docs/art/jump-art-spec.md).
 const context = { window: {} };
 vm.createContext(context);
-for (const file of ['js/data/pokemon.js', 'js/core.js', 'js/yard.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+for (const file of ['js/data/pokemon.js', 'js/core.js', 'js/data/yard-boards.js', 'js/yard.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
 const themes = context.window.YardScene.THEMES.map(theme => theme.id);
 
 function pngSize(file) {
