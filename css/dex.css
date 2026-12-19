@@ -481,6 +481,13 @@ body[data-screen="dex"] { background: var(--c-sky); }
 .dex-hint-ball img { flex: none; width: 36px; height: 36px; object-fit: contain; }
 .dex-hint-ball small { display: block; font-size: var(--fs-s); color: var(--c-ink-soft); }
 .dex-hint > .dex-hint-go { grid-column: 1 / -1; width: 100%; }
+/* 낮은 가로 폰(667×331): 「모험하러 가기」가 창 아래로 잘리지 않게 그림과 간격을 줄인다. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .dex-hint { row-gap: var(--gap-s); }
+  .dex-hint-silhouette { height: 72px; }
+  .dex-hint-region img { height: 36px; }
+  .dex-hint-region { gap: 0; }
+}
 
 /* 잠긴 세대 칩을 누르면 목록은 그대로 두고 칩만 살짝 흔들린다(game.js data-locked, 2026-11-13 Aside QA). */
 .generation-tabs button.is-shaking { animation: dex-hint-shake .45s ease-in-out; }
