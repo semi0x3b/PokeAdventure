@@ -33,7 +33,7 @@
 - 도감 등급 테두리(css/dex.css): 기본 #c9bfd6 · 진화(advanced) 연두 · 희귀(rare) 파랑 · 전설(legend) 무지개(`--legend-rainbow` — 빨강·노랑·초록·파랑·보라 토큰 다섯 색).
   - 전설 칸(환상 포함 35마리, lat.md/dex-legend-holo-2026-12-13.md): 잡은 칸은 무지개 테두리에 종이 위로 옅은 무지개와 흰 줄무늬가 5초에 한 번 흐르고, 번호는 이름과 같은 `--c-ink`. 못 잡은 칸은 옅은 무지개 점선 테두리만 다르고 그림자·「???」는 다른 못 잡은 칸과 같다. 고른 칸은 다른 등급처럼 남색 테두리. 상세 쪽은 큰 스티커 뒤 무지개 고리(커졌다 작아짐)와 옅은 무지개 등급 표(글씨 `--c-ink`). 움직임 줄이기에서는 멈춘다. 무지개는 전설에만 쓴다.
 - 글자 쓰기: 본보기 글자 `--trace-guide` = `--c-wrong-bg`, 파란 진행 `--trace-ink` = `--c-blue-press`.
-- 같은 글자 만들기 자모판(1.16.0, css/battle-view.css `.gb-build-key`): 자음 `--c-surface`, 모음 `--c-sky`(초록은 정답 표시라 쓰지 않는다), 만들 글자 테두리·만드는 칸 점선 `--c-blue-press`, 잠근 자모는 보기 오답과 같은 `--c-wrong-bg`/`--c-wrong-ink`, 다 만들면 칸이 `--c-right-bg`. 버튼은 같은 크기 네모(`--r-s`, `--border-strong`, `--press-strong`), 폰 세로 52px(`--touch`).
+- 같은 글자 만들기(css/battle-view.css `.gb-build*`): 자음 `--c-surface`, 모음 `--c-sky`(초록은 정답 표시라 쓰지 않는다), 한 칸 지우기는 같은 크기의 흰 그림 버튼. 글자마다 만드는 칸 하나 — 다 만든 칸 `--c-ink` 실선, 지금 칸 `--c-blue-press` 점선, 남은 칸 `--c-disabled` 바탕에 `--c-disabled-ink` 점선. 그림 옆 낱말도 `--c-ink` / `--c-blue-press` 테두리 / `--c-ink-soft` 로 같게 나눈다. 잠근 자모는 보기 오답과 같은 `--c-wrong-bg`/`--c-wrong-ink`, 낱말을 다 만들면 모든 칸이 `--c-right-bg`. 버튼은 같은 크기 네모(`--r-s`, `--border-strong`, `--press-strong`), 폰 세로 52px(`--touch`).
 - 장면 효과(css/scene-fx.css `--scene-*`, css/adventure-motion.css `--adventure-motion-*`)와 사고력 그림(js/learning-art.js `FIG_COLORS` 7색)은 그 파일 안에서만 쓰는 따로 된 색이다.
 
 ## 글꼴·글자 크기
