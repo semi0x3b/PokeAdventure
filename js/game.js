@@ -816,6 +816,10 @@
   function clamp(value, minimum, maximum) { return Math.max(minimum, Math.min(maximum, value)); }
   // 금색 볼이 나올 확률: 쉬움 3%·도전 6%(2026-11-13 사용자: 너무 자주 나온다, 10%·20%에서 낮춤). 볼이 새로 생길 때마다 한 번 굴린다.
   function goldChance() { return R.topDifficulty(S.state.settings) >= 2 ? 0.06 : 0.03; }
+  // 도감에서 찾으러 온 희귀·전설이 지금 지역에 나올 수 있는지(못 잡았고 세대가 열렸고 이 지역 타입). 그동안은 첫 볼이 늘 금색이다(settleHuntColors).
+  function huntingGold() {
+    return encounterTargetId !== null && R.pool(POKEMON, S.state.caught, region, true).some(pokemon => pokemon.id === encounterTargetId);
+  }
   function fieldMap() { return FieldWorld.build(region); }
   // 타일 배율: 화면 짧은 변 130px 마다 1배(2~4배, 정수). 지도가 화면보다 작아지지는 않게 한다. 거기에 확대·축소 단계를 더한다.
   function tileScale(width, height) {
@@ -941,7 +945,8 @@
     if (!spot) { placeBall(ball, view, margin, NO_INSETS, sizes); return; }
     Object.assign(ball, { x: spot.x, y: spot.y, heading: Math.random() * Math.PI * 2, turn: 1 + Math.random() * 2, roll: 0, spawn: 0, seen: false });
   }
-  function placeBall(ball, view, margin, insets, sizes) {
+  // covers: 볼을 가리는 자리(화면 px 사각형, 위쪽 버튼 말고 트레이너·동행·말풍선). 찾는 금색 볼만 넘긴다.
+  function placeBall(ball, view, margin, insets, sizes, covers = []) {
     const map = fieldMap();
     const size = view.size;
     // 보이는 화면 안쪽(지도 밖이 보이면 지도 안으로 줄인다).
@@ -952,15 +957,60 @@
       Math.min(1 - edge, field.camera.x + view.w - (insets.right + 32) / size),
       Math.min(1 - edge, field.camera.y + view.h - (insets.bottom + 24) / size),
     ];
-    const rects = hudRects(view);
+    const hud = hudRects(view), rects = [...hud, ...covers];
     let spot = null;
     for (let tries = 0; tries < 12 && !spot; tries++) {
       const point = FieldWorld.randomWalkable(map, box, margin);
       if (!point || ballUnderHud(view, sizes, point, rects) || !ballOnScreen(view, sizes, point, insets)) continue;
       if (Math.hypot((point.x - field.player.x) * size, (point.y - field.player.y) * size) > sizes.tile * 2.5) spot = point;
     }
+    // 낮은 화면·크게 확대한 화면에서 못 찾으면 보이는 칸을 모두 훑어 트레이너와 가장 먼 칸에.
+    if (!spot) spot = farthestVisibleSpot(map, view, margin, insets, sizes, hud);
     if (!spot) spot = FieldWorld.nearestWalkable(map, { x: field.player.x + sizes.tile * 3 / size, y: field.player.y }, margin);
     Object.assign(ball, { x: spot.x, y: spot.y, heading: Math.random() * Math.PI * 2, turn: 1 + Math.random() * 2, roll: 0, spawn: 0, seen: false });
+  }
+  function farthestVisibleSpot(map, view, margin, insets, sizes, rects) {
+    let spot = null, best = 0;
+    for (let cell = 0; cell < map.size * map.size; cell++) {
+      const point = { x: (cell % map.size + .5) / map.size, y: (Math.floor(cell / map.size) + .5) / map.size };
+      if (!FieldWorld.isWalkable(map, point, margin) || FieldWorld.isCovered(map, point) || FieldWorld.isTallGrass(map, point) || FieldWorld.exitAt(map, point)) continue;
+      if (!ballOnScreen(view, sizes, point, insets) || ballUnderHud(view, sizes, point, rects)) continue;
+      const distance = Math.hypot(point.x - field.player.x, point.y - field.player.y);
+      if (distance > best) { best = distance; spot = point; }
+    }
+    return spot;
+  }
+  // 트레이너 머리 위 말풍선 자리와, 트레이너부터 줄지어 선 동행까지의 자리(화면 px). 여기에 놓은 볼은 가려서 안 보인다.
+  const SAY_HALF_WIDTH = 150, SAY_HEIGHT = 100;
+  function crowdRects(view, sizes) {
+    const toScreen = point => ({ x: (point.x - field.camera.x) * view.size, y: (point.y - field.camera.y) * view.size });
+    const player = toScreen(field.player);
+    const followers = field.followers.filter(Boolean);
+    // 막 들어온 필드는 동행이 아직 없고, 걸어온 길(history) 첫 점까지 줄지어 선다.
+    const line = [player, ...(followers.length ? followers : [field.history[0]]).map(toScreen)];
+    const xs = line.map(point => point.x), ys = line.map(point => point.y);
+    return [
+      { left: player.x - SAY_HALF_WIDTH, right: player.x + SAY_HALF_WIDTH, top: player.y - sizes.trainer - SAY_HEIGHT, bottom: player.y },
+      { left: Math.min(...xs) - sizes.tile, right: Math.max(...xs) + sizes.tile, top: Math.min(...ys) - sizes.tile * 2.5, bottom: Math.max(...ys) },
+    ];
+  }
+  // 도감에서 찾으러 온 희귀·전설(huntingGold): 첫 볼을 금색으로, 나머지는 빨간색으로 둔다. 첫 볼은 바다에서도 늘 땅에 있다(물 위 볼은 마지막).
+  // 필드 화면을 그릴 때마다(도착·배틀 뒤·도감에서 돌아올 때) 부른다. 다 찾았거나 여기 안 나오면 그 볼은 원래 확률로 돌아간다.
+  function settleHuntColors() {
+    const hunting = huntingGold();
+    if (hunting) field.balls.forEach((ball, index) => { ball.gold = index === 0; });
+    else if (field.hunting) field.balls[0].gold = Math.random() < goldChance();
+    field.hunting = hunting;
+  }
+  // 금색 볼이 화면 밖이거나 높은 풀·버튼·말풍선·동행에 가리면 보이는 자리로 옮긴다. 필드 화면을 그린 뒤라 버튼·미니맵 자리를 잴 수 있다.
+  function showHuntBall(canvas) {
+    if (!field.hunting) return;
+    const view = fieldView(canvas.clientWidth || window.innerWidth || 1, canvas.clientHeight || window.innerHeight || 1);
+    const sizes = actorSizes(view), insets = safeInsets(view.width, view.height);
+    frameStart(view);
+    const ball = field.balls[0], covers = crowdRects(view, sizes);
+    if (ballOnScreen(view, sizes, ball, insets) && !FieldWorld.isTallGrass(fieldMap(), ball) && !ballUnderHud(view, sizes, ball, [...hudRects(view), ...covers])) return;
+    placeBall(ball, view, walkMargin(view, sizes, insets), insets, sizes, covers);
   }
   // from: 출구로 넘어왔으면 떠나온 지역. 그 지역으로 돌아가는 출구 앞에서 지도 안쪽을 보고 선다.
   function createField(from = null) {
@@ -1146,6 +1196,7 @@
   function fieldScreen() {
     if (!field) createField();
     field.ballHalf = 0;
+    settleHuntColors();
     // 볼에 닿자마자 배틀 배경이 바로 보이도록 이 지역 배틀 배경(가로·세로)을 미리 읽어 둔다.
     for (const shape of ['landscape', 'portrait']) spriteImage('img/battle/bg-' + region + '-' + shape + '.webp');
     const ambient = window.AmbientScene?.field?.(region) || { world: '', weather: '' };
@@ -1240,6 +1291,7 @@
       });
     }
     updateHeader();
+    showHuntBall(canvas);
   }
   // 배틀 화면 상태(게임 규칙이 아니라 보이는 방식). 문제 팝업이 열렸는지, 문제 아래 힌트, 카메라 위치, 방금 잠근 보기,
   // 등장·잡았다·도망 순간의 한 줄.
@@ -3453,6 +3505,15 @@
     if (returnScreen === 'field') { void travelTo('field', 'return'); return; }
     void travelTo('field', 'travel', line('depart', { place: R.REGIONS[region].name }));
   }
+  // 도감 힌트 창의 「모험하러 가기」: 지역을 고르게 하지 않고 그 포켓몬이 사는 지역으로 바로 간다. 사는 지역이 둘이면 지금 있는 지역,
+  // 아니면 첫째 지역. 찾는 포켓몬을 먼저 정해야 필드가 금색 볼을 둘지 안다(huntingGold).
+  function huntPokemon(target) {
+    const homes = DexHint.describe(target, POKEMON, S.state.caught).regions.map(home => home.id);
+    if (!field || !homes.includes(region)) region = homes[0];
+    encounterTargetId = S.state.caught.includes(target.id) ? null : target.id;
+    createField();
+    void travelTo('field', 'travel', line('depart', { place: R.REGIONS[region].name }));
+  }
   // 왼쪽 위 몬스터볼: 한 단계 뒤로. 지역 선택에서는 처음 화면, 필드에서는 지역 선택으로 간다.
   // 마당 목록의 「이전」은 들어온 화면(지도·필드·도감 등, ☰·지도의 「내 마당」)으로, 처음 화면에서 왔으면 처음 화면으로.
   // 「이전」으로 되돌아갈 수 있는 화면(안내·배틀 화면은 다시 그리면 처음부터라 뺀다).
@@ -3656,12 +3717,10 @@
       case 'run-away': void runAway(); break;
       case 'questions': R.startQuestions(battle); battleScreen(); break;
       case 'throw': void throwBall(); break;
-      case 'hint-regions': {
-        const id = Number(actionElement.dataset.targetPokemon);
+      case 'hint-go': {
+        const target = POKEMON.find(pokemon => pokemon.id === Number(actionElement.dataset.targetPokemon));
         closeModal();
-        void travelTo('regions', 'travel', '어디로 갈까?', '', () => {
-          encounterTargetId = Number.isSafeInteger(id) && id > 0 && !S.state.caught.includes(id) ? id : null;
-        });
+        if (target) huntPokemon(target);
         break;
       }
       case 'close-modal': {
@@ -4276,6 +4335,9 @@
     const keepAway = sizes.tile * 1.5;
     const fromPlayer = point => Math.hypot((point.x - field.player.x) * view.size, (point.y - field.player.y) * view.size);
     const approaches = (from, to) => fromPlayer(to) < keepAway && fromPlayer(to) < fromPlayer(from);
+    // 찾는 금색 볼은 보이는 동안 스스로 화면 밖이나 높은 풀 속으로 굴러 들어가지 않는다(트레이너가 걸어 멀어지면 화면 밖이 될 수 있다).
+    const inSight = point => ballOnScreen(view, sizes, point, insets) && !FieldWorld.isTallGrass(map, point);
+    const rollsAway = (ball, to) => field.hunting && ball === field.balls[0] && inSight(ball) && !inSight(to);
     for (const ball of field.balls) {
       ball.spawn = Math.min(1, ball.spawn + dt * 2.5);
       // 물 위 볼은 사방이 물인 칸 안에서 천천히 떠다닌다(구르지 않고 둥실).
@@ -4290,7 +4352,7 @@
         const candidate = { x: ball.x + Math.cos(ball.heading) * speed * dt / view.size, y: ball.y + Math.sin(ball.heading) * speed * dt / view.size };
         // 출구 아치 안으로는 굴러가지 않는다(볼을 쫓다가 다른 지역으로 넘어가지 않게).
         const allowed = FieldWorld.isWalkable(ground, candidate, margin) && !FieldWorld.isCovered(map, candidate) && !FieldWorld.exitAt(map, candidate) &&
-          (!underButtons(candidate) || underButtons(ball)) && !approaches(ball, candidate);
+          (!underButtons(candidate) || underButtons(ball)) && !approaches(ball, candidate) && !rollsAway(ball, candidate);
         if (allowed) next = candidate;
         else ball.heading = Math.random() * Math.PI * 2;
       }
@@ -4657,7 +4719,8 @@
       // 버튼 대신 눌리지 않게 한다. 숨은 볼은 화면 가운데 쪽으로 굴러 다시 나온다.
       target.hidden = !ballOnScreen(view, sizes, ball, insets) || ballUnderHud(view, sizes, ball, hudRects(view));
       if (target.hidden) continue;
-      if (ball.gold && !ball.seen) {
+      // 찾는 금색 볼은 장면 전환이 걷히고 나서(greeted) 알린다.
+      if (ball.gold && !ball.seen && (field.greeted || !field.hunting)) {
         ball.seen = true;
         if (field.time - field.goldSaidAt > 8) { field.goldSaidAt = field.time; fieldSay('gold'); }
       }
@@ -4910,7 +4973,8 @@
       field.cooldown = Math.max(0, field.cooldown - dt);
       field.hint = Math.max(0, field.hint - dt);
       if (field.marker) field.marker.age += dt;
-      if (!field.greeted) { field.greeted = true; fieldSay('enter'); }
+      // 찾는 금색 볼이 보이는 필드는 첫마디로 금색 볼을 알린다(placeBalls).
+      if (!field.greeted) { field.greeted = true; if (!field.hunting) fieldSay('enter'); }
       moved = moveTrainer(dt, view, margin);
       if (moved) { recordTrail(view); field.walked = true; }
       // 오래 가만히 있으면 음성 안내(걸어 보자·가까운 볼이 있는 쪽). 말한 뒤 30초 동안은 다시 하지 않는다.
@@ -4980,7 +5044,8 @@
     const gold = touched.gold;
     // 다시 나타나는 볼은 지도 어딘가 트레이너·다른 볼과 먼 곳에 둔다(찾아다니는 재미).
     // 다만 화면에 보이는 볼이 하나도 없으면 이 볼은 지금 화면 안에 둔다(폰은 볼이 둘뿐이라 빈 들판에서 헤매지 않게).
-    touched.gold = Math.random() < goldChance();
+    // 찾는 중(field.hunting)에는 색을 그대로 둔다: 금색 하나, 나머지 빨간색.
+    if (!field.hunting) touched.gold = Math.random() < goldChance();
     const othersVisible = field.balls.some(ball => ball !== touched && ballOnScreen(view, sizes, ball, insets));
     if (othersVisible || touched.water) placeBallOnMap(touched, view, margin, sizes);
     else placeBall(touched, view, margin, insets, sizes);
