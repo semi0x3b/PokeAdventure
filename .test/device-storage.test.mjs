@@ -373,3 +373,20 @@ test('다른 창에서 로그아웃하면 이 창도 잠기고 남은 해제 값
   const a=await registered(),b=harness(a.values);await b.storage.init();assert.equal(b.storage.user?.name,NAME);
   await a.storage.logout();b.fire('storage',{key:KEY});assert.equal(b.storage.user,null);assert.equal(a.values.has(UNLOCK_KEY),false);
 });
+
+test('두 마당을 함께 바꾸는 저장은 다른 창이 먼저 저장한 기록 위에서 계산하고, 저장하지 못하면 아무 마당도 바꾸지 않는다',async()=>{
+  const first=await registered();
+  first.storage.update({caught:[1,2,3],yard:[1],yards:{snow:[2]}},true);
+  const second=harness(first.values);await second.storage.init();await second.storage.authenticate('login',NAME,PIN);
+  first.setTime(START+1000);first.storage.update({yard:[1,3]},true);
+  const seen=[];
+  assert.equal(second.storage.updateYards(state=>{seen.push(...plain(state.yard));return null;}),false);
+  assert.deepEqual(seen,[1,3],'먼저 저장한 창의 목록');
+  second.setBlocked(true);
+  const trade=()=>({yard:[2,3],yards:{snow:[1]}});
+  assert.equal(second.storage.updateYards(trade),false);
+  assert.deepEqual(plain([second.storage.state.yard,second.storage.state.yards]),[[1,3],{snow:[2]}]);
+  second.setBlocked(false);second.setTime(START+2000);
+  assert.equal(second.storage.updateYards(trade),true);
+  assert.deepEqual([second.disk().state.yard,second.disk().state.yards],[[2,3],{snow:[1]}]);
+});

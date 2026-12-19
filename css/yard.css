@@ -653,14 +653,26 @@
 }
 
 /* ---------- 마당 방문·마을 열기·열림 축하 카드 ---------- */
-.yard-visit-modal .modal-header { justify-content: center; text-align: center; }
-.yard-visit-modal .confirm-body { text-align: center; }
-.yard-visit-modal .reset-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (orientation: portrait) and (max-width: 480px) {
-  .yard-visit-modal .modal-header h2 { font-size: var(--fs-l); }
-  .yard-visit-modal .reset-actions { grid-template-columns: minmax(0, 1fr); }
-}
+.yard-ask-modal { display: flex; flex-direction: column; overflow: hidden; }
+.yard-ask-modal .modal-header { flex: none; }
+.yard-ask-modal .modal-header h2 { display: flex; align-items: center; gap: var(--gap-s); word-break: keep-all; }
+.yard-ask-friend { flex: none; width: 56px; height: 56px; object-fit: contain; }
+/* 그 마을 그림 / 두 포켓몬이 바뀌는 모양을 같은 크기 카드로 나란히 둔다. */
+.yard-ask-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m); min-height: 0; padding-bottom: var(--gap-s); overflow: auto; }
+.yard-ask-choice { flex-direction: column; justify-content: flex-start; gap: var(--gap-s); height: auto; padding: var(--gap-s); white-space: normal; word-break: keep-all; line-height: 1.25; }
+.yard-ask-art { --icon-size: 24px; display: flex; align-items: center; justify-content: center; width: 100%; height: 104px; }
+.yard-ask-art .icon-yard { --icon-size: 56px; }
+/* 마을 물건(망원경·배·온천)이 잘리지 않는 너비와 보기 자리 */
+.yard-ask-place { width: 100%; max-width: 190px; height: 100%; border: var(--border); border-radius: var(--r-s); object-fit: cover; object-position: center 26%; image-rendering: pixelated; }
+.yard-ask-arrows { display: grid; gap: 2px; }
+.yard-ask-arrows > :last-child { rotate: 180deg; }
+/* 바꿀 친구 고르기: 이름 없이 그림 카드만 가운데로 모은다. */
+.yard-swap-list { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: var(--gap-s); min-height: 0; margin-inline: calc(var(--gap-s) * -1); padding: var(--gap-s); overflow: auto; overscroll-behavior: contain; }
+.yard-swap-list .yard-choice { width: 96px; }
 @media (orientation: landscape) and (max-height: 520px) {
+  /* 낮은 화면에서도 열네 마리까지 두 줄에 다 보인다. */
+  .yard-swap-list { display: grid; grid-template-columns: repeat(var(--columns), minmax(var(--touch), 96px)); }
+  .yard-swap-list .yard-choice { width: auto; }
   .yard-confirm-modal .yard-confirm-art { display: none; }
 }
 .yard-confirm, .yard-unlock-card { display: grid; justify-items: center; gap: var(--gap-m); text-align: center; font-size: var(--fs-l); }

@@ -10,6 +10,9 @@ import { memoryStore } from '../lib/sync-store.mjs';
 
 const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const sources = ['js/data/pokemon.js', 'js/core.js', 'js/storage.js', 'js/device-sync.js'].map(read);
+const yardScene = vm.createContext({ window: {} });
+for (const file of ['js/core.js', 'js/yard.js']) vm.runInContext(read(file), yardScene);
+const { swapYards } = yardScene.window.YardScene;
 const plain = value => JSON.parse(JSON.stringify(value));
 const NAME = '부모수첩', PIN = '2468';
 
@@ -549,4 +552,32 @@ test('코드를 만드는 중에 수첩을 바꾸면 받은 열쇠를 새 수첩
   await assert.rejects(creating, /수첩이 바뀌었어요/);
   assert.equal(phone.values.has(LINK + ':' + id), false); assert.equal(phone.values.has(LINK), false);
   assert.equal(phone.sync.linked, false);
+});
+
+test('두 마당에서 바꾼 친구는 다른 기기와 다시 연 앱에 그대로 남고, 같은 바꾸기가 두 번 들어와도 한 번만 바뀐다', async () => {
+  const server = backend();
+  const caught = Array.from({ length: 30 }, (_, i) => i + 1);
+  const phone = await opened(server, { caught, companions: [1], companion: 1, yard: [1, 2], yards: { snow: [3, 4] } });
+  const pad = await opened(server);
+  await pair(server, phone, pad);
+  const swap = (d, here, id, otherId) => d.storage.updateYards(state => swapYards(state, here, id, otherId)?.patch);
+  const yards = d => plain([d.storage.state.yard, d.storage.state.yards]);
+
+  assert.equal(swap(phone, 'meadow', 4, 1), true);
+  assert.equal(swap(phone, 'meadow', 4, 1), false, '두 번째 누르기');
+  assert.deepEqual(yards(phone), [[4, 2], { snow: [3, 1] }]);
+  await phone.runTimers(); await pad.sync.syncNow();
+  assert.deepEqual(yards(pad), [[4, 2], { snow: [3, 1] }]);
+
+  // 패드에서 잡기만 한 기록은 설정보다 늦어도 폰에서 바꾼 자리를 되돌리지 않는다.
+  pad.setOffline(true);
+  pad.storage.update({ caught: [...caught, 40] });
+  swap(phone, 'snow', 2, 3);
+  await phone.runTimers();
+  pad.setOffline(false);
+  await pad.runTimers(); await phone.sync.syncNow();
+  for (const d of [phone, pad]) assert.deepEqual(yards(d), [[4, 3], { snow: [2, 1] }]);
+
+  const reopened = await opened(server, {}, phone.values);
+  assert.deepEqual(yards(reopened), [[4, 3], { snow: [2, 1] }]);
 });
