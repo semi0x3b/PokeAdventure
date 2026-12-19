@@ -9,6 +9,7 @@
   const BERRY_LIMIT = 5; // 땅에 한꺼번에 놓을 수 있는 먹이 수
   const MEAL_LIMIT = 10; // 마당에 한 번 들어가 있는 동안 놓을 수 있는 먹이 수
   const TOUCH = 52; // tokens.css 의 --touch 와 같은 값(모서리 버튼 높이)
+  const DOUBLE_TAP_MS = 350; // 창이 바뀐 뒤 이 안에 들어온 누르기는 같은 손가락의 두 번째 누르기로 본다
 
   // ---------- 마당 여러 개 ----------
 
@@ -163,6 +164,26 @@
     if (choice.inYard) return { ids: ids.filter(other => other !== id), result: 'removed' };
     if (ids.length >= rules.yardSize(state, themeId).capacity) return { ids, result: 'full' };
     return { ids: [...ids, id], result: 'added' };
+  }
+
+  // 다른 열린 마당의 친구(id)와 이 마당 친구(otherId)의 자리를 바꾼다. 이 마당이 비었으면 otherId 없이 데려오기만 한다.
+  // 저장할 조각 하나에 두 마당을 함께 담는다. 그새 기록이 바뀌어 할 수 없으면(이미 여기 있음·마을이 잠김·여기 친구가 빠짐) null.
+  // 옛 기록에서 두 친구가 또 다른 마당에도 있었으면 거기서는 뺀다 — 바꾼 뒤에는 저마다 한 마당에만 있다.
+  function swapYards(state, themeId, id, otherId = null) {
+    const { ids, result, destination } = toggleYard(state, themeId, id);
+    if (result !== 'visit' || !themeOpen(destination, state)) return null;
+    const possible = otherId === null ? ids.length === 0 : ids.includes(otherId);
+    if (!possible) return null;
+    const here = theme(themeId).id;
+    const arriving = { [here]: id, [destination]: otherId };
+    const lists = { ...state.yards, [here]: ids, [destination]: yardIds(state, destination), meadow: yardIds(state) };
+    const moved = Object.entries(lists).map(([key, list]) => {
+      const newcomer = arriving[key] ?? null;
+      const replaced = list.map(other => other === id || other === otherId ? newcomer : other);
+      return [key, [...new Set([...replaced, newcomer])].filter(other => other !== null)];
+    });
+    const { meadow, ...yards } = Object.fromEntries(moved);
+    return { patch: { yard: meadow, yards }, destination };
   }
 
   // ---------- 크기·배율 ----------
@@ -1882,6 +1903,7 @@
     }
     function openPicker() {
       if (typeof showModal !== 'function') return;
+      asking = null;
       showModal(pickerTitle(currentIds().length), '<div class="yard-picker-tools"><button type="button" class="button secondary small yard-clear" data-yard-action="clear"><span class="ui-icon icon-eraser" aria-hidden="true"></span>모두 빼기</button></div><div class="yard-picker"></div>', 'modal--wide yard-picker-modal');
       updatePicker();
     }
@@ -1981,14 +2003,9 @@
       const change = toggleYard(storage.state, themeId, id);
       if (change.result === 'invalid') return;
       if (change.result === 'visit') {
-        const scrollTop = choice.closest('.yard-picker').scrollTop;
-        options.onVisit?.(change.destination, id, pokemonName(id), () => {
-          if (destroyed) return;
-          openPicker();
-          const picker = document.querySelector('.yard-picker');
-          picker.scrollTop = scrollTop;
-          picker.querySelector(`[data-yard-pick="${id}"]`)?.focus({ preventScroll: true });
-        });
+        asking = { id, scrollTop: choice.closest('.yard-picker').scrollTop };
+        if (themeOpen(change.destination, storage.state)) askElsewhere();
+        else options.confirmOpen?.(change.destination, { pokemonId: id, pokemonName: pokemonName(id), onCancel: backToPicker });
         return;
       }
       if (change.result === 'full') {
@@ -2007,6 +2024,123 @@
       if (change.result === 'added') { cry(id); say('add'); }
       else say(change.ids.length ? 'remove' : 'empty');
     }
+    // ---- 다른 마당 친구: 그 마을로 가기 / 여기 친구랑 바꾸기 ----
+    // asking: 지금 묻고 있는 친구와 고르기 창의 보던 자리. 창이 바뀌자마자 들어온 두 번째 누르기는 새 창의 버튼을 누르지 않게 거른다.
+    let asking = null;
+    let windowChangedAt = -DOUBLE_TAP_MS;
+    function doubleTap() { return browser.performance.now() - windowChangedAt < DOUBLE_TAP_MS; }
+    function backToPicker() {
+      if (destroyed) return;
+      const { id, scrollTop } = asking;
+      openPicker();
+      const picker = document.querySelector('.yard-picker');
+      picker.scrollTop = scrollTop;
+      picker.querySelector(`[data-yard-pick="${id}"]`)?.focus({ preventScroll: true });
+    }
+    function thumb(id) { return `<img class="yard-ask-friend" src="${global.PokemonAssets.image(id, 'thumb')}" alt="">`; }
+    function askKey() { return JSON.stringify([toggleYard(storage.state, themeId, asking.id), themeOpen(toggleYard(storage.state, themeId, asking.id).destination, storage.state)]); }
+    function showAsk(title, content, spoken) {
+      asking.key = askKey();
+      windowChangedAt = browser.performance.now();
+      showModal(`<h2 id="modal-title">${title}</h2>`, content, 'modal--form yard-ask-modal');
+      // 닫기·창 바깥·Esc 는 모두 이 버튼을 누른다(game.js showModal). 창을 다 닫지 않고 고르기 창의 보던 자리로 간다.
+      document.querySelector('.yard-ask-modal .close-button').addEventListener('click', event => {
+        event.stopPropagation();
+        backToPicker();
+      });
+      options.read?.(spoken);
+    }
+    function askElsewhere() {
+      const { id } = asking;
+      const { ids, destination } = toggleYard(storage.state, themeId, id);
+      const place = theme(destination).name;
+      const { josa } = global.PokemonText;
+      const toPlace = josa(place, '으로/로');
+      const waiting = `${josa(pokemonName(id), '이/가')} 기다리고 있어!`;
+      const arrow = '<span class="ui-icon icon-arrow-right"></span>';
+      const bring = ids.length === 0;
+      // 풀밭 마당은 판 그림 파일이 없어 바닥 타일로 그린다.
+      const sheet = boardSheet(destination);
+      const placeArt = sheet ? `<img class="yard-ask-place" src="${sheet}" alt="">` : '<canvas class="yard-ask-place"></canvas>';
+      const moveArt = bring
+        ? `${thumb(id)}${arrow}<span class="ui-icon icon-yard"></span>`
+        : `${thumb(id)}<span class="yard-ask-arrows">${arrow}${arrow}</span>${thumb(ids[0])}`;
+      showAsk(escapeHtml(waiting), `<div class="yard-ask-choices">
+        <button type="button" class="button secondary yard-ask-choice" data-yard-ask="go"><span class="yard-ask-art" aria-hidden="true">${placeArt}</span><span>${escapeHtml(toPlace)} 가기</span></button>
+        <button type="button" class="button secondary yard-ask-choice" data-yard-ask="${bring ? 'bring' : 'swap'}"><span class="yard-ask-art" aria-hidden="true">${moveArt}</span><span>${bring ? '여기로 데려오기' : '여기 친구랑 바꾸기'}</span></button>
+      </div>`, `${waiting} ${toPlace} 갈까? ${bring ? '여기로 데려올까?' : '여기 친구랑 바꿀까?'}`);
+      const canvasArt = document.querySelector('canvas.yard-ask-place');
+      if (canvasArt) {
+        const { board, ...tiles } = groundImages;
+        const height = Math.round(240 * canvasArt.clientHeight / canvasArt.clientWidth);
+        drawGround(canvasArt, tiles, yardLayout(240, height, { top: -TOUCH - 8 }), 1, destination);
+      }
+      document.querySelector('[data-yard-ask="go"]').focus({ preventScroll: true });
+    }
+    function askSwapFriend() {
+      asking.choosing = true;
+      const ids = currentIds(); // 맵에 나와 있는 친구(reconcile)와 같은 목록
+      const columns = ids.length > 5 ? Math.ceil(ids.length / 2) : ids.length;
+      const cards = ids.map(id => `<button type="button" class="yard-choice" data-yard-swap="${id}" aria-label="${escapeHtml(pokemonName(id))}"><img src="${global.PokemonAssets.image(id, 'thumb')}" alt=""></button>`).join('');
+      showAsk(`${thumb(asking.id)}누구랑 바꿀까?`, `<div class="yard-swap-list" style="--columns:${columns}">${cards}</div>`, '누구랑 바꿀까?');
+      document.querySelector('[data-yard-swap]').focus({ preventScroll: true });
+    }
+    // 묻는 사이 다른 기기·다른 창의 기록이 합쳐져 두 마당이 바뀌었으면 지금 기록으로 다시 묻고, 물을 것이 없어졌으면 고르기 창으로 돌아간다.
+    function refreshAsk() {
+      if (!asking?.key) return;
+      if (!document.querySelector('.yard-ask-modal')) { asking = null; return; }
+      if (asking.key === askKey()) return;
+      const { ids, result, destination } = toggleYard(storage.state, themeId, asking.id);
+      if (result !== 'visit' || !themeOpen(destination, storage.state)) backToPicker();
+      else if (asking.choosing && ids.length) askSwapFriend();
+      else askElsewhere();
+    }
+    function swapFriend(otherId) {
+      const { id, scrollTop } = asking;
+      asking = null; // 저장 알림(savechange)이 이 창을 다시 그리지 않게 먼저 비운다.
+      let swapped = null;
+      const saved = storage.updateYards(state => {
+        swapped = swapYards(state, themeId, id, otherId);
+        return swapped?.patch;
+      });
+      if (destroyed) return;
+      if (!saved) {
+        asking = { id, scrollTop };
+        backToPicker();
+        if (swapped) options.notify?.(storage.status);
+        return;
+      }
+      windowChangedAt = browser.performance.now();
+      closeModal();
+      const { josa } = global.PokemonText;
+      const line = otherId === null
+        ? `${josa(pokemonName(id), '이/가')} 왔어!`
+        : `${josa(pokemonName(otherId), '은/는')} ${josa(theme(swapped.destination).name, '으로/로')} 갔어!`;
+      say('', line);
+      standBelowLine(id);
+      highlight(id);
+      options.read?.(line);
+    }
+    // 새로 온 친구의 이름과 그림이 말풍선에 가리지 않게 그 아래에 세운다.
+    function standBelowLine(id) {
+      const actor = actors.find(item => item.id === id && !item.leaving);
+      if (!actor) return;
+      const nameHeight = 32;
+      const top = lineElement.offsetTop + lineElement.offsetHeight + nameHeight;
+      const clear = point => point.y + actor.box.top >= top;
+      if (clear(actor)) return;
+      const others = actors.filter(item => item !== actor);
+      Object.assign(actor, freeSpot(actor.bounds, others, random, SPOT_TRIES_MAX, point => clear(point) && actor.canRest(point), actor.box));
+    }
+    function answer(choice) {
+      if (choice === 'swap') { askSwapFriend(); return; }
+      if (choice === 'bring') { swapFriend(null); return; }
+      const { id } = asking;
+      const { destination } = toggleYard(storage.state, themeId, id);
+      asking = null;
+      closeModal();
+      options.onPick?.(destination, false, id);
+    }
     // 「모두 빼기」(2026-11-14 사용자 「마당에 새로 포켓몬 풀어둘때 전체 체크 해제하는 기능」): 마당을 한 번에 비우고 새로 고르게 한다.
     // 고른 적 없는 처음 마당(잡은 포켓몬 10마리 기본값)도 빈 마당으로 저장한다.
     function clearYard() {
@@ -2018,7 +2152,7 @@
 
     // ---- 입력 ----
     listen(root, 'pointerdown', event => {
-      if (event.button > 0 || !layout) return;
+      if (event.button > 0 || !layout || doubleTap()) return;
       if (event.target.closest('button, a, .yard-empty')) return;
       const box = root.getBoundingClientRect();
       const point = { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -2026,6 +2160,7 @@
       else callTo(point);
     });
     listen(root, 'click', event => {
+      if (doubleTap()) return;
       if (event.target.closest('[data-yard-action="decorate"]')) { options.onDecorate?.(); return; }
       const arrow = event.target.closest('[data-yard-direction]');
       if (arrow && !arrow.hidden) {
@@ -2055,7 +2190,11 @@
     listen(document, 'click', event => {
       if (event.target.closest('.yard-picker-tools [data-yard-action="clear"]')) { clearYard(); return; }
       const choice = event.target.closest('[data-yard-pick]');
-      if (choice) pick(Number(choice.dataset.yardPick), choice);
+      if (choice) { pick(Number(choice.dataset.yardPick), choice); return; }
+      const asked = event.target.closest('[data-yard-ask], [data-yard-swap]');
+      if (!asked?.isConnected || !asking || doubleTap()) return;
+      if (asked.dataset.yardAsk) answer(asked.dataset.yardAsk);
+      else swapFriend(Number(asked.dataset.yardSwap));
     });
     listen(browser, 'savechange', () => {
       if (destroyed) return;
@@ -2063,6 +2202,7 @@
       updateJump();
       reconcile(false);
       updatePicker();
+      refreshAsk();
       const state = storage.state;
       if (layout && furnitureKey !== furnitureKeyOf(state)) placeFurniture();
     });
@@ -2348,7 +2488,7 @@
   }
 
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, MEAL_LIMIT, mealsFor, serveMeal, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, controlBoxes, propsFor, plantsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, MEAL_LIMIT, mealsFor, serveMeal, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, controlBoxes, propsFor, plantsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, swapYards, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
     pickerState, pickerPokemon, BOARDS, BOARD_THINGS, boardSize, boardSheet, boardSpans, boardView, boardPlan, boardObstacles, keepOnIsland, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
     drawGround, groundPlan, groundSources: groundSourcesFor
   });

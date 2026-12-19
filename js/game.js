@@ -3061,21 +3061,6 @@
     });
   }
 
-  function confirmYardVisit(id, pokemonId, pokemonName, onCancel) {
-    const name = YardScene.themeName(id);
-    if (!YardScene.themeOpen(id, S.state)) {
-      confirmYardOpen(id, { pokemonId, pokemonName, onCancel });
-      return;
-    }
-    const title = `${PokemonText.josa(name, '으로/로')} 갈까?`;
-    const note = `${PokemonText.josa(pokemonName, '이/가')} 기다리고 있어!`;
-    confirmModal({
-      title, notes: [note], confirmLabel: '갈래', cancelLabel: '아니', variant: 'yard-visit-modal', onCancel,
-      onConfirm: () => { closeModal(); goYard(id, false, pokemonId); }
-    });
-    readAloud('yard-visit-' + id + '-' + pokemonId, `${note} ${title}`);
-  }
-
   // 마을 고르기(YardScene.mountList): 마을 타일을 골라 들어가거나 열쇠로 잠긴 마을을 연다.
   function yardsScreen() {
     yardSession?.destroy();
@@ -3145,7 +3130,8 @@
   function yardScreen() {
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
-    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, meals: yardMeals, onPick: goYard, onVisit: confirmYardVisit,
+    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, meals: yardMeals, onPick: goYard, confirmOpen: confirmYardOpen, notify: toast,
+      read: text => readAloud('yard-' + text, text),
       onDecorate: () => { if (R.yardGeneration(S.state) >= 2) setScreen('furniture'); },
       jumpLocked: () => R.jumpRunLocked(S.state.playLimit), onJump: () => setScreen('jump') });
     window.FeatureTour?.visited('yard');
