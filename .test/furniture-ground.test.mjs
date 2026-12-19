@@ -53,7 +53,7 @@ test('가구와 겹치는 작은 물건은 바닥으로 덮고, 연못·집·배
   for (const id of themes.filter(theme => windows[2].YardScene.BOARDS[theme])) for (const screen of SCREENS) {
     const { game, layout, name } = open(id, screen);
     const Y = game.YardScene;
-    const blocked = Y.controlBoxes(layout).slice(0, 3);
+    const blocked = Y.controlBoxes(layout).slice(0, 5);
     const things = JSON.parse(JSON.stringify(Y.BOARD_THINGS[id]));
     const before = Y.boardPlan(layout, screen[2], id, { blocked });
     const dot = before.view.unit / screen[2];

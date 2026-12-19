@@ -652,7 +652,11 @@
       return things.every((thing, index) => {
         const box = boxOn(view, thing);
         if (wide && box.top >= layout.height) return true;
-        return inScreen(box) && ((board.underControls && index === 0) || !walls.some(wall => boxesTouch(box, wall)));
+        if (!inScreen(box)) return false;
+        if (board.underControls && index === 0) return true;
+        // 화살표에는 작은 나무·돌만 걸려도 된다(바닥으로 덮는다).
+        const arrows = bigOnes.includes(thing) ? controls.slice(3, BUTTON_BOXES) : [];
+        return ![...walls, ...arrows].some(wall => boxesTouch(box, wall));
       });
     };
     // 배·망원경은 되도록 말풍선 밑에도 두지 않는다. 그 때문에 도트를 5분의 3보다 더 줄이지는 않는다.
@@ -663,7 +667,7 @@
         // 가로 화면은 오른쪽 버튼 줄이 더 길다. 화면 가운데에서 버튼에 걸리면 두 버튼 줄 사이 가운데로 옮겨 본다.
         if (wide && board.edge) lefts.push(middle.left + Math.round((layout.width - controls[1].left - controls[2].right) / 2 * ratio / unit));
         const tops = board.edge ? span(0, boardHeight + 1).flatMap(shift => shift ? [middle.top - shift, middle.top + shift] : [middle.top]) : span(0, SINK_ROWS + 1).map(row => -row);
-        // 놀이 한도 표시(controls 의 넷째)는 한도를 건 날에만 나온다. 비울 수 있으면 비우고, 그 때문에 그림을 더 줄이지는 않는다.
+        // 화살표와 놀이 한도 표시 자리는 비울 수 있으면 비우고, 그 때문에 그림을 더 줄이지는 않는다. 
         for (const walls of [controls, controls.slice(0, 3)]) {
           for (const left of lefts) for (const top of tops) if (fits({ unit, left, top }, walls, underLine)) return { unit, left, top };
         }
@@ -850,7 +854,7 @@
     layout.walk.bottom = Math.min(layout.walk.bottom, Math.round(middle + 60 * dot));
   }
   // 나무·바위·연못처럼 판에 그려진 것의 화면 상자: 따로 놓는 장식(propsFor)이 그 위에 겹치지 않게 비운다. 길은 비우지 않는다.
-  function boardObstacles(layout, themeId, blocked = controlBoxes(layout).slice(0, 3)) {
+  function boardObstacles(layout, themeId, blocked = controlBoxes(layout).slice(0, BUTTON_BOXES)) {
     const id = theme(themeId).id;
     const board = BOARDS[id];
     if (!board || !global.YARD_BOARDS) return [];
@@ -895,15 +899,19 @@
   }
   // 마당에서 바닥 장식이 들어가면 버튼에 가려지는 칸(css/yard.css·furniture.css 의 자리와 같은 값).
   // 버튼은 세대·친구 수에 따라 생기고 사라지지만 장식은 늘 같은 자리에 있게, 안 보일 때도 비워 둔다.
+  const BUTTON_BOXES = 5; // 늘 있는 버튼. 그 뒤에 오는 놀이 한도 표시는 한도를 건 날에만 나온다.
   function controlBoxes(layout) {
     const { left, right, top, bottom } = layout.inside;
     const gap = 14; // --gap-m
     const button = TOUCH + 8;
     const row = { top: bottom - gap - button, bottom: layout.height };
+    const middle = { top: (layout.height - TOUCH) / 2, bottom: (layout.height + TOUCH) / 2 };
     const boxes = [
-      { left: 0, right: layout.width, top: 0, bottom: top }, // 「이전」·이름·화살표·☰
+      { left: 0, right: layout.width, top: 0, bottom: top }, // 「이전」·이름·☰
       { left: right - 3 * (gap + button), right: layout.width, ...row }, // 달리기·먹이·친구
-      { left: 0, right: left + gap + 88, ...row } // 「꾸미기」
+      { left: 0, right: left + gap + 88, ...row }, // 「꾸미기」
+      { left: 0, right: left + 8 + TOUCH, ...middle }, // 앞 마당 화살표
+      { left: right - 8 - TOUCH, right: layout.width, ...middle } // 다음 마당 화살표
     ];
     // 좁은 화면의 놀이 한도 표시는 이름 줄 아래 가운데에 있다.
     if (layout.width <= 520) boxes.push({ left: (left + right) / 2 - 50, right: (left + right) / 2 + 50, top, bottom: top + 8 + TOUCH });
@@ -1033,7 +1041,7 @@
     context.setTransform(1, 0, 0, 1, 0, 0);
     // 0) 판 그림이 있는 마을은 그 한 장이 바닥·둘레 전부다.
     if (BOARDS[theme(themeId).id] && images.board) {
-      const { view, regions, covers } = boardPlan(layout, ratio, theme(themeId).id, { blocked: blocked || controls?.slice(0, 3), open: Boolean(blocked), furniture });
+      const { view, regions, covers } = boardPlan(layout, ratio, theme(themeId).id, { blocked: blocked || controls?.slice(0, BUTTON_BOXES), open: Boolean(blocked), furniture });
       const put = (columns, rows) => {
         for (const [sx, sw, dx] of stripsOf(columns)) for (const [sy, sh, dy] of stripsOf(rows)) {
           context.drawImage(images.board, sx, sy, sw, sh, dx * view.unit, dy * view.unit, sw * view.unit, sh * view.unit);
@@ -1180,6 +1188,9 @@
     return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   }
 
+  // 옆 마당 화살표의 꺾쇠(‹). 글자로 쓰면 기기마다 모양이 달라 선으로 그린다. 다음 마당 쪽은 css 가 뒤집는다.
+  const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>';
+
   function mount(container, options = {}) {
     const document = container.ownerDocument;
     const browser = document.defaultView || global;
@@ -1224,11 +1235,9 @@
 <div class="yard-field"></div>
 <div class="yard-clouds" aria-hidden="true"><i></i><i></i></div>
 <span class="yard-safe" aria-hidden="true"></span>
-<header class="yard-heading">
-  <button class="corner-button yard-arrow" type="button" data-yard-direction="previous" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button>
-  <h1 class="yard-title" id="yard-title" tabindex="-1">${escapeHtml(themeName)}</h1>
-  <button class="corner-button yard-arrow" type="button" data-yard-direction="next" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button>
-</header>
+<h1 class="yard-title" id="yard-title" tabindex="-1">${escapeHtml(themeName)}</h1>
+<button class="yard-arrow" type="button" data-yard-direction="previous" hidden>${CHEVRON}</button>
+<button class="yard-arrow" type="button" data-yard-direction="next" hidden>${CHEVRON}</button>
 <p class="yard-line" role="status" aria-live="polite"></p>
 <div class="yard-empty" hidden></div>
 <button class="corner-button yard-jump-button" type="button" data-yard-action="jump" aria-label="폴짝 달리기"><img src="img/jump/button.png" alt="" draggable="false"><span class="ui-icon icon-lock" aria-hidden="true"></span></button>
@@ -1458,16 +1467,17 @@
     }
 
     // ---- 포켓몬 ----
-    // 발 자리 point 에 서면 그림 상자 box 가 아래쪽 모서리 버튼(꾸미기·먹이·친구)에 가려지는지.
+    // 발 자리 point 에 서면 그림 상자 box 가 아래쪽 모서리 버튼(꾸미기·달리기·먹이·친구)이나 양옆 화살표에 가려지는지.
     function underButton(point, box) {
       const rootBox = root.getBoundingClientRect();
-      for (const button of [decorateButton, jumpButton, feedButton, partyButton]) {
+      for (const button of [decorateButton, jumpButton, feedButton, partyButton, ...yardArrows]) {
         if (button.hidden) continue;
         const rect = button.getBoundingClientRect();
         if (!rect.width) continue;
         const aside = point.x + box.right <= rect.left - rootBox.left || point.x + box.left >= rect.right - rootBox.left;
         const above = point.y + box.bottom <= rect.top - rootBox.top;
-        if (!aside && !above) return true;
+        const below = point.y + box.top >= rect.bottom - rootBox.top;
+        if (!aside && !above && !below) return true;
       }
       return false;
     }

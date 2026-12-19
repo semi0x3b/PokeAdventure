@@ -29,7 +29,7 @@ function jumpActions(width, height, safe) {
 function inspect(id, [width, height, safe, ratio], jump) {
   const game = windows[ratio];
   const layout = game.YardScene.yardLayout(width, height, safe);
-  const covered = jump ? game.JumpRun.coveredBoxes(layout, jumpActions(width, height, safe)) : game.YardScene.controlBoxes(layout).slice(0, 3);
+  const covered = jump ? game.JumpRun.coveredBoxes(layout, jumpActions(width, height, safe)) : game.YardScene.controlBoxes(layout).slice(0, 5);
   const drawn = drawnDots(game.YardScene, id, layout, ratio, jump ? null : game.YardScene.controlBoxes(layout), jump ? covered : null);
   const name = `${id} ${width}×${height}${jump ? ' 달리기' : ''}`;
   assert.ok(!drawn.sources.includes(-1), `${name}: 안 그린 자리가 있다`);
@@ -100,7 +100,8 @@ test('마당: 폰·아이패드, 가로·세로 모두 물건이 잘리거나 �
       const rows = new Set(whole.filter(box => box.thing.join() === landmark.join()).map(box => box.top));
       assert.equal(whole.filter(box => box.thing.join() === landmark.join()).length, rows.size, `${name}: ${landmark} 이 옆에 또 나온다`);
     }
-    if (landmarks === 'all') assert.ok(whole.length >= (screen[0] < screen[1] ? thingsOf(id).length : 3), `${name}: 보이는 물건 ${whole.length}`);
+    // 세로 화면에서는 양 끝 화살표에 걸린 나무·돌 한둘만 빠진다.
+    if (landmarks === 'all') assert.ok(whole.length >= (screen[0] < screen[1] ? thingsOf(id).length - 2 : 3), `${name}: 보이는 물건 ${whole.length}`);
     if (screen[0] < screen[1]) assert.ok(dot >= 2, `${name}: 바닥 도트가 포켓몬 도트(2px)보다 작다`);
   }
 });
