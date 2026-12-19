@@ -663,13 +663,23 @@
     if (/^[ㄱ-ㅎ]+$/.test(wanted)) return letters.map(keys => keys[0]).join('').includes(wanted);
     return letters.some((keys, start) => letters.slice(start).join('').startsWith(wanted));
   }
-  // 같은 글자 만들기(한글 syllable-build, 2026-12-13 세미 님 「같은 글자를 만들어보라는 느낌으로」, lat.md/syllable-build-2026-12-13.md).
-  // 자모를 첫소리 → 모음 → 받침 차례로 눌러 보이는 글자를 똑같이 만든다. made 는 지금까지 맞게 누른 자모(차례대로).
-  // 누른 자모가 다음 차례 자모와 같으면 한 칸 더 채운 배열, 아니면 null(오답 — 칸에 넣지 않는다).
-  function buildPress(parts, made, jamo) {
-    if (made.length >= parts.length || parts[made.length] !== jamo) return null;
-    return [...made, jamo];
+  // 같은 글자 만들기(한글 syllable-build, lat.md/syllable-build-2026-12-13.md): 낱말의 모든 글자를 첫 글자부터, 글자마다 첫소리 → 모음 → 받침 차례로 누른다.
+  // letters: 글자마다 누를 자모 배열. progress: at(지금 글자), made(그 글자에서 맞게 누른 자모), locked(지금 칸에서 틀린 자모),
+  // missed(이 문제에서 한 번이라도 틀림 — 글자마다 실수를 다시 세어도 「처음에 맞힘」 기록은 문제에 한 번이라 따로 둔다).
+  const BUILD_START = Object.freeze({ at: 0, made: Object.freeze([]), locked: Object.freeze([]), missed: false });
+  function buildDone(letters, { at, made }) { return at === letters.length - 1 && made.length === letters[at].length; }
+  // 자모 하나를 누른 뒤의 진행. 틀린 자모는 칸에 넣지 않고 지금 칸에서만 잠근다(다음 칸으로 가면 푼다 — 첫소리에서 틀린 ㄱ 이 받침에서는 맞을 수 있다).
+  // 글자 하나를 다 만들면 바로 다음 글자로 간다. 마지막 글자는 다 채운 채로 남는다(buildDone).
+  function buildPress(letters, progress, jamo) {
+    const { at, made, locked } = progress;
+    if (buildDone(letters, progress) || locked.includes(jamo)) return progress;
+    if (letters[at][made.length] !== jamo) return { ...progress, locked: [...locked, jamo], missed: true };
+    const filled = { ...progress, made: [...made, jamo], locked: [] };
+    const letterDone = filled.made.length === letters[at].length;
+    return letterDone && at < letters.length - 1 ? { ...filled, at: at + 1, made: [] } : filled;
   }
+  // 「한 칸 지우기」: 지금 만드는 글자 안에서만 지운다. 다 만든 앞 글자는 건드리지 않는다.
+  function buildUndo(progress) { return { ...progress, made: progress.made.slice(0, -1), locked: [] }; }
   // 만드는 칸에 보일 글자: 첫소리만 있으면 그 자음, 모음까지 있으면 조립한 글자(받침 포함). 아무것도 없으면 빈 글자.
   function buildLetter(made) {
     const [first, middle, last = ''] = made;
@@ -680,5 +690,5 @@
   root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
     NEW_YARD_KEY_COSTS, GENERATION_YARDS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress,
     FURNITURE, YARD_EXPANSIONS, YARD_BASE, yardGeneration, yardAvailable, yardOpened, yardStage, yardSize, expansionOffer, stars, awardWord, awardPractice, buyFurniture, furnitureCells, footprint, furnitureFits, moveFurniture, mergeFurniture };
-  Object.assign(root.GameRules, { nameMatches, buildPress, buildLetter,PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, jumpRunLocked, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
+  Object.assign(root.GameRules, { nameMatches, BUILD_START, buildDone, buildPress, buildUndo, buildLetter, PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, jumpRunLocked, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });
 })(window);
