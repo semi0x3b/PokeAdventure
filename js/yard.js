@@ -600,6 +600,7 @@
   const SCATTER_ROUNDS = 2400;
   function scatter(count, draw, blocked = []) {
     const spots = Array(count).fill(null);
+    let best = [];
     let walls = blocked;
     const isFree = spot => ![...walls, ...spots].some(box => box && spot.left < box.right && spot.right > box.left && spot.top < box.bottom && spot.bottom > box.top);
     for (let round = 1; round <= SCATTER_ROUNDS; round++) {
@@ -609,13 +610,14 @@
         if (isFree(spot)) spots[index] = spot;
       }
       if (spots.every(Boolean)) return spots;
+      if (spots.filter(Boolean).length > best.filter(Boolean).length) best = [...spots];
       // 먼저 놓은 것들이 남은 자리를 막으면 모두 처음부터 다시 놓는다.
       if (round % 12 === 0) spots.fill(null);
       // 되도록 비킬 칸(soft, 풀밭의 흙밭)은 좁아서 자리가 안 나면 놓아 준다.
       if (round === SCATTER_ROUNDS / 8) walls = blocked.filter(box => !box.soft);
     }
-    // ponytail: 폭 320 풀밭의 몇몇 높이(496·530·535)에서만 여기로 온다. 장식을 빼지 않고 겹친 채 둔다. 더 좁은 화면을 챙기려면 장식 수를 줄인다.
-    return spots.map((spot, index) => spot || draw(index));
+    // ponytail: 폭 320 풀밭의 몇몇 높이(496·530·535)에서만 여기로 온다. 가장 많이 놓인 배치를 쓰고, 자리를 못 찾은 것만 빼지 않고 겹친 채 둔다. 더 좁은 화면을 챙기려면 장식 수를 줄인다.
+    return Array.from({ length: count }, (_, index) => best[index] || draw(index));
   }
   // 소품(그림 문자) 자리: 걷는 칸 안에 화면 크기마다 같은 자리로 흩어 둔다. 포켓몬은 그 위를 지나다닌다.
   // size 는 그릴 크기, limit 은 앞에서부터 몇 개만 쓸지(마을 카드 3개), blocked 는 비워 둘 칸.
@@ -839,7 +841,11 @@
       const spots = scatter(flowers.length, index => {
         const first = boxOf(flowers[index]);
         if (!tried.has(index)) { tried.add(index); return first; }
-        return boxAt(Math.round(walk.left + moved() * (walk.right - walk.left - (first.right - first.left))), Math.round(walk.top + moved() * (walk.bottom - walk.top - (first.bottom - first.top))), first.right - first.left, first.bottom - first.top);
+        const width = first.right - first.left;
+        const height = first.bottom - first.top;
+        const left = Math.round(walk.left + moved() * (walk.right - walk.left - width));
+        const top = Math.round(walk.top + moved() * (walk.bottom - walk.top - height));
+        return boxAt(left, top, width, height);
       }, [...controls, ...fixed]);
       flowers.forEach((piece, index) => { piece[5] = toDevice(spots[index].left); piece[6] = toDevice(spots[index].top); });
     }

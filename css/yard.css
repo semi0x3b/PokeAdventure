@@ -576,7 +576,7 @@
 :is([data-yard-theme="pond"], [data-yard-theme="harbor"], [data-yard-theme="train"]) :is(.yard-tile-lock img, img.yard-tile-art) { object-position: center 26%; }
 /* 2~4세대 마을 판은 물건이 위쪽에 모여 있어, 카드 그림이 옆으로 긴 폰·가로 화면에서는 같은 자리를 보여 준다(아이패드 세로는 다 보인다). */
 @media (orientation: landscape), (max-width: 720px) {
-  :is([data-yard-theme="picnic"], [data-yard-theme="treehouse"], [data-yard-theme="coral"], [data-yard-theme="hotSpring"], [data-yard-theme="lantern"], [data-yard-theme="observatory"]) img.yard-tile-art { object-position: center 26%; }
+  :is([data-yard-theme="picnic"], [data-yard-theme="treehouse"], [data-yard-theme="coral"], [data-yard-theme="hotSpring"], [data-yard-theme="lantern"], [data-yard-theme="observatory"]) :is(.yard-tile-lock img, img.yard-tile-art) { object-position: center 26%; }
 }
 .yard-tile-lock .ui-icon { position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; }
 .yard-unlock-art {
