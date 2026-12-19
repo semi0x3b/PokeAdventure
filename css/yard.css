@@ -33,37 +33,53 @@
   pointer-events: none;
 }
 
-.yard-heading {
+.yard-title {
   position: absolute;
   z-index: 4;
   top: calc(var(--safe-top) + var(--gap-s));
   right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-s));
   left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-s));
-  display: grid;
-  grid-template-columns: var(--touch) minmax(0, max-content) var(--touch);
-  justify-content: center;
-  align-items: center;
-  gap: var(--gap-s);
-  min-height: var(--touch);
-  pointer-events: none;
-}
-.yard-title {
-  grid-area: 1 / 2;
   color: var(--c-surface);
   font-size: var(--fs-m);
   font-weight: var(--fw-heavy);
-  line-height: 1.2;
+  line-height: var(--touch);
   text-align: center;
+  white-space: nowrap;
   text-shadow: var(--text-outline);
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  pointer-events: none;
 }
-.yard-arrow { grid-area: 1 / 1; pointer-events: auto; }
+/* 옆 마당 화살표: 맵 양 끝, 세로 가운데. 마을 25곳이 같은 반투명 회색이고 흰 꺾쇠만 얹는다. */
+.yard-arrow {
+  position: absolute;
+  z-index: 4;
+  top: calc(50% - var(--touch) / 2);
+  left: calc(var(--safe-left) + var(--gap-s));
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--c-shade);
+  color: var(--c-surface);
+  cursor: pointer;
+}
 .yard-arrow[hidden] { display: none; }
-.yard-arrow[data-yard-direction="next"] { grid-column: 3; }
-.yard-arrow[data-yard-direction="next"] .ui-icon { scale: -1 1; }
+.yard-arrow:active { background: var(--c-shade-press); }
+.yard-arrow svg {
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.yard-arrow[data-yard-direction="next"] { right: calc(var(--safe-right) + var(--gap-s)); left: auto; }
+.yard-arrow[data-yard-direction="next"] svg { scale: -1 1; }
 
-/* 두 화살표가 모두 있는 마당에서는 좁은 화면의 이름 줄 아래를 쓴다. */
+/* 좁은 화면은 놀이 한도 표시가 ☰ 옆에 있으면 마당 이름에 걸린다. 이름 줄 아래 가운데로 내린다. */
 @media (max-width: 520px) {
   body[data-screen="yard"] .play-limit-status {
     top: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s));
