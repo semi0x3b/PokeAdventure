@@ -39,13 +39,11 @@
   top: calc(var(--safe-top) + var(--gap-s));
   right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-s));
   left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-s));
-  display: grid;
-  place-items: center;
-  min-height: var(--touch);
   color: var(--c-surface);
   font-size: var(--fs-m);
   font-weight: var(--fw-heavy);
-  line-height: 1.2;
+  line-height: var(--touch);
+  text-align: center;
   white-space: nowrap;
   text-shadow: var(--text-outline);
   pointer-events: none;

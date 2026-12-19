@@ -43,3 +43,13 @@ test('꺾쇠는 글자가 아니라 그림이고, 이름 줄에는 화살표가 
   assert.match(source, /const CHEVRON = '<svg /);
   assert.doesNotMatch(source, /yard-heading|[‹›]<\//);
 });
+
+test('마당 이름 뒤의 포켓몬 수는 지금 있는 수이고 0마리면 비운다', () => {
+  const source = fs.readFileSync('js/yard.js', 'utf8');
+  // 넣고 뺄 때마다 도는 reconcile 이 함께 바꾼다.
+  const reconcile = source.slice(source.indexOf('function reconcile('), source.indexOf('function updateEmpty('));
+  assert.match(reconcile, /countElement\.textContent = ids\.length \? ` \$\{ids\.length\}마리` : ''/);
+  // .yard-count 는 친구 고르기 창의 「3 / 10」이다. 제목이 같은 이름을 쓰면 글씨가 커지고, 창이 제목의 수를 고친다.
+  assert.match(source, /<span class="yard-title-count"><\/span><\/h1>/);
+  assert.match(css.match(/\.yard-title \{[^}]*\}/)[0], /white-space: nowrap/);
+});

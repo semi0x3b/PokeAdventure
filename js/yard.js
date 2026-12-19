@@ -1235,7 +1235,7 @@
 <div class="yard-field"></div>
 <div class="yard-clouds" aria-hidden="true"><i></i><i></i></div>
 <span class="yard-safe" aria-hidden="true"></span>
-<h1 class="yard-title" id="yard-title" tabindex="-1">${escapeHtml(themeName)}</h1>
+<h1 class="yard-title" id="yard-title" tabindex="-1">${escapeHtml(themeName)}<span class="yard-title-count"></span></h1>
 <button class="yard-arrow" type="button" data-yard-direction="previous" hidden>${CHEVRON}</button>
 <button class="yard-arrow" type="button" data-yard-direction="next" hidden>${CHEVRON}</button>
 <p class="yard-line" role="status" aria-live="polite"></p>
@@ -1255,6 +1255,7 @@
     const partyButton = root.querySelector('.yard-party-button');
     const feedButton = root.querySelector('.yard-feed-button');
     const jumpButton = root.querySelector('.yard-jump-button');
+    const countElement = root.querySelector('.yard-title-count');
     const safeProbe = root.querySelector('.yard-safe');
     const yardArrows = root.querySelectorAll('[data-yard-direction]');
 
@@ -1578,6 +1579,7 @@
         createActor(id, entering ? order : 0);
         order++;
       }
+      countElement.textContent = ids.length ? ` ${ids.length}마리` : '';
       updateEmpty(ids);
       draw();
     }
