@@ -39,6 +39,8 @@
 
 - 폴짝 달리기(1.17.0, lat.md/jump-run-2026-12-15.md): 마당 상세 오른쪽 아래 달리기 버튼으로만 연다(처음 화면·☰ 에는 없다). 화면 `jump`(`js/jump-run.js`, game.js `jumpScreen`)가 그 마을 바닥 위 길 띠에서 잡은 픽셀 포켓몬 하나가 달리고, 화면을 눌러 장애물을 뛰어넘는다. 출발선·끝 화면에서 빠르기 단계 「천천히」(처음 값)·「보통」·「빠르게」를 고르며 단계는 빠르기와 장애물 사이 쉬는 시간만 바꾼다(`JumpRun.LEVELS`, 최고 기록은 단계와 상관없이 하나). 보상 없이 넘은 수만 세고, 최고 기록·마지막 친구·고른 단계는 수첩별 기기 localStorage 에만 둔다(수첩 기록·서버 형식 변경 없음, 수첩 지우기·처음부터 다시 때 `JumpRun.forget`). 「잡기」 한도만 건 놀이에서는 잠그고(`GameRules.jumpRunLocked`, 버튼은 자물쇠 모양으로 남기고 누르면 마당 말풍선이 까닭을 말함), 시간 한도는 달리는 시간도 세며 달리는 중에 끝나면 도착 깃발 → 결과 읽기 뒤에 쉰다(`enforcePlayLimit` 의 `holdsRest`). 규칙 숫자는 `JumpRun.RULES`, 검사는 .test/jump-run.test.mjs, 그림(`img/jump/` 길 띠·장애물 25곳)의 이름·크기는 .test/jump-art.test.mjs, 화면 확인은 `.test/jump-run/browser.py`.
 
+- 연못·항구·기차·구름 마을 바닥(lat.md/yard-boards-2026-11-29.md): 한 장 그림을 자르지 않고 물건이 다 보이고 버튼에 가리지 않는 정수 도트 배율로 줄여 넣는다(`js/yard.js` `boardView`). 판 그림 속 물건을 바꾸면 `BOARDS.things` 도 고친다. 검사는 .test/yard-board-fit.test.mjs.
+
 - 마당 상세(1.11.7): 위쪽 이름 양옆 화살표로 목록에서 앞뒤에 나오는 열린 마당으로 간다. 열린 마당이 하나면 화살표는 보이지 않는다. 상세의 「이전」은 마을 고르기로 간다(lat.md/design-system.md).
 - 마을 카드 그림·마당 바닥 장식은 겹치면 안 된다(docs/qa/yard-decor-overlap): 자리는 js/yard.js `scatter` 가 겹친 것만 다시 뽑고, 마당은 버튼 자리(`controlBoxes`)를 비운다. .test/yard-decor-overlap.test.mjs 가 25곳을 폰·패드 높이마다 보이는 도트로 잰다(풀밭 카드의 바닥 꽃만 예외). 화면 확인은 `.test/yard-decor-overlap/browser.py`.
 

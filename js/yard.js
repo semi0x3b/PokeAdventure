@@ -535,12 +535,40 @@
     desert: { border: [0, 30, 0, 10], period: [32, 11] },
     autumn: { border: [18, 20, 18, 10], period: [8, 8] },
     flower: { border: [22, 32, 22, 10], period: [32, 38] },
-    pond: { border: [0, 118, 0, 44], period: [16, 16] },
-    harbor: { border: [0, 146, 0, 36], period: [16, 16] },
-    train: { border: [0, 124, 0, 28], period: [16, 16] },
-    cloud: { border: [0, 85, 0, 80], period: [16, 16] },
+    // things: 그림 속 물건의 상자(왼·위·오른·아래, 도트). 이 넷은 물건이 그림 전체에 퍼져 있어 가운데를 자르지 않고 통째로 넣는다(boardView).
+    pond: {
+      period: [16, 16],
+      things: [
+        [16, 8, 48, 37], [40, 10, 72, 40], [85, 3, 117, 34], [112, 22, 144, 52], // 위쪽 나무
+        [64, 37, 123, 107], // 연못·다리·해바라기
+        [16, 54, 48, 86], [18, 86, 34, 100], [112, 103, 144, 135], [121, 138, 137, 154], [18, 142, 34, 156], [107, 154, 121, 165], [16, 161, 48, 191],
+        [46, 75, 57, 84], [53, 92, 64, 101], [59, 113, 70, 122], [44, 130, 55, 139], [53, 148, 64, 157], [68, 164, 79, 173], [73, 179, 84, 188], [82, 195, 93, 204], [102, 231, 113, 240], // 길가 돌
+        [16, 214, 48, 245], [83, 218, 99, 232], [112, 209, 144, 238], [104, 222, 136, 251] // 아래쪽 나무·꽃
+      ],
+      // 원본에서 윗머리·밑동이 잘려 있는 나무 다섯 그루에 이어 붙일 줄: 나무 시트의 [x, y, 너비, 높이, 놓을 x, y]
+      mends: [[0, 0, 32, 10, 16, 6], [32, 0, 32, 7, 40, 9], [256, 0, 32, 14, 85, 2], [256, 27, 32, 5, 16, 240], [0, 20, 32, 12, 104, 240]]
+    },
+    harbor: {
+      period: [16, 16],
+      things: [
+        [66, 50, 126, 86], [32, 61, 66, 128], [28, 86, 44, 102], [119, 130, 135, 146], // 배·부두·물가 바위
+        [25, 145, 73, 179], [96, 204, 144, 238], [121, 168, 137, 182], [18, 203, 47, 230], [62, 215, 78, 231], // 야자수·바위
+        [34, 130, 47, 143], [80, 171, 93, 184], [41, 193, 54, 206], [128, 197, 141, 207], [23, 230, 36, 240] // 조개
+      ]
+    },
+    train: {
+      period: [16, 16],
+      things: [
+        [50, 27, 80, 118], [82, 34, 140, 125], [80, 158, 144, 215], // 기차·승강장·집과 우체통
+        [16, 60, 48, 92], [16, 173, 48, 204], [21, 210, 37, 224], [127, 211, 143, 225], [127, 226, 141, 237], [114, 221, 129, 236] // 나무·꽃
+      ]
+    },
+    // 구름 섬은 친구가 서는 땅이라 버튼 밑에 조금 들어가도 된다(underControls).
+    cloud: { period: [16, 16], things: [[23, 32, 140, 224]], underControls: true },
     ...Object.fromEntries(Object.keys(rules.GENERATION_YARDS).map(id => [id, { border: [0, 110, 0, 28], period: [16, 16] }]))
   };
+  const BOARD_WIDTH = 160; // things 를 적은 판 그림의 크기(도트)
+  const BOARD_HEIGHT = 256;
   const composedBoard = id => Object.hasOwn(rules.NEW_YARD_KEY_COSTS, id) || Object.hasOwn(rules.GENERATION_YARDS, id);
   function boardSheet(themeId) { return BOARDS[theme(themeId).id] ? `img/yard/board-${theme(themeId).id}.png` : ''; }
   function boardPixelScale(layout, ratio, themeId) {
@@ -548,6 +576,64 @@
     if (!composedBoard(themeId)) return unit;
     const [, top, , bottom] = BOARDS[themeId].border;
     return Math.max(1, Math.min(unit, Math.floor(layout.height * ratio / (top + bottom))));
+  }
+  // 물건이 그림 전체에 퍼진 판(things)을 어떤 도트 배율로 어디부터 보여 줄지. left·top 은 화면 왼쪽 위 끝에 오는 그림 도트(음수면 그 앞을 바닥 무늬로 채운다).
+  // 전에는 화면이 그림보다 낮으면 가운데 줄을 빼고 이어 붙여 나무·바위·야자수가 반쪽이 됐다(2026-12-19, docs/qa/yard-board-fit).
+  // 잘리거나 버튼에 가려지는 물건이 없을 때까지 배율을 한 단계(기기 픽셀 하나)씩 줄이고, 가운데에서 가장 덜 움직인 자리를 쓴다.
+  function boardView(layout, ratio, themeId) {
+    const { things, underControls } = BOARDS[themeId];
+    const fullUnit = Math.max(1, Math.round(layout.scale * ratio));
+    const centered = unit => ({
+      unit,
+      left: Math.trunc((BOARD_WIDTH - Math.ceil(Math.round(layout.width * ratio) / unit)) / 2),
+      top: Math.trunc((BOARD_HEIGHT - Math.ceil(Math.round(layout.height * ratio) / unit)) / 2)
+    });
+    // 아이패드에서 그림이 통째로 들어가면 가운데 그대로 둔다.
+    if (layout.scale === 4 && layout.height * ratio >= BOARD_HEIGHT * fullUnit) return { ...centered(fullUnit), original: true };
+    const wide = layout.width > layout.height;
+    const firstRow = Math.min(...things.map(thing => thing[1]));
+    const controls = underControls ? [] : controlBoxes(layout);
+    const fits = (view, blocked) => {
+      const dot = view.unit / ratio;
+      // 낮은 가로 화면은 아래쪽 물건이 통째로 화면 밖에 있어도 된다. 위쪽 물건은 이름 줄 바로 아래(한 칸 안)에서 시작한다.
+      if (wide && (firstRow - view.top) * dot > layout.inside.top + SOURCE_TILE * dot) return false;
+      return things.every(([left, top, right, bottom]) => {
+        const box = { left: (left - view.left) * dot, right: (right - view.left) * dot, top: (top - view.top) * dot, bottom: (bottom - view.top) * dot };
+        if (wide && box.top >= layout.height) return true;
+        if (box.left < 0 || box.top < 0 || box.right > layout.width || box.bottom > layout.height) return false;
+        return !blocked.some(control => box.left < control.right && box.right > control.left && box.top < control.bottom && box.bottom > control.top);
+      });
+    };
+    for (let unit = fullUnit; unit >= 1; unit--) {
+      const middle = centered(unit);
+      const lefts = [middle.left];
+      // 가로 화면은 오른쪽 버튼 줄이 더 길다. 화면 가운데에서 버튼에 걸리면 두 버튼 줄 사이 가운데로 옮겨 본다.
+      if (wide && controls.length) lefts.push(middle.left + Math.round((layout.width - controls[1].left - controls[2].right) / 2 * ratio / unit));
+      // 놀이 한도 표시(controls 의 넷째)는 한도를 건 날에만 나온다. 비울 수 있으면 비우고, 그 때문에 그림을 더 줄이지는 않는다.
+      for (const blocked of [controls, controls.slice(0, 3)]) {
+        for (const left of lefts) {
+          for (let shift = 0; shift <= BOARD_HEIGHT; shift++) {
+            for (const top of shift ? [middle.top - shift, middle.top + shift] : [middle.top]) {
+              if (fits({ unit, left, top }, blocked)) return { unit, left, top };
+            }
+          }
+        }
+      }
+    }
+    return centered(fullUnit);
+  }
+  // boardView 로 보는 한 축의 그리기 조각. 그림 밖은 가장자리 period 도트를 되풀이한다.
+  function viewSpans(sourceLength, screenLength, start, period) {
+    const spans = [];
+    for (let at = start; at < start + screenLength;) {
+      const inside = at >= 0 && at < sourceLength;
+      const past = at < 0 ? ((at % period) + period) % period : (at - sourceLength) % period;
+      const from = inside ? at : at < 0 ? past : sourceLength - period + past;
+      const length = Math.min(inside ? sourceLength - at : period - past, start + screenLength - at);
+      spans.push([from, length, at - start]);
+      at += length;
+    }
+    return spans;
   }
   // 한 축의 그리기 조각 [원본 시작, 길이, 화면 시작](도트). 둘레는 그대로 두 끝에, 안쪽은 원본을 가운데 두고
   // 모자라면 가운데를 자르고, 남으면 안쪽 양 끝 주기만큼을 바깥으로 되풀이한다.
@@ -711,6 +797,18 @@
     context.setTransform(1, 0, 0, 1, 0, 0);
     // 0) 판 그림이 있는 마을은 그 한 장이 바닥·둘레 전부다.
     const board = BOARDS[theme(themeId).id];
+    if (board?.things && images.board) {
+      const view = boardView(layout, ratio, theme(themeId).id);
+      const put = (image, sx, sy, sw, sh, x, y) => context.drawImage(image, sx, sy, sw, sh, x * view.unit, y * view.unit, sw * view.unit, sh * view.unit);
+      const down = viewSpans(BOARD_HEIGHT, Math.ceil(pixelHeight / view.unit), view.top, board.period[1]);
+      for (const [sx, sw, dx] of viewSpans(BOARD_WIDTH, Math.ceil(pixelWidth / view.unit), view.left, board.period[0])) {
+        for (const [sy, sh, dy] of down) put(images.board, sx, sy, sw, sh, dx, dy);
+      }
+      if (!view.original && images.nature) {
+        for (const [sx, sy, sw, sh, x, y] of board.mends || []) put(images.nature, sx, sy, sw, sh, x - view.left, y - view.top);
+      }
+      return { unit: view.unit, patch: null };
+    }
     if (board && images.board) {
       const [left, top, right, bottom] = board.border;
       // 새 판의 부두·승강장처럼 위쪽에 있는 그림은 낮은 가로 화면에서도 온전히 보인다.
@@ -1022,11 +1120,13 @@
       layout = yardLayout(width, height, safe);
       if (themeId === 'cloud') {
         const ratio = Math.max(1, Math.min(3, browser.devicePixelRatio || 1));
-        const dot = boardPixelScale(layout, ratio, themeId) / ratio;
+        const view = boardView(layout, ratio, themeId);
+        const dot = view.unit / ratio;
+        const middle = (BOARD_HEIGHT / 2 - view.top) * dot;
         layout.walk.left = Math.max(layout.walk.left, Math.round(width / 2 - 29 * dot));
         layout.walk.right = Math.min(layout.walk.right, Math.round(width / 2 + 29 * dot));
-        layout.walk.top = Math.max(layout.walk.top, Math.round(height / 2 - 56 * dot));
-        layout.walk.bottom = Math.min(layout.walk.bottom, Math.round(height / 2 + 60 * dot));
+        layout.walk.top = Math.max(layout.walk.top, Math.round(middle - 56 * dot));
+        layout.walk.bottom = Math.min(layout.walk.bottom, Math.round(middle + 60 * dot));
       }
       root.style.setProperty('--yard-scale', String(layout.scale));
       root.style.setProperty('--yard-tile', layout.tile + 'px');
@@ -1960,7 +2060,7 @@
 
   global.YardScene = Object.freeze({
     LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, controlBoxes, propsFor, plantsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
-    pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
+    pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, boardView, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
     drawGround, groundPlan, groundSources: groundSourcesFor
   });
 })(window);
