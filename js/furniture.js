@@ -30,7 +30,7 @@
   }
   function yardPlot(layout, state, theme, layer) {
     const size = R.yardSize(state, theme);
-    const { left, right, top, bottom } = layout.walk;
+    const { left, right, top, bottom } = layout.plot || layout.walk;
     const unit = Math.max(1, Math.floor(Math.min((right - left) * .64 / 5, (bottom - top) * .67 / 5)));
     const plotLeft = Math.round((left + right - unit * 4) / 2);
     const plotTop = Math.round(top + (bottom - top - unit * 5) * .44);
