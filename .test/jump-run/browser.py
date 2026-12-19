@@ -2,7 +2,7 @@
 
   python3 browser.py http://127.0.0.1:포트 결과폴더 [yard,run,flow] [마을 id]
 
-yard: 마당 화면 다섯 상태(가구 안내 글·꾸미기·잡기 한도·시간 한도·빈 마당)의 버튼 자리. 달리기 버튼이 없는 옛 판에도 돌아 전후를 같은 상태로 찍는다.
+yard: 마당 화면 다섯 상태(1세대·꾸미기·잡기 한도·시간 한도·빈 마당)의 버튼 자리. 달리기 버튼이 없는 옛 판에도 돌아 전후를 같은 상태로 찍는다.
 run: 달리기 화면 출발선·달리는 중·결과(세로 두 폭과 가로 두 폭), 768×1024 는 「빠르게」를 골라 한 번 더. 단계 버튼이 없는 옛 판에도 돈다.
 flow: 놀이 한도 세 경우(없음·잡기만·시간), 친구 고르기, 단계 고르기, 「이전」·☰ 칸, 앱을 떠날 때, 처음부터 다시 할 때 기록 지우기.
 결과는 결과폴더의 png 와 report.json. flow 에서 하나라도 어긋나면 종료 코드 1.
@@ -46,7 +46,7 @@ BOXES = """(selector) => ({screen: document.body.dataset.screen, scrollH: docume
   boxes: Array.from(document.querySelectorAll(selector)).filter(n => n.offsetParent !== null && !n.hidden && !n.dataset.yardId && getComputedStyle(n).visibility !== 'hidden')
     .map(n => { const r = n.getBoundingClientRect(); return {label: (n.getAttribute('aria-label') || n.textContent.trim().replace(/\\s+/g, ' ')).slice(0, 24), cls: n.className.split(' ').slice(-1)[0],
       x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)}; })})"""
-YARD_BOXES = '.yard-screen button, .yard-screen .yard-decorate-note, .topbar button, .play-limit-status'
+YARD_BOXES = '.yard-screen button, .topbar button, .play-limit-status'
 JUMP_BOXES = '.jump-screen button, .jump-title, .jump-count, .jump-level, .jump-card, .jump-hint, .topbar button, .play-limit-status'
 # 장애물 한가운데에 맞춰 뛰는 손(시험용). stopAt 개를 넘으면 그만 눌러 부딪힌다.
 BOT = """(stopAt) => { clearInterval(window.__bot); window.__bot = setInterval(() => {
@@ -108,9 +108,9 @@ def screen(page):
     return page.evaluate('() => document.body.dataset.screen')
 
 
-# 상태: 가구 안내 글이 보이는 1세대 / 꾸미기 버튼이 보이는 2세대 / 잡기 한도만 건 놀이 / 시간 한도 / 빈 마당
+# 상태: 「꾸미기」가 없는 1세대 / 꾸미기 버튼이 보이는 2세대 / 잡기 한도만 건 놀이 / 시간 한도 / 빈 마당
 YARD_STATES = {
-    'note': dict(caught_max=100),
+    'gen1': dict(caught_max=100),
     'decorate': dict(),
     'catches': dict(limit={'mode': 'catches', 'amount': 3}),
     'time': dict(limit={'mode': 'time', 'amount': 10}),

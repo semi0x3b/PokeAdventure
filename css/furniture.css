@@ -164,25 +164,14 @@
   pointer-events: none;
 }
 .furniture-empty { font-size: var(--fs-l); font-weight: var(--fw-bold); }
-.yard-decorate, .yard-decorate-note {
+.yard-decorate {
   position: absolute;
   z-index: 6;
   bottom: calc(var(--safe-bottom) + var(--gap-m));
   left: calc(var(--safe-left) + var(--gap-m));
 }
 .yard-decorate { width: auto; min-width: var(--touch); padding-inline: var(--gap-m); font-weight: var(--fw-heavy); }
-.yard-decorate-note {
-  /* 오른쪽에 달리기·먹이·친구 버튼 세 개가 있다. */
-  max-width: calc(100% - 4 * var(--touch) - 3 * var(--gap-m));
-  margin: 0;
-  padding: 4px var(--gap-s);
-  color: var(--c-ink);
-  background: var(--c-glass);
-  font-size: var(--fs-s);
-  border-radius: var(--r-s);
-  pointer-events: none;
-}
-.yard-decorate[hidden], .yard-decorate-note[hidden] { display: none; }
+.yard-decorate[hidden] { display: none; }
 .yard-next-bundle { grid-column: 1 / -1; text-align: center; font-size: var(--fs-m); font-weight: var(--fw-bold); }
 .gb-furniture-reward { margin: 0; color: var(--c-gold-ink); font-size: var(--fs-s); font-weight: var(--fw-bold); }
 .daily-practice > h1 {
@@ -195,19 +184,6 @@
   text-align: center;
   font-size: var(--fs-l);
 }
-
-body:is([data-screen="yard"], [data-screen="yards"], [data-screen="furniture"], [data-screen="jump"], [data-screen="practice"]) .home-button {
-  flex-direction: column;
-  line-height: 1;
-}
-.home-button .home-button-label { display: none; }
-body:is([data-screen="yard"], [data-screen="yards"], [data-screen="furniture"], [data-screen="jump"], [data-screen="practice"]) .home-button .home-button-label {
-  display: block;
-  font-size: var(--fs-s);
-  font-weight: var(--fw-heavy);
-  color: var(--c-on-primary);
-}
-body:is([data-screen="yard"], [data-screen="yards"], [data-screen="furniture"], [data-screen="jump"], [data-screen="practice"]) .home-button .ui-icon { --icon-size: 22px; }
 
 @media (max-width: 600px) and (orientation: portrait) {
   .furniture-screen { --cell: clamp(47px, 15vw, 70px); gap: var(--gap-s); }

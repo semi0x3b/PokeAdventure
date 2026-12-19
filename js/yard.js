@@ -231,8 +231,8 @@
       bottom: Math.round(height - bottom - tile * .4)
     };
     if (walk.bottom - walk.top < tile) walk.bottom = walk.top + tile;
-    // inside: 포켓몬 그림이 다 보여야 하는 화면 범위(위쪽은 모서리 버튼 줄 아래 끝).
-    const inside = { left, right: width - right, top: top + TOUCH + 8 };
+    // inside: 포켓몬 그림이 다 보여야 하는 화면 범위(위쪽은 모서리 버튼 줄 아래 끝, 아래쪽은 안전영역 위 끝).
+    const inside = { left, right: width - right, top: top + TOUCH + 8, bottom: height - bottom };
     return { width, height, scale, tile, fenceY, walk, inside, pokemonSize: Math.round(tile * 1.35) };
   }
 
@@ -578,18 +578,77 @@
     if (composedBoard(themeId)) return 'none';
     return LOOKS[theme(themeId).id]?.particles || 'meadow';
   }
+  // 마당에서 바닥 장식이 들어가면 버튼에 가려지는 칸(css/yard.css·furniture.css 의 자리와 같은 값).
+  // 버튼은 세대·친구 수에 따라 생기고 사라지지만 장식은 늘 같은 자리에 있게, 안 보일 때도 비워 둔다.
+  function controlBoxes(layout) {
+    const { left, right, top, bottom } = layout.inside;
+    const gap = 14; // --gap-m
+    const button = TOUCH + 8;
+    const row = { top: bottom - gap - button, bottom: layout.height };
+    const boxes = [
+      { left: 0, right: layout.width, top: 0, bottom: top }, // 「이전」·이름·화살표·☰
+      { left: right - 3 * (gap + button), right: layout.width, ...row }, // 달리기·먹이·친구
+      { left: 0, right: left + gap + 88, ...row } // 「꾸미기」
+    ];
+    // 좁은 화면의 놀이 한도 표시는 이름 줄 아래 가운데에 있다.
+    if (layout.width <= 520) boxes.push({ left: (left + right) / 2 - 50, right: (left + right) / 2 + 50, top, bottom: top + 8 + TOUCH });
+    return boxes;
+  }
+  const boxAt = (left, top, width, height = width) => ({ left, top, right: left + width, bottom: top + height });
+  // 장식 count 개의 상자. draw(번호) 가 뽑은 첫 자리를 그대로 쓰고, 다른 장식이나 blocked 칸과 겹치는 것만 다시 뽑는다.
+  // 전에는 겹침을 보지 않아, 화면 높이에 따라 마을 카드 그림과 마당 장식이 포개졌다(2026-12-19, docs/qa/yard-decor-overlap).
+  const SCATTER_ROUNDS = 2400;
+  function scatter(count, draw, blocked = []) {
+    const spots = Array(count).fill(null);
+    let best = [];
+    let walls = blocked;
+    const isFree = spot => ![...walls, ...spots].some(box => box && spot.left < box.right && spot.right > box.left && spot.top < box.bottom && spot.bottom > box.top);
+    for (let round = 1; round <= SCATTER_ROUNDS; round++) {
+      for (let index = 0; index < count; index++) {
+        if (spots[index]) continue;
+        const spot = draw(index);
+        if (isFree(spot)) spots[index] = spot;
+      }
+      if (spots.every(Boolean)) return spots;
+      if (spots.filter(Boolean).length > best.filter(Boolean).length) best = [...spots];
+      // 먼저 놓은 것들이 남은 자리를 막으면 모두 처음부터 다시 놓는다.
+      if (round % 12 === 0) spots.fill(null);
+      // 되도록 비킬 칸(soft, 풀밭의 흙밭)은 좁아서 자리가 안 나면 놓아 준다.
+      if (round === SCATTER_ROUNDS / 8) walls = blocked.filter(box => !box.soft);
+    }
+    // ponytail: 폭 320 풀밭의 몇몇 높이(496·530·535)에서만 여기로 온다. 가장 많이 놓인 배치를 쓰고, 자리를 못 찾은 것만 빼지 않고 겹친 채 둔다. 더 좁은 화면을 챙기려면 장식 수를 줄인다.
+    return Array.from({ length: count }, (_, index) => best[index] || draw(index));
+  }
   // 소품(그림 문자) 자리: 걷는 칸 안에 화면 크기마다 같은 자리로 흩어 둔다. 포켓몬은 그 위를 지나다닌다.
-  function propsFor(themeId, layout) {
+  // size 는 그릴 크기, limit 은 앞에서부터 몇 개만 쓸지(마을 카드 3개), blocked 는 비워 둘 칸.
+  function propsFor(themeId, layout, { size = PROP_SIZE * Math.max(1, layout.scale - 1), limit = 7, blocked = controlBoxes(layout) } = {}) {
     const props = theme(themeId).props || 0;
-    if (!props || !layout) return [];
+    if (!props) return [];
     const random = seededRandom(Math.round(layout.width) * 101 + Math.round(layout.height) * 7 + props);
     const area = layout.walk;
     const count = Math.max(4, Math.min(7, Math.round((area.right - area.left) * (area.bottom - area.top) / (layout.tile * layout.tile * 8))));
-    return Array.from({ length: count }, (_, index) => ({
-      index: index % props,
-      x: Math.round(area.left + random() * (area.right - area.left)),
-      y: Math.round(area.top + layout.tile * .4 + random() * (area.bottom - area.top - layout.tile * .4))
-    }));
+    const draw = () => boxAt(
+      Math.round(area.left + random() * (area.right - area.left)) - size / 2,
+      Math.round(area.top + layout.tile * .4 + random() * (area.bottom - area.top - layout.tile * .4)) - size,
+      size
+    );
+    return scatter(Math.min(count, limit), draw, blocked)
+      .map(({ left, bottom }, index) => ({ index: index % props, x: left + size / 2, y: bottom }));
+  }
+  // 풀밭 마당에서 흔들리는 데이지·풀 포기 자리(한 타일 크기)와 흔들림을 엇갈리게 하는 시간.
+  // ground 는 바닥에 그린 꽃·덤불·흙밭 상자(groundPlan 의 boxes) — 그 위에 겹쳐 세우지 않는다.
+  function plantsFor(layout, ground = []) {
+    const random = seededRandom(Math.round(layout.width) * 31 + Math.round(layout.height) * 17);
+    const area = layout.walk;
+    const count = Math.max(3, Math.min(8, Math.round((area.right - area.left) * (area.bottom - area.top) / (layout.tile * layout.tile * 6))));
+    // 한 타일(16도트) 안에서 그림이 보이는 줄: 데이지(짝수 번째) 2~16, 풀 포기(홀수 번째) 8~14.
+    const draw = index => {
+      const x = Math.round(area.left - layout.tile * .5 + random() * (area.right - area.left));
+      const y = Math.round(area.top + random() * (area.bottom - area.top) - layout.tile);
+      const [from, to] = index % 2 === 0 ? [2, 16] : [8, 14];
+      return { x, y, ...boxAt(x, y + from * layout.scale, layout.tile, (to - from) * layout.scale), delay: random() * 3 };
+    };
+    return scatter(count, draw, [...controlBoxes(layout), ...ground]);
   }
   const LOOK_PIECES = {};
   function piecesFor(themeId) {
@@ -638,8 +697,8 @@
   function groundSourcesFor(themeId) {
     return boardSheet(themeId) ? { ...TILE_IMAGES, board: boardSheet(themeId) } : TILE_IMAGES;
   }
-  function drawGround(canvas, images, layout, devicePixelRatio, themeId = 'meadow') {
-    const PIECES = piecesFor(themeId);
+  // controls 를 주면(마당 화면) 바닥에 그리는 꽃도 서로·버튼과 겹치지 않게 놓는다. 마을 카드·달리기 바닥은 그대로다.
+  function drawGround(canvas, images, layout, devicePixelRatio, themeId = 'meadow', controls = null) {
     const ratio = Math.max(1, Math.min(3, devicePixelRatio || 1));
     // 원본 1픽셀을 기기 픽셀 정수 개로 그린다. 기기 배율이 정수(대부분)면 CSS 배율도 정확히 scale 배다.
     const unit = Math.max(1, Math.round(layout.scale * ratio));
@@ -650,17 +709,6 @@
     const context = canvas.getContext('2d');
     context.imageSmoothingEnabled = false;
     context.setTransform(1, 0, 0, 1, 0, 0);
-    const deviceTile = SOURCE_TILE * unit;
-    const toDevice = cssPixels => Math.round(cssPixels * ratio);
-    const draw = (sheet, sx, sy, sw, sh, dx, dy) => {
-      const image = images[sheet];
-      if (!image) return;
-      context.drawImage(image, sx, sy, sw, sh, dx, dy, sw * unit, sh * unit);
-    };
-    const random = seededRandom(Math.round(layout.width) * 7919 + Math.round(layout.height));
-    const columns = Math.ceil(pixelWidth / deviceTile) + 1;
-    const rows = Math.ceil(pixelHeight / deviceTile) + 1;
-
     // 0) 판 그림이 있는 마을은 그 한 장이 바닥·둘레 전부다.
     const board = BOARDS[theme(themeId).id];
     if (board && images.board) {
@@ -683,6 +731,29 @@
       }
       return { unit, patch: null };
     }
+
+    const { patch, pieces } = groundPlan(layout, devicePixelRatio, themeId, controls);
+    for (const [sheet, sx, sy, sw, sh, dx, dy] of pieces) {
+      if (images[sheet]) context.drawImage(images[sheet], sx, sy, sw, sh, dx, dy, sw * unit, sh * unit);
+    }
+    return { unit, patch };
+  }
+
+  // 판 그림이 없는 바닥(풀밭)에 그릴 조각 [시트, 원본 x·y·너비·높이, 기기 픽셀 x·y] 을 그리는 순서대로.
+  // boxes 는 그 가운데 꽃·풀 포기(flowers 개)와 덤불·꽃나무·흙밭의 CSS px 상자.
+  function groundPlan(layout, devicePixelRatio, themeId = 'meadow', controls = null) {
+    const PIECES = piecesFor(themeId);
+    const ratio = Math.max(1, Math.min(3, devicePixelRatio || 1));
+    const unit = Math.max(1, Math.round(layout.scale * ratio));
+    const pixelWidth = Math.round(layout.width * ratio);
+    const pixelHeight = Math.round(layout.height * ratio);
+    const deviceTile = SOURCE_TILE * unit;
+    const toDevice = cssPixels => Math.round(cssPixels * ratio);
+    const pieces = [];
+    const draw = (...piece) => { pieces.push(piece); return piece; };
+    const random = seededRandom(Math.round(layout.width) * 7919 + Math.round(layout.height));
+    const columns = Math.ceil(pixelWidth / deviceTile) + 1;
+    const rows = Math.ceil(pixelHeight / deviceTile) + 1;
 
     // 1) 풀밭: 대부분 민 풀, 가끔 풀 무늬
     for (let row = 0; row < rows; row++) {
@@ -711,6 +782,7 @@
     const onPatch = (column, row) => column >= patch.column - 1 && column <= patch.column + patch.width && row >= patch.row - 1 && row <= patch.row + patch.rows;
 
     // 3) 꽃·풀 포기(걷는 칸 안 흩뿌리기, 흙밭 둘레는 비운다)
+    const flowers = [];
     const walkTopRow = Math.ceil(layout.walk.top / layout.tile);
     for (let row = walkTopRow; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
@@ -719,17 +791,18 @@
         const [sheet, sx, sy, sw, sh] = pool[Math.floor(random() * pool.length)];
         const nudgeX = Math.floor(random() * 5) - 2;
         const nudgeY = Math.floor(random() * 5) - 2;
-        draw(sheet, sx, sy, sw, sh, column * deviceTile + nudgeX * unit, row * deviceTile + nudgeY * unit);
+        flowers.push(draw(sheet, sx, sy, sw, sh, column * deviceTile + nudgeX * unit, row * deviceTile + nudgeY * unit));
       }
     }
 
     // 4) 양옆 덤불(화면 가장자리에 반쯤 걸친다)
+    const bushes = [];
     const sideStep = Math.round(deviceTile * 1.3);
     for (let y = toDevice(layout.fenceY + layout.tile * .6); y < pixelHeight; y += sideStep) {
       for (const side of [0, 1]) {
         const [sheet, sx, sy, sw, sh] = PIECES.bushes[Math.floor(random() * PIECES.bushes.length)];
         const x = side === 0 ? -Math.round(deviceTile * .35) : pixelWidth - Math.round(deviceTile * .65);
-        draw(sheet, sx, sy, sw, sh, x, y);
+        bushes.push(draw(sheet, sx, sy, sw, sh, x, y));
       }
     }
 
@@ -752,9 +825,31 @@
     // 7) 아래 두 모서리에 큰 꽃나무(반쯤 화면 밖)
     const [bigSheet, bx, by, bw, bh] = PIECES.bigTrees[0];
     const [bigSheet2, bx2, by2, bw2, bh2] = PIECES.bigTrees[1];
-    draw(bigSheet, bx, by, bw, bh, -Math.round(bw * unit * .55), pixelHeight - Math.round(bh * unit * .55));
-    draw(bigSheet2, bx2, by2, bw2, bh2, pixelWidth - Math.round(bw2 * unit * .45), pixelHeight - Math.round(bh2 * unit * .55));
-    return { unit, patch };
+    bushes.push(
+      draw(bigSheet, bx, by, bw, bh, -Math.round(bw * unit * .55), pixelHeight - Math.round(bh * unit * .55)),
+      draw(bigSheet2, bx2, by2, bw2, bh2, pixelWidth - Math.round(bw2 * unit * .45), pixelHeight - Math.round(bh2 * unit * .55))
+    );
+
+    // 8) 마당 화면에서는 덤불·흙밭·버튼·다른 꽃과 겹친 꽃만 빈 자리로 옮긴다.
+    const boxOf = ([, , , sw, sh, dx, dy]) => boxAt(dx / ratio, dy / ratio, sw * unit / ratio, sh * unit / ratio);
+    const soil = { ...boxAt(patch.column * deviceTile / ratio, patch.row * deviceTile / ratio, patch.width * deviceTile / ratio, patch.rows * deviceTile / ratio), soft: true };
+    const fixed = [...bushes.map(boxOf), soil];
+    if (controls) {
+      const { walk } = layout;
+      const moved = seededRandom(Math.round(layout.width) * 53 + Math.round(layout.height) * 29);
+      const tried = new Set();
+      const spots = scatter(flowers.length, index => {
+        const first = boxOf(flowers[index]);
+        if (!tried.has(index)) { tried.add(index); return first; }
+        const width = first.right - first.left;
+        const height = first.bottom - first.top;
+        const left = Math.round(walk.left + moved() * (walk.right - walk.left - width));
+        const top = Math.round(walk.top + moved() * (walk.bottom - walk.top - height));
+        return boxAt(left, top, width, height);
+      }, [...controls, ...fixed]);
+      flowers.forEach((piece, index) => { piece[5] = toDevice(spots[index].left); piece[6] = toDevice(spots[index].top); });
+    }
+    return { patch, pieces, flowers: flowers.length, boxes: [...flowers.map(boxOf), ...fixed] };
   }
 
   // ---------- 화면 ----------
@@ -815,14 +910,12 @@
 <button class="corner-button yard-jump-button" type="button" data-yard-action="jump" aria-label="폴짝 달리기"><img src="img/jump/button.png" alt="" draggable="false"><span class="ui-icon icon-lock" aria-hidden="true"></span></button>
 <button class="corner-button yard-feed-button" type="button" data-yard-action="feed" aria-label="먹이 주기" aria-pressed="false"><img src="${escapeHtml(global.PokemonAssets?.berry?.() || '')}" alt="" draggable="false"></button>
 <button class="corner-button yard-party-button" type="button" data-yard-action="party" aria-label="마당 친구 고르기"><span class="ui-icon icon-partner" aria-hidden="true"></span></button>
-<button class="corner-button yard-decorate" type="button" data-yard-action="decorate" hidden>꾸미기</button>
-<p class="yard-decorate-note" hidden>2세대가 열리면 가구 가게가 열려요</p>`;
+<button class="corner-button yard-decorate" type="button" data-yard-action="decorate" hidden>꾸미기</button>`;
     container.replaceChildren(root);
     const canvas = root.querySelector('.yard-ground');
     const decor = root.querySelector('.yard-decor');
     const furnitureLayer = root.querySelector('.yard-furniture');
     const decorateButton = root.querySelector('.yard-decorate');
-    const decorateNote = root.querySelector('.yard-decorate-note');
     const fieldLayer = root.querySelector('.yard-field');
     const lineElement = root.querySelector('.yard-line');
     const emptyElement = root.querySelector('.yard-empty');
@@ -968,7 +1061,7 @@
     const groundSources = groundSourcesFor(themeId);
     function paintGround() {
       if (!layout || Object.keys(groundSources).some(name => groundImages[name] === undefined)) return;
-      drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId);
+      drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId, controlBoxes(layout));
     }
     // 바람에 흔들리는 데이지·풀, 날아가는 나뭇잎. 자리는 바닥과 같은 씨앗으로 정한다.
     function placeDecor() {
@@ -977,7 +1070,6 @@
       const canDecorate = rules.yardGeneration(state) >= 2;
       decorKey = JSON.stringify([canDecorate, rules.yardStage(state, themeId), state.furniture?.moves]);
       decorateButton.hidden = !canDecorate;
-      decorateNote.hidden = canDecorate;
       const plot = canDecorate && global.FurnitureScene?.yardPlot(layout, state, themeId, furnitureLayer);
       const particles = particlesFor(themeId);
       for (const prop of propsFor(themeId, layout)) {
@@ -1017,19 +1109,15 @@
         }
         return;
       }
-      const pickRandom = seededRandom(Math.round(layout.width) * 31 + Math.round(layout.height) * 17);
       const area = layout.walk;
-      const count = Math.max(3, Math.min(8, Math.round((area.right - area.left) * (area.bottom - area.top) / (layout.tile * layout.tile * 6))));
-      for (let index = 0; index < count; index++) {
+      plantsFor(layout, groundPlan(layout, browser.devicePixelRatio, themeId, controlBoxes(layout)).boxes).forEach(({ x, y, delay }, index) => {
+        if (plot && x + layout.tile > plot.left && x < plot.right && y + layout.tile > plot.top && y < plot.bottom) return;
         const piece = document.createElement('i');
         piece.className = index % 2 === 0 ? 'yard-daisy' : 'yard-tuft';
-        const x = Math.round(area.left - layout.tile * .5 + pickRandom() * (area.right - area.left));
-        const y = Math.round(area.top + pickRandom() * (area.bottom - area.top) - layout.tile);
-        if (plot && x + layout.tile > plot.left && x < plot.right && y + layout.tile > plot.top && y < plot.bottom) continue;
         piece.style.translate = `${x}px ${y}px`;
-        piece.style.animationDelay = `${-(pickRandom() * 3).toFixed(2)}s`;
+        piece.style.animationDelay = `${-delay.toFixed(2)}s`;
         decor.append(piece);
-      }
+      });
       for (let index = 0; index < 3; index++) {
         const leaf = document.createElement('i');
         leaf.className = 'yard-leaf' + (index === 1 ? ' pink' : '');
@@ -1043,7 +1131,7 @@
     // 발 자리 point 에 서면 그림 상자 box 가 아래쪽 모서리 버튼(꾸미기·먹이·친구)에 가려지는지.
     function underButton(point, box) {
       const rootBox = root.getBoundingClientRect();
-      for (const button of [decorateButton, decorateNote, jumpButton, feedButton, partyButton]) {
+      for (const button of [decorateButton, jumpButton, feedButton, partyButton]) {
         if (button.hidden) continue;
         const rect = button.getBoundingClientRect();
         if (!rect.width) continue;
@@ -1754,7 +1842,7 @@
           const context = tileCanvas.getContext('2d');
           context.imageSmoothingEnabled = false;
           const size = PROP_SIZE * layout.scale;
-          for (const prop of propsFor(id, layout).slice(0, 3)) context.drawImage(sheet, prop.index * PROP_SIZE, 0, PROP_SIZE, PROP_SIZE, Math.round(prop.x - size / 2), Math.round(prop.y - size), size, size);
+          for (const prop of propsFor(id, layout, { size, limit: 3, blocked: [] })) context.drawImage(sheet, prop.index * PROP_SIZE, 0, PROP_SIZE, PROP_SIZE, Math.round(prop.x - size / 2), Math.round(prop.y - size), size, size);
         }
       }
     }
@@ -1871,8 +1959,8 @@
   }
 
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, propsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, controlBoxes, propsFor, plantsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
     pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
-    drawGround, groundSources: groundSourcesFor
+    drawGround, groundPlan, groundSources: groundSourcesFor
   });
 })(window);

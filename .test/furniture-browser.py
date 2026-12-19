@@ -200,7 +200,6 @@ def main():
                 page.locator("[data-yard-theme=meadow]").click()
                 page.locator(".yard-screen").wait_for()
                 if version == "after" and generation == 1:
-                    assert page.locator(".yard-decorate-note").is_visible()
                     assert page.locator(".yard-decorate").is_hidden()
                 capture(page, args.output, f"gen{generation}-{version}-yard")
                 page.close()
