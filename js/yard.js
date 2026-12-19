@@ -7,6 +7,7 @@
   const LIMIT = 10;
   const SOURCE_TILE = 16;
   const BERRY_LIMIT = 5; // 땅에 한꺼번에 놓을 수 있는 먹이 수
+  const MEAL_LIMIT = 10; // 마당에 한 번 들어가 있는 동안 놓을 수 있는 먹이 수
   const TOUCH = 52; // tokens.css 의 --touch 와 같은 값(모서리 버튼 높이)
 
   // ---------- 마당 여러 개 ----------
@@ -426,6 +427,7 @@
     feedFull: ['먹이가 벌써 많아!', '다 먹고 나면 또 주자!'],
     enterSnow: ['눈의 마을에 왔다!', '하얀 눈이 펑펑!', '눈사람 만들자!', '발이 시려워도 신나!'],
     eat: ['냠냠 맛있다!', '라즈베리 최고!', '고마워, 맛있어!', '배가 든든해!'],
+    mealsGone: ['배불러! 다른 데 놀다 오면 또 먹을래!'],
     jumpLocked: ['달리기는 쉬는 날이야. 포켓몬을 만나러 가자!']
   };
 
@@ -434,6 +436,21 @@
     const lines = LINES[kind] || [];
     const choices = lines.length > 1 ? lines.filter(line => line !== previous) : lines;
     return choices[Math.floor(random() * choices.length)] || '';
+  }
+
+  // 이 마당에서 더 줄 수 있는 먹이({ theme, left }). 화면이 바뀔 때마다 지금 것을 넘겨 다음 것을 받는다(game.js setScreen).
+  // 꾸미기는 같은 마당이 이어지는 것이라 그대로 두고, 다른 마당·다른 화면에 다녀오면 새로 센다. 저장하지 않는다.
+  function mealsFor(current, screen, themeId) {
+    if (screen === 'furniture') return current;
+    if (screen !== 'yard') return null;
+    return current?.theme === themeId ? current : { theme: themeId, left: MEAL_LIMIT };
+  }
+  // 먹이를 하나 놓을 수 있으면 남은 수를 줄이고 'ok'. 땅에 꽉 차서 못 놓은 것은 세지 않는다.
+  function serveMeal(meals, onGround) {
+    if (meals.left <= 0) return 'mealsGone';
+    if (onGround >= BERRY_LIMIT) return 'feedFull';
+    meals.left--;
+    return 'ok';
   }
 
   // ---------- 바닥 그리기 ----------
@@ -982,6 +999,7 @@
     let lineTimer = 0;
     let feeding = false;
     const berries = [];
+    const meals = options.meals || mealsFor(null, 'yard', themeId);
     const timers = new Set();
     const actors = [];
     const imageCache = new Map();
@@ -1006,7 +1024,7 @@
 <p class="yard-line" role="status" aria-live="polite"></p>
 <div class="yard-empty" hidden></div>
 <button class="corner-button yard-jump-button" type="button" data-yard-action="jump" aria-label="폴짝 달리기"><img src="img/jump/button.png" alt="" draggable="false"><span class="ui-icon icon-lock" aria-hidden="true"></span></button>
-<button class="corner-button yard-feed-button" type="button" data-yard-action="feed" aria-label="먹이 주기" aria-pressed="false"><img src="${escapeHtml(global.PokemonAssets?.berry?.() || '')}" alt="" draggable="false"></button>
+<button class="corner-button yard-feed-button" type="button" data-yard-action="feed" aria-label="먹이 주기" aria-pressed="false"><img src="${escapeHtml(global.PokemonAssets?.berry?.() || '')}" alt="" draggable="false"><span class="yard-meal-count" aria-hidden="true"></span></button>
 <button class="corner-button yard-party-button" type="button" data-yard-action="party" aria-label="마당 친구 고르기"><span class="ui-icon icon-partner" aria-hidden="true"></span></button>
 <button class="corner-button yard-decorate" type="button" data-yard-action="decorate" hidden>꾸미기</button>`;
     container.replaceChildren(root);
@@ -1509,7 +1527,15 @@
       feeding = on;
       root.classList.toggle('is-feeding', on);
       feedButton.setAttribute('aria-pressed', String(on));
+      updateMeals();
       if (!quiet) say(on ? 'feedOn' : 'feedOff');
+    }
+    // 남은 수는 먹이 주기를 켰을 때만 보인다(css). 다 쓰면 흐리게 두고, 누르면 까닭을 말해 주려고 disabled 로 두지 않는다.
+    function updateMeals() {
+      const gone = meals.left <= 0;
+      feedButton.querySelector('.yard-meal-count').textContent = meals.left;
+      feedButton.classList.toggle('is-used-up', gone);
+      feedButton.setAttribute('aria-label', gone ? '먹이 주기, 지금은 배불러요' : `먹이 주기, ${meals.left}번 남음`);
     }
     function releaseBerry(actor) {
       const berry = berries.find(item => item.eater === actor);
@@ -1539,7 +1565,10 @@
       }
     }
     function dropBerry(point) {
-      if (berries.length >= BERRY_LIMIT) { say('feedFull'); return; }
+      const served = serveMeal(meals, berries.length);
+      if (served !== 'ok') { say(served); return; }
+      if (meals.left > 0) updateMeals();
+      else setFeeding(false, true);
       const spot = clampPoint(point, layout.walk);
       const node = document.createElement('img');
       node.className = 'yard-berry';
@@ -1571,7 +1600,7 @@
       cry(actor.id);
       showEmote(actor, 'heart');
       showName(actor);
-      say('eat');
+      say(meals.left <= 0 && !berries.length ? 'mealsGone' : 'eat');
       assignBerries();
       draw();
     }
@@ -1760,7 +1789,11 @@
         else options.onJump?.();
         return;
       }
-      if (event.target.closest('[data-yard-action="feed"]')) { setFeeding(!feeding); return; }
+      if (event.target.closest('[data-yard-action="feed"]')) {
+        if (meals.left <= 0) say('mealsGone');
+        else setFeeding(!feeding);
+        return;
+      }
       if (event.target.closest('[data-yard-action="party"]')) openPicker();
     });
     // 고르기 창은 공통 창(#modal-root) 안에 열리므로 문서에서 받는다.
@@ -1843,6 +1876,7 @@
     // ---- 시작 ----
     updateArrows();
     updateJump();
+    updateMeals();
     relayout();
     let loaded = 0;
     for (const [name, source] of Object.entries(groundSources)) {
@@ -2059,7 +2093,7 @@
   }
 
   global.YardScene = Object.freeze({
-    LIMIT, BERRY_LIMIT, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, controlBoxes, propsFor, plantsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
+    LIMIT, BERRY_LIMIT, MEAL_LIMIT, mealsFor, serveMeal, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, controlBoxes, propsFor, plantsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
     pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, boardView, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
     drawGround, groundPlan, groundSources: groundSourcesFor
   });
