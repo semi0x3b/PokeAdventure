@@ -772,7 +772,8 @@
   }
   // 이 화면에 그릴 네모(regions)와, 걸려서 바닥으로 덮을 조각(covers), 남아 보이는 물건의 화면 상자(boxes, CSS px).
   // blocked 는 버튼·달리기 길처럼 물건을 가리는 화면 상자.
-  function boardPlan(layout, ratio, themeId, { blocked = [], open = false } = {}) {
+  // furniture 는 마당에 놓은 가구의 화면 상자: 겹치는 나무·꽃·돌은 덮고, 연못·집·배처럼 큰 물건은 가구 뒤에 그대로 둔다.
+  function boardPlan(layout, ratio, themeId, { blocked = [], open = false, furniture = [] } = {}) {
     const view = boardView(layout, ratio, themeId, open ? blocked : null);
     const { unit } = view;
     const dot = unit / ratio;
@@ -792,6 +793,7 @@
     for (const thing of BOARD_THINGS[themeId]) {
       if (trail && trail.stones.some(stone => String(stone) === String(thing.boxes[0]))) continue;
       const places = [];
+      const covering = areaOf(thing.boxes) >= BIG ? blocked : [...blocked, ...furniture];
       for (const { x, y, columns, rows, copy } of regions) {
         for (const source of thing.boxes) {
           const [left, top, right, bottom] = source;
@@ -802,7 +804,7 @@
             const ys = down.cells.map(cell => cell[0]);
             const box = { left: Math.min(...xs) * dot, right: (Math.max(...xs) + 1) * dot, top: Math.min(...ys) * dot, bottom: (Math.max(...ys) + 1) * dot };
             const seen = across.whole && down.whole && !(copy && thing.single) && box.right * ratio <= pixelWidth && box.bottom * ratio <= pixelHeight &&
-              (thing.once || !blocked.some(other => boxesTouch(box, other)));
+              (thing.once || !covering.some(other => boxesTouch(box, other)));
             places.push({ source, across, down, box, seen });
           }
         }
@@ -833,14 +835,15 @@
     }
     return strips;
   }
-  // 구름 섬 마을(구름·전망대)에서는 친구가 섬 위만 걷는다. 전망대에 이미 놓은 가구는 전과 같은 자리에 둔다(furniture.js yardPlot 이 plot 을 쓴다).
+  // 구름 섬 마을(구름·전망대)에서는 친구가 섬 위만 걷고, 가구도 섬 위에 놓인다(furniture.js yardCells 가 plot 을 쓴다).
   function keepOnIsland(layout, themeId) {
     if (themeId !== 'cloud' && themeId !== 'observatory') return;
-    if (themeId === 'observatory') layout.plot = { ...layout.walk };
+    const area = { ...layout.walk };
     const ratio = ratioNow();
     const view = boardView(layout, ratio, themeId);
     const dot = view.unit / ratio;
     const middle = (boardSize(themeId)[1] / 2 - view.top) * dot;
+    layout.plot = { ...area, reach: 45 * dot }; // reach: 섬 가운데에서 윗면 끝까지
     layout.walk.left = Math.max(layout.walk.left, Math.round(layout.width / 2 - 29 * dot));
     layout.walk.right = Math.min(layout.walk.right, Math.round(layout.width / 2 + 29 * dot));
     layout.walk.top = Math.max(layout.walk.top, Math.round(middle - 56 * dot));
@@ -1017,7 +1020,7 @@
   }
   // controls 를 주면(마당 화면) 바닥에 그리는 꽃도 서로·버튼과 겹치지 않게 놓는다. 마을 카드·달리기 바닥은 그대로다.
   // blocked 를 주면(폴짝 달리기) 길·버튼·결과 칸에 걸리는 물건을 그리지 않는다.
-  function drawGround(canvas, images, layout, devicePixelRatio, themeId = 'meadow', controls = null, blocked = null) {
+  function drawGround(canvas, images, layout, devicePixelRatio, themeId = 'meadow', controls = null, blocked = null, furniture = []) {
     const ratio = Math.max(1, Math.min(3, devicePixelRatio || 1));
     // 원본 1픽셀을 기기 픽셀 정수 개로 그린다. 기기 배율이 정수(대부분)면 CSS 배율도 정확히 scale 배다.
     const unit = Math.max(1, Math.round(layout.scale * ratio));
@@ -1030,7 +1033,7 @@
     context.setTransform(1, 0, 0, 1, 0, 0);
     // 0) 판 그림이 있는 마을은 그 한 장이 바닥·둘레 전부다.
     if (BOARDS[theme(themeId).id] && images.board) {
-      const { view, regions, covers } = boardPlan(layout, ratio, theme(themeId).id, { blocked: blocked || controls?.slice(0, 3), open: Boolean(blocked) });
+      const { view, regions, covers } = boardPlan(layout, ratio, theme(themeId).id, { blocked: blocked || controls?.slice(0, 3), open: Boolean(blocked), furniture });
       const put = (columns, rows) => {
         for (const [sx, sw, dx] of stripsOf(columns)) for (const [sy, sh, dy] of stripsOf(rows)) {
           context.drawImage(images.board, sx, sy, sw, sh, dx * view.unit, dy * view.unit, sw * view.unit, sh * view.unit);
@@ -1041,7 +1044,7 @@
       return { unit: view.unit, patch: null };
     }
 
-    const { patch, pieces } = groundPlan(layout, devicePixelRatio, themeId, controls, blocked);
+    const { patch, pieces } = groundPlan(layout, devicePixelRatio, themeId, controls, blocked, furniture);
     for (const [sheet, sx, sy, sw, sh, dx, dy] of pieces) {
       if (images[sheet]) context.drawImage(images[sheet], sx, sy, sw, sh, dx, dy, sw * unit, sh * unit);
     }
@@ -1050,7 +1053,7 @@
 
   // 판 그림이 없는 바닥(풀밭)에 그릴 조각 [시트, 원본 x·y·너비·높이, 기기 픽셀 x·y] 을 그리는 순서대로.
   // boxes 는 그 가운데 꽃·풀 포기(flowers 개)와 덤불·꽃나무·흙밭의 CSS px 상자.
-  function groundPlan(layout, devicePixelRatio, themeId = 'meadow', controls = null, blocked = null) {
+  function groundPlan(layout, devicePixelRatio, themeId = 'meadow', controls = null, blocked = null, furniture = []) {
     const PIECES = piecesFor(themeId);
     const ratio = Math.max(1, Math.min(3, devicePixelRatio || 1));
     const unit = Math.max(1, Math.round(layout.scale * ratio));
@@ -1166,7 +1169,9 @@
       const hidden = new Set([...flowers, ...bushes].filter(piece => isCut(boxOf(piece))).concat(isCut(soil) ? patchPieces : []));
       return { patch, pieces: pieces.filter(piece => !hidden.has(piece)), flowers: 0, boxes: [] };
     }
-    return { patch, pieces, flowers: flowers.length, boxes: [...flowers.map(boxOf), ...fixed] };
+    // 놓은 가구와 겹치는 꽃도 그리지 않는다.
+    const covered = new Set(flowers.filter(piece => furniture.some(other => boxesTouch(boxOf(piece), other))));
+    return { patch, pieces: pieces.filter(piece => !covered.has(piece)), flowers: flowers.length, boxes: [...flowers.map(boxOf), ...fixed] };
   }
 
   // ---------- 화면 ----------
@@ -1197,7 +1202,8 @@
     let layout = null;
     let things = []; // 판에 그려진 물건의 화면 상자(boardObstacles)
     let layoutKey = '';
-    let decorKey = '';
+    let furnitureKey = '';
+    let furnitureBoxes = []; // 놓은 가구의 화면 상자
     let lastLine = '';
     let lineTimer = 0;
     let feeding = false;
@@ -1346,8 +1352,7 @@
       root.style.setProperty('--yard-scale', String(layout.scale));
       root.style.setProperty('--yard-tile', layout.tile + 'px');
       things = boardObstacles(layout, themeId).filter(box => !box.soft);
-      paintGround();
-      placeDecor();
+      placeFurniture();
       for (const actor of actors) {
         if (previous) {
           // 화면이 바뀌면 같은 비율 자리로 옮긴다.
@@ -1380,21 +1385,27 @@
     const groundSources = groundSourcesFor(themeId);
     function paintGround() {
       if (!layout || Object.keys(groundSources).some(name => groundImages[name] === undefined)) return;
-      drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId, controlBoxes(layout));
+      drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId, controlBoxes(layout), null, furnitureBoxes);
     }
+    // 가구는 마을 바닥에 바로 놓인다. 가구와 겹치는 바닥 물건과 장식은 그리지 않는다.
+    const furnitureKeyOf = state => JSON.stringify([rules.yardGeneration(state) >= 2, state.furniture?.moves]);
+    function placeFurniture() {
+      const state = storage.state;
+      const canDecorate = rules.yardGeneration(state) >= 2;
+      furnitureKey = furnitureKeyOf(state);
+      decorateButton.hidden = !canDecorate;
+      furnitureBoxes = canDecorate && global.FurnitureScene ? global.FurnitureScene.placeInYard(layout, state, themeId, furnitureLayer) : [];
+      paintGround();
+      placeDecor();
+    }
+    const underFurniture = box => furnitureBoxes.some(other => boxesTouch(box, other));
     // 바람에 흔들리는 데이지·풀, 날아가는 나뭇잎. 자리는 바닥과 같은 씨앗으로 정한다.
     function placeDecor() {
       decor.replaceChildren();
-      const state = storage.state;
-      const canDecorate = rules.yardGeneration(state) >= 2;
-      decorKey = JSON.stringify([canDecorate, rules.yardStage(state, themeId), state.furniture?.moves]);
-      decorateButton.hidden = !canDecorate;
-      const plot = canDecorate && global.FurnitureScene?.yardPlot(layout, state, themeId, furnitureLayer);
       const particles = particlesFor(themeId);
       for (const prop of propsFor(themeId, layout)) {
-        if (plot && prop.x + PROP_SIZE * layout.scale / 2 > plot.left &&
-            prop.x - PROP_SIZE * layout.scale / 2 < plot.right && prop.y > plot.top &&
-            prop.y - PROP_SIZE * layout.scale < plot.bottom) continue;
+        const size = PROP_SIZE * Math.max(1, layout.scale - 1);
+        if (underFurniture(boxAt(prop.x - size / 2, prop.y - size, size))) continue;
         const piece = document.createElement('i');
         piece.className = 'yard-prop';
         piece.style.backgroundImage = `url('${propSheet(themeId)}')`;
@@ -1430,7 +1441,7 @@
       }
       const area = layout.walk;
       plantsFor(layout, groundPlan(layout, browser.devicePixelRatio, themeId, controlBoxes(layout)).boxes).forEach(({ x, y, delay }, index) => {
-        if (plot && x + layout.tile > plot.left && x < plot.right && y + layout.tile > plot.top && y < plot.bottom) return;
+        if (underFurniture(boxAt(x, y, layout.tile))) return;
         const piece = document.createElement('i');
         piece.className = index % 2 === 0 ? 'yard-daisy' : 'yard-tuft';
         piece.style.translate = `${x}px ${y}px`;
@@ -1999,7 +2010,7 @@
       reconcile(false);
       updatePicker();
       const state = storage.state;
-      if (layout && decorKey !== JSON.stringify([rules.yardGeneration(state) >= 2, rules.yardStage(state, themeId), state.furniture?.moves])) placeDecor();
+      if (layout && furnitureKey !== furnitureKeyOf(state)) placeFurniture();
     });
     listen(browser, 'resize', () => {
       if (relayout()) draw();

@@ -69,7 +69,7 @@ def capture(page, output, label):
       await document.fonts.ready;
       const visible = Array.from(document.querySelectorAll('img')).filter(img =>
         img.offsetWidth && (img.src.startsWith(location.origin) || img.closest('.yard-feed-button')));
-      const styled = Array.from(document.querySelectorAll('.furniture-art, .furniture-grid, .furniture-ground-plot')).map(el => {
+      const styled = Array.from(document.querySelectorAll('.furniture-art, .furniture-grid')).map(el => {
         const style = getComputedStyle(el).backgroundImage;
         const url = style.match(/url\("([^"]+)"\)/)?.[1];
         if (!url) throw new Error('마당 그림 주소 없음');
