@@ -147,6 +147,14 @@ def harbor():
     board.alpha_composite(palm, (96, 204))
     for x, y in [(16, 180), (94, 150), (74, 238)]:
         put("shell", x, y)
+    # 반쪽만 남은 모래 무늬, 야자수를 덮는 칸에 갈리는 조약돌, 남는 폭을 채울 때 한 줄로 늘어서는 왼쪽 무늬는 모래로 지운다.
+    specks = {board.getpixel((x, y)) for x in range(125, 132) for y in range(160, 165)} | pebble
+    for left, top, right, bottom in [(48, 128, 64, 135), (64, 144, 80, 151), (112, 160, 117, 167), (112, 192, 129, 196), (132, 203, 139, 207),
+                                     (65, 162, 79, 176), (1, 194, 15, 208), (0, 224, 18, 231), (0, 240, 33, 248)]:
+        for x in range(left, right):
+            for y in range(top, bottom):
+                if board.getpixel((x, y)) in specks:
+                    board.putpixel((x, y), sand)
     return board
 
 
