@@ -137,6 +137,8 @@
 
   // ---------- 화면 ----------
   const LANE_ROWS = 3;      // 길 띠 높이(칸)
+  const CORNER = 76;        // 위쪽 모서리 버튼 하나(「이전」·☰)가 차지하는 폭
+  const CARD = { width: 320, height: 154, gap: 8 }; // 결과 카드(css .jump-card)가 가장 클 때의 크기와 위쪽 막대 아래 틈
   const HEADROOM = 4.5;     // 길 위로 그릴 높이(칸): 뛴 높이 + 그림 키
   const GROUND_ROW = 2.25;  // 길 띠 위에서 발 닿는 줄(칸)
   const LINE_HEIGHT = 1.5;  // 달리는 친구 선 높이(칸): 아이패드 72px, 폰 48px
@@ -146,6 +148,23 @@
   const RESULT_SHOW_MS = 2500; // 놀이 시간이 끝난 판의 결과를 적어도 이만큼 보여 준 뒤 쉰다
   const SOURCE_TILE = 16;
   const CELL = 32;          // 장애물·깃발 한 칸(도트)
+
+  // 길 띠는 화면 가운데 조금 아래(25개 마을 판 그림에서 걷는 땅이 있는 높이), 칸 격자에 맞춘다.
+  function laneTopFor({ height, tile }) { return Math.round(height * .56 / tile) * tile - tile * LANE_ROWS / 2; }
+  // 바닥 그림을 가리는 것: 위쪽 두 모서리 버튼, 결과 카드, 길 띠, 아래 버튼(actions). 여기에 걸리는 나무·꽃·배는 반쪽으로 남기지 않고 빼고 그린다.
+  // 달리는 중에는 카드·버튼이 안 보여도 같은 자리를 비운다(끝나는 순간 바닥이 바뀌지 않게).
+  function coveredBoxes(layout, actions) {
+    const { width, height, inside } = layout;
+    const barBottom = inside.top + CARD.gap;
+    const laneTop = laneTopFor(layout);
+    return [
+      { left: 0, right: inside.left + CORNER, top: 0, bottom: barBottom },
+      { left: inside.right - CORNER, right: width, top: 0, bottom: barBottom },
+      { left: (width - CARD.width) / 2, right: (width + CARD.width) / 2, top: barBottom, bottom: barBottom + CARD.height },
+      { left: 0, right: width, top: laneTop, bottom: laneTop + layout.tile * LANE_ROWS },
+      { left: actions.left, right: actions.right, top: actions.top, bottom: height }
+    ];
+  }
 
   function mount(container, options = {}) {
     const document = container.ownerDocument;
@@ -243,8 +262,7 @@
       layout = yard.yardLayout(width, height, safe);
       const tile = layout.tile;
       const ratio = Math.max(1, Math.min(3, browser.devicePixelRatio || 1));
-      // 길 띠는 화면 가운데 조금 아래(25개 마을 판 그림에서 걷는 땅이 있는 높이), 칸 격자에 맞춘다.
-      const laneTop = Math.round(height * .56 / tile) * tile - tile * LANE_ROWS / 2;
+      const laneTop = laneTopFor(layout);
       const runnerX = Math.round(Math.max(tile * 2.2, width * .22));
       view = {
         width, height, tile, ratio, laneTop, runnerX,
@@ -266,7 +284,7 @@
     const groundSources = yard.groundSources(themeId);
     function paintGround() {
       if (!layout || Object.keys(groundSources).some(name => groundImages[name] === undefined)) return;
-      yard.drawGround(groundCanvas, groundImages, layout, browser.devicePixelRatio, themeId);
+      yard.drawGround(groundCanvas, groundImages, layout, browser.devicePixelRatio, themeId, null, coveredBoxes(layout, root.querySelector('.jump-actions').getBoundingClientRect()));
     }
 
     // ---- 그리기(길 띠 캔버스 한 장) ----
@@ -536,5 +554,5 @@
     return session;
   }
   let current = null;
-  global.JumpRun = Object.freeze({ RULES, LEVELS, DEFAULT_LEVEL, speedAt, jumpHeight, newRun, press, step, finish, runnerScale, defaultRunner, forget, mount, current: () => current?.snapshot() || null });
+  global.JumpRun = Object.freeze({ RULES, LEVELS, DEFAULT_LEVEL, speedAt, jumpHeight, newRun, press, step, finish, runnerScale, defaultRunner, coveredBoxes, forget, mount, current: () => current?.snapshot() || null });
 })(window);

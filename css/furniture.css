@@ -41,21 +41,21 @@
   border-radius: var(--r-s);
   box-shadow: var(--press);
 }
-.furniture-grid, .furniture-ground-plot {
+.furniture-grid, .furniture-on-ground {
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--cell));
   grid-template-rows: repeat(var(--rows), var(--cell));
-  background: var(--c-green) var(--board) center / cover;
-  image-rendering: pixelated;
   isolation: isolate;
 }
-.furniture-ground-plot {
+.furniture-grid {
+  background: var(--c-green) var(--board) center / cover;
+  image-rendering: pixelated;
+}
+/* 마당에서는 가구가 마을 바닥에 바로 놓인다(칸은 「꾸미기」에서만 보인다). */
+.furniture-on-ground {
   position: absolute;
   top: var(--plot-y);
   left: var(--plot-x);
-  outline: var(--border);
-  background-size: 100% auto;
-  box-shadow: var(--shadow-1);
 }
 .yard-furniture { position: absolute; inset: 0; pointer-events: none; }
 .furniture-cell {

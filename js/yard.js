@@ -554,126 +554,359 @@
     autumn: { floor: 'grass', trees: ['dead', 'roots', 'stumpOrange'], big: ['bigOrange', 'bigOrange'], bushes: ['bush3', 'leafOrange'], flowers: ['leafOrange', 'redFlower', 'sprout'], tufts: ['leafOrange'], particles: 'leaves' },
     flower: { floor: 'grass', trees: ['green', 'pink', 'green3'], big: ['bigPink', 'bigGreen'], bushes: ['bush1', 'bush2'], flowers: ['sunflower', 'sunflower2', 'redFlower', 'whiteFlower'], tufts: ['clover'], flowerRate: .2, particles: 'petals' }
   };
-  // 마을 바닥 판 그림(img/yard/board-<id>.png, 세로 128x192 도트): 화면 전체 바닥·둘레를 마을 주제로 한 장에 그린 것.
+  // 마을 바닥 판 그림(img/yard/board-<id>.png): 화면 전체 바닥·둘레를 마을 주제로 한 장에 그린 것.
   // 2026-11-29 사용자 「각 마을 배경들도 마을에 맞게 맞춰. 예를 들면 자동차 마을은 서킷 트랙」→「화면 전체 바닥을 주제로 다시」
   // ·「트랙 등이 세로로 길게 있어도」. 그림은 Codex 이미지 생성(docs/art/yard-boards-*) → tools/pixel-board.py 로 도트 격자에 되돌렸다.
-  // border: 늘리지 않는 둘레 두께(도트, 왼·위·오른·아래), period: 화면이 그림보다 크면 둘레 안쪽을 이어 붙일 주기(가로, 세로).
+  // 화면 크기에 맞추는 법은 25곳이 모두 같다(boardRegions): 가운데 그림은 자르지 않고, 남는 폭은 길·물건이 없는 세로 띠로, 남는 높이는 이음매가 맞는 줄로 되돌아가 채운다.
+  // 전에는 짧은 주기를 되풀이하고 모자라면 가운데를 잘라 붙여, 길이 어긋나고 나무·쿠키·연못이 반쪽으로 줄지어 섰다(2026-12-19, docs/qa/yard-board-fit).
+  // walls: 늘 화면 양 끝에 서는 나무·꽃밭의 폭(왼·오른), gaps: 남는 폭을 채울 띠 [시작, 끝)(왼·오른). 거울처럼 접어 이어 이음매가 없다(repeat 이면 주기 그대로).
+  // gapRows: 길이 넓어 세로 전체가 빈 띠가 없는 마을은 이 줄들만 되풀이한다. crown: 위쪽 나무줄은 나무 사이에서 접는다(rows 까지).
+  // loop: 화면이 그림보다 길면 둘째 줄에서 첫째 줄로 되돌아간다(wallLoops 는 양 끝 나무). skip: 화면이 until 보다 짧으면 이 줄들을 건너뛴다.
+  // edge: 그림 밖을 채울 16도트 무늬의 시작 칸(왼·오른)과 줄(위·아래). landmarks: 마을을 알아보게 하는 물건의 상자 — 늘 통째로 보이게 배율을 정한다(boardView).
+  // emblem: 달리기에서도 하나는 꼭 보일 물건(자리가 좁으면 배율을 줄인다). rise: 첫 물건 바로 위의 줄들 — 물건을 내리거나 올릴 때 접거나 뺀다.
   const BOARDS = {
-    snow: { border: [14, 8, 14, 10], period: [28, 37] },
-    forest: { border: [18, 20, 18, 10], period: [14, 9] },
-    sea: { border: [0, 80, 0, 10], period: [9, 11] },
-    doll: { border: [0, 34, 0, 10], period: [29, 8] },
-    robot: { border: [8, 30, 8, 10], period: [33, 10] },
+    snow: { walls: [20, 22], gaps: [[22, 46], [90, 122]], loop: [76, 194], wallLoops: [[73, 179], [106, 171]], crown: { rows: 14, gaps: [[22, 46], [90, 122]] } },
+    forest: { walls: [23, 24], gaps: [[97, 120], [97, 120]], loop: [102, 191], wallLoops: [[122, 160], [100, 154]], crown: { rows: 22, gaps: [[23, 57], [88, 121]] } },
+    sea: { gaps: [[0, 72], [73, 145]], loop: [122, 185] },
+    doll: { gaps: [[0, 29], [116, 145]], repeat: true, loop: [46, 181] },
+    robot: { walls: [8, 8], gaps: [[8, 41], [105, 138]], repeat: true, loop: [68, 156], wallLoops: [[106, 193], [51, 168]] },
+    // 둥근 서킷은 잘리면 길이 끊긴다. 곧은 구간만 늘이고 줄인다(boardSpans).
     car: { border: [48, 56, 48, 46], period: [48, 41] },
-    dino: { border: [16, 32, 16, 10], period: [8, 39] },
-    sweets: { border: [10, 30, 10, 10], period: [12, 34] },
-    cherry: { border: [18, 20, 18, 10], period: [11, 21] },
-    space: { border: [0, 30, 0, 10], period: [48, 12] },
-    gem: { border: [16, 22, 16, 10], period: [25, 16] },
-    desert: { border: [0, 30, 0, 10], period: [32, 11] },
-    autumn: { border: [18, 20, 18, 10], period: [8, 8] },
-    flower: { border: [22, 32, 22, 10], period: [32, 38] },
-    // things: 그림 속 물건의 상자(왼·위·오른·아래, 도트). 이 넷은 물건이 그림 전체에 퍼져 있어 가운데를 자르지 않고 통째로 넣는다(boardView).
-    pond: {
-      period: [16, 16],
-      things: [
-        [16, 8, 48, 37], [40, 10, 72, 40], [85, 3, 117, 34], [112, 22, 144, 52], // 위쪽 나무
-        [64, 37, 123, 107], // 연못·다리·해바라기
-        [16, 54, 48, 86], [18, 86, 34, 100], [112, 103, 144, 135], [121, 138, 137, 154], [18, 142, 34, 156], [107, 154, 121, 165], [16, 161, 48, 191],
-        [46, 75, 57, 84], [53, 92, 64, 101], [59, 113, 70, 122], [44, 130, 55, 139], [53, 148, 64, 157], [68, 164, 79, 173], [73, 179, 84, 188], [82, 195, 93, 204], [102, 231, 113, 240], // 길가 돌
-        [16, 214, 48, 245], [83, 218, 99, 232], [112, 209, 144, 238], [104, 222, 136, 251] // 아래쪽 나무·꽃
-      ],
-      // 원본에서 윗머리·밑동이 잘려 있는 나무 다섯 그루에 이어 붙일 줄: 나무 시트의 [x, y, 너비, 높이, 놓을 x, y]
-      mends: [[0, 0, 32, 10, 16, 6], [32, 0, 32, 7, 40, 9], [256, 0, 32, 14, 85, 2], [256, 27, 32, 5, 16, 240], [0, 20, 32, 12, 104, 240]]
-    },
-    harbor: {
-      period: [16, 16],
-      things: [
-        [66, 50, 126, 86], [32, 61, 66, 128], [28, 86, 44, 102], [119, 130, 135, 146], // 배·부두·물가 바위
-        [25, 145, 73, 179], [96, 204, 144, 238], [121, 168, 137, 182], [18, 203, 47, 230], [62, 215, 78, 231], // 야자수·바위
-        [34, 130, 47, 143], [80, 171, 93, 184], [41, 193, 54, 206], [128, 197, 141, 207], [23, 230, 36, 240] // 조개
-      ]
-    },
-    train: {
-      period: [16, 16],
-      things: [
-        [50, 27, 80, 118], [82, 34, 140, 125], [80, 158, 144, 215], // 기차·승강장·집과 우체통
-        [16, 60, 48, 92], [16, 173, 48, 204], [21, 210, 37, 224], [127, 211, 143, 225], [127, 226, 141, 237], [114, 221, 129, 236] // 나무·꽃
-      ]
-    },
-    // 구름 섬은 친구가 서는 땅이라 버튼 밑에 조금 들어가도 된다(underControls).
-    cloud: { period: [16, 16], things: [[23, 32, 140, 224]], underControls: true },
-    ...Object.fromEntries(Object.keys(rules.GENERATION_YARDS).map(id => [id, { border: [0, 110, 0, 28], period: [16, 16] }]))
+    dino: { walls: [24, 24], gaps: [[24, 54], [90, 121]], loop: [109, 179] },
+    sweets: { walls: [8, 8], gaps: [[9, 28], [110, 137]], loop: [78, 192], wallLoops: [[105, 185], [93, 207]], crown: { rows: 36, gaps: [[2, 24], [122, 144]] } },
+    cherry: { walls: [13, 14], gaps: [[13, 50], [98, 131]], gapRows: [[18, 59], [82, 116]], loop: [40, 152], wallLoops: [[124, 188], [59, 188]], crown: { rows: 18, gaps: [[13, 58], [82, 127]] } },
+    space: { gaps: [[0, 62], [79, 145]], loop: [96, 152], once: [[24, 4, 40, 19, 58, 2], [99, 2, 122, 16, 40, 2]] },
+    gem: { walls: [12, 13], gaps: [[13, 43], [99, 132]], loop: [23, 177], wallLoops: [[32, 163], [116, 151]], crown: { rows: 18, gaps: [[22, 48], [95, 116]] } },
+    desert: { gaps: [[0, 54], [89, 145]], loop: [30, 217], skip: [118, 166], until: 240 },
+    autumn: { walls: [13, 14], gaps: [[14, 52], [90, 131]], gapRows: [[86, 119], [128, 161]], loop: [68, 153], wallLoops: [[131, 174], [67, 154]], crown: { rows: 18, walls: [20, 19], gaps: [[20, 58], [82, 126]] } },
+    flower: { walls: [24, 24], gaps: [[24, 60], [84, 121]], loop: [130, 208], wallLoops: [[133, 200], [135, 202]] },
+    pond: { edge: [0, 144, 0, 240], landmarks: 'all', emblem: [[64, 37, 123, 106]] },
+    harbor: { edge: [0, 144, 0, 240], landmarks: 'all', emblem: [[58, 50, 126, 86]] },
+    train: { edge: [144, 144, 0, 240], landmarks: 'all' },
+    // 구름 섬은 친구가 서는 땅이라 버튼 밑에 조금 들어가도 된다(underControls: landmarks 의 첫 상자).
+    cloud: { edge: [0, 144, 0, 240], landmarks: [[23, 32, 140, 224]], underControls: true }
   };
-  const BOARD_WIDTH = 160; // things 를 적은 판 그림의 크기(도트)
-  const BOARD_HEIGHT = 256;
+  // 2~4세대 마을은 있는 마을 판을 바닥으로 쓰고 물건을 올린 그림이라 채우는 법도 그 마을과 같다(tools/pixel-furniture.py scene).
+  Object.assign(BOARDS, {
+    picnic: { ...BOARDS.flower, landmarks: [[30, 50, 57, 72], [30, 90, 55, 116], [89, 48, 119, 73]], emblem: [[89, 48, 119, 73], [30, 50, 57, 72]], rise: [38, 48] },
+    treehouse: { ...BOARDS.forest, loop: [102, 191], landmarks: [[29, 39, 91, 101], [96, 84, 120, 108]], emblem: [[29, 39, 91, 101]], rise: [24, 39] },
+    coral: { ...BOARDS.sea, landmarks: [[47, 86, 101, 134], [107, 89, 134, 113]], emblem: [[47, 86, 101, 134]], rise: [80, 86] },
+    hotSpring: { ...BOARDS.pond, landmarks: [[50, 48, 110, 102], [115, 74, 141, 98]], emblem: [[50, 48, 110, 102]] },
+    lantern: { ...BOARDS.cherry, loop: [87, 195], landmarks: [[26, 37, 49, 66], [92, 91, 115, 120], [22, 147, 45, 176]], emblem: [[26, 37, 49, 66], [92, 91, 115, 120], [22, 147, 45, 176]], rise: [19, 37] },
+    observatory: { ...BOARDS.cloud, landmarks: [...BOARDS.cloud.landmarks, [54, 48, 110, 100]], emblem: [[54, 48, 110, 100]] }
+  });
+  // 판 그림의 크기와 그림 속 물건(js/data/yard-boards.js, tools/board-covers.py 가 만든다). boxes 는 물건의 상자, pieces 는 그 자리를 덮을 바닥 [바닥 x, y, 너비, 높이, 놓을 x, y].
+  // 화면 끝·버튼·달리기 길에 걸리는 물건은 반쪽으로 남기지 않고 통째로 바닥이 된다.
+  const ratioNow = () => Math.max(1, Math.min(3, global.devicePixelRatio || 1));
+  // 노치 있는 폰은 이름 줄이 내려와 집 꼭대기에 걸린다. 첫 물건 바로 윗줄을 이만큼까지 더 그려 물건을 내린다(view.top 이 음수).
+  const SINK_ROWS = 6;
+  const boardSize = id => global.YARD_BOARDS?.[id]?.size || [160, 256];
+  const BOARD_THINGS = Object.fromEntries(Object.keys(BOARDS).map(id => {
+    const thing = row => row.boxes ? row : {
+      boxes: [row.slice(0, 4)],
+      pieces: row.length === 5 ? row[4] : [[row[4], row[5], row[2] - row[0], row[3] - row[1], row[0], row[1]]]
+    };
+    const once = (BOARDS[id].once || []).map(row => ({ ...thing(row), once: true, single: true }));
+    // 텐트·평상처럼 마을에 하나뿐인 물건은 남는 폭을 거울로 채운 쪽에 또 나오지 않게 한다(single).
+    const { landmarks } = BOARDS[id];
+    const isLandmark = ({ boxes }) => Array.isArray(landmarks) && landmarks.some(([left, top, right, bottom]) => boxes[0][0] < right && boxes[0][2] > left && boxes[0][1] < bottom && boxes[0][3] > top);
+    const things = (global.YARD_BOARDS?.[id]?.things || []).map(thing).map(item => ({ ...item, single: isLandmark(item) }));
+    return [id, [...once, ...things]];
+  }));
   const composedBoard = id => Object.hasOwn(rules.NEW_YARD_KEY_COSTS, id) || Object.hasOwn(rules.GENERATION_YARDS, id);
   function boardSheet(themeId) { return BOARDS[theme(themeId).id] ? `img/yard/board-${theme(themeId).id}.png` : ''; }
-  function boardPixelScale(layout, ratio, themeId) {
-    const unit = Math.max(1, Math.round(layout.scale * ratio));
-    if (!composedBoard(themeId)) return unit;
-    const [, top, , bottom] = BOARDS[themeId].border;
-    return Math.max(1, Math.min(unit, Math.floor(layout.height * ratio / (top + bottom))));
-  }
-  // 물건이 그림 전체에 퍼진 판(things)을 어떤 도트 배율로 어디부터 보여 줄지. left·top 은 화면 왼쪽 위 끝에 오는 그림 도트(음수면 그 앞을 바닥 무늬로 채운다).
-  // 전에는 화면이 그림보다 낮으면 가운데 줄을 빼고 이어 붙여 나무·바위·야자수가 반쪽이 됐다(2026-12-19, docs/qa/yard-board-fit).
-  // 잘리거나 버튼에 가려지는 물건이 없을 때까지 배율을 한 단계(기기 픽셀 하나)씩 줄이고, 가운데에서 가장 덜 움직인 자리를 쓴다.
-  function boardView(layout, ratio, themeId) {
-    const { things, underControls } = BOARDS[themeId];
+  const span = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, index) => from + index);
+
+  const BIG = 2000; // 배·연못·역처럼 큰 물건의 넓이(도트 칸)
+  const areaOf = boxes => boxes.reduce((sum, [left, top, right, bottom]) => sum + (right - left) * (bottom - top), 0);
+  // 어떤 도트 배율(unit: 도트 하나의 기기 픽셀 수)로 그림의 어느 칸·줄부터 보여 줄지(left·top 은 화면 왼쪽 위 끝에 오는 그림 도트, 음수면 그 앞을 채운다).
+  // 마을을 알아보게 하는 물건(landmarks)이 잘리거나 버튼에 가려지지 않을 때까지 배율을 한 단계(기기 픽셀 하나)씩 줄이고, 가운데에서 가장 덜 움직인 자리를 쓴다.
+  // blocked 를 주면(달리기: 길·버튼·결과 칸) 배율은 그대로 두고 물건이 가장 많이 통째로 보이는 높이를 찾는다.
+  function boardView(layout, ratio, themeId, blocked = null) {
+    const board = BOARDS[themeId];
+    const [boardWidth, boardHeight] = boardSize(themeId);
     const fullUnit = Math.max(1, Math.round(layout.scale * ratio));
     const centered = unit => ({
       unit,
-      left: Math.trunc((BOARD_WIDTH - Math.ceil(Math.round(layout.width * ratio) / unit)) / 2),
-      top: Math.trunc((BOARD_HEIGHT - Math.ceil(Math.round(layout.height * ratio) / unit)) / 2)
+      left: Math.trunc((boardWidth - Math.ceil(Math.round(layout.width * ratio) / unit)) / 2),
+      top: board.edge ? Math.trunc((boardHeight - Math.ceil(Math.round(layout.height * ratio) / unit)) / 2) : 0
     });
-    // 아이패드에서 그림이 통째로 들어가면 가운데 그대로 둔다.
-    if (layout.scale === 4 && layout.height * ratio >= BOARD_HEIGHT * fullUnit) return { ...centered(fullUnit), original: true };
+    if (!board.landmarks) return centered(fullUnit);
     const wide = layout.width > layout.height;
-    const firstRow = Math.min(...things.map(thing => thing[1]));
-    const controls = underControls ? [] : controlBoxes(layout);
-    const fits = (view, blocked) => {
+    // 가로 화면은 낮아서 그림 전체가 안 들어간다. 큰 물건만 지키고, 걸리는 나무·꽃은 바닥으로 덮는다(boardPlan).
+    const all = BOARD_THINGS[themeId].flatMap(thing => thing.boxes);
+    const things = board.landmarks === 'all' ? all.filter(box => !wide || areaOf([box]) >= BIG) : board.landmarks;
+    const controls = controlBoxes(layout);
+    const boxOn = (view, [left, top, right, bottom]) => {
       const dot = view.unit / ratio;
-      // 낮은 가로 화면은 아래쪽 물건이 통째로 화면 밖에 있어도 된다. 위쪽 물건은 이름 줄 바로 아래(한 칸 안)에서 시작한다.
-      if (wide && (firstRow - view.top) * dot > layout.inside.top + SOURCE_TILE * dot) return false;
-      return things.every(([left, top, right, bottom]) => {
-        const box = { left: (left - view.left) * dot, right: (right - view.left) * dot, top: (top - view.top) * dot, bottom: (bottom - view.top) * dot };
+      return { left: (left - view.left) * dot, right: (right - view.left) * dot, top: (top - view.top) * dot, bottom: (bottom - view.top) * dot };
+    };
+    const inScreen = box => box.left >= 0 && box.top >= 0 && box.right <= layout.width && box.bottom <= layout.height;
+    if (blocked) {
+      // 배·연못·역처럼 큰 물건과 마을에 하나뿐인 물건만 본다.
+      const big = BOARD_THINGS[themeId].flatMap(({ boxes, alone, single }) => [{ boxes, single }, ...(alone ? [{ boxes: boxes.slice(-1) }] : [])])
+        .map(item => ({ ...item, area: areaOf(item.boxes), emblem: item.boxes.some(box => board.emblem?.some(other => String(other) === String(box))) }))
+        .filter(({ area, single }) => single || area >= BIG);
+      const nearest = (less, more) => span(-less, more + 1).sort((a, b) => Math.abs(a) - Math.abs(b));
+      const clear = box => box.left >= 8 && box.top >= 0 && box.right <= layout.width - 8 && box.bottom <= layout.height && !blocked.some(other => boxesTouch(box, other));
+      const bestAt = unit => {
+        const middle = centered(unit);
+        const columns = Math.ceil(layout.width * ratio / unit);
+        // 가운데 그림을 옆으로 얼마까지 옮길지: 바깥을 무늬로 채우는 그림은 화면 절반, 띠로 채우는 그림은 남는 폭의 절반.
+        const spare = Math.max(0, board.edge ? Math.ceil(columns / 2) : Math.trunc(-middle.left));
+        const downs = board.edge ? nearest(boardHeight, boardHeight) : board.rise ? nearest(140, board.crown ? board.rise[1] - board.rise[0] : board.rise[0] - 20) : [0];
+        let best = { view: middle, area: 0, emblem: false };
+        for (const aside of nearest(spare, spare)) {
+          // 구름 섬은 화면 옆으로 잘리지 않는 만큼만 옮긴다.
+          const island = board.underControls && boxOn({ ...middle, left: middle.left + aside }, board.landmarks[0]);
+          if (island && (island.left < 0 || island.right > layout.width)) continue;
+          for (const down of downs) {
+            const view = { ...middle, top: middle.top + down, left: middle.left + aside };
+            const seen = big.filter(({ boxes }) => boxes.every(box => clear(boxOn(view, box))));
+            const area = seen.reduce((sum, item) => sum + item.area, 0);
+            const emblem = seen.some(item => item.emblem);
+            if (emblem > best.emblem || (emblem === best.emblem && area > best.area)) best = { view, area, emblem };
+          }
+        }
+        return best;
+      };
+      // 마을을 나타내는 물건 하나는 보이게, 도트를 3분의 1까지 한 단계씩 줄여 본다. 그래도 자리가 없으면 원래 배율에서 가장 나은 자리.
+      const first = bestAt(fullUnit);
+      if (first.emblem || !board.emblem) return first.view;
+      for (let unit = fullUnit - 1; unit >= fullUnit / 3; unit--) {
+        const best = bestAt(unit);
+        if (best.emblem) return best.view;
+      }
+      return first.view;
+    }
+    const firstRow = Math.min(...(board.landmarks === 'all' ? all : things).map(thing => thing[1]));
+    const bigOnes = board.landmarks === 'all' ? all.filter(box => areaOf([box]) >= BIG) : things.slice(board.underControls ? 1 : 0);
+    const line = lineBox(layout);
+    const fits = (view, walls, underLine) => {
+      const dot = view.unit / ratio;
+      // 낮은 가로 화면은 아래쪽 물건이 통째로 화면 밖에 있어도 된다. 위쪽 물건은 이름 줄(말풍선을 비킬 때는 말풍선) 바로 아래 한 칸 안에서 시작한다.
+      if (wide && board.edge && (firstRow - view.top) * dot > (underLine ? layout.inside.top : line.bottom) + SOURCE_TILE * dot) return false;
+      if (!underLine && bigOnes.some(thing => boxesTouch(boxOn(view, thing), line))) return false;
+      return things.every((thing, index) => {
+        const box = boxOn(view, thing);
         if (wide && box.top >= layout.height) return true;
-        if (box.left < 0 || box.top < 0 || box.right > layout.width || box.bottom > layout.height) return false;
-        return !blocked.some(control => box.left < control.right && box.right > control.left && box.top < control.bottom && box.bottom > control.top);
+        if (!inScreen(box)) return false;
+        if (board.underControls && index === 0) return true;
+        // 화살표에는 작은 나무·돌만 걸려도 된다(바닥으로 덮는다).
+        const arrows = bigOnes.includes(thing) ? controls.slice(3, BUTTON_BOXES) : [];
+        return ![...walls, ...arrows].some(wall => boxesTouch(box, wall));
       });
     };
-    for (let unit = fullUnit; unit >= 1; unit--) {
-      const middle = centered(unit);
-      const lefts = [middle.left];
-      // 가로 화면은 오른쪽 버튼 줄이 더 길다. 화면 가운데에서 버튼에 걸리면 두 버튼 줄 사이 가운데로 옮겨 본다.
-      if (wide && controls.length) lefts.push(middle.left + Math.round((layout.width - controls[1].left - controls[2].right) / 2 * ratio / unit));
-      // 놀이 한도 표시(controls 의 넷째)는 한도를 건 날에만 나온다. 비울 수 있으면 비우고, 그 때문에 그림을 더 줄이지는 않는다.
-      for (const blocked of [controls, controls.slice(0, 3)]) {
-        for (const left of lefts) {
-          for (let shift = 0; shift <= BOARD_HEIGHT; shift++) {
-            for (const top of shift ? [middle.top - shift, middle.top + shift] : [middle.top]) {
-              if (fits({ unit, left, top }, blocked)) return { unit, left, top };
-            }
-          }
+    // 배·망원경은 되도록 말풍선 밑에도 두지 않는다. 그 때문에 도트를 5분의 3보다 더 줄이지는 않는다.
+    for (const underLine of [false, true]) {
+      for (let unit = fullUnit; unit >= (underLine ? 1 : fullUnit * .6); unit--) {
+        const middle = centered(unit);
+        const lefts = [middle.left];
+        // 가로 화면은 오른쪽 버튼 줄이 더 길다. 화면 가운데에서 버튼에 걸리면 두 버튼 줄 사이 가운데로 옮겨 본다.
+        if (wide && board.edge) lefts.push(middle.left + Math.round((layout.width - controls[1].left - controls[2].right) / 2 * ratio / unit));
+        const tops = board.edge ? span(0, boardHeight + 1).flatMap(shift => shift ? [middle.top - shift, middle.top + shift] : [middle.top]) : span(0, SINK_ROWS + 1).map(row => -row);
+        // 화살표와 놀이 한도 표시 자리는 비울 수 있으면 비우고, 그 때문에 그림을 더 줄이지는 않는다. 
+        for (const walls of [controls, controls.slice(0, 3)]) {
+          for (const left of lefts) for (const top of tops) if (fits({ unit, left, top }, walls, underLine)) return { unit, left, top };
         }
       }
     }
     return centered(fullUnit);
   }
-  // boardView 로 보는 한 축의 그리기 조각. 그림 밖은 가장자리 period 도트를 되풀이한다.
-  function viewSpans(sourceLength, screenLength, start, period) {
-    const spans = [];
-    for (let at = start; at < start + screenLength;) {
-      const inside = at >= 0 && at < sourceLength;
-      const past = at < 0 ? ((at % period) + period) % period : (at - sourceLength) % period;
-      const from = inside ? at : at < 0 ? past : sourceLength - period + past;
-      const length = Math.min(inside ? sourceLength - at : period - past, start + screenLength - at);
-      spans.push([from, length, at - start]);
-      at += length;
-    }
-    return spans;
+  const boxesTouch = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+  // gap 띠를 count 칸만큼 편다. side 'left' 는 그림에 닿는 오른쪽 끝에서, 'right' 는 왼쪽 끝에서 시작해 거울처럼 오간다.
+  // between: 반대쪽 끝에도 나무가 서 있으면 양 끝이 같은 칸에서 시작해 가운데서 만난다(두 끝 모두 그림에서 이웃한 칸이라 이음매가 없다).
+  function foldGap([from, to], count, side, { repeat = false, between = false } = {}) {
+    const size = to - from;
+    const steps = span(0, count).map(index => {
+      const step = between ? Math.min(index, count - 1 - index) : index;
+      if (repeat) return side === 'left' ? size - 1 - index % size : index % size;
+      const lap = step % (2 * size - 2);
+      const inward = lap < size ? lap : 2 * size - 2 - lap;
+      return side === 'left' ? inward : size - 1 - inward;
+    }).map(step => from + step);
+    return side === 'left' ? steps.reverse() : steps;
   }
-  // 한 축의 그리기 조각 [원본 시작, 길이, 화면 시작](도트). 둘레는 그대로 두 끝에, 안쪽은 원본을 가운데 두고
+  // 그림보다 긴 화면의 줄: loop [a, b] 의 b 줄에 닿으면 a 줄로 돌아간다(두 줄 둘레가 거의 같아 이음매가 안 보인다).
+  function loopRows(total, count, loop) {
+    if (count <= total || !loop) return span(0, count).map(row => Math.min(row, total - 1));
+    const rows = [];
+    for (let row = 0; rows.length < count; row = row + 1 === loop[1] ? loop[0] : row + 1) rows.push(row);
+    return rows;
+  }
+  // 첫 물건(rise 의 끝 줄)을 내리거나(top 음수) 올린 줄 차례. 내릴 때는 바로 윗줄들을 거울처럼 접어 넣고, 올릴 때는 그 줄들을(하늘·나무줄이 없으면 맨 위부터) 뺀다.
+  function shiftRows(rows, { rise: [from, to], crown }, top) {
+    if (top > 0) return crown ? [...rows.slice(0, from), ...rows.slice(from + top)] : rows.slice(top);
+    return [...rows.slice(0, to), ...foldGap([from, to], -top, 'right', { between: true }), ...rows.slice(to)];
+  }
+  // 화면을 채우는 네모들 { x, y, columns, rows }: 화면 도트 (x+i, y+j) 에 그림의 (columns[i], rows[j]) 칸을 그린다. copy 는 남는 폭을 채운 띠.
+  // open 이면 양 끝 나무를 세우지 않는다(달리기: 나무가 길에 잘려 보인다).
+  function boardRegions(themeId, width, height, view, open = false) {
+    const board = BOARDS[themeId];
+    const [boardWidth, boardHeight] = boardSize(themeId);
+    if (board.border) {
+      const [left, top, right, bottom] = board.border;
+      const line = spans => spans.sort((a, b) => a[2] - b[2]).flatMap(([from, length]) => span(from, from + length));
+      return [{ x: 0, y: 0, columns: line(boardSpans(boardWidth, width, left, right, board.period[0])), rows: line(boardSpans(boardHeight, height, top, bottom, board.period[1])) }];
+    }
+    if (board.edge) {
+      const [left, right, top, bottom] = board.edge;
+      const line = (from, count, total, before, after) => span(from, from + count).map(at => at >= 0 && at < total ? at : at < 0 ? before + (at % SOURCE_TILE + SOURCE_TILE) % SOURCE_TILE : after + (at - total) % SOURCE_TILE);
+      return [{ x: 0, y: 0, columns: line(view.left, width, boardWidth, left, right), rows: line(view.top, height, boardHeight, top, bottom) }];
+    }
+    // 물건을 올리면(view.top 양수) 그만큼 줄이 더 든다.
+    let rows = loopRows(boardHeight, height + Math.max(0, board.edge ? 0 : view.top), board.loop);
+    if (board.skip && height < board.until) rows = loopRows(boardHeight, height * 2, board.loop).filter(row => row < board.skip[0] || row >= board.skip[1]).slice(0, height);
+    if (!board.edge && view.top) rows = shiftRows(rows, board, view.top).slice(0, height);
+    const wallRows = side => board.wallLoops ? loopRows(boardHeight, height, board.wallLoops[side]) : rows;
+    const regions = [];
+    const bands = [{ ...board, from: 0, to: height }];
+    if (board.crown) {
+      bands[0].from = board.crown.rows;
+      bands.unshift({ walls: board.walls, ...board.crown, from: 0, to: board.crown.rows, top: true });
+    }
+    for (const band of bands) {
+      const [wallLeft, wallRight] = band.walls || [0, 0];
+      const standing = !open;
+      const inner = span(standing && width < boardWidth ? 0 : wallLeft, standing && width < boardWidth ? boardWidth : boardWidth - wallRight);
+      const wallsWidth = standing && width >= boardWidth ? wallLeft + wallRight : 0;
+      const extra = width - wallsWidth - inner.length;
+      const start = wallsWidth ? wallLeft : 0;
+      // 남는 폭이 있으면 그림의 칸이 boardView 가 정한 자리(view.left)에 정확히 온다.
+      const extraLeft = extra < 0 ? Math.floor(extra / 2) : Math.max(0, Math.min(extra, inner[0] - start - view.left));
+      const put = (x, columns, lines, copy = false) => { if (columns.length) regions.push({ x, y: band.from, columns, rows: lines.slice(band.from, Math.min(band.to, height)), copy }); };
+      if (extra < 0) { put(0, inner.slice(-extraLeft, -extraLeft + width), rows); continue; }
+      const fold = { repeat: board.repeat, between: wallsWidth > 0 };
+      const gapLines = side => {
+        if (band.top || !board.gapRows) return rows;
+        const [top, bottom] = board.gapRows[side];
+        return rows.map((_, index) => top + (index + height - band.from) % (bottom - top));
+      };
+      if (wallsWidth) {
+        put(0, span(0, wallLeft), band.top ? rows : wallRows(0));
+        put(width - wallRight, span(boardWidth - wallRight, boardWidth), band.top ? rows : wallRows(1));
+      }
+      put(start, foldGap(band.gaps[0], extraLeft, 'left', fold), gapLines(0), true);
+      put(start + extraLeft, inner, rows);
+      put(start + extraLeft + inner.length, foldGap(band.gaps[1], extra - extraLeft, 'right', fold), gapLines(1), true);
+    }
+    return regions;
+  }
+  // 화면 칸 목록에서 그림 칸이 하나씩 이어지는 토막 [화면 시작, 그림 시작, 길이, 방향].
+  function runsOf(line) {
+    const runs = [];
+    for (let at = 0; at < line.length;) {
+      const step = line[at + 1] - line[at];
+      let end = at + 1;
+      if (Math.abs(step) === 1) while (line[end] - line[end - 1] === step) end++;
+      runs.push([at, line[at], end - at, Math.abs(step) === 1 ? step : 1]);
+      at = end;
+    }
+    return runs;
+  }
+  // 그림의 [from, to) 가 화면에 놓인 토막마다 { cells: [[화면 칸, 그림 칸] …], whole }.
+  function placesOf(line, offset, from, to) {
+    return runsOf(line).map(([at, source, length, step]) => {
+      const cells = span(0, length).map(index => [offset + at + index, source + index * step]).filter(([, cell]) => cell >= from && cell < to);
+      return { cells, whole: cells.length === to - from };
+    }).filter(place => place.cells.length);
+  }
+  // 이 화면에 그릴 네모(regions)와, 걸려서 바닥으로 덮을 조각(covers), 남아 보이는 물건의 화면 상자(boxes, CSS px).
+  // blocked 는 버튼·달리기 길처럼 물건을 가리는 화면 상자.
+  // furniture 는 마당에 놓은 가구의 화면 상자: 겹치는 나무·꽃·돌은 덮고, 연못·집·배처럼 큰 물건은 가구 뒤에 그대로 둔다.
+  function boardPlan(layout, ratio, themeId, { blocked = [], open = false, furniture = [] } = {}) {
+    const view = boardView(layout, ratio, themeId, open ? blocked : null);
+    const { unit } = view;
+    const dot = unit / ratio;
+    const pixelWidth = Math.round(layout.width * ratio);
+    const pixelHeight = Math.round(layout.height * ratio);
+    const regions = boardRegions(themeId, Math.ceil(pixelWidth / unit), Math.ceil(pixelHeight / unit), view, open);
+    const covers = [];
+    const boxes = [];
+    // 달리기에서는 길 띠·결과 칸에 잘려 토막만 남는 흙길을 길에 놓인 돌과 함께 뺀다(연못·나무집).
+    const trail = open && global.YARD_BOARDS?.[themeId]?.trail;
+    for (const [sourceX, sourceY, width, height, toX, toY] of trail ? trail.pieces : []) {
+      const moved = (place, to, source) => place.cells.map(([at, cell]) => [at, cell - to + source]);
+      for (const { x, y, columns, rows } of regions) for (const down of placesOf(rows, y, toY, toY + height)) {
+        for (const across of placesOf(columns, x, toX, toX + width)) covers.push([moved(across, toX, sourceX), moved(down, toY, sourceY)]);
+      }
+    }
+    for (const thing of BOARD_THINGS[themeId]) {
+      if (trail && trail.stones.some(stone => String(stone) === String(thing.boxes[0]))) continue;
+      const places = [];
+      const covering = areaOf(thing.boxes) >= BIG ? blocked : [...blocked, ...furniture];
+      for (const { x, y, columns, rows, copy } of regions) {
+        for (const source of thing.boxes) {
+          const [left, top, right, bottom] = source;
+          const downs = placesOf(rows, y, top, bottom);
+          if (!downs.length) continue;
+          for (const across of placesOf(columns, x, left, right)) for (const down of downs) {
+            const xs = across.cells.map(cell => cell[0]);
+            const ys = down.cells.map(cell => cell[0]);
+            const box = { left: Math.min(...xs) * dot, right: (Math.max(...xs) + 1) * dot, top: Math.min(...ys) * dot, bottom: (Math.max(...ys) + 1) * dot };
+            const seen = across.whole && down.whole && !(copy && thing.single) && box.right * ratio <= pixelWidth && box.bottom * ratio <= pixelHeight &&
+              (thing.once || !covering.some(other => boxesTouch(box, other)));
+            places.push({ source, across, down, box, seen });
+          }
+        }
+      }
+      // 상자 여럿이 한 물건이면(잔교와 배) 하나라도 걸릴 때 함께 덮는다.
+      const together = thing.boxes.length > 1 && places.some(place => !place.seen);
+      const last = thing.boxes.at(-1);
+      const alone = together && thing.alone && places.some(place => place.seen && place.source === last);
+      for (const { source, across, down, box, seen } of places) {
+        const stays = seen && (!together || (alone && source === last));
+        if (stays) boxes.push(box);
+        if (stays && !together) continue;
+        for (const [sourceX, sourceY, width, height, toX, toY] of alone ? thing.alone : thing.pieces) {
+          const move = (cells, to, size, source) => cells.filter(([, cell]) => cell >= to && cell < to + size).map(([at, cell]) => [at, cell - to + source]);
+          covers.push([move(across.cells, toX, width, sourceX), move(down.cells, toY, height, sourceY)]);
+        }
+      }
+    }
+    return { view, regions, covers, boxes };
+  }
+  // [화면 칸, 그림 칸] 을 이어지는 것끼리 묶은 [그림 시작, 길이, 화면 시작].
+  function stripsOf(cells) {
+    const strips = [];
+    for (const [at, source] of [...cells].sort((a, b) => a[0] - b[0])) {
+      const last = strips.at(-1);
+      if (last && last[0] + last[1] === source && last[2] + last[1] === at) last[1]++;
+      else strips.push([source, 1, at]);
+    }
+    return strips;
+  }
+  // 구름 섬 마을(구름·전망대)에서는 친구가 섬 위만 걷고, 가구도 섬 위에 놓인다(furniture.js yardCells 가 plot 을 쓴다).
+  function keepOnIsland(layout, themeId) {
+    if (themeId !== 'cloud' && themeId !== 'observatory') return;
+    const area = { ...layout.walk };
+    const ratio = ratioNow();
+    const view = boardView(layout, ratio, themeId);
+    const dot = view.unit / ratio;
+    const middle = (boardSize(themeId)[1] / 2 - view.top) * dot;
+    layout.plot = { ...area, reach: 45 * dot }; // reach: 섬 가운데에서 윗면 끝까지
+    layout.walk.left = Math.max(layout.walk.left, Math.round(layout.width / 2 - 29 * dot));
+    layout.walk.right = Math.min(layout.walk.right, Math.round(layout.width / 2 + 29 * dot));
+    layout.walk.top = Math.max(layout.walk.top, Math.round(middle - 56 * dot));
+    layout.walk.bottom = Math.min(layout.walk.bottom, Math.round(middle + 60 * dot));
+  }
+  // 나무·바위·연못처럼 판에 그려진 것의 화면 상자: 따로 놓는 장식(propsFor)이 그 위에 겹치지 않게 비운다. 길은 비우지 않는다.
+  function boardObstacles(layout, themeId, blocked = controlBoxes(layout).slice(0, BUTTON_BOXES)) {
+    const id = theme(themeId).id;
+    const board = BOARDS[id];
+    if (!board || !global.YARD_BOARDS) return [];
+    const { view, boxes } = boardPlan(layout, ratioNow(), id, { blocked });
+    const dot = view.unit / ratioNow();
+    const hidden = Math.max(0, view.left); // 좁은 화면에서 화면 밖으로 나간 나무 폭
+    const walls = (board.walls || [0, 0]).map(wall => Math.max(0, wall - hidden) * dot).map((width, side) => (
+      { left: side ? layout.width - width : 0, right: side ? layout.width : width, top: 0, bottom: layout.height }
+    )).filter(wall => wall.right > wall.left);
+    // 디딤돌·쿠키·조약돌(도트 360칸 밑)은 길처럼 밟는 바닥이고 양 끝 나무는 잎만 가리므로, 자리가 모자라면(soft) 그 위에 놓아도 된다.
+    const flat = box => (box.right - box.left) * (box.bottom - box.top) < 360 * dot * dot;
+    return [...boxes.map(box => ({ ...box, soft: flat(box) })), ...walls.map(wall => ({ ...wall, soft: true }))];
+  }
+  // 자동차 서킷 한 축의 그리기 조각 [원본 시작, 길이, 화면 시작](도트). 둘레는 그대로 두 끝에, 안쪽은 원본을 가운데 두고
   // 모자라면 가운데를 자르고, 남으면 안쪽 양 끝 주기만큼을 바깥으로 되풀이한다.
   function boardSpans(sourceLength, screenLength, before, after, period) {
     const inner = sourceLength - before - after;
@@ -704,19 +937,29 @@
   }
   // 마당에서 바닥 장식이 들어가면 버튼에 가려지는 칸(css/yard.css·furniture.css 의 자리와 같은 값).
   // 버튼은 세대·친구 수에 따라 생기고 사라지지만 장식은 늘 같은 자리에 있게, 안 보일 때도 비워 둔다.
+  const BUTTON_BOXES = 5; // 늘 있는 버튼. 그 뒤에 오는 놀이 한도 표시는 한도를 건 날에만 나온다.
   function controlBoxes(layout) {
     const { left, right, top, bottom } = layout.inside;
     const gap = 14; // --gap-m
     const button = TOUCH + 8;
     const row = { top: bottom - gap - button, bottom: layout.height };
+    const middle = { top: (layout.height - TOUCH) / 2, bottom: (layout.height + TOUCH) / 2 };
     const boxes = [
-      { left: 0, right: layout.width, top: 0, bottom: top }, // 「이전」·이름·화살표·☰
+      { left: 0, right: layout.width, top: 0, bottom: top }, // 「이전」·이름·☰
       { left: right - 3 * (gap + button), right: layout.width, ...row }, // 달리기·먹이·친구
-      { left: 0, right: left + gap + 88, ...row } // 「꾸미기」
+      { left: 0, right: left + gap + 88, ...row }, // 「꾸미기」
+      { left: 0, right: left + 8 + TOUCH, ...middle }, // 앞 마당 화살표
+      { left: right - 8 - TOUCH, right: layout.width, ...middle } // 다음 마당 화살표
     ];
     // 좁은 화면의 놀이 한도 표시는 이름 줄 아래 가운데에 있다.
     if (layout.width <= 520) boxes.push({ left: (left + right) / 2 - 50, right: (left + right) / 2 + 50, top, bottom: top + 8 + TOUCH });
     return boxes;
+  }
+  // 마당에 들어가거나 포켓몬을 누르면 잠깐 뜨는 말풍선(css .yard-line). 자리가 모자라면(soft) 장식이 그 밑에 있어도 된다.
+  function lineBox(layout) {
+    const middle = (layout.inside.left + layout.inside.right) / 2;
+    const half = Math.min(140, layout.width / 2);
+    return { left: middle - half, right: middle + half, top: layout.inside.top, bottom: layout.inside.top + 6 + 24 + layout.scale * 14, soft: true };
   }
   const boxAt = (left, top, width, height = width) => ({ left, top, right: left + width, bottom: top + height });
   // 장식 count 개의 상자. draw(번호) 가 뽑은 첫 자리를 그대로 쓰고, 다른 장식이나 blocked 칸과 겹치는 것만 다시 뽑는다.
@@ -726,7 +969,7 @@
     const spots = Array(count).fill(null);
     let best = [];
     let walls = blocked;
-    const isFree = spot => ![...walls, ...spots].some(box => box && spot.left < box.right && spot.right > box.left && spot.top < box.bottom && spot.bottom > box.top);
+    const isFree = spot => ![...walls, ...spots].some(box => box && boxesTouch(spot, box));
     for (let round = 1; round <= SCATTER_ROUNDS; round++) {
       for (let index = 0; index < count; index++) {
         if (spots[index]) continue;
@@ -737,7 +980,7 @@
       if (spots.filter(Boolean).length > best.filter(Boolean).length) best = [...spots];
       // 먼저 놓은 것들이 남은 자리를 막으면 모두 처음부터 다시 놓는다.
       if (round % 12 === 0) spots.fill(null);
-      // 되도록 비킬 칸(soft, 풀밭의 흙밭)은 좁아서 자리가 안 나면 놓아 준다.
+      // 되도록 비킬 칸(soft: 풀밭의 흙밭·디딤돌·말풍선 자리)은 좁아서 자리가 안 나면 놓아 준다.
       if (round === SCATTER_ROUNDS / 8) walls = blocked.filter(box => !box.soft);
     }
     // ponytail: 폭 320 풀밭의 몇몇 높이(496·530·535)에서만 여기로 온다. 가장 많이 놓인 배치를 쓰고, 자리를 못 찾은 것만 빼지 않고 겹친 채 둔다. 더 좁은 화면을 챙기려면 장식 수를 줄인다.
@@ -745,7 +988,7 @@
   }
   // 소품(그림 문자) 자리: 걷는 칸 안에 화면 크기마다 같은 자리로 흩어 둔다. 포켓몬은 그 위를 지나다닌다.
   // size 는 그릴 크기, limit 은 앞에서부터 몇 개만 쓸지(마을 카드 3개), blocked 는 비워 둘 칸.
-  function propsFor(themeId, layout, { size = PROP_SIZE * Math.max(1, layout.scale - 1), limit = 7, blocked = controlBoxes(layout) } = {}) {
+  function propsFor(themeId, layout, { size = PROP_SIZE * Math.max(1, layout.scale - 1), limit = 7, blocked = [...controlBoxes(layout), lineBox(layout), ...boardObstacles(layout, themeId)] } = {}) {
     const props = theme(themeId).props || 0;
     if (!props) return [];
     const random = seededRandom(Math.round(layout.width) * 101 + Math.round(layout.height) * 7 + props);
@@ -822,7 +1065,8 @@
     return boardSheet(themeId) ? { ...TILE_IMAGES, board: boardSheet(themeId) } : TILE_IMAGES;
   }
   // controls 를 주면(마당 화면) 바닥에 그리는 꽃도 서로·버튼과 겹치지 않게 놓는다. 마을 카드·달리기 바닥은 그대로다.
-  function drawGround(canvas, images, layout, devicePixelRatio, themeId = 'meadow', controls = null) {
+  // blocked 를 주면(폴짝 달리기) 길·버튼·결과 칸에 걸리는 물건을 그리지 않는다.
+  function drawGround(canvas, images, layout, devicePixelRatio, themeId = 'meadow', controls = null, blocked = null, furniture = []) {
     const ratio = Math.max(1, Math.min(3, devicePixelRatio || 1));
     // 원본 1픽셀을 기기 픽셀 정수 개로 그린다. 기기 배율이 정수(대부분)면 CSS 배율도 정확히 scale 배다.
     const unit = Math.max(1, Math.round(layout.scale * ratio));
@@ -834,41 +1078,19 @@
     context.imageSmoothingEnabled = false;
     context.setTransform(1, 0, 0, 1, 0, 0);
     // 0) 판 그림이 있는 마을은 그 한 장이 바닥·둘레 전부다.
-    const board = BOARDS[theme(themeId).id];
-    if (board?.things && images.board) {
-      const view = boardView(layout, ratio, theme(themeId).id);
-      const put = (image, sx, sy, sw, sh, x, y) => context.drawImage(image, sx, sy, sw, sh, x * view.unit, y * view.unit, sw * view.unit, sh * view.unit);
-      const down = viewSpans(BOARD_HEIGHT, Math.ceil(pixelHeight / view.unit), view.top, board.period[1]);
-      for (const [sx, sw, dx] of viewSpans(BOARD_WIDTH, Math.ceil(pixelWidth / view.unit), view.left, board.period[0])) {
-        for (const [sy, sh, dy] of down) put(images.board, sx, sy, sw, sh, dx, dy);
-      }
-      if (!view.original && images.nature) {
-        for (const [sx, sy, sw, sh, x, y] of board.mends || []) put(images.nature, sx, sy, sw, sh, x - view.left, y - view.top);
-      }
+    if (BOARDS[theme(themeId).id] && images.board) {
+      const { view, regions, covers } = boardPlan(layout, ratio, theme(themeId).id, { blocked: blocked || controls?.slice(0, BUTTON_BOXES), open: Boolean(blocked), furniture });
+      const put = (columns, rows) => {
+        for (const [sx, sw, dx] of stripsOf(columns)) for (const [sy, sh, dy] of stripsOf(rows)) {
+          context.drawImage(images.board, sx, sy, sw, sh, dx * view.unit, dy * view.unit, sw * view.unit, sh * view.unit);
+        }
+      };
+      for (const { x, y, columns, rows } of regions) put(columns.map((cell, index) => [x + index, cell]), rows.map((cell, index) => [y + index, cell]));
+      for (const [columns, rows] of covers) put(columns, rows);
       return { unit: view.unit, patch: null };
     }
-    if (board && images.board) {
-      const [left, top, right, bottom] = board.border;
-      // 새 판의 부두·승강장처럼 위쪽에 있는 그림은 낮은 가로 화면에서도 온전히 보인다.
-      const newBoard = composedBoard(themeId);
-      const boardUnit = boardPixelScale(layout, ratio, themeId);
-      const width = Math.ceil(pixelWidth / boardUnit);
-      const height = Math.ceil(pixelHeight / boardUnit);
-      // 새 판 양옆에 마련한 바닥 무늬를 넓히고, 좁은 화면에서는 그 여백부터 자른다.
-      const across = newBoard && width < images.board.width
-        ? [[Math.floor((images.board.width - width) / 2), width, 0]]
-        : boardSpans(images.board.width, width, left, right, board.period[0]);
-      // 세로 화면의 남는 높이도 가장자리의 바닥 무늬로 채운다. 낮은 화면에선 위아래 그림을 살린다.
-      const down = newBoard && height >= images.board.height
-        ? boardSpans(images.board.height, height, 0, 0, board.period[1])
-        : boardSpans(images.board.height, height, top, bottom, board.period[1]);
-      for (const [sx, sw, dx] of across) {
-        for (const [sy, sh, dy] of down) context.drawImage(images.board, sx, sy, sw, sh, dx * boardUnit, dy * boardUnit, sw * boardUnit, sh * boardUnit);
-      }
-      return { unit, patch: null };
-    }
 
-    const { patch, pieces } = groundPlan(layout, devicePixelRatio, themeId, controls);
+    const { patch, pieces } = groundPlan(layout, devicePixelRatio, themeId, controls, blocked, furniture);
     for (const [sheet, sx, sy, sw, sh, dx, dy] of pieces) {
       if (images[sheet]) context.drawImage(images[sheet], sx, sy, sw, sh, dx, dy, sw * unit, sh * unit);
     }
@@ -877,7 +1099,7 @@
 
   // 판 그림이 없는 바닥(풀밭)에 그릴 조각 [시트, 원본 x·y·너비·높이, 기기 픽셀 x·y] 을 그리는 순서대로.
   // boxes 는 그 가운데 꽃·풀 포기(flowers 개)와 덤불·꽃나무·흙밭의 CSS px 상자.
-  function groundPlan(layout, devicePixelRatio, themeId = 'meadow', controls = null) {
+  function groundPlan(layout, devicePixelRatio, themeId = 'meadow', controls = null, blocked = null, furniture = []) {
     const PIECES = piecesFor(themeId);
     const ratio = Math.max(1, Math.min(3, devicePixelRatio || 1));
     const unit = Math.max(1, Math.round(layout.scale * ratio));
@@ -902,6 +1124,7 @@
 
     // 2) 흙밭(9칸 이어 붙이기)
     const patch = dirtPatch(layout, PIECES.patchSize);
+    const beforePatch = pieces.length;
     for (let row = 0; row < patch.rows; row++) {
       for (let column = 0; column < patch.width; column++) {
         const vertical = row === 0 ? 'top' : row === patch.rows - 1 ? 'bottom' : 'middle';
@@ -915,6 +1138,7 @@
       const [sx, sy] = PIECES.dirtDetails[Math.floor(random() * PIECES.dirtDetails.length)];
       draw('floor', sx, sy, 16, 16, (patch.column + 1) * deviceTile, (patch.row + 1) * deviceTile);
     }
+    const patchPieces = pieces.slice(beforePatch);
     const onPatch = (column, row) => column >= patch.column - 1 && column <= patch.column + patch.width && row >= patch.row - 1 && row <= patch.row + patch.rows;
 
     // 3) 꽃·풀 포기(걷는 칸 안 흩뿌리기, 흙밭 둘레는 비운다)
@@ -985,7 +1209,15 @@
       }, [...controls, ...fixed]);
       flowers.forEach((piece, index) => { piece[5] = toDevice(spots[index].left); piece[6] = toDevice(spots[index].top); });
     }
-    return { patch, pieces, flowers: flowers.length, boxes: [...flowers.map(boxOf), ...fixed] };
+    // 9) 달리기 화면에서는 길·버튼·결과 칸·화면 끝에 걸리는 꽃·덤불·흙밭을 그리지 않는다(반쪽만 보인다).
+    if (blocked) {
+      const isCut = box => box.left < 0 || box.right > layout.width || box.bottom > layout.height || blocked.some(other => boxesTouch(box, other));
+      const hidden = new Set([...flowers, ...bushes].filter(piece => isCut(boxOf(piece))).concat(isCut(soil) ? patchPieces : []));
+      return { patch, pieces: pieces.filter(piece => !hidden.has(piece)), flowers: 0, boxes: [] };
+    }
+    // 놓은 가구와 겹치는 꽃도 그리지 않는다.
+    const covered = new Set(flowers.filter(piece => furniture.some(other => boxesTouch(boxOf(piece), other))));
+    return { patch, pieces: pieces.filter(piece => !covered.has(piece)), flowers: flowers.length, boxes: [...flowers.map(boxOf), ...fixed] };
   }
 
   // ---------- 화면 ----------
@@ -993,6 +1225,9 @@
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   }
+
+  // 옆 마당 화살표의 꺾쇠(‹). 글자로 쓰면 기기마다 모양이 달라 선으로 그린다. 다음 마당 쪽은 css 가 뒤집는다.
+  const CHEVRON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>';
 
   function mount(container, options = {}) {
     const document = container.ownerDocument;
@@ -1014,8 +1249,10 @@
     let frameRequest = 0;
     let lastTime = 0;
     let layout = null;
+    let things = []; // 판에 그려진 물건의 화면 상자(boardObstacles)
     let layoutKey = '';
-    let decorKey = '';
+    let furnitureKey = '';
+    let furnitureBoxes = []; // 놓은 가구의 화면 상자
     let lastLine = '';
     let lineTimer = 0;
     let feeding = false;
@@ -1037,11 +1274,9 @@
 <div class="yard-field"></div>
 <div class="yard-clouds" aria-hidden="true"><i></i><i></i></div>
 <span class="yard-safe" aria-hidden="true"></span>
-<header class="yard-heading">
-  <button class="corner-button yard-arrow" type="button" data-yard-direction="previous" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button>
-  <h1 class="yard-title" id="yard-title" tabindex="-1">${escapeHtml(themeName)}</h1>
-  <button class="corner-button yard-arrow" type="button" data-yard-direction="next" hidden><span class="ui-icon icon-back" aria-hidden="true"></span></button>
-</header>
+<h1 class="yard-title" id="yard-title" tabindex="-1">${escapeHtml(themeName)}<span class="yard-title-count"></span></h1>
+<button class="yard-arrow" type="button" data-yard-direction="previous" hidden>${CHEVRON}</button>
+<button class="yard-arrow" type="button" data-yard-direction="next" hidden>${CHEVRON}</button>
 <p class="yard-line" role="status" aria-live="polite"></p>
 <div class="yard-empty" hidden></div>
 <button class="corner-button yard-jump-button" type="button" data-yard-action="jump" aria-label="폴짝 달리기"><img src="img/jump/button.png" alt="" draggable="false"><span class="ui-icon icon-lock" aria-hidden="true"></span></button>
@@ -1059,6 +1294,7 @@
     const partyButton = root.querySelector('.yard-party-button');
     const feedButton = root.querySelector('.yard-feed-button');
     const jumpButton = root.querySelector('.yard-jump-button');
+    const countElement = root.querySelector('.yard-title-count');
     const safeProbe = root.querySelector('.yard-safe');
     const yardArrows = root.querySelectorAll('[data-yard-direction]');
 
@@ -1119,6 +1355,10 @@
       return imageCache.get(source);
     }
 
+    // 말풍선을 가운데에(정수 px). 떠 있는 동안 화면을 돌려도 다시 맞춘다.
+    function centerLine() {
+      lineElement.style.left = Math.floor((root.clientWidth - (parseFloat(lineElement.style.width) || 0)) / 2) + 'px';
+    }
     function say(kind, text) {
       const line = text || pickLine(kind, lastLine, random);
       if (!line) return;
@@ -1133,7 +1373,7 @@
       const width = natural + natural % 2;
       lineElement.style.height = Math.ceil(parseFloat(box.height)) + 'px';
       lineElement.style.width = width + 'px';
-      lineElement.style.left = Math.floor((root.clientWidth - width) / 2) + 'px';
+      centerLine();
       lineElement.classList.remove('visible');
       void lineElement.offsetWidth;
       lineElement.classList.add('visible');
@@ -1157,20 +1397,11 @@
       const previous = layout;
       layoutKey = key;
       layout = yardLayout(width, height, safe);
-      if (themeId === 'cloud') {
-        const ratio = Math.max(1, Math.min(3, browser.devicePixelRatio || 1));
-        const view = boardView(layout, ratio, themeId);
-        const dot = view.unit / ratio;
-        const middle = (BOARD_HEIGHT / 2 - view.top) * dot;
-        layout.walk.left = Math.max(layout.walk.left, Math.round(width / 2 - 29 * dot));
-        layout.walk.right = Math.min(layout.walk.right, Math.round(width / 2 + 29 * dot));
-        layout.walk.top = Math.max(layout.walk.top, Math.round(middle - 56 * dot));
-        layout.walk.bottom = Math.min(layout.walk.bottom, Math.round(middle + 60 * dot));
-      }
+      keepOnIsland(layout, themeId);
       root.style.setProperty('--yard-scale', String(layout.scale));
       root.style.setProperty('--yard-tile', layout.tile + 'px');
-      paintGround();
-      placeDecor();
+      things = boardObstacles(layout, themeId).filter(box => !box.soft);
+      placeFurniture();
       for (const actor of actors) {
         if (previous) {
           // 화면이 바뀌면 같은 비율 자리로 옮긴다.
@@ -1182,7 +1413,10 @@
         measureActor(actor);
         Object.assign(actor, clampPoint(actor, actor.bounds));
         actor.target = actor.target ? clampPoint(actor.target, actor.bounds) : null;
+        // 돌린 뒤의 자리가 배·연못 위나 버튼 밑이면 빈자리로 옮긴다.
+        if (previous && !actor.canRest(actor)) Object.assign(actor, freeSpot(actor.bounds, actors.filter(other => other !== actor), random, SPOT_TRIES_MAX, actor.canRest, actor.box));
       }
+      centerLine();
       for (const berry of berries) {
         if (previous) {
           const ratioX = (berry.x - previous.walk.left) / Math.max(1, previous.walk.right - previous.walk.left);
@@ -1200,21 +1434,27 @@
     const groundSources = groundSourcesFor(themeId);
     function paintGround() {
       if (!layout || Object.keys(groundSources).some(name => groundImages[name] === undefined)) return;
-      drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId, controlBoxes(layout));
+      drawGround(canvas, groundImages, layout, browser.devicePixelRatio, themeId, controlBoxes(layout), null, furnitureBoxes);
     }
+    // 가구는 마을 바닥에 바로 놓인다. 가구와 겹치는 바닥 물건과 장식은 그리지 않는다.
+    const furnitureKeyOf = state => JSON.stringify([rules.yardGeneration(state) >= 2, state.furniture?.moves]);
+    function placeFurniture() {
+      const state = storage.state;
+      const canDecorate = rules.yardGeneration(state) >= 2;
+      furnitureKey = furnitureKeyOf(state);
+      decorateButton.hidden = !canDecorate;
+      furnitureBoxes = canDecorate && global.FurnitureScene ? global.FurnitureScene.placeInYard(layout, state, themeId, furnitureLayer) : [];
+      paintGround();
+      placeDecor();
+    }
+    const underFurniture = box => furnitureBoxes.some(other => boxesTouch(box, other));
     // 바람에 흔들리는 데이지·풀, 날아가는 나뭇잎. 자리는 바닥과 같은 씨앗으로 정한다.
     function placeDecor() {
       decor.replaceChildren();
-      const state = storage.state;
-      const canDecorate = rules.yardGeneration(state) >= 2;
-      decorKey = JSON.stringify([canDecorate, rules.yardStage(state, themeId), state.furniture?.moves]);
-      decorateButton.hidden = !canDecorate;
-      const plot = canDecorate && global.FurnitureScene?.yardPlot(layout, state, themeId, furnitureLayer);
       const particles = particlesFor(themeId);
       for (const prop of propsFor(themeId, layout)) {
-        if (plot && prop.x + PROP_SIZE * layout.scale / 2 > plot.left &&
-            prop.x - PROP_SIZE * layout.scale / 2 < plot.right && prop.y > plot.top &&
-            prop.y - PROP_SIZE * layout.scale < plot.bottom) continue;
+        const size = PROP_SIZE * Math.max(1, layout.scale - 1);
+        if (underFurniture(boxAt(prop.x - size / 2, prop.y - size, size))) continue;
         const piece = document.createElement('i');
         piece.className = 'yard-prop';
         piece.style.backgroundImage = `url('${propSheet(themeId)}')`;
@@ -1250,7 +1490,7 @@
       }
       const area = layout.walk;
       plantsFor(layout, groundPlan(layout, browser.devicePixelRatio, themeId, controlBoxes(layout)).boxes).forEach(({ x, y, delay }, index) => {
-        if (plot && x + layout.tile > plot.left && x < plot.right && y + layout.tile > plot.top && y < plot.bottom) return;
+        if (underFurniture(boxAt(x, y, layout.tile))) return;
         const piece = document.createElement('i');
         piece.className = index % 2 === 0 ? 'yard-daisy' : 'yard-tuft';
         piece.style.translate = `${x}px ${y}px`;
@@ -1267,18 +1507,23 @@
     }
 
     // ---- 포켓몬 ----
-    // 발 자리 point 에 서면 그림 상자 box 가 아래쪽 모서리 버튼(꾸미기·먹이·친구)에 가려지는지.
+    // 발 자리 point 에 서면 그림 상자 box 가 아래쪽 모서리 버튼(꾸미기·달리기·먹이·친구)이나 양옆 화살표에 가려지는지.
     function underButton(point, box) {
       const rootBox = root.getBoundingClientRect();
-      for (const button of [decorateButton, jumpButton, feedButton, partyButton]) {
+      for (const button of [decorateButton, jumpButton, feedButton, partyButton, ...yardArrows]) {
         if (button.hidden) continue;
         const rect = button.getBoundingClientRect();
         if (!rect.width) continue;
         const aside = point.x + box.right <= rect.left - rootBox.left || point.x + box.left >= rect.right - rootBox.left;
         const above = point.y + box.bottom <= rect.top - rootBox.top;
-        if (!aside && !above) return true;
+        const below = point.y + box.top >= rect.bottom - rootBox.top;
+        if (!aside && !above && !below) return true;
       }
       return false;
+    }
+    // 발 자리 point 가 판에 그려진 물건(연못·집·나무) 위인지. 지나갈 수는 있어도 그 위에서 쉬지는 않는다.
+    function onThing(point) {
+      return things.some(box => point.x > box.left && point.x < box.right && point.y > box.top && point.y < box.bottom);
     }
     // 서로 비킬 때 재는 크기(avoidance): 그림 반폭과 키.
     function bodySize(actor, box) {
@@ -1300,7 +1545,7 @@
       }
       bodySize(actor, actor.box);
       actor.bounds = standRoom(layout, actor.box);
-      actor.canRest = point => !underButton(point, actor.box);
+      actor.canRest = point => !underButton(point, actor.box) && !onThing(point);
       actor.frameKey = '';
     }
     // order: 처음 들어올 때 하나씩 차례로 튀어나오게 하는 순번(나중에 더한 포켓몬은 0).
@@ -1373,6 +1618,7 @@
         createActor(id, entering ? order : 0);
         order++;
       }
+      countElement.textContent = ids.length ? ` ${ids.length}마리` : '';
       updateEmpty(ids);
       draw();
     }
@@ -1498,8 +1744,17 @@
       const box = actor.shown || actor.box;
       const center = Math.round(actor.x + box.left) + (box.right - box.left) / 2;
       const half = bubble.offsetWidth / 2;
-      const shiftX = Math.max(0, layout.inside.left + 4 - (center - half)) + Math.min(0, layout.inside.right - 4 - (center + half));
+      let shiftX = Math.max(0, layout.inside.left + 4 - (center - half)) + Math.min(0, layout.inside.right - 4 - (center + half));
       const shiftY = Math.max(0, layout.inside.top - (Math.round(actor.y + box.top) + bubble.offsetTop));
+      // 옆 마당 화살표 밑에 들어가는 이름표는 화살표 안쪽으로 비킨다.
+      const top = Math.round(actor.y + box.top) + bubble.offsetTop + shiftY;
+      for (const arrow of yardArrows) {
+        const arrowRight = arrow.offsetLeft + arrow.offsetWidth;
+        const aside = center + shiftX + half <= arrow.offsetLeft || center + shiftX - half >= arrowRight;
+        const apart = top + bubble.offsetHeight <= arrow.offsetTop || top >= arrow.offsetTop + arrow.offsetHeight;
+        if (arrow.hidden || aside || apart) continue;
+        shiftX = arrow.dataset.yardDirection === 'previous' ? arrowRight + 4 + half - center : arrow.offsetLeft - 4 - half - center;
+      }
       if (shiftX || shiftY) bubble.style.translate = `calc(-50% + ${Math.round(shiftX)}px) ${Math.round(shiftY)}px`;
       actor.talking = true;
       later(() => {
@@ -1949,7 +2204,7 @@
       updatePicker();
       refreshAsk();
       const state = storage.state;
-      if (layout && decorKey !== JSON.stringify([rules.yardGeneration(state) >= 2, rules.yardStage(state, themeId), state.furniture?.moves])) placeDecor();
+      if (layout && furnitureKey !== furnitureKeyOf(state)) placeFurniture();
     });
     listen(browser, 'resize', () => {
       if (relayout()) draw();
@@ -2116,7 +2371,7 @@
           const context = tileCanvas.getContext('2d');
           context.imageSmoothingEnabled = false;
           const size = PROP_SIZE * layout.scale;
-          for (const prop of propsFor(id, layout, { size, limit: 3, blocked: [] })) context.drawImage(sheet, prop.index * PROP_SIZE, 0, PROP_SIZE, PROP_SIZE, Math.round(prop.x - size / 2), Math.round(prop.y - size), size, size);
+          for (const prop of propsFor(id, layout, { size, limit: 3, blocked: boardObstacles(layout, id, []) })) context.drawImage(sheet, prop.index * PROP_SIZE, 0, PROP_SIZE, PROP_SIZE, Math.round(prop.x - size / 2), Math.round(prop.y - size), size, size);
         }
       }
     }
@@ -2234,7 +2489,7 @@
 
   global.YardScene = Object.freeze({
     LIMIT, BERRY_LIMIT, MEAL_LIMIT, mealsFor, serveMeal, THEMES, CHOOSABLE, SNOW_AT, KEY_EVERY, LINES, mount, mountList, playOpening, themeOpen, yardPatch, keysEarned, keysLeft, keyStatus, sortedThemes, adjacentThemes, openTheme, unlocksBetween, nextUnlockIn, controlBoxes, propsFor, plantsFor, propSheet, themeName, current: () => current?.snapshot() || null, yardIds, toggleYard, swapYards, tileScale, pokemonScale, spriteReach, standRoom, SPOT_TRIES_MAX, yardLayout, clampPoint,
-    pickerState, pickerPokemon, BOARDS, boardSheet, boardSpans, boardView, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
+    pickerState, pickerPokemon, BOARDS, BOARD_THINGS, boardSize, boardSheet, boardSpans, boardView, boardPlan, boardObstacles, keepOnIsland, freeSpot, avoidance, directionFor, stepActor, gatherTargets, pickLine, seededRandom, dirtPatch,
     drawGround, groundPlan, groundSources: groundSourcesFor
   });
 })(window);

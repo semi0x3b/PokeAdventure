@@ -92,6 +92,17 @@ def shot(page, size, name, window=True):
     check(f'{size} {name}', fit['scroll'] and fit['texts'] and fit['inside'] and fit['small'] >= 52, json.dumps(fit))
 
 
+CLEAR = """() => { const box = e => e.getBoundingClientRect(), touch = (a, b) => b.width && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  const friend = [...document.querySelectorAll('.yard-pokemon.is-highlighted, .yard-pokemon.is-highlighted .yard-name')].map(box);
+  const covers = [...document.querySelectorAll('.yard-line, .yard-arrow, .yard-screen > button, .yard-corner button')].filter(e => !e.hidden);
+  return {friend: friend.length, covered: covers.filter(e => friend.some(a => touch(a, box(e)))).map(e => e.className)}; }"""
+
+
+def clear(page, size, label):
+    seen = page.evaluate(CLEAR)
+    check(f'{size} {label}: 새 친구와 이름이 말풍선·화살표·버튼에 가리지 않는다', seen['friend'] == 2 and not seen['covered'], seen)
+
+
 def flow(browser):
     size = '390x664'
     # 맵에 있는 친구 = 창의 친구
@@ -123,6 +134,7 @@ def flow(browser):
     expected = [[], {'snow': [52, 39], 'forest': [1, 25], 'robot': [94]}]
     check('친구 카드 두 번 누르기: 한 번만 바뀐다', page.evaluate(YARDS) == expected and page.locator('.modal').count() == 0 and page.evaluate("() => document.body.dataset.screen") == 'yard', page.evaluate(YARDS))
     check('바꾼 뒤 맵에 바로 나온다', sorted(page.evaluate(MAP)) == [1, 25], page.evaluate(MAP))
+    check('바꾸기는 이름 뒤 마릿수가 그대로다', page.locator('.yard-title').text_content() == '숲 마을 2마리', page.locator('.yard-title').text_content())
     check('바꾼 뒤 말풍선', '나옹은 눈의 마을로 갔어!' in page.locator('.yard-line').text_content(), page.locator('.yard-line').text_content())
     picker(page)
     check('고르기 창 표시', page.locator('[data-yard-pick="25"].active').count() == 1 and page.locator('[data-yard-pick="52"].elsewhere').count() == 1)
@@ -157,6 +169,7 @@ def flow(browser):
     check('여기가 비면 데려오기로', page.locator('[data-yard-ask=bring]').count() == 1 and page.locator('[data-yard-ask=swap]').count() == 0)
     page.locator('[data-yard-ask=bring]').dblclick(); page.wait_for_timeout(700)
     check('데려오기 두 번 누르기: 한 번만', page.evaluate(YARDS)[1] == {'snow': [39], 'forest': [25], 'robot': [94]}, page.evaluate(YARDS))
+    check('데려오기는 이름 뒤 마릿수가 바로 는다', page.locator('.yard-title').text_content() == '숲 마을 1마리', page.locator('.yard-title').text_content())
     ask(page, 39)
     page.evaluate("() => GameStorage.update({yards: {...GameStorage.state.yards, snow: [], forest: [25, 39]}}, true)"); page.wait_for_timeout(500)
     check('그 친구가 이미 여기로 왔으면 고르기 창으로', page.locator('.yard-picker').count() == 1 and page.locator('.yard-ask-modal').count() == 0)
@@ -184,20 +197,19 @@ def shots(browser, size):
     context, page = open_yard(browser, size, [1, 52])
     ask(page, 25); shot(page, size, '1-ask')
     page.locator('[data-yard-ask=swap]').click(); page.wait_for_timeout(450); shot(page, size, '2-two')
-    page.locator('[data-yard-swap="52"]').click(); page.wait_for_timeout(700); shot(page, size, '4-after', False)
+    page.locator('[data-yard-swap="52"]').click(); page.wait_for_timeout(700); shot(page, size, '4-after', False); clear(page, size, '바꾼 뒤')
     ask(page, 94); shot(page, size, '6-locked'); context.close()
     for name, here, wide in [('3-ten', TEN, False), ('3-fourteen', FOURTEEN, True)]:
         context, page = open_yard(browser, size, here, wide=wide)
         shown = page.evaluate(MAP)
         choose(page, 25); shot(page, size, name)
         check(f'{size} {name} 맵 = 창', sorted(shown) == sorted(here) == sorted(page.evaluate(CARDS)), len(shown)); context.close()
-    context, page = open_yard(browser, size, []); ask(page, 25); shot(page, size, '5-bring'); context.close()
+    context, page = open_yard(browser, size, []); ask(page, 25); shot(page, size, '5-bring')
+    page.locator('[data-yard-ask=bring]').click(); page.wait_for_timeout(700); shot(page, size, '5-brought', False); clear(page, size, '데려온 뒤'); context.close()
+    context, page = open_yard(browser, size, [52], yard=[1]); ask(page, 1); shot(page, size, '9-meadow'); context.close()
     context, page = open_yard(browser, size, [160, 464], long=True); ask(page, 214); shot(page, size, '7-long')
     page.locator('[data-yard-ask=swap]').click(); page.wait_for_timeout(450)
-    page.locator('[data-yard-swap="160"]').click(); page.wait_for_timeout(700); shot(page, size, '8-long-after', False)
-    apart = page.evaluate("""() => { const box = s => document.querySelector(s).getBoundingClientRect(); const line = box('.yard-line');
-      return ['.yard-pokemon.is-highlighted', '.yard-pokemon.is-highlighted .yard-name'].every(s => box(s).top >= line.bottom); }""")
-    check(f'{size} 새로 온 친구가 말풍선에 가리지 않는다', apart); context.close()
+    page.locator('[data-yard-swap="160"]').click(); page.wait_for_timeout(700); shot(page, size, '8-long-after', False); clear(page, size, '긴 이름 바꾼 뒤'); context.close()
 
 
 with sync_playwright() as playwright:
