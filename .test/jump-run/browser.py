@@ -63,7 +63,7 @@ LANE = """() => { const s = JumpRun.current(); const lane = document.querySelect
   return {tile: s.view.tile, laneTop: s.view.laneTop, laneBottom: s.view.laneTop + s.view.tile * 3, runnerX: s.view.runnerX, canvasTop: Math.round(lane.top), actionsTop: Math.round(actions.top), countBottom: Math.round(count.bottom)}; }"""
 # 달리는 중: 지금 판의 단계·속도와, 단계 이름 표시·단계 버튼이 보이는지
 LEVEL_RUNNING = """() => { const s = JumpRun.current(); const level = document.querySelector('.jump-level'); const buttons = document.querySelector('.jump-levels');
-  return {level: s.run.level, speed: JumpRun.speedAt(s.run.cleared, s.run.level), label: level.textContent, shown: level.offsetParent !== null, buttons: buttons.offsetParent !== null}; }"""
+  return {level: s.run.level, speed: JumpRun.speedAt(s.run.cleared, s.run.level), label: level.textContent, shown: level.offsetParent !== null, buttons: getComputedStyle(buttons).visibility !== 'hidden'}; }"""
 
 RESULTS = []
 

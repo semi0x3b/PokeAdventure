@@ -28,7 +28,9 @@ DROP = """times => { const root = document.querySelector('.yard-screen'); for (l
 STATE = """() => { const b = document.querySelector('.yard-feed-button'), c = b.querySelector('.yard-meal-count'); return {left: Number(c?.textContent), shown: c && getComputedStyle(c).display !== 'none', gone: b.classList.contains('is-used-up'),
   on: b.getAttribute('aria-pressed') === 'true', berries: document.querySelectorAll('.yard-berry').length, line: document.querySelector('.yard-line').textContent, label: b.getAttribute('aria-label')}; }"""
 BOXES = """() => { const box = s => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width ? [r.x, r.y, r.right, r.bottom].map(Math.round) : null; };
-  return {button: box('.yard-feed-button'), badge: box('.yard-meal-count'), jump: box('.yard-jump-button'), party: box('.yard-party-button'), line: box('.yard-line'), top: box('.yard-heading'), over: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]}; }"""
+  return {button: box('.yard-feed-button'), badge: box('.yard-meal-count'), jump: box('.yard-jump-button'), party: box('.yard-party-button'), line: box('.yard-line'), top: box('.yard-title'), over: [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]}; }"""
+NAMES_CLEAR = """() => { const boxes = selector => [...document.querySelectorAll(selector)].map(e => e.getBoundingClientRect()).filter(r => r.width);
+  return boxes('.yard-name').every(a => boxes('.yard-arrow').every(b => a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom)); }"""
 failed = []
 
 
@@ -80,6 +82,11 @@ def shots(browser):
         page.evaluate(DROP, 7); page.wait_for_timeout(300); feed(page); page.wait_for_timeout(400); page.screenshot(path=OUT / f'{size}-gone.png')
         boxes, line = page.evaluate(BOXES), page.evaluate(STATE)['line']
         check(f'{size} 말풍선이 화면 안·이름 줄 아래', '배불러' in line and boxes['line'][0] >= 0 and boxes['line'][2] <= int(size.split('x')[0]) and boxes['line'][1] >= boxes['top'][3] - 4 and max(boxes['over']) <= 0, boxes)
+        check(f'{size} 이름표가 화살표에 가리지 않는다', page.evaluate(NAMES_CLEAR))
+        context.close()
+        context, page = open_yard(browser, AFTER, size, reduced=False)
+        feed(page); page.evaluate(DROP, 3); page.wait_for_timeout(120); page.screenshot(path=OUT / f'{size}-dropped.png')
+        check(f'{size} 놓은 먹이가 보인다', page.evaluate(STATE)['berries'] >= 1, page.evaluate(STATE)['berries'])
         context.close()
 
 
