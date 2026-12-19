@@ -41,6 +41,7 @@
   let yardSession = null;
   let jumpSession = null;
   let yardTheme = 'meadow';
+  let yardMeals = null; // 지금 마당에서 더 줄 수 있는 먹이(js/yard.js mealsFor)
   let furnitureSession = null;
   let dailyPractice = null;
   let answerMotionId = 0;
@@ -518,6 +519,7 @@
     window.VoiceGuide?.cancel();
     document.querySelector('#battle-speech')?.remove();
     screen = next;
+    yardMeals = window.YardScene?.mealsFor(yardMeals, next, yardTheme) ?? null;
     keys.clear();
     document.body.dataset.screen = next;
     render();
@@ -662,7 +664,7 @@
     answerMotionId++;travelEpoch++;
     window.SceneFX?.cancel?.();window.EncounterIntro?.clear();window.AdventureMotion?.cancel();
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
-    wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;
+    wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;yardMeals=null;
     furnitureSession?.destroy(); furnitureSession = null; dailyPractice = null;
     jumpSession?.destroy(); jumpSession = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
@@ -3143,7 +3145,7 @@
   function yardScreen() {
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
-    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard, onVisit: confirmYardVisit,
+    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, meals: yardMeals, onPick: goYard, onVisit: confirmYardVisit,
       onDecorate: () => { if (R.yardGeneration(S.state) >= 2) setScreen('furniture'); },
       jumpLocked: () => R.jumpRunLocked(S.state.playLimit), onJump: () => setScreen('jump') });
     window.FeatureTour?.visited('yard');

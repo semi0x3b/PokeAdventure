@@ -42,6 +42,7 @@
 - 마을 바닥 그림(lat.md/yard-boards-2026-11-29.md): 25곳이 같은 규칙을 쓴다. 가운데 그림은 자르지 않고 남는 폭·높이만 빈 바닥으로 채우며(`js/yard.js` `boardRegions`), 화면 끝·버튼·달리기 길·결과 칸에 걸리는 물건은 반쪽으로 남기지 않고 통째로 덮는다(`boardPlan`). 화면 크기별 예외를 따로 만들지 않는다. 판 그림을 바꾸면 `python3 tools/board-covers.py` 로 `js/data/yard-boards.js` 를 다시 만든다. 검사는 .test/yard-board-fit.test.mjs.
 
 - 마당 상세: 위쪽 이름 뒤에 지금 있는 포켓몬 수(「연못 마을 3마리」, 0마리면 이름만). 맵 왼쪽·오른쪽 끝 세로 가운데의 반투명 회색 화살표(`--c-shade`, 25곳 같은 색, 흰 꺾쇠 SVG)로 목록에서 앞뒤에 나오는 열린 마당으로 간다(2026-12-20). 열린 마당이 하나면 화살표는 보이지 않는다. 상세의 「이전」은 마을 고르기로 간다(lat.md/design-system.md).
+- 마당 먹이는 한 번 들어가 있는 동안 10번까지(docs/qa/yard-meals): 세는 규칙은 js/yard.js `mealsFor`(화면이 바뀔 때 game.js `setScreen` 이 부른다)·`serveMeal`. 꾸미기를 다녀온 것은 같은 마당이 이어지는 것, 옆 마당·폴짝 달리기·다른 화면은 다녀온 것이다. 저장하지 않는다.
 - 마을 카드 그림·마당 바닥 장식은 겹치면 안 된다(docs/qa/yard-decor-overlap): 자리는 js/yard.js `scatter` 가 겹친 것만 다시 뽑고, 마당은 버튼 자리(`controlBoxes`)를 비운다. .test/yard-decor-overlap.test.mjs 가 25곳을 폰·패드 높이마다 보이는 도트로 잰다(풀밭 카드의 바닥 꽃만 예외). 화면 확인은 `.test/yard-decor-overlap/browser.py`.
 
 - 시작 진단(1.11.0, lat.md/placement-1.11.0-2026-12-04.md): 튜토리얼 뒤 「아이가 몇 살이에요?」에서 고른 나이부터 과목마다 계단식 1~3문제(core.js `placementNext`, 그 나이에 새로 나오는 문제 `QuestionBank.placement`) → 결과 − + → 「이대로 시작」에서만 과목 나이 칸에 저장. 진단 진행·문제는 어디에도 기록하지 않는다. 다시 하기는 설정 「과목별로 다르게」 제목 줄의 「문제로 맞추기」. 건너뛰기는 문제 창 왼쪽 아래 작은 글씨(1.11.3 되돌림, 시작 진단은 그 옆에 「처음 화면」), 나이 타일·결과 칸은 아이패드 가로도 두 줄 두 칸(1.11.2).
