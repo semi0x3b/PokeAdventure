@@ -1660,6 +1660,8 @@
       const code = first.charCodeAt(0) - 0xAC00;
       return `첫 글자는 ‘${first}’${code >= 0 && code < 11172 && code % 28 ? '이야' : '야'}!`;
     }
+    // 같은 글자 만들기: 지금 만드는 글자에 받침이 있는지에 맞춘 차례.
+    if (question.build) return question.build.hints[buildProgress(question).at];
     return (sumPictured(question) && question.sumHint) || question.hint || FALLBACK_HINTS[question.area] || '천천히 다시 생각해 보자!';
   }
   function selectAnswer(index) {
@@ -1694,7 +1696,8 @@
     window.AdventureMotion?.cancel();
     const guard = () => battle === motionBattle && screen === 'battle' && S.user?.name === motionOwner && answerMotionId === motionId;
     const heartsBefore = battle.hearts;
-    const firstTry = !battle.wrong.length;
+    // 같은 글자 만들기는 글자마다 실수를 다시 세므로(battle.wrong 을 비움) 문제 전체에서 틀린 적이 있는지 따로 본다.
+    const firstTry = !battle.wrong.length && !(asked?.build && buildProgress(asked).missed);
     const right = R.answer(battle, selected, correct);
     const fled = battle.phase === 'fled';
     // 과목별 자동 조절: 문제 하나가 끝날 때(맞히거나 도망) 한 번 적는다. 처음 고른 답이 정답이면 1, 아니면 0.
@@ -1724,7 +1727,7 @@
     void playAnswer(right, fled, guard, index, markMs, asked);
   }
   async function playAnswer(right, fled, guard, index, markMs, asked) {
-    const chosen = index === null ? document.querySelector('.go-battle .gb-trace-box, .go-battle .gb-build-box') : document.querySelector(`.go-battle .gb-answer[data-answer="${index}"]`);
+    const chosen = index === null ? document.querySelector('.go-battle .gb-trace-box, .go-battle .gb-build-boxes') : document.querySelector(`.go-battle .gb-answer[data-answer="${index}"]`);
     if (chosen?.classList) {
       chosen.classList.add(right ? 'is-right' : 'is-wrong');
       if (!await pause(markMs, guard, true) || !guard()) return;
@@ -2845,67 +2848,82 @@
     if (!deferBattleStep(play)) play();
   }
   // 다 썼어요·끝까지 따라 씀: 연습장 채점(GuidedTracingPad.judge — 획을 따라 썼고 글자 밖 낙서가 적음)을 통과하면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
-  // 같은 글자 만들기(한글 syllable-build, lat.md/syllable-build-2026-12-13.md): 낱말에서 강조한 글자를 자음판·모음판으로 차례대로 눌러 만든다.
-  // 맞는 자모는 만드는 칸에 바로 조립돼 보이고(GameRules.buildLetter), 다 만들면 따라 쓰기처럼 바로 공격한다. 틀린 자모는 칸에 넣지 않고
-  // 보기 오답과 같이 처리한다(첫 오답 힌트 줄, 둘째 오답 HP). 그 자모는 지금 칸에서만 잠그고 다음 칸으로 가면 푼다(초성에서 틀린 ㄱ 이 받침 정답일 수 있다).
-  // 누른 자모는 문제 id 별로 여기 둔다 — 오답 뒤 창을 다시 그려도 만들던 글자가 남는다. 배틀을 새로 시작하면 지운다.
+  // 같은 글자 만들기(한글 syllable-build, lat.md/syllable-build-2026-12-13.md): 그림 낱말의 모든 글자를 첫 글자부터 자음판·모음판으로 눌러 만든다
+  // (2026-12-19 세미 님 「아예 다 글자 쓰게」). 맞는 자모는 지금 글자 칸에 바로 조립돼 보이고, 글자를 다 만들면 다음 칸으로, 마지막 글자까지 만들면 바로 공격한다.
+  // 틀린 자모는 칸에 넣지 않고 보기 오답과 같이 처리한다. 실수는 글자마다 따로 센다: 그 글자의 첫 실수는 힌트 줄, 둘째 실수에 HP(규칙은 GameRules.buildPress).
+  // 진행은 문제 id 별로 여기 둔다 — 오답 뒤 창을 다시 그려도 만들던 낱말이 남는다. 배틀을 새로 시작하면 지운다.
   let building = null;
   function buildProgress(question) {
-    if (building?.id !== question.id) building = { id: question.id, made: [], locked: [] };
+    if (building?.id !== question.id) building = { id: question.id, ...R.BUILD_START };
     return building;
   }
+  // 낱말의 각 글자가 지금 글자보다 앞(다 만듦)·지금·뒤(남음) 가운데 어디인지.
+  function buildState(progress, index) { return index < progress.at ? 'is-done' : index === progress.at ? 'is-now' : 'is-next'; }
+  function buildWord(question) {
+    const progress = buildProgress(question);
+    return [...question.answer].map((letter, index) => `<span class="${buildState(progress, index)}">${escape(letter)}</span>`).join('');
+  }
   function buildArtwork(question) {
-    // name: 그림 낱말(따라 쓰기 낱말 `word` 와 겹치지 않게 다른 이름 — tools/tracing-font-characters.mjs 가 `word` 를 모은다).
-    const { name: word, at } = question.build;
-    const letters = [...word].map((letter, index) => index === at ? `<b class="gb-build-target">${escape(letter)}</b>` : `<span>${escape(letter)}</span>`).join('');
-    return `<div class="gb-build-word">${visualPicture(question.visual)}<p class="gb-build-text" style="--letter-length:${[...word].length}">${letters}</p></div>`;
+    return `<div class="gb-build-word">${visualPicture(question.visual)}<p class="gb-build-text" style="--letter-length:${[...question.answer].length}">${buildWord(question)}</p></div>`;
   }
   function buildControls(question) {
+    const { letters, keys } = question.build;
     const progress = buildProgress(question);
-    const done = progress.made.length === question.build.parts.length;
-    const letter = R.buildLetter(progress.made);
+    const done = R.buildDone(letters, progress);
+    const word = [...question.answer];
+    const made = word.map((letter, index) => index < progress.at ? letter : index === progress.at ? R.buildLetter(progress.made) : '');
+    const boxes = made.map((letter, index) => `<span class="gb-build-box ${buildState(progress, index)}">` +
+      `<span class="gb-build-letter${index === progress.at && progress.made.length === 1 ? ' is-jamo' : ''}">${letter}</span></span>`).join('');
     const key = (jamo, kind) => {
       const locked = progress.locked.includes(jamo);
       return `<button class="gb-build-key is-${kind}${locked ? ' is-locked' : ''}" type="button" data-jamo="${jamo}"${done || busy || locked ? ' disabled' : ''}><span>${jamo}</span></button>`;
     };
-    const undo = battleButton('한 칸 지우기', 'build-undo', 'undo', true).replace('<button ', `<button${!progress.made.length || done || busy ? ' disabled' : ''} `);
-    return `<div class="gb-build"><div class="gb-build-top"><div class="gb-build-box" role="status" aria-label="만든 글자 ${letter || '없음'}">` +
-      `<span class="gb-build-letter${progress.made.length === 1 ? ' is-jamo' : ''}" aria-hidden="true">${letter}</span></div>${undo}</div>` +
-      `<div class="gb-build-keys is-consonant">${question.build.keys.consonants.map(jamo => key(jamo, 'consonant')).join('')}</div>` +
-      `<div class="gb-build-keys is-vowel">${question.build.keys.vowels.map(jamo => key(jamo, 'vowel')).join('')}</div></div>`;
+    // 한 칸 지우기는 모음판 줄의 빈 오른쪽 끝 칸에 자모 버튼과 같은 크기로 둔다(글자판의 지움 자리).
+    const undo = `<button class="gb-build-key is-undo" type="button" data-action="build-undo" aria-label="한 칸 지우기"${!progress.made.length || done || busy ? ' disabled' : ''}><i class="ui-icon icon-undo" aria-hidden="true"></i></button>`;
+    return `<div class="gb-build"><div class="gb-build-boxes" style="--letters:${word.length}" role="status" aria-label="만든 글자 ${made.join('') || '없음'}">${boxes}</div>` +
+      `<div class="gb-build-keys is-consonant">${keys.consonants.map(jamo => key(jamo, 'consonant')).join('')}</div>` +
+      `<div class="gb-build-keys is-vowel">${keys.vowels.map(jamo => key(jamo, 'vowel')).join('')}${undo}</div></div>`;
   }
   function buildOpen() { return Boolean(!busy && battleQuestionOpen() && battle.phase === 'question' && currentQuestion()?.build); }
-  // 만드는 칸·자모판만 다시 그린다(창 전체를 다시 그리지 않아 누르는 즉시 보인다).
+  // 낱말 강조·만드는 칸·자모판만 다시 그린다(창 전체를 다시 그리지 않아 누르는 즉시 보인다).
   function redrawBuild() {
-    const choices = main.querySelector('.go-battle .gb-popup .gb-choices');
+    const popup = main.querySelector('.go-battle .gb-popup');
+    const word = popup?.querySelector('.gb-build-text');
+    const choices = popup?.querySelector('.gb-choices');
+    if (word) word.innerHTML = buildWord(currentQuestion());
     if (choices) choices.innerHTML = buildControls(currentQuestion());
   }
   function pressJamo(jamo) {
     if (!buildOpen()) return;
     const question = currentQuestion();
-    const progress = buildProgress(question);
-    if (progress.locked.includes(jamo) || progress.made.length === question.build.parts.length) return;
-    const made = R.buildPress(question.build.parts, progress.made, jamo);
-    if (!made) {
-      progress.locked.push(jamo);
+    const { letters } = question.build;
+    const before = buildProgress(question);
+    const after = R.buildPress(letters, before, jamo);
+    if (after === before) return;
+    if (after.locked.length > before.locked.length) {
       // 오답 기록은 보기 이름으로 겹침을 막으므로 시도마다 다른 이름을 준다(따라 쓰기와 같다).
+      building = after;
       judgeAnswer(`만들기-${battle.wrong.length + 1}`, question.answer, null);
       // 둘째 오답(창이 닫히고 HP)이면 다시 그리지 않으므로 여기서 잠근 모양을 보인다.
       main.querySelector(`.go-battle .gb-build-key[data-jamo="${jamo}"]`)?.classList.add('is-locked');
       return;
     }
-    progress.made = made;
-    progress.locked = [];
+    building = after;
+    if (after.at > before.at) {
+      // 다음 글자: 실수를 다시 세고, 앞 글자에서 뜬 힌트 줄을 치운다(이 글자에서 처음 틀릴 때 다시 뜬다).
+      battle.wrong = [];
+      battleHint = '';
+      main.querySelector('.go-battle .gb-hint')?.remove();
+    }
     redrawBuild();
     main.querySelector(`.go-battle .gb-build-key[data-jamo="${jamo}"]`)?.classList.add('is-pressed');
-    if (made.length === question.build.parts.length) judgeAnswer(question.answer, question.answer, null);
+    if (R.buildDone(letters, after)) judgeAnswer(question.answer, question.answer, null);
   }
   function undoJamo() {
     if (!buildOpen()) return;
     const progress = buildProgress(currentQuestion());
     if (!progress.made.length) return;
-    progress.made = progress.made.slice(0, -1);
-    progress.locked = [];
+    building = R.buildUndo(progress);
     redrawBuild();
   }
   function checkTrace(markMs = ANSWER_MARK_MS) {
