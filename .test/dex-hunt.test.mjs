@@ -69,7 +69,7 @@ function assertShown({ hunt, window }, label) {
   const map = window.FieldWorld.build(hunt.region);
   assert.equal(ball.water, false, `${label}: 배로만 가는 자리가 아님`);
   assert.ok(window.FieldWorld.isWalkable(map, ball, margin), `${label}: 걸어갈 수 있는 칸`);
-  assert.ok(!window.FieldWorld.isCovered(map, ball) && !window.FieldWorld.exitAt(map, ball), `${label}: 나무·지붕·출구에 가리지 않음`);
+  assert.ok(!window.FieldWorld.isCovered(map, ball) && !window.FieldWorld.isTallGrass(map, ball) && !window.FieldWorld.exitAt(map, ball), `${label}: 나무·지붕·높은 풀·출구에 가리지 않음`);
   assert.ok(hunt.ballOnScreen(view, sizes, ball, hunt.NO_INSETS), `${label}: 화면 안`);
   assert.ok(!hunt.ballUnderHud(view, sizes, ball, hunt.hudRects(view)), `${label}: 버튼·미니맵 밑이 아님`);
 }
@@ -107,10 +107,10 @@ test('희귀·전설을 찾는 동안 금색 볼이 늘 하나, 땅 위 보이�
     assert.equal(play.hunt.region, region);
     const label = `${region} ${id} ${width}×${height} 씨앗 ${seed}`;
     assertShown(play, label);
-    // 서 있는 동안 굴러다녀도 화면 밖으로 나가지 않는다
+    // 서 있는 동안 굴러다녀도 화면 밖이나 높은 풀 속으로 들어가지 않는다
     const { view, sizes, margin } = play.hunt.measure();
     for (let step = 0; step < 300; step++) play.hunt.updateBalls(1 / 30, view, margin, play.hunt.NO_INSETS, sizes);
-    assert.ok(play.hunt.ballOnScreen(view, sizes, play.hunt.field.balls[0], play.hunt.NO_INSETS), `${label}: 10초 뒤에도 화면 안`);
+    assertShown(play, `${label}, 10초 뒤`);
     // 금색 볼도 빨간 볼도, 만나고 돌아오면 다시 하나씩 보인다
     for (const index of [0, 1]) { play.hunt.touch(index); play.hunt.fieldScreen(); assertShown(play, `${label} 볼 ${index} 배틀 뒤`); }
   }

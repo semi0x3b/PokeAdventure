@@ -1000,14 +1000,14 @@
     else if (field.hunting) field.balls[0].gold = Math.random() < goldChance();
     field.hunting = hunting;
   }
-  // 금색 볼이 화면 밖이거나 버튼·말풍선·동행에 가리면 보이는 자리로 옮긴다. 필드 화면을 그린 뒤라 버튼·미니맵 자리를 잴 수 있다.
+  // 금색 볼이 화면 밖이거나 높은 풀·버튼·말풍선·동행에 가리면 보이는 자리로 옮긴다. 필드 화면을 그린 뒤라 버튼·미니맵 자리를 잴 수 있다.
   function showHuntBall(canvas) {
     if (!field.hunting) return;
     const view = fieldView(canvas.clientWidth || window.innerWidth || 1, canvas.clientHeight || window.innerHeight || 1);
     const sizes = actorSizes(view), insets = safeInsets(view.width, view.height);
     frameStart(view);
     const ball = field.balls[0], covers = crowdRects(view, sizes);
-    if (ballOnScreen(view, sizes, ball, insets) && !ballUnderHud(view, sizes, ball, [...hudRects(view), ...covers])) return;
+    if (ballOnScreen(view, sizes, ball, insets) && !FieldWorld.isTallGrass(fieldMap(), ball) && !ballUnderHud(view, sizes, ball, [...hudRects(view), ...covers])) return;
     placeBall(ball, view, walkMargin(view, sizes, insets), insets, sizes, covers);
   }
   // from: 출구로 넘어왔으면 떠나온 지역. 그 지역으로 돌아가는 출구 앞에서 지도 안쪽을 보고 선다.
@@ -4329,8 +4329,9 @@
     const keepAway = sizes.tile * 1.5;
     const fromPlayer = point => Math.hypot((point.x - field.player.x) * view.size, (point.y - field.player.y) * view.size);
     const approaches = (from, to) => fromPlayer(to) < keepAway && fromPlayer(to) < fromPlayer(from);
-    // 찾는 금색 볼은 보이는 동안 스스로 화면 밖으로 굴러 나가지 않는다(트레이너가 걸어 멀어지면 화면 밖이 될 수 있다).
-    const rollsAway = (ball, to) => field.hunting && ball === field.balls[0] && ballOnScreen(view, sizes, ball, insets) && !ballOnScreen(view, sizes, to, insets);
+    // 찾는 금색 볼은 보이는 동안 스스로 화면 밖이나 높은 풀 속으로 굴러 들어가지 않는다(트레이너가 걸어 멀어지면 화면 밖이 될 수 있다).
+    const inSight = point => ballOnScreen(view, sizes, point, insets) && !FieldWorld.isTallGrass(map, point);
+    const rollsAway = (ball, to) => field.hunting && ball === field.balls[0] && inSight(ball) && !inSight(to);
     for (const ball of field.balls) {
       ball.spawn = Math.min(1, ball.spawn + dt * 2.5);
       // 물 위 볼은 사방이 물인 칸 안에서 천천히 떠다닌다(구르지 않고 둥실).

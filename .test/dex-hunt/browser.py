@@ -63,6 +63,11 @@ def settled(page):
     page.wait_for_function("() => !window.SceneFX?.active", timeout=20000)
 
 
+def hint_drawn(page):
+    page.wait_for_function("() => { const images = [...document.querySelectorAll('.dex-hint img')]; return images.length && images.every(image => image.complete && image.naturalWidth); }", timeout=20000)
+    page.wait_for_timeout(700)
+
+
 def open_hint(page, pokemon, gen=1):
     if page.evaluate("() => document.body.dataset.screen") == 'field':
         page.locator('.topbar [data-action=menu]').first.click()
@@ -75,7 +80,7 @@ def open_hint(page, pokemon, gen=1):
         page.locator(f'[data-gen="{gen}"]').first.click()
     page.locator(f'.dex-entry[data-pokemon="{pokemon}"]').click()
     page.locator('.dex-hint-go').wait_for()
-    page.wait_for_timeout(700)
+    hint_drawn(page)
 
 
 def go(page):
@@ -129,7 +134,7 @@ def shots(browser, size, results):
     page.locator('.close-button').click()
     page.locator('.dex-entry[data-pokemon="249"]').click()
     page.locator('.dex-hint.is-locked').wait_for()
-    page.wait_for_timeout(700)
+    hint_drawn(page)
     page.screenshot(path=str(OUT / f'{size}-hint-locked.png'))
     rows['errors2'] = errors
     context.close()
