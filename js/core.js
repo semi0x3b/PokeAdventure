@@ -401,11 +401,19 @@
     return { yardsOpen: [...opened, id], yardKeySpent: { ...yardKeySpending(state), [id]: cost } };
   }
   // 같은 수첩의 개방을 합친다. 이미 열린 같은 마을의 지출은 저장된 쪽(동기화에서는 서버)을 우선한다.
-  // 다른 기기에 없던 마을의 배치는 남긴다. 같은 마을의 배치는 기존 설정 시각을 따르고 빈 배열도 반영한다.
+  // 다른 기기에 없던 마을의 배치는 남기되, 나중에 바꾼 쪽이 이미 다른 마당에 둔 친구는 뺀다(한 친구가 두 마당에 생기지 않게).
+  // 같은 마을의 배치는 기존 설정 시각을 따르고 빈 배열도 반영한다.
   function mergeYardProgress(saved, incoming) {
     const [newer, older] = (incoming.preferencesUpdatedAt || 0) > (saved.preferencesUpdatedAt || 0) ? [incoming, saved] : [saved, incoming];
     const progress = {};
-    if (newer.yards || older.yards) progress.yards = copyYards({ ...older.yards, ...newer.yards });
+    if (newer.yards || older.yards) {
+      const placed = new Set([newer.yard || [], ...Object.values(newer.yards || {})].flat());
+      const unplaced = ids => ids.filter(id => !placed.has(id));
+      const olderYards = Object.entries(older.yards || {}).map(([key, ids]) => [key, unplaced(ids)]);
+      // 풀밭을 한 번도 고르지 않은 쪽이 나중이면 풀밭은 먼저 쪽 것을 쓴다.
+      if (!Array.isArray(newer.yard) && Array.isArray(older.yard)) progress.yard = unplaced(older.yard);
+      progress.yards = copyYards({ ...Object.fromEntries(olderYards), ...newer.yards });
+    }
     if (saved.yardsOpen || incoming.yardsOpen) {
       const spent = { ...yardKeySpending(incoming), ...yardKeySpending(saved) };
       progress.yardsOpen = Object.keys(spent).sort();

@@ -28,18 +28,27 @@
         : `<span class="furniture-anchor" style="${css}">${image(id)}</span>`;
     }).join('');
   }
-  function yardPlot(layout, state, theme, layer) {
-    const size = R.yardSize(state, theme);
-    const { left, right, top, bottom } = layout.walk;
-    const unit = Math.max(1, Math.floor(Math.min((right - left) * .64 / 5, (bottom - top) * .67 / 5)));
-    const plotLeft = Math.round((left + right - unit * 4) / 2);
-    const plotTop = Math.round(top + (bottom - top - unit * 5) * .44);
-    const plot = { left: plotLeft, top: plotTop, right: plotLeft + unit * size.columns, bottom: plotTop + unit * size.rows };
-    layer.innerHTML = placed(state, theme).length || R.yardStage(state, theme) ? `
-      <div class="furniture-ground-plot" style="--plot-x:${plotLeft}px;--plot-y:${plotTop}px;--cell:${unit}px;--cols:${size.columns};--rows:${size.rows};--board:url('${board(theme)}')">
-        ${anchors(state, theme, false)}
-      </div>` : '';
-    return plot;
+  // 마당 화면에서 가구 칸(5열 × 5줄)이 놓이는 자리. 넓힌 단계와 상관없이 같아 놓은 가구가 움직이지 않는다.
+  function yardCells(layout) {
+    const { left, right, top, bottom, reach } = layout.plot || layout.walk;
+    const room = Math.min((right - left) * .64 / 5, (bottom - top) * .67 / 5);
+    // 구름 섬(reach)에서는 가구가 놓이는 셋째~다섯째 열이 섬 가운데에 온다. 다른 마을처럼 두면 다섯째 열이 하늘에 걸린다.
+    const cell = Math.max(1, Math.floor(reach ? Math.min(room, reach / 1.8) : room));
+    const before = reach ? 7 : 4;
+    return { cell, left: Math.round((left + right - cell * before) / 2), top: Math.round(top + (bottom - top - cell * 5) * .44) };
+  }
+  // 가구를 마을 바닥에 바로 놓고 그림의 화면 상자를 돌려준다(css .furniture-anchor 의 그림 크기와 같다). 칸과 넓힌 자리는 「꾸미기」에서만 보인다.
+  function placeInYard(layout, state, theme, layer) {
+    const { cell, left, top } = yardCells(layout);
+    const here = placed(state, theme);
+    layer.innerHTML = here.length ? `<div class="furniture-on-ground" style="--plot-x:${left}px;--plot-y:${top}px;--cell:${cell}px;--cols:5;--rows:5">${anchors(state, theme, false)}</div>` : '';
+    return here.map(([id, move]) => {
+      const item = F[id];
+      const size = Math.min(item.width * .9, 1) * cell;
+      const x = left + (move[2] % 5 + item.width / 2) * cell - size / 2;
+      const y = top + (Math.floor(move[2] / 5) + item.height / 2) * cell - size / 2;
+      return { left: x, right: x + size, top: y, bottom: y + size };
+    });
   }
 
   function mount(container, { storage, theme, leave, start = 'decorate', notify, sound }) {
@@ -239,5 +248,5 @@
       }
     };
   }
-  root.FurnitureScene = { mount, yardPlot };
+  root.FurnitureScene = { mount, placeInYard, yardCells };
 })(window);

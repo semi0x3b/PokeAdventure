@@ -602,6 +602,14 @@
       return furniture && { patch: { furniture }, requireSave: true };
     });
   }
+  // 두 마당을 함께 바꾸는 저장(js/yard.js swapYards). 다른 창이 먼저 저장한 기록까지 합친 최신 기록으로 계산하고,
+  // 저장하지 못하면 아무 마당도 바꾸지 않는다. change 가 바꿀 것이 없다고 하면(null) 저장하지 않는다.
+  function updateYards(change) {
+    return updateProgress(current => {
+      const patch = change(current);
+      return patch && { patch, preferences: true, requireSave: true };
+    });
+  }
   function addPlayTime(playId, elapsed) {
     return updateProgress(current => {
       const limit = current.playLimit;
@@ -790,7 +798,7 @@
   });
   root.addEventListener('online', () => { void refresh().catch(() => {}); });
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
-  root.GameStorage = { init, authenticate, update, sync, refresh, logout, reset, confirmRemove, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
+  root.GameStorage = { init, authenticate, update, updateYards, sync, refresh, logout, reset, confirmRemove, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
     validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
     // 잠금 해제 없이 고르기 화면에 쓸 칸 id·별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.

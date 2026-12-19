@@ -69,7 +69,7 @@ def capture(page, output, label):
       await document.fonts.ready;
       const visible = Array.from(document.querySelectorAll('img')).filter(img =>
         img.offsetWidth && (img.src.startsWith(location.origin) || img.closest('.yard-feed-button')));
-      const styled = Array.from(document.querySelectorAll('.furniture-art, .furniture-grid, .furniture-ground-plot')).map(el => {
+      const styled = Array.from(document.querySelectorAll('.furniture-art, .furniture-grid')).map(el => {
         const style = getComputedStyle(el).backgroundImage;
         const url = style.match(/url\("([^"]+)"\)/)?.[1];
         if (!url) throw new Error('마당 그림 주소 없음');
@@ -200,7 +200,6 @@ def main():
                 page.locator("[data-yard-theme=meadow]").click()
                 page.locator(".yard-screen").wait_for()
                 if version == "after" and generation == 1:
-                    assert page.locator(".yard-decorate-note").is_visible()
                     assert page.locator(".yard-decorate").is_hidden()
                 capture(page, args.output, f"gen{generation}-{version}-yard")
                 page.close()
