@@ -570,9 +570,14 @@
 .yard-tile { min-height: 0; overflow: hidden; animation: yard-tile-in .35s ease-out backwards; animation-delay: calc(var(--order) * 30ms); }
 @keyframes yard-tile-in { from { transform: scale(.85); opacity: 0; } }
 .yard-tile-art, .yard-tile-lock { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; height: 0; }
-.yard-tile-lock { position: relative; overflow: hidden; }
+/* 그림은 칸 위 끝에 붙인다: Safari 26.0 은 가운데 맞춤(place-items)이면 잠긴 칸 그림을 아래로 밀어 위쪽이 비었다. */
+.yard-tile-lock { position: relative; overflow: hidden; align-items: start; }
 .yard-tile-lock img { width: 100%; height: 100%; object-fit: cover; object-position: center 40%; opacity: .45; filter: saturate(.5); }
 :is([data-yard-theme="pond"], [data-yard-theme="harbor"], [data-yard-theme="train"]) :is(.yard-tile-lock img, img.yard-tile-art) { object-position: center 26%; }
+/* 2~4세대 마을 판은 물건이 위쪽에 모여 있어, 카드 그림이 옆으로 긴 폰·가로 화면에서는 같은 자리를 보여 준다(아이패드 세로는 다 보인다). */
+@media (orientation: landscape), (max-width: 720px) {
+  :is([data-yard-theme="picnic"], [data-yard-theme="treehouse"], [data-yard-theme="coral"], [data-yard-theme="hotSpring"], [data-yard-theme="lantern"], [data-yard-theme="observatory"]) img.yard-tile-art { object-position: center 26%; }
+}
 .yard-tile-lock .ui-icon { position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; }
 .yard-unlock-art {
   display: block;
