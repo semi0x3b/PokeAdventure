@@ -446,17 +446,17 @@ def sync_flow(browser, new, size, shots):
 
 
 def lock_flow(browser, new, size, shots):
-    """1시간 유휴 잠금·로그아웃·놀이 한도 쉼 뒤에도 처음 화면 → 「모험 시작」 → 수첩 고르기 흐름인지."""
+    """날짜가 바뀐 뒤 유휴 잠금·로그아웃·놀이 한도 쉼 뒤에도 처음 화면 → 「모험 시작」 → 수첩 고르기 흐름인지."""
     made, page = context(browser, size, clock=True)
     page.goto(new, wait_until='domcontentloaded')
     locked(page)
     make(page, '연우', [25, 1])
     page.reload(wait_until='domcontentloaded')
     page.locator('.title-scene:not(.is-locked) .title-trainer').wait_for()
-    check(size, '1시간 안에 다시 불러오면 잠금 없이 열린 처음 화면', page.evaluate('GameStorage.user?.name') == '연우')
-    page.clock.fast_forward('01:01:00')
+    check(size, '같은 날 다시 불러오면 잠금 없이 열린 처음 화면', page.evaluate('GameStorage.user?.name') == '연우')
+    page.clock.fast_forward('25:00:00')
     locked(page)
-    check(size, '1시간 넘게 안 쓰면 잠긴 처음 화면(잠금 카드 없음)', page.evaluate('GameStorage.user') is None and page.locator('.parent-lock, .modal').count() == 0)
+    check(size, '다음 날까지 안 쓰면 잠긴 처음 화면(잠금 카드 없음)', page.evaluate('GameStorage.user') is None and page.locator('.parent-lock, .modal').count() == 0)
     press_start(page)
     page.locator('.modal--notebooks').wait_for()
     check(size, '유휴 잠금 뒤 「모험 시작」 → 「누구 수첩을 열까요?」', page.locator('#modal-title').text_content() == '누구 수첩을 열까요?')
@@ -464,6 +464,8 @@ def lock_flow(browser, new, size, shots):
     # 로그아웃(설정).
     open_notebook(page, '연우')
     home(page)
+    # 날짜가 바뀌어 저절로 뜬 오늘 도장판.
+    page.locator('.modal--stamps [data-action=close-modal]').click()
     page.locator('.settings-button').click()
     page.locator('.modal--settings details[data-group=notebook] summary').click()
     page.locator('.modal--settings [data-action=logout]').click()

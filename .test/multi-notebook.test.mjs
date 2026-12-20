@@ -123,7 +123,7 @@ test('한 칸이 깨져도 다른 수첩은 열리고, 깨진 칸은 이름 없�
   assert.equal(t.values.get(second), '{"broken":true}'); assert.equal(slots(t.values).length, 3);
 });
 
-test('1시간 안에 다시 불러오면 마지막에 연 수첩을 이어서 열고, 다른 창의 로그아웃은 그 유지 기록을 지우지 않는다', async () => {
+test('다시 불러오면 마지막에 연 수첩을 이어서 열고, 다른 창의 로그아웃은 그 유지 기록을 지우지 않는다', async () => {
   const t = await device(['연우', '서아']);
   const a = tab(t.values); await a.storage.init();
   await a.storage.authenticate('login', '연우', PIN, false, '');
@@ -133,15 +133,15 @@ test('1시간 안에 다시 불러오면 마지막에 연 수첩을 이어서 �
   await b.storage.authenticate('login', '서아', PIN, false, b.storage.notebooks[1].id);
   b.storage.update({ caught: [25] });
   assert.equal(JSON.parse(t.values.get(UNLOCK_KEY)).name, '서아');
-  assert.deepEqual(Object.keys(JSON.parse(t.values.get(UNLOCK_KEY))).sort(), ['expiresAt', 'lastActive', 'lockVersion', 'name'], '유지 칸 모양은 옛 버전 그대로');
+  assert.deepEqual(Object.keys(JSON.parse(t.values.get(UNLOCK_KEY))).sort(), ['expiresAt', 'lastActive', 'lockVersion', 'name', 'openedDay'], '유지 칸은 옛 버전이 읽는 네 값에 비밀번호로 연 날짜만 더한다');
   // 연우 창이 잠겨도(다른 창이 로그아웃시킴) 서아 창의 유지 기록은 남는다.
   a.fire('storage', { key: KEY });
   assert.equal(a.storage.user, null);
   assert.equal(JSON.parse(t.values.get(UNLOCK_KEY)).name, '서아');
   const reload = tab(t.values); reload.clock.now = START + 2 * 60000; await reload.storage.init();
   assert.equal(reload.storage.user.name, '서아'); assert.deepEqual(plain(reload.storage.state.caught), [25]);
-  const late = tab(t.values); late.clock.now = START + HOUR + 3 * 60000; await late.storage.init();
-  assert.equal(late.storage.user, null, '1시간이 지나면 잠금');
+  const late = tab(t.values); late.clock.now = START + 24 * HOUR; await late.storage.init();
+  assert.equal(late.storage.user, null, '다음 날이면 잠금');
 });
 
 test('다른 창이 수첩을 만들거나 지우면 잠긴 창은 목록을 다시 그리라고 알리고, 열린 창은 자기 수첩 칸만 따른다', async () => {
@@ -261,7 +261,7 @@ test('이전 버전(1.12.2)으로 되돌려도 첫 수첩이 열리고 둘째 �
   await now.storage.authenticate('login', '연우', PIN, false, '');
   now.storage.update({ caught: [25, 7] });
   const secondSaved = now.values.get(second);
-  // 1시간 안에 옛 버전으로 다시 불러오면 열려 있던 첫 수첩을 이어서 연다(유지 칸 모양이 같다).
+  // 1시간 안에 옛 버전으로 다시 불러오면 열려 있던 첫 수첩을 이어서 연다(옛 버전은 유지 칸의 openedDay 를 읽지 않는다).
   const resumed = tab(now.values, old); resumed.clock.now = START + 5 * 60000; await resumed.storage.init();
   assert.equal(resumed.storage.user?.name, '연우'); assert.deepEqual(plain(resumed.storage.state.caught), [7, 25]);
   await resumed.storage.logout();

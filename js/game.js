@@ -3869,13 +3869,13 @@
   window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
   window.addEventListener('blur', () => { keys.clear(); checkpointPlayTime(true); });
   window.addEventListener('focus', () => { checkpointPlayTime(); enforcePlayLimit(); });
-  // 마지막으로 쓴 시각(조작·화면 내림)에서 1시간(S.IDLE_LOCK_MS, js/storage.js)이 지나야 부모 잠금을 다시 건다.
-  // 그 안이면 다른 앱에 다녀오거나 iOS 가 페이지를 다시 불러와도(S.init 이 이어서 연다) 바로 이어서 한다.
+  // 비밀번호로 연 날에는 잠그지 않고, 날짜가 바뀐 뒤 마지막으로 쓴 시각(조작·화면 내림)에서 1시간이 지나면 부모 잠금을 건다(S.idle, js/storage.js).
+  // 그 전이면 다른 앱에 다녀오거나 iOS 가 페이지를 다시 불러와도(S.init 이 이어서 연다) 바로 이어서 한다.
   function lockIfIdle() { if (S.user && !sessionLocked && S.idle()) void lockSession(); }
   function noteActivity(flush = false) { lockIfIdle(); if (!sessionLocked) S.touch(flush); }
   for (const name of ['pointerdown', 'pointermove', 'touchstart', 'wheel']) document.addEventListener(name, () => noteActivity(), { capture: true, passive: true });
   window.setInterval?.(lockIfIdle, 30 * 1000);
-  // 화면을 내릴 때도 쓴 것으로 치고 바로 남긴다(내린 채 앱이 정리돼도 그 시각부터 1시간).
+  // 화면을 내릴 때도 쓴 것으로 치고 바로 남긴다(내린 채 앱이 정리돼도 그 시각부터 센다).
   document.addEventListener('visibilitychange', () => {
     keys.clear();
     if (document.hidden) {
@@ -3888,7 +3888,7 @@
     }
   }, true);
   window.addEventListener('pagehide', () => { playPageHidden = true; checkpointPlayTime(true); noteActivity(true); }, true);
-  // 뒤로 가기로 메모리 화면이 복원될 때도 같은 1시간 기준.
+  // 뒤로 가기로 메모리 화면이 복원될 때도 같은 기준.
   window.addEventListener('pageshow', () => { playPageHidden = false; lockIfIdle(); checkpointPlayTime(); enforcePlayLimit(); });
   // 캔버스 크기는 레이아웃 크기(clientWidth)로 잰다. 들어올 때 줌아웃(transform) 중에도 지도 배율이 바뀌지 않게 한다.
   function canvasContext(canvas) {
@@ -5250,6 +5250,6 @@
   title();
   musicForScreen();
   requestAnimationFrame(frame);
-  // 1시간 안에 쓴 수첩이면 S.init 이 이어서 연다(다시 불러온 페이지).
+  // 오늘 비밀번호로 열었거나 1시간 안에 쓴 수첩이면 S.init 이 이어서 연다(다시 불러온 페이지).
   void S.init().then(()=>{booted=true;if(S.user&&sessionLocked&&screen==='title'){sessionLocked=false;render();musicForScreen();return;}updateHeader();if(screen==='title')title();});
 })();
