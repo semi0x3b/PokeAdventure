@@ -144,19 +144,31 @@ test('숫자판 입력·폼 제출을 유지하고 PIN 은 저장하지 않으�
  await h.choose();assert.equal(data.storage.user.name,'별수첩');
  assert.deepEqual([...data.values.keys()].filter(key=>key!==DEVICE_KEY),[UNLOCK_KEY],'기본 체크는 별도 이름·PIN 값을 저장하지 않음');
  const unlocked=data.values.get(UNLOCK_KEY);assert.doesNotMatch(unlocked,/2468|hash|salt|pin/i);
- const fresh=await realStorage(data.values);assert.equal(fresh.storage.user?.name,'별수첩','1시간 안에 다시 불러오면 이어서');
+ const fresh=await realStorage(data.values);assert.equal(fresh.storage.user?.name,'별수첩','다시 불러오면 이어서');
  assert.equal(JSON.parse(data.values.get(DEVICE_KEY)).credential.pin,undefined);
 });
 
-// 잠금 해제 유지(2026-11-30 「1시간 이상 되면 잠그게」): 실제 storage.js 와 같은 시계로 화면을 돌린다.
-async function unlockedGame(){
- const clock={now:Date.parse('2026-11-30T03:00:00Z')},start=clock.now;
+// 잠금 해제 유지(lat.md/password-once-a-day-2026-12-20.md): 실제 storage.js 와 같은 시계로 화면을 돌린다.
+// 기본 시작은 한국 시간 23:30 — 1시간 기준은 자정을 넘긴 뒤에만 잠근다. 낮(NOON)에 시작하면 그날은 잠그지 않는다.
+const LATE='2026-11-30T14:30:00Z',NOON='2026-11-30T03:00:00Z';
+async function unlockedGame(from=LATE){
+ const clock={now:Date.parse(from)},start=clock.now;
  const data=await realStorage(new Map(),clock);await data.storage.authenticate('register','별수첩','2468');
  const h=gameHarness(data.storage,data.values,clock);h.game.unlock();
  return {h,data,clock,at:minutes=>h.setTime(start+minutes*MINUTE)};
 }
 
-test('1시간 미만 무입력은 유지하고 1시간부터 부모 잠금을 건다',async()=>{
+test('비밀번호로 연 날에는 몇 시간을 안 쓰거나 화면을 내렸다 올려도 잠그지 않고, 자정이 되면 잠근다',async()=>{
+ const {h,at}=await unlockedGame(NOON);
+ at(5*60);await h.tick();assert.equal(h.game.locked,false,'5시간 무입력');
+ h.document.hidden=true;await h.documentEvent('visibilitychange');
+ at(11*60);h.document.hidden=false;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,false,'6시간 내려 둠');
+ await h.windowEvent('pageshow',{persisted:true});assert.equal(h.game.locked,false,'뒤로 가기 복원');
+ at(12*60-1);await h.tick();assert.equal(h.game.locked,false,'23:59');
+ at(12*60);await h.tick();assert.equal(h.game.locked,true,'6시간 전에 쓰고 자정을 넘김');assert.equal(h.storage.user,null);
+});
+
+test('자정을 넘긴 뒤 1시간 미만 무입력은 유지하고 1시간부터 부모 잠금을 건다',async()=>{
  const {h,at}=await unlockedGame();
  at(59);await h.tick();assert.equal(h.game.locked,false);
  at(60);await h.tick();assert.equal(h.game.locked,true);assert.equal(h.storage.user,null);
@@ -171,10 +183,10 @@ test('포인터·터치·휠·키보드 입력은 무입력 기준을 갱신한�
  }
 });
 
-test('화면을 내렸다 59분 뒤 올리면 그대로, 61분 뒤 올리면 잠근다',async()=>{
+test('자정을 넘겨 화면을 내렸다 59분 뒤 올리면 그대로, 61분 뒤 올리면 잠근다',async()=>{
  const {h,at,data}=await unlockedGame();
  at(1);h.document.hidden=true;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,false);
- assert.equal(JSON.parse(data.values.get(UNLOCK_KEY)).lastActive,Date.parse('2026-11-30T03:01:00Z'),'내린 시각을 바로 남김');
+ assert.equal(JSON.parse(data.values.get(UNLOCK_KEY)).lastActive,Date.parse('2026-11-30T14:31:00Z'),'내린 시각을 바로 남김');
  at(60);h.document.hidden=false;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,false,'59분');
  h.document.hidden=true;await h.documentEvent('visibilitychange');
  at(121);h.document.hidden=false;await h.documentEvent('visibilitychange');assert.equal(h.game.locked,true,'61분');
@@ -189,7 +201,7 @@ test('배경 복귀 직후 입력이 와도 이미 지난 1시간 잠금을 건�
  }
 });
 
-test('뒤로 가기로 복원된 페이지도 1시간 기준, 로그아웃은 바로 잠그고 다시 불러와도 잠겨 있다',async()=>{
+test('자정을 넘겨 뒤로 가기로 복원된 페이지도 1시간 기준, 로그아웃은 바로 잠그고 다시 불러와도 잠겨 있다',async()=>{
  const {h,at}=await unlockedGame();
  at(30);await h.windowEvent('pageshow',{persisted:true});assert.equal(h.game.locked,false);
  at(91);await h.windowEvent('pageshow',{persisted:true});assert.equal(h.game.locked,true);

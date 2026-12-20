@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const context = { window: {} };
 vm.createContext(context);
-for (const file of ['js/data/pokemon.js', 'js/core.js', 'js/data/field-sprites.js', 'js/yard.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+for (const file of ['js/data/pokemon.js', 'js/core.js', 'js/data/field-sprites.js', 'js/data/yard-boards.js', 'js/yard.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
 const Y = context.window.YardScene;
 const SPRITES = context.window.FIELD_SPRITES;
 const plain = value => JSON.parse(JSON.stringify(value));

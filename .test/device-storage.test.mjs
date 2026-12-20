@@ -27,7 +27,7 @@ function harness(values=new Map(),options={}){
 async function registered(values=new Map()) {const h=harness(values);await h.storage.init();await h.storage.authenticate('register',NAME,PIN);return h;}
 
 // 암호 계산은 실제 WebCrypto를 사용한다. 테스트용 빠른 해시로 교체하지 않는다.
-test('1시간 넘게 안 쓴 뒤 새로 열면 부모 잠금으로 시작하고 이름·PIN 인증 뒤 오늘 도장과 기기 기록을 쓴다',async()=>{
+test('날짜가 바뀌고 1시간 넘게 안 쓴 뒤 새로 열면 부모 잠금으로 시작하고 이름·PIN 인증 뒤 오늘 도장과 기기 기록을 쓴다',async()=>{
   const first=await registered();assert.equal(first.storage.user.name,NAME);assert.deepEqual(plain(first.storage.state.stamps),['2026-11-17']);
   first.storage.update({caught:[25],companions:[25],companion:25},true);
   const second=harness(first.values);second.setTime(START+HOUR);await second.storage.init();assert.equal(second.storage.user,null);assert.deepEqual(plain(second.storage.state.caught),[]);assert.equal(second.storage.hasAccount,true);
@@ -324,12 +324,12 @@ test('쓴 낱말 수의 기기별 칸(wordsByDevice)은 저장·병합·백업�
 });
 function vmRules(){const context=vm.createContext({window:{}});vm.runInContext(rules,context);return context.window.GameRules;}
 
-// 잠금 해제 유지(2026-11-30): iOS 가 내려 둔 탭을 다시 불러와도 마지막으로 쓴 시각에서 1시간 안이면 이어서 연다.
-test('다시 불러온 페이지는 마지막으로 쓴 시각에서 1시간 안이면 이어서 열고, 1시간이 지나면 잠근다',async()=>{
+// 잠금 해제 유지(lat.md/password-once-a-day-2026-12-20.md). 이 파일의 START 는 한국 시간 23:59 라 1분 뒤면 날짜가 바뀐다. 같은 날 규칙은 .test/password-once-a-day.test.mjs.
+test('날짜가 바뀐 뒤 다시 불러온 페이지는 마지막으로 쓴 시각에서 1시간 안이면 이어서 열고, 1시간이 지나면 잠근다',async()=>{
   const first=await registered();first.storage.update({caught:[25]});
   assert.equal(first.storage.IDLE_LOCK_MS,HOUR,'1시간 값은 storage.js 한 곳');
   const saved=JSON.parse(first.values.get(UNLOCK_KEY));
-  assert.deepEqual(Object.keys(saved).sort(),['expiresAt','lastActive','lockVersion','name'],'비밀번호·해시는 남기지 않음');
+  assert.deepEqual(Object.keys(saved).sort(),['expiresAt','lastActive','lockVersion','name','openedDay'],'비밀번호·해시는 남기지 않음');
   assert.equal(saved.expiresAt,START+HOUR);
   for(const [after,open] of [[30*MINUTE,true],[59*MINUTE,true],[HOUR,false],[61*MINUTE,false]]){
     const page=harness(new Map(first.values));page.setTime(START+after);await page.storage.init();
@@ -339,7 +339,7 @@ test('다시 불러온 페이지는 마지막으로 쓴 시각에서 1시간 안
   }
 });
 
-test('화면을 만지거나 내리면 그 시각부터 다시 1시간이고, 내릴 때는 바로 남긴다',async()=>{
+test('날짜가 바뀐 뒤에는 화면을 만지거나 내리면 그 시각부터 다시 1시간이고, 내릴 때는 바로 남긴다',async()=>{
   const h=await registered();
   h.setTime(START+50*MINUTE);h.storage.touch(true);
   assert.equal(JSON.parse(h.values.get(UNLOCK_KEY)).lastActive,START+50*MINUTE);
@@ -372,4 +372,21 @@ test('로그아웃하면 1시간 안에 다시 불러와도 잠기고, 저장값
 test('다른 창에서 로그아웃하면 이 창도 잠기고 남은 해제 값을 지운다',async()=>{
   const a=await registered(),b=harness(a.values);await b.storage.init();assert.equal(b.storage.user?.name,NAME);
   await a.storage.logout();b.fire('storage',{key:KEY});assert.equal(b.storage.user,null);assert.equal(a.values.has(UNLOCK_KEY),false);
+});
+
+test('두 마당을 함께 바꾸는 저장은 다른 창이 먼저 저장한 기록 위에서 계산하고, 저장하지 못하면 아무 마당도 바꾸지 않는다',async()=>{
+  const first=await registered();
+  first.storage.update({caught:[1,2,3],yard:[1],yards:{snow:[2]}},true);
+  const second=harness(first.values);await second.storage.init();await second.storage.authenticate('login',NAME,PIN);
+  first.setTime(START+1000);first.storage.update({yard:[1,3]},true);
+  const seen=[];
+  assert.equal(second.storage.updateYards(state=>{seen.push(...plain(state.yard));return null;}),false);
+  assert.deepEqual(seen,[1,3],'먼저 저장한 창의 목록');
+  second.setBlocked(true);
+  const trade=()=>({yard:[2,3],yards:{snow:[1]}});
+  assert.equal(second.storage.updateYards(trade),false);
+  assert.deepEqual(plain([second.storage.state.yard,second.storage.state.yards]),[[1,3],{snow:[2]}]);
+  second.setBlocked(false);second.setTime(START+2000);
+  assert.equal(second.storage.updateYards(trade),true);
+  assert.deepEqual([second.disk().state.yard,second.disk().state.yards],[[2,3],{snow:[1]}]);
 });

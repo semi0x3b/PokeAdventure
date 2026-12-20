@@ -123,7 +123,8 @@
 .jump-levels { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-m); }
 .jump-levels button { padding: 0 var(--gap-s); }
 .jump-start { font-size: var(--fs-xl); box-shadow: var(--press-strong); }
-.jump-screen[data-phase="running"] .jump-actions { display: none; }
+/* 자리는 그대로 둔다: 바닥 그림이 버튼 자리를 재서(js/jump-run.js coveredBoxes) 비운다. */
+.jump-screen[data-phase="running"] .jump-actions { visibility: hidden; }
 @media (orientation: portrait) and (max-width: 720px) {
   .jump-actions { grid-template-columns: minmax(0, 1fr); }
   .jump-screen[data-phase="running"] .jump-count { font-size: 56px; }

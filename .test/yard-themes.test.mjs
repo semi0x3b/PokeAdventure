@@ -7,6 +7,7 @@ const context = { window: {} };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('js/data/pokemon.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/core.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('js/data/yard-boards.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('js/yard.js', 'utf8'), context);
 const Y = context.window.YardScene;
 const R = context.window.GameRules;

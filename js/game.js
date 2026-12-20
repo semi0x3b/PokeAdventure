@@ -41,6 +41,7 @@
   let yardSession = null;
   let jumpSession = null;
   let yardTheme = 'meadow';
+  let yardMeals = null; // 지금 마당에서 더 줄 수 있는 먹이(js/yard.js mealsFor)
   let furnitureSession = null;
   let dailyPractice = null;
   let answerMotionId = 0;
@@ -518,6 +519,7 @@
     window.VoiceGuide?.cancel();
     document.querySelector('#battle-speech')?.remove();
     screen = next;
+    yardMeals = window.YardScene?.mealsFor(yardMeals, next, yardTheme) ?? null;
     keys.clear();
     document.body.dataset.screen = next;
     render();
@@ -662,7 +664,7 @@
     answerMotionId++;travelEpoch++;
     window.SceneFX?.cancel?.();window.EncounterIntro?.clear();window.AdventureMotion?.cancel();
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
-    wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;
+    wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;yardMeals=null;
     furnitureSession?.destroy(); furnitureSession = null; dailyPractice = null;
     jumpSession?.destroy(); jumpSession = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
@@ -814,6 +816,10 @@
   function clamp(value, minimum, maximum) { return Math.max(minimum, Math.min(maximum, value)); }
   // 금색 볼이 나올 확률: 쉬움 3%·도전 6%(2026-11-13 사용자: 너무 자주 나온다, 10%·20%에서 낮춤). 볼이 새로 생길 때마다 한 번 굴린다.
   function goldChance() { return R.topDifficulty(S.state.settings) >= 2 ? 0.06 : 0.03; }
+  // 도감에서 찾으러 온 희귀·전설이 지금 지역에 나올 수 있는지(못 잡았고 세대가 열렸고 이 지역 타입). 그동안은 첫 볼이 늘 금색이다(settleHuntColors).
+  function huntingGold() {
+    return encounterTargetId !== null && R.pool(POKEMON, S.state.caught, region, true).some(pokemon => pokemon.id === encounterTargetId);
+  }
   function fieldMap() { return FieldWorld.build(region); }
   // 타일 배율: 화면 짧은 변 130px 마다 1배(2~4배, 정수). 지도가 화면보다 작아지지는 않게 한다. 거기에 확대·축소 단계를 더한다.
   function tileScale(width, height) {
@@ -939,7 +945,8 @@
     if (!spot) { placeBall(ball, view, margin, NO_INSETS, sizes); return; }
     Object.assign(ball, { x: spot.x, y: spot.y, heading: Math.random() * Math.PI * 2, turn: 1 + Math.random() * 2, roll: 0, spawn: 0, seen: false });
   }
-  function placeBall(ball, view, margin, insets, sizes) {
+  // covers: 볼을 가리는 자리(화면 px 사각형, 위쪽 버튼 말고 트레이너·동행·말풍선). 찾는 금색 볼만 넘긴다.
+  function placeBall(ball, view, margin, insets, sizes, covers = []) {
     const map = fieldMap();
     const size = view.size;
     // 보이는 화면 안쪽(지도 밖이 보이면 지도 안으로 줄인다).
@@ -950,15 +957,60 @@
       Math.min(1 - edge, field.camera.x + view.w - (insets.right + 32) / size),
       Math.min(1 - edge, field.camera.y + view.h - (insets.bottom + 24) / size),
     ];
-    const rects = hudRects(view);
+    const hud = hudRects(view), rects = [...hud, ...covers];
     let spot = null;
     for (let tries = 0; tries < 12 && !spot; tries++) {
       const point = FieldWorld.randomWalkable(map, box, margin);
       if (!point || ballUnderHud(view, sizes, point, rects) || !ballOnScreen(view, sizes, point, insets)) continue;
       if (Math.hypot((point.x - field.player.x) * size, (point.y - field.player.y) * size) > sizes.tile * 2.5) spot = point;
     }
+    // 낮은 화면·크게 확대한 화면에서 못 찾으면 보이는 칸을 모두 훑어 트레이너와 가장 먼 칸에.
+    if (!spot) spot = farthestVisibleSpot(map, view, margin, insets, sizes, hud);
     if (!spot) spot = FieldWorld.nearestWalkable(map, { x: field.player.x + sizes.tile * 3 / size, y: field.player.y }, margin);
     Object.assign(ball, { x: spot.x, y: spot.y, heading: Math.random() * Math.PI * 2, turn: 1 + Math.random() * 2, roll: 0, spawn: 0, seen: false });
+  }
+  function farthestVisibleSpot(map, view, margin, insets, sizes, rects) {
+    let spot = null, best = 0;
+    for (let cell = 0; cell < map.size * map.size; cell++) {
+      const point = { x: (cell % map.size + .5) / map.size, y: (Math.floor(cell / map.size) + .5) / map.size };
+      if (!FieldWorld.isWalkable(map, point, margin) || FieldWorld.isCovered(map, point) || FieldWorld.isTallGrass(map, point) || FieldWorld.exitAt(map, point)) continue;
+      if (!ballOnScreen(view, sizes, point, insets) || ballUnderHud(view, sizes, point, rects)) continue;
+      const distance = Math.hypot(point.x - field.player.x, point.y - field.player.y);
+      if (distance > best) { best = distance; spot = point; }
+    }
+    return spot;
+  }
+  // 트레이너 머리 위 말풍선 자리와, 트레이너부터 줄지어 선 동행까지의 자리(화면 px). 여기에 놓은 볼은 가려서 안 보인다.
+  const SAY_HALF_WIDTH = 150, SAY_HEIGHT = 100;
+  function crowdRects(view, sizes) {
+    const toScreen = point => ({ x: (point.x - field.camera.x) * view.size, y: (point.y - field.camera.y) * view.size });
+    const player = toScreen(field.player);
+    const followers = field.followers.filter(Boolean);
+    // 막 들어온 필드는 동행이 아직 없고, 걸어온 길(history) 첫 점까지 줄지어 선다.
+    const line = [player, ...(followers.length ? followers : [field.history[0]]).map(toScreen)];
+    const xs = line.map(point => point.x), ys = line.map(point => point.y);
+    return [
+      { left: player.x - SAY_HALF_WIDTH, right: player.x + SAY_HALF_WIDTH, top: player.y - sizes.trainer - SAY_HEIGHT, bottom: player.y },
+      { left: Math.min(...xs) - sizes.tile, right: Math.max(...xs) + sizes.tile, top: Math.min(...ys) - sizes.tile * 2.5, bottom: Math.max(...ys) },
+    ];
+  }
+  // 도감에서 찾으러 온 희귀·전설(huntingGold): 첫 볼을 금색으로, 나머지는 빨간색으로 둔다. 첫 볼은 바다에서도 늘 땅에 있다(물 위 볼은 마지막).
+  // 필드 화면을 그릴 때마다(도착·배틀 뒤·도감에서 돌아올 때) 부른다. 다 찾았거나 여기 안 나오면 그 볼은 원래 확률로 돌아간다.
+  function settleHuntColors() {
+    const hunting = huntingGold();
+    if (hunting) field.balls.forEach((ball, index) => { ball.gold = index === 0; });
+    else if (field.hunting) field.balls[0].gold = Math.random() < goldChance();
+    field.hunting = hunting;
+  }
+  // 금색 볼이 화면 밖이거나 높은 풀·버튼·말풍선·동행에 가리면 보이는 자리로 옮긴다. 필드 화면을 그린 뒤라 버튼·미니맵 자리를 잴 수 있다.
+  function showHuntBall(canvas) {
+    if (!field.hunting) return;
+    const view = fieldView(canvas.clientWidth || window.innerWidth || 1, canvas.clientHeight || window.innerHeight || 1);
+    const sizes = actorSizes(view), insets = safeInsets(view.width, view.height);
+    frameStart(view);
+    const ball = field.balls[0], covers = crowdRects(view, sizes);
+    if (ballOnScreen(view, sizes, ball, insets) && !FieldWorld.isTallGrass(fieldMap(), ball) && !ballUnderHud(view, sizes, ball, [...hudRects(view), ...covers])) return;
+    placeBall(ball, view, walkMargin(view, sizes, insets), insets, sizes, covers);
   }
   // from: 출구로 넘어왔으면 떠나온 지역. 그 지역으로 돌아가는 출구 앞에서 지도 안쪽을 보고 선다.
   function createField(from = null) {
@@ -1144,6 +1196,7 @@
   function fieldScreen() {
     if (!field) createField();
     field.ballHalf = 0;
+    settleHuntColors();
     // 볼에 닿자마자 배틀 배경이 바로 보이도록 이 지역 배틀 배경(가로·세로)을 미리 읽어 둔다.
     for (const shape of ['landscape', 'portrait']) spriteImage('img/battle/bg-' + region + '-' + shape + '.webp');
     const ambient = window.AmbientScene?.field?.(region) || { world: '', weather: '' };
@@ -1238,6 +1291,7 @@
       });
     }
     updateHeader();
+    showHuntBall(canvas);
   }
   // 배틀 화면 상태(게임 규칙이 아니라 보이는 방식). 문제 팝업이 열렸는지, 문제 아래 힌트, 카메라 위치, 방금 잠근 보기,
   // 등장·잡았다·도망 순간의 한 줄.
@@ -1658,6 +1712,8 @@
       const code = first.charCodeAt(0) - 0xAC00;
       return `첫 글자는 ‘${first}’${code >= 0 && code < 11172 && code % 28 ? '이야' : '야'}!`;
     }
+    // 같은 글자 만들기: 지금 만드는 글자에 받침이 있는지에 맞춘 차례.
+    if (question.build) return question.build.hints[buildProgress(question).at];
     return (sumPictured(question) && question.sumHint) || question.hint || FALLBACK_HINTS[question.area] || '천천히 다시 생각해 보자!';
   }
   function selectAnswer(index) {
@@ -1692,7 +1748,8 @@
     window.AdventureMotion?.cancel();
     const guard = () => battle === motionBattle && screen === 'battle' && S.user?.name === motionOwner && answerMotionId === motionId;
     const heartsBefore = battle.hearts;
-    const firstTry = !battle.wrong.length;
+    // 같은 글자 만들기는 글자마다 실수를 다시 세므로(battle.wrong 을 비움) 문제 전체에서 틀린 적이 있는지 따로 본다.
+    const firstTry = !battle.wrong.length && !(asked?.build && buildProgress(asked).missed);
     const right = R.answer(battle, selected, correct);
     const fled = battle.phase === 'fled';
     // 과목별 자동 조절: 문제 하나가 끝날 때(맞히거나 도망) 한 번 적는다. 처음 고른 답이 정답이면 1, 아니면 0.
@@ -1722,7 +1779,7 @@
     void playAnswer(right, fled, guard, index, markMs, asked);
   }
   async function playAnswer(right, fled, guard, index, markMs, asked) {
-    const chosen = index === null ? document.querySelector('.go-battle .gb-trace-box, .go-battle .gb-build-box') : document.querySelector(`.go-battle .gb-answer[data-answer="${index}"]`);
+    const chosen = index === null ? document.querySelector('.go-battle .gb-trace-box, .go-battle .gb-build-boxes') : document.querySelector(`.go-battle .gb-answer[data-answer="${index}"]`);
     if (chosen?.classList) {
       chosen.classList.add(right ? 'is-right' : 'is-wrong');
       if (!await pause(markMs, guard, true) || !guard()) return;
@@ -2843,67 +2900,82 @@
     if (!deferBattleStep(play)) play();
   }
   // 다 썼어요·끝까지 따라 씀: 연습장 채점(GuidedTracingPad.judge — 획을 따라 썼고 글자 밖 낙서가 적음)을 통과하면 정답, 아니면 오답(힌트를 보여 주고 다시 쓰게 한다).
-  // 같은 글자 만들기(한글 syllable-build, lat.md/syllable-build-2026-12-13.md): 낱말에서 강조한 글자를 자음판·모음판으로 차례대로 눌러 만든다.
-  // 맞는 자모는 만드는 칸에 바로 조립돼 보이고(GameRules.buildLetter), 다 만들면 따라 쓰기처럼 바로 공격한다. 틀린 자모는 칸에 넣지 않고
-  // 보기 오답과 같이 처리한다(첫 오답 힌트 줄, 둘째 오답 HP). 그 자모는 지금 칸에서만 잠그고 다음 칸으로 가면 푼다(초성에서 틀린 ㄱ 이 받침 정답일 수 있다).
-  // 누른 자모는 문제 id 별로 여기 둔다 — 오답 뒤 창을 다시 그려도 만들던 글자가 남는다. 배틀을 새로 시작하면 지운다.
+  // 같은 글자 만들기(한글 syllable-build, lat.md/syllable-build-2026-12-13.md): 그림 낱말의 모든 글자를 첫 글자부터 자음판·모음판으로 눌러 만든다
+  // (2026-12-19 세미 님 「아예 다 글자 쓰게」). 맞는 자모는 지금 글자 칸에 바로 조립돼 보이고, 글자를 다 만들면 다음 칸으로, 마지막 글자까지 만들면 바로 공격한다.
+  // 틀린 자모는 칸에 넣지 않고 보기 오답과 같이 처리한다. 실수는 글자마다 따로 센다: 그 글자의 첫 실수는 힌트 줄, 둘째 실수에 HP(규칙은 GameRules.buildPress).
+  // 진행은 문제 id 별로 여기 둔다 — 오답 뒤 창을 다시 그려도 만들던 낱말이 남는다. 배틀을 새로 시작하면 지운다.
   let building = null;
   function buildProgress(question) {
-    if (building?.id !== question.id) building = { id: question.id, made: [], locked: [] };
+    if (building?.id !== question.id) building = { id: question.id, ...R.BUILD_START };
     return building;
   }
+  // 낱말의 각 글자가 지금 글자보다 앞(다 만듦)·지금·뒤(남음) 가운데 어디인지.
+  function buildState(progress, index) { return index < progress.at ? 'is-done' : index === progress.at ? 'is-now' : 'is-next'; }
+  function buildWord(question) {
+    const progress = buildProgress(question);
+    return [...question.answer].map((letter, index) => `<span class="${buildState(progress, index)}">${escape(letter)}</span>`).join('');
+  }
   function buildArtwork(question) {
-    // name: 그림 낱말(따라 쓰기 낱말 `word` 와 겹치지 않게 다른 이름 — tools/tracing-font-characters.mjs 가 `word` 를 모은다).
-    const { name: word, at } = question.build;
-    const letters = [...word].map((letter, index) => index === at ? `<b class="gb-build-target">${escape(letter)}</b>` : `<span>${escape(letter)}</span>`).join('');
-    return `<div class="gb-build-word">${visualPicture(question.visual)}<p class="gb-build-text" style="--letter-length:${[...word].length}">${letters}</p></div>`;
+    return `<div class="gb-build-word">${visualPicture(question.visual)}<p class="gb-build-text" style="--letter-length:${[...question.answer].length}">${buildWord(question)}</p></div>`;
   }
   function buildControls(question) {
+    const { letters, keys } = question.build;
     const progress = buildProgress(question);
-    const done = progress.made.length === question.build.parts.length;
-    const letter = R.buildLetter(progress.made);
+    const done = R.buildDone(letters, progress);
+    const word = [...question.answer];
+    const made = word.map((letter, index) => index < progress.at ? letter : index === progress.at ? R.buildLetter(progress.made) : '');
+    const boxes = made.map((letter, index) => `<span class="gb-build-box ${buildState(progress, index)}">` +
+      `<span class="gb-build-letter${index === progress.at && progress.made.length === 1 ? ' is-jamo' : ''}">${letter}</span></span>`).join('');
     const key = (jamo, kind) => {
       const locked = progress.locked.includes(jamo);
       return `<button class="gb-build-key is-${kind}${locked ? ' is-locked' : ''}" type="button" data-jamo="${jamo}"${done || busy || locked ? ' disabled' : ''}><span>${jamo}</span></button>`;
     };
-    const undo = battleButton('한 칸 지우기', 'build-undo', 'undo', true).replace('<button ', `<button${!progress.made.length || done || busy ? ' disabled' : ''} `);
-    return `<div class="gb-build"><div class="gb-build-top"><div class="gb-build-box" role="status" aria-label="만든 글자 ${letter || '없음'}">` +
-      `<span class="gb-build-letter${progress.made.length === 1 ? ' is-jamo' : ''}" aria-hidden="true">${letter}</span></div>${undo}</div>` +
-      `<div class="gb-build-keys is-consonant">${question.build.keys.consonants.map(jamo => key(jamo, 'consonant')).join('')}</div>` +
-      `<div class="gb-build-keys is-vowel">${question.build.keys.vowels.map(jamo => key(jamo, 'vowel')).join('')}</div></div>`;
+    // 한 칸 지우기는 모음판 줄의 빈 오른쪽 끝 칸에 자모 버튼과 같은 크기로 둔다(글자판의 지움 자리).
+    const undo = `<button class="gb-build-key is-undo" type="button" data-action="build-undo" aria-label="한 칸 지우기"${!progress.made.length || done || busy ? ' disabled' : ''}><i class="ui-icon icon-undo" aria-hidden="true"></i></button>`;
+    return `<div class="gb-build"><div class="gb-build-boxes" style="--letters:${word.length}" role="status" aria-label="만든 글자 ${made.join('') || '없음'}">${boxes}</div>` +
+      `<div class="gb-build-keys is-consonant">${keys.consonants.map(jamo => key(jamo, 'consonant')).join('')}</div>` +
+      `<div class="gb-build-keys is-vowel">${keys.vowels.map(jamo => key(jamo, 'vowel')).join('')}${undo}</div></div>`;
   }
   function buildOpen() { return Boolean(!busy && battleQuestionOpen() && battle.phase === 'question' && currentQuestion()?.build); }
-  // 만드는 칸·자모판만 다시 그린다(창 전체를 다시 그리지 않아 누르는 즉시 보인다).
+  // 낱말 강조·만드는 칸·자모판만 다시 그린다(창 전체를 다시 그리지 않아 누르는 즉시 보인다).
   function redrawBuild() {
-    const choices = main.querySelector('.go-battle .gb-popup .gb-choices');
+    const popup = main.querySelector('.go-battle .gb-popup');
+    const word = popup?.querySelector('.gb-build-text');
+    const choices = popup?.querySelector('.gb-choices');
+    if (word) word.innerHTML = buildWord(currentQuestion());
     if (choices) choices.innerHTML = buildControls(currentQuestion());
   }
   function pressJamo(jamo) {
     if (!buildOpen()) return;
     const question = currentQuestion();
-    const progress = buildProgress(question);
-    if (progress.locked.includes(jamo) || progress.made.length === question.build.parts.length) return;
-    const made = R.buildPress(question.build.parts, progress.made, jamo);
-    if (!made) {
-      progress.locked.push(jamo);
+    const { letters } = question.build;
+    const before = buildProgress(question);
+    const after = R.buildPress(letters, before, jamo);
+    if (after === before) return;
+    if (after.locked.length > before.locked.length) {
       // 오답 기록은 보기 이름으로 겹침을 막으므로 시도마다 다른 이름을 준다(따라 쓰기와 같다).
+      building = after;
       judgeAnswer(`만들기-${battle.wrong.length + 1}`, question.answer, null);
       // 둘째 오답(창이 닫히고 HP)이면 다시 그리지 않으므로 여기서 잠근 모양을 보인다.
       main.querySelector(`.go-battle .gb-build-key[data-jamo="${jamo}"]`)?.classList.add('is-locked');
       return;
     }
-    progress.made = made;
-    progress.locked = [];
+    building = after;
+    if (after.at > before.at) {
+      // 다음 글자: 실수를 다시 세고, 앞 글자에서 뜬 힌트 줄을 치운다(이 글자에서 처음 틀릴 때 다시 뜬다).
+      battle.wrong = [];
+      battleHint = '';
+      main.querySelector('.go-battle .gb-hint')?.remove();
+    }
     redrawBuild();
     main.querySelector(`.go-battle .gb-build-key[data-jamo="${jamo}"]`)?.classList.add('is-pressed');
-    if (made.length === question.build.parts.length) judgeAnswer(question.answer, question.answer, null);
+    if (R.buildDone(letters, after)) judgeAnswer(question.answer, question.answer, null);
   }
   function undoJamo() {
     if (!buildOpen()) return;
     const progress = buildProgress(currentQuestion());
     if (!progress.made.length) return;
-    progress.made = progress.made.slice(0, -1);
-    progress.locked = [];
+    building = R.buildUndo(progress);
     redrawBuild();
   }
   function checkTrace(markMs = ANSWER_MARK_MS) {
@@ -3059,21 +3131,6 @@
     });
   }
 
-  function confirmYardVisit(id, pokemonId, pokemonName, onCancel) {
-    const name = YardScene.themeName(id);
-    if (!YardScene.themeOpen(id, S.state)) {
-      confirmYardOpen(id, { pokemonId, pokemonName, onCancel });
-      return;
-    }
-    const title = `${PokemonText.josa(name, '으로/로')} 갈까?`;
-    const note = `${PokemonText.josa(pokemonName, '이/가')} 기다리고 있어!`;
-    confirmModal({
-      title, notes: [note], confirmLabel: '갈래', cancelLabel: '아니', variant: 'yard-visit-modal', onCancel,
-      onConfirm: () => { closeModal(); goYard(id, false, pokemonId); }
-    });
-    readAloud('yard-visit-' + id + '-' + pokemonId, `${note} ${title}`);
-  }
-
   // 마을 고르기(YardScene.mountList): 마을 타일을 골라 들어가거나 열쇠로 잠긴 마을을 연다.
   function yardsScreen() {
     yardSession?.destroy();
@@ -3143,7 +3200,8 @@
   function yardScreen() {
     yardSession?.destroy();
     if (!YardScene.themeOpen(yardTheme, S.state)) yardTheme = 'meadow';
-    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, onPick: goYard, onVisit: confirmYardVisit,
+    yardSession = YardScene.mount(main, { storage: S, cry, sound, showModal, closeModal, theme: yardTheme, meals: yardMeals, onPick: goYard, confirmOpen: confirmYardOpen, notify: toast,
+      read: text => readAloud('yard-' + text, text),
       onDecorate: () => { if (R.yardGeneration(S.state) >= 2) setScreen('furniture'); },
       jumpLocked: () => R.jumpRunLocked(S.state.playLimit), onJump: () => setScreen('jump') });
     window.FeatureTour?.visited('yard');
@@ -3447,6 +3505,15 @@
     if (returnScreen === 'field') { void travelTo('field', 'return'); return; }
     void travelTo('field', 'travel', line('depart', { place: R.REGIONS[region].name }));
   }
+  // 도감 힌트 창의 「모험하러 가기」: 지역을 고르게 하지 않고 그 포켓몬이 사는 지역으로 바로 간다. 사는 지역이 둘이면 지금 있는 지역,
+  // 아니면 첫째 지역. 찾는 포켓몬을 먼저 정해야 필드가 금색 볼을 둘지 안다(huntingGold).
+  function huntPokemon(target) {
+    const homes = DexHint.describe(target, POKEMON, S.state.caught).regions.map(home => home.id);
+    if (!field || !homes.includes(region)) region = homes[0];
+    encounterTargetId = S.state.caught.includes(target.id) ? null : target.id;
+    createField();
+    void travelTo('field', 'travel', line('depart', { place: R.REGIONS[region].name }));
+  }
   // 왼쪽 위 몬스터볼: 한 단계 뒤로. 지역 선택에서는 처음 화면, 필드에서는 지역 선택으로 간다.
   // 마당 목록의 「이전」은 들어온 화면(지도·필드·도감 등, ☰·지도의 「내 마당」)으로, 처음 화면에서 왔으면 처음 화면으로.
   // 「이전」으로 되돌아갈 수 있는 화면(안내·배틀 화면은 다시 그리면 처음부터라 뺀다).
@@ -3650,12 +3717,10 @@
       case 'run-away': void runAway(); break;
       case 'questions': R.startQuestions(battle); battleScreen(); break;
       case 'throw': void throwBall(); break;
-      case 'hint-regions': {
-        const id = Number(actionElement.dataset.targetPokemon);
+      case 'hint-go': {
+        const target = POKEMON.find(pokemon => pokemon.id === Number(actionElement.dataset.targetPokemon));
         closeModal();
-        void travelTo('regions', 'travel', '어디로 갈까?', '', () => {
-          encounterTargetId = Number.isSafeInteger(id) && id > 0 && !S.state.caught.includes(id) ? id : null;
-        });
+        if (target) huntPokemon(target);
         break;
       }
       case 'close-modal': {
@@ -3804,13 +3869,13 @@
   window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
   window.addEventListener('blur', () => { keys.clear(); checkpointPlayTime(true); });
   window.addEventListener('focus', () => { checkpointPlayTime(); enforcePlayLimit(); });
-  // 마지막으로 쓴 시각(조작·화면 내림)에서 1시간(S.IDLE_LOCK_MS, js/storage.js)이 지나야 부모 잠금을 다시 건다.
-  // 그 안이면 다른 앱에 다녀오거나 iOS 가 페이지를 다시 불러와도(S.init 이 이어서 연다) 바로 이어서 한다.
+  // 비밀번호로 연 날에는 잠그지 않고, 날짜가 바뀐 뒤 마지막으로 쓴 시각(조작·화면 내림)에서 1시간이 지나면 부모 잠금을 건다(S.idle, js/storage.js).
+  // 그 전이면 다른 앱에 다녀오거나 iOS 가 페이지를 다시 불러와도(S.init 이 이어서 연다) 바로 이어서 한다.
   function lockIfIdle() { if (S.user && !sessionLocked && S.idle()) void lockSession(); }
   function noteActivity(flush = false) { lockIfIdle(); if (!sessionLocked) S.touch(flush); }
   for (const name of ['pointerdown', 'pointermove', 'touchstart', 'wheel']) document.addEventListener(name, () => noteActivity(), { capture: true, passive: true });
   window.setInterval?.(lockIfIdle, 30 * 1000);
-  // 화면을 내릴 때도 쓴 것으로 치고 바로 남긴다(내린 채 앱이 정리돼도 그 시각부터 1시간).
+  // 화면을 내릴 때도 쓴 것으로 치고 바로 남긴다(내린 채 앱이 정리돼도 그 시각부터 센다).
   document.addEventListener('visibilitychange', () => {
     keys.clear();
     if (document.hidden) {
@@ -3823,7 +3888,7 @@
     }
   }, true);
   window.addEventListener('pagehide', () => { playPageHidden = true; checkpointPlayTime(true); noteActivity(true); }, true);
-  // 뒤로 가기로 메모리 화면이 복원될 때도 같은 1시간 기준.
+  // 뒤로 가기로 메모리 화면이 복원될 때도 같은 기준.
   window.addEventListener('pageshow', () => { playPageHidden = false; lockIfIdle(); checkpointPlayTime(); enforcePlayLimit(); });
   // 캔버스 크기는 레이아웃 크기(clientWidth)로 잰다. 들어올 때 줌아웃(transform) 중에도 지도 배율이 바뀌지 않게 한다.
   function canvasContext(canvas) {
@@ -4270,6 +4335,9 @@
     const keepAway = sizes.tile * 1.5;
     const fromPlayer = point => Math.hypot((point.x - field.player.x) * view.size, (point.y - field.player.y) * view.size);
     const approaches = (from, to) => fromPlayer(to) < keepAway && fromPlayer(to) < fromPlayer(from);
+    // 찾는 금색 볼은 보이는 동안 스스로 화면 밖이나 높은 풀 속으로 굴러 들어가지 않는다(트레이너가 걸어 멀어지면 화면 밖이 될 수 있다).
+    const inSight = point => ballOnScreen(view, sizes, point, insets) && !FieldWorld.isTallGrass(map, point);
+    const rollsAway = (ball, to) => field.hunting && ball === field.balls[0] && inSight(ball) && !inSight(to);
     for (const ball of field.balls) {
       ball.spawn = Math.min(1, ball.spawn + dt * 2.5);
       // 물 위 볼은 사방이 물인 칸 안에서 천천히 떠다닌다(구르지 않고 둥실).
@@ -4284,7 +4352,7 @@
         const candidate = { x: ball.x + Math.cos(ball.heading) * speed * dt / view.size, y: ball.y + Math.sin(ball.heading) * speed * dt / view.size };
         // 출구 아치 안으로는 굴러가지 않는다(볼을 쫓다가 다른 지역으로 넘어가지 않게).
         const allowed = FieldWorld.isWalkable(ground, candidate, margin) && !FieldWorld.isCovered(map, candidate) && !FieldWorld.exitAt(map, candidate) &&
-          (!underButtons(candidate) || underButtons(ball)) && !approaches(ball, candidate);
+          (!underButtons(candidate) || underButtons(ball)) && !approaches(ball, candidate) && !rollsAway(ball, candidate);
         if (allowed) next = candidate;
         else ball.heading = Math.random() * Math.PI * 2;
       }
@@ -4651,7 +4719,8 @@
       // 버튼 대신 눌리지 않게 한다. 숨은 볼은 화면 가운데 쪽으로 굴러 다시 나온다.
       target.hidden = !ballOnScreen(view, sizes, ball, insets) || ballUnderHud(view, sizes, ball, hudRects(view));
       if (target.hidden) continue;
-      if (ball.gold && !ball.seen) {
+      // 찾는 금색 볼은 장면 전환이 걷히고 나서(greeted) 알린다.
+      if (ball.gold && !ball.seen && (field.greeted || !field.hunting)) {
         ball.seen = true;
         if (field.time - field.goldSaidAt > 8) { field.goldSaidAt = field.time; fieldSay('gold'); }
       }
@@ -4904,7 +4973,8 @@
       field.cooldown = Math.max(0, field.cooldown - dt);
       field.hint = Math.max(0, field.hint - dt);
       if (field.marker) field.marker.age += dt;
-      if (!field.greeted) { field.greeted = true; fieldSay('enter'); }
+      // 찾는 금색 볼이 보이는 필드는 첫마디로 금색 볼을 알린다(placeBalls).
+      if (!field.greeted) { field.greeted = true; if (!field.hunting) fieldSay('enter'); }
       moved = moveTrainer(dt, view, margin);
       if (moved) { recordTrail(view); field.walked = true; }
       // 오래 가만히 있으면 음성 안내(걸어 보자·가까운 볼이 있는 쪽). 말한 뒤 30초 동안은 다시 하지 않는다.
@@ -4974,7 +5044,8 @@
     const gold = touched.gold;
     // 다시 나타나는 볼은 지도 어딘가 트레이너·다른 볼과 먼 곳에 둔다(찾아다니는 재미).
     // 다만 화면에 보이는 볼이 하나도 없으면 이 볼은 지금 화면 안에 둔다(폰은 볼이 둘뿐이라 빈 들판에서 헤매지 않게).
-    touched.gold = Math.random() < goldChance();
+    // 찾는 중(field.hunting)에는 색을 그대로 둔다: 금색 하나, 나머지 빨간색.
+    if (!field.hunting) touched.gold = Math.random() < goldChance();
     const othersVisible = field.balls.some(ball => ball !== touched && ballOnScreen(view, sizes, ball, insets));
     if (othersVisible || touched.water) placeBallOnMap(touched, view, margin, sizes);
     else placeBall(touched, view, margin, insets, sizes);
@@ -5179,6 +5250,6 @@
   title();
   musicForScreen();
   requestAnimationFrame(frame);
-  // 1시간 안에 쓴 수첩이면 S.init 이 이어서 연다(다시 불러온 페이지).
+  // 오늘 비밀번호로 열었거나 1시간 안에 쓴 수첩이면 S.init 이 이어서 연다(다시 불러온 페이지).
   void S.init().then(()=>{booted=true;if(S.user&&sessionLocked&&screen==='title'){sessionLocked=false;render();musicForScreen();return;}updateHeader();if(screen==='title')title();});
 })();

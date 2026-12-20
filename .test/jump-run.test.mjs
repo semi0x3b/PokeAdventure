@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const context = { window: {} };
 vm.createContext(context);
-for (const file of ['js/data/pokemon.js', 'js/core.js', 'js/yard.js', 'js/jump-run.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+for (const file of ['js/data/pokemon.js', 'js/core.js', 'js/data/yard-boards.js', 'js/yard.js', 'js/jump-run.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
 const J = context.window.JumpRun;
 const R = context.window.GameRules;
 const { RULES, LEVELS } = J;
