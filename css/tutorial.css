@@ -330,9 +330,6 @@ body[data-screen="placement"] .topbar, body[data-screen="placementResult"]:not(:
 .placement-ages .subject-age button { width: var(--touch); height: var(--touch); }
 .placement-ages .subject-age output { font-size: var(--fs-xl); }
 .placement-ages .subject-age-name { font-size: var(--fs-m); }
-/* 결과 칸은 넓어 수학 단계 이름을 나이 옆에 둔다. */
-.placement-ages .subject-step { margin: 0 0 0 8px; font-size: var(--fs-m); }
-.subject-age-before { color: var(--c-ink-soft); font-size: var(--fs-s); font-weight: var(--fw-bold); line-height: 1.2; }
 @media (orientation: landscape) { .placement-ages { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 640px); } }
 /* 세로 화면(폰·아이패드)은 한 줄에 과목 하나(두 칸이면 폰에서 「창의력」 이름이 + 에 겹치고, 아이패드 세로는 설정 창 규칙이 네 칸으로 누른다). */
 @media (orientation: portrait) { .placement-ages { grid-template-columns: minmax(0, 1fr); width: min(100%, 340px); } }

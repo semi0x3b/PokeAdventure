@@ -125,7 +125,7 @@ test('지금 쓰는 수첩: 5세는 10까지부터, 6·7·8세는 보던 문제�
   assert.equal(R.mathStep({}), 1, '새 수첩');
 });
 
-test('설정 − + 는 한 단계씩, 끝에서는 null, 나이 칩은 그 나이 첫 단계(이미 그 나이면 그대로)', () => {
+test('자동 조절은 한 단계씩, 끝에서는 null, 나이 칩은 그 나이 첫 단계(이미 그 나이면 그대로)', () => {
   const walk = [];
   for (let settings = plain(R.ageSettings(5)); settings; settings = R.stepSubject(settings, 'math', 1) && { ...settings, ...plain(R.stepSubject(settings, 'math', 1)) }) walk.push([settings.mathAge, settings.mathStep]);
   assert.deepEqual(walk, [[5, 1], [5, 2], [5, 3], [6, 4], [6, 5], [7, 6], [8, 7]]);
@@ -143,6 +143,25 @@ test('설정 − + 는 한 단계씩, 끝에서는 null, 나이 칩은 그 나�
   assert.equal(R.mathStep(oldFive), null);
   assert.deepEqual([-1, 1].map(step => R.stepSubject(oldFive, 'math', step).mathStep), [2, 4]);
   for (let step = 1; step <= 7; step++) assert.equal(validState({ caught: [], settings: { sound: true, area: 'mixed', ...at(step) } }).settings.mathStep, step);
+});
+
+test('설정의 수학 − + 는 한 살씩: + 는 다음 나이의 첫 단계, − 는 앞 나이의 마지막 단계, 5세의 − 와 8세의 + 는 없다', () => {
+  const press = (step, direction) => { const patch = R.stepAge({ ...R.ageSettings(R.MATH_STEPS[step - 1].age), ...at(step) }, 'math', direction); return patch && [patch.mathAge, patch.mathStep]; };
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(step => press(step, 1)), [[6, 4], [6, 4], [6, 4], [7, 6], [7, 6], [8, 7], null]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(step => press(step, -1)), [null, null, null, [5, 3], [5, 3], [6, 5], [7, 6]]);
+  for (const subject of ['korean', 'english', 'creative']) assert.deepEqual(plain(R.stepAge(R.ageSettings(6), subject, 1)), { [R.AGE_KEYS[subject]]: 7 });
+  // 과목 나이를 저장한 적 없는 옛 수첩: 보이는 나이에서 한 살. 네 과목 값이 나이 표 한 줄이면 네 과목을 함께 적는다.
+  const { mathMax, koreanLevel, englishLevel, difficulty } = R.AGE_LEVELS.find(row => row.age === 6);
+  assert.deepEqual(plain(R.stepAge({ mathMax, koreanLevel, englishLevel, difficulty }, 'math', 1)), { mathAge: 7, koreanAge: 6, englishAge: 6, creativeAge: 6, mathStep: 6 });
+  assert.deepEqual(plain(R.stepAge({ mathMax: 10, koreanLevel: 6, englishLevel: 1, difficulty: 1 }, 'math', 1)), { mathAge: 6, mathStep: 4 });
+});
+
+test('단계 이름은 화면에 쓰지 않는다(2026-12-21 세미 님 「그냥 나이만 남겨」): 자료에도, 화면 코드·스타일에도 없다', () => {
+  assert.ok(R.MATH_STEPS.every(step => Object.keys(step).join() === 'age'));
+  for (const file of ['js/core.js', 'js/game.js', 'js/tutorial.js', 'js/voice-guide.js', 'css/app.css', 'css/tutorial.css', 'index.html'].filter(file => fs.existsSync(new URL(file, root)))) {
+    const shown = fs.readFileSync(new URL(file, root), 'utf8').replace(/\/\*[^]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+    assert.doesNotMatch(shown, /가르기|모으기|10 만들기|\d+까지|subject-step|세에서/, file);
+  }
 });
 
 const record = (marks, step, results = {}) => [...marks].reduce((all, mark) => R.addResult(all, 'math', mark === 'o', step), results);

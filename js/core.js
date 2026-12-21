@@ -509,9 +509,15 @@
   // 나이가 없는 과목(옛 기록)은 옛 값(mathMax·koreanLevel·englishLevel·difficulty)으로 그대로 문제를 내서 진도가 줄지 않는다.
   // 수학 단계(1.19.0 세미 님 「수학 이런 순서로 난이도 설정해」, lat.md/math-steps-2026-12-21.md): 수학 나이 안을 더 잘게 나눈 일곱 단계. settings.mathStep 은 1부터 센 번호.
   // 어느 문제가 어느 단계인지는 js/data/questions.js mathStepOf 가 정한다. 같은 나이의 단계는 이어져 있어야 한다.
+  // 단계는 안에서만 쓰고 화면에는 나이만 보인다(2026-12-21 세미 님 「그냥 나이만 남겨」). 그래서 이름은 자료가 아니라 여기 주석에만 둔다.
   const MATH_STEPS = Object.freeze([
-    { age: 5, name: '10까지' }, { age: 5, name: '가르기·모으기' }, { age: 5, name: '10 만들기' },
-    { age: 6, name: '20까지' }, { age: 6, name: '30까지' }, { age: 7, name: '50까지' }, { age: 8, name: '100까지' }
+    { age: 5 }, // 1 10까지
+    { age: 5 }, // 2 가르기·모으기
+    { age: 5 }, // 3 10 만들기
+    { age: 6 }, // 4 20까지
+    { age: 6 }, // 5 30까지
+    { age: 7 }, // 6 50까지
+    { age: 8 } //  7 100까지
   ].map(Object.freeze));
   const SUBJECTS = Object.freeze(['math', 'korean', 'english', 'creative']);
   const AGE_KEYS = Object.freeze({ math: 'mathAge', korean: 'koreanAge', english: 'englishAge', creative: 'creativeAge' });
@@ -575,18 +581,27 @@
     if (!age) return null;
     return MATH_STEPS[settings?.mathStep - 1]?.age === age ? settings.mathStep : firstMathStep(age);
   }
-  // − + 와 다시 맞추기의 출발 단계. 단계가 없는 옛 기록은 화면 나이의 단계로 보되, 5세는 이미 10까지의 셈을 다 보던 기록이라 5세의 마지막 단계로 본다.
+  // 자동 조절과 다시 맞추기의 출발 단계. 단계가 없는 옛 기록은 화면 나이의 단계로 보되, 5세는 이미 10까지의 셈을 다 보던 기록이라 5세의 마지막 단계로 본다.
   function mathPosition(settings) {
     const age = subjectAge(settings, 'math');
     return mathStep(settings) ?? (age === 5 ? firstMathStep(6) - 1 : firstMathStep(age));
   }
   const mathStepSettings = step => MATH_STEPS[step - 1] ? { mathAge: MATH_STEPS[step - 1].age, mathStep: step } : null;
-  // 과목 하나를 한 살(수학은 한 단계) 올리거나(step 1) 내린다(-1). 표 끝이면 null.
-  // 옛 나이 칩 줄 그대로인 기록은 네 과목 나이를 함께 적는다(다른 과목이 보이는 나이 그대로 남게). 표 사이 값인 옛 기록은 바꾼 과목만 적어 다른 과목 진도를 지킨다.
+  // 나이를 한 살 바꿀 때의 수학 단계: 올리면 다음 나이의 첫 단계, 내리면 앞 나이의 마지막 단계. 표 끝을 넘으면 0(없는 단계).
+  const mathStepByAge = (age, step) => step > 0 ? firstMathStep(age + 1) : firstMathStep(age) - 1;
+  // 설정의 − +: 과목 하나를 한 살 올리거나(step 1) 내린다(-1). 표 끝이면 null.
+  function stepAge(settings, subject, step) {
+    if (subject !== 'math') return stepSubject(settings, subject, step);
+    return withLegacyAges(settings, mathStepSettings(mathStepByAge(subjectAge(settings, 'math'), step)));
+  }
+  // 자동 조절: 과목 하나를 한 살, 수학은 한 단계 올리거나(step 1) 내린다(-1). 표 끝이면 null.
   function stepSubject(settings, subject, step) {
+    if (subject === 'math') return withLegacyAges(settings, mathStepSettings(mathPosition(settings) + step));
     const next = subjectAge(settings, subject) + step;
-    const patch = subject === 'math' ? mathStepSettings(mathPosition(settings) + step)
-      : AGE_LEVELS.some(row => row.age === next) ? { [AGE_KEYS[subject]]: next } : null;
+    return withLegacyAges(settings, AGE_LEVELS.some(row => row.age === next) ? { [AGE_KEYS[subject]]: next } : null);
+  }
+  // 옛 나이 칩 줄 그대로인 기록은 네 과목 나이를 함께 적는다(다른 과목이 보이는 나이 그대로 남게). 표 사이 값인 옛 기록은 바꾼 과목만 적어 다른 과목 진도를 지킨다.
+  function withLegacyAges(settings, patch) {
     if (!patch) return null;
     const common = legacyRow(settings);
     return { ...(common ? ageSettings(common.age) : {}), ...patch };
@@ -743,7 +758,7 @@
     if (!middle) return first;
     return String.fromCharCode(0xac00 + (NAME_FIRST.indexOf(first) * 21 + NAME_MIDDLE.indexOf(middle)) * 28 + NAME_LAST.indexOf(last || ' '));
   }
-  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, MATH_STEPS, mathStep, mathPosition, firstMathStep, mathStepSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutMathStep, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, quietMathStep, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
+  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, MATH_STEPS, mathStep, mathPosition, firstMathStep, mathStepSettings, mathStepByAge, stepAge, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutMathStep, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, quietMathStep, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
     NEW_YARD_KEY_COSTS, GENERATION_YARDS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress,
     FURNITURE, YARD_EXPANSIONS, YARD_BASE, yardGeneration, yardAvailable, yardOpened, yardStage, yardSize, expansionOffer, stars, awardWord, awardPractice, buyFurniture, furnitureCells, footprint, furnitureFits, moveFurniture, mergeFurniture };
   Object.assign(root.GameRules, { nameMatches, BUILD_START, buildDone, buildPress, buildUndo, buildLetter, PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, jumpRunLocked, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });

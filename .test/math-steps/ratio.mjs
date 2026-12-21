@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const context = vm.createContext({ window: {} });
 for (const file of ['js/data/learn-pictures.js', 'js/data/words.js', 'js/data/questions.js', 'js/core.js']) vm.runInContext(fs.readFileSync(new URL('../../' + file, import.meta.url), 'utf8'), context);
 const { QUESTIONS, QuestionBank, GameRules: R } = context.window;
+const NAMES = ['10까지', '가르기·모으기', '10 만들기', '20까지', '30까지', '50까지', '100까지']; // 화면에는 안 나오는 이름(js/core.js MATH_STEPS 주석과 같은 차례)
 const BATTLE_SIZES = [2, 3, 4, 5, 4, 5, 6, 7]; // 일반 볼 1~4세대, 금색 볼 1~4세대
 const RECENT_QUESTIONS = 300, RECENT_PATTERNS = 200; // js/game.js 와 같은 값
 
@@ -53,7 +54,7 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
   console.log('| 단계 | 지금 단계 새 문제 | 앞 단계 | 수 범위 없음 | 셈 | 5세 단계 문제 | 5세에도 나오는 문제 모두 | 나온 틀 | 한 판에 같은 틀 |\n|---|---|---|---|---|---|---|---|---|');
   for (let step = 1; step <= R.MATH_STEPS.length; step++) {
     const result = shares(play(step, battles), step);
-    const earlier = result.byStep.map((share, index) => [index + 1, share]).filter(([at, share]) => at < step && share).map(([at, share]) => `${R.MATH_STEPS[at - 1].name} ${percent(share)}`).join(', ');
-    console.log(`| ${step} ${R.MATH_STEPS[step - 1].name} | ${percent(result.byStep[step - 1])} | ${earlier || '—'} | ${percent(result.noRange)} | ${percent(result.calculation)} | ${percent(result.five)} | ${percent(result.fiveShared)} | ${result.patterns} | ${percent(result.repeated)} |`);
+    const earlier = result.byStep.map((share, index) => [index + 1, share]).filter(([at, share]) => at < step && share).map(([at, share]) => `${NAMES[at - 1]} ${percent(share)}`).join(', ');
+    console.log(`| ${step} ${NAMES[step - 1]} | ${percent(result.byStep[step - 1])} | ${earlier || '—'} | ${percent(result.noRange)} | ${percent(result.calculation)} | ${percent(result.five)} | ${percent(result.fiveShared)} | ${result.patterns} | ${percent(result.repeated)} |`);
   }
 }

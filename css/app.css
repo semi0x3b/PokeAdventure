@@ -539,11 +539,6 @@ body:is([data-screen="title"], [data-screen="locked"]) #toast {
 .subject-age { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 4px; }
 .subject-age output { display: grid; justify-items: center; line-height: 1.15; font-size: var(--fs-m); font-weight: var(--fw-heavy); }
 .subject-age-name { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--c-ink-soft); white-space: nowrap; }
-/* 수학 단계 이름(1.19.0): 설정에서는 − 5세 + 바로 밑 한 줄. 두 버튼 사이보다 이름이 길어 칸 전체 폭을 쓴다. */
-.subject-step { grid-column: 1 / -1; justify-self: center; margin-top: 2px; font-size: var(--fs-s); font-weight: var(--fw-bold); line-height: 1.1; white-space: nowrap; }
-.modal--settings .subject-ages { align-items: start; padding-bottom: var(--gap-s); }
-/* 펼치면 요약 줄은 아래 칸·버튼과 같은 말이라 숨긴다. 과목별은 그 자리로 단계 이름 한 줄이 들어가 창이 길어지지 않는다. */
-.setting-more[open] .setting-more-note { display: none; }
 .subject-age button { width: 44px; height: 44px; border: var(--border); border-radius: var(--r-s); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); font-size: var(--fs-l); font-weight: var(--fw-heavy); line-height: 1; }
 .subject-age button:active { transform: translateY(3px); box-shadow: var(--press-down); }
 /* 「문제로 맞추기」(1.11.0 시작 진단을 다시): 펼쳤을 때만, 줄을 더하지 않고 「과목별로 다르게」 제목 줄 오른쪽(꺾쇠 왼쪽)에 띄운다. */
@@ -1079,14 +1074,14 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 /* ---------- 폰 설정 창(세로 390×844·가로 844×390) ---------- */
 @media (orientation: portrait) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
   /* 과목별 나이 화면(2026-12-02): 폰(세로·가로) 한 화면에 다 들어가게 — 나이 칩은 제목 옆, 문제 종류·기록 지키기는 그림 위 글자 칸 한 줄씩,
-     과목별 칸은 두 칸씩(이름 위, − 나이 + 아래). 펼쳤을 때는 나이 안내 한 줄도 숨겨 자리를 만든다(1.19.0). */
+     과목별 칸은 두 칸씩(이름 위, − 나이 + 아래). 펼치면 요약 줄은 칸과 같은 말이라 숨긴다. */
   .modal--settings .setting-row--age { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--gap-m); }
   .modal--settings .setting-row--age > .toggle-group { justify-content: flex-end; flex-wrap: nowrap; }
   .modal--settings .setting-row--age > .setting-note { grid-column: 1 / -1; }
   .modal--settings .setting-row--tiles > .toggle-group, .modal--settings .record-actions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .modal--settings .record-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .modal--settings .setting-row--tiles button, .modal--settings .record-actions .button { flex-direction: column; gap: 2px; min-height: 56px; min-width: 0; padding: 4px 2px; font-size: var(--fs-s); text-align: center; }
-  .modal--settings:has([data-group=subjects][open]) .setting-row--age > .setting-note { display: none; }
+  .setting-more[data-group=subjects][open] .setting-more-note { display: none; }
   .modal--settings .setting-row, .modal--settings .setting-more > summary { padding: 6px 0; }
   .subject-ages { padding: 6px 0 8px; }
 }
@@ -1181,7 +1176,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .modal--settings .setting-row { padding: var(--gap-s) 0; }
   .modal--settings .setting-more-body > .setting-row:first-child { padding-top: var(--gap-s); }
   .modal--settings .setting-more[open] > summary { min-height: 44px; }
-  .modal--settings:has(> .setting-more[open]) .setting-row--age > .setting-note { display: none; }
+  .modal--settings:has(> .setting-more[open]) .setting-row--age > .setting-note, .setting-more[open] .setting-more-note { display: none; }
   .modal--settings .setting-row--tiles > .toggle-group { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .modal--settings .setting-row--tiles button { flex-direction: column; gap: 2px; min-width: 0; min-height: 56px; padding: 4px 2px; font-size: var(--fs-s); }
 }

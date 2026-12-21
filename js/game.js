@@ -57,22 +57,13 @@
   function escape(value) {
     return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   }
-  // 과목 나이 한 줄 「수학 − 7세 +」(설정 과목별·시작 진단 결과 공통). attribute: 누르면 처리할 data 이름. before: 바뀌기 전 값(다시 진단 결과에서만).
-  // at·before 는 나이이고, 수학만 단계 번호(R.MATH_STEPS)다. 수학은 나이 밑에 단계 이름을 붙이고 − + 가 한 단계씩 움직인다(1.19.0).
-  // stepName: 단계 이름 자리 — 'below'(설정, 칸이 좁아 버튼 밑 한 줄)·'beside'(결과, 나이 옆)·null(단계 없이 옛 값으로 내는 옛 기록).
-  function ageStepper(subject, at, attribute, { before = null, stepName = null } = {}) {
-    const isMath = subject === 'math';
-    const first = isMath ? 1 : R.AGE_LEVELS[0].age, last = isMath ? R.MATH_STEPS.length : R.AGE_LEVELS[R.AGE_LEVELS.length - 1].age;
-    const ageAt = value => isMath ? R.MATH_STEPS[value - 1].age : value;
-    // 나이가 그대로고 수학 단계만 바뀌었으면 옛 단계 이름을 보인다(「5세에서 5세」가 되지 않게).
-    const beforeText = before === null ? '' : ageAt(before) === ageAt(at) ? R.MATH_STEPS[before - 1].name : `${ageAt(before)}세`;
-    const unit = isMath ? '한 단계' : '한 살';
-    const nameAt = place => isMath && stepName === place ? `<span class="subject-step">${R.MATH_STEPS[at - 1].name}</span>` : '';
-    return `<div class="subject-age" role="group" aria-label="${areas[subject]} ${isMath ? '단계' : '나이'}">` +
-      `<button ${attribute}="${subject}" data-step="-1" aria-label="${areas[subject]} ${unit} 쉽게"${at <= first ? ' disabled' : ''}>−</button>` +
-      `<output aria-live="polite"><span class="subject-age-name">${areas[subject]}</span>${beforeText ? `<span class="subject-age-before">${beforeText}에서</span>` : ''}` +
-      `<span>${ageAt(at)}세${nameAt('beside')}</span></output>` +
-      `<button ${attribute}="${subject}" data-step="1" aria-label="${areas[subject]} ${unit} 어렵게"${at >= last ? ' disabled' : ''}>+</button>${nameAt('below')}</div>`;
+  // 과목 나이 한 줄 「수학 − 7세 +」(설정 과목별·시작 진단 결과 공통). attribute: 누르면 처리할 data 이름.
+  function ageStepper(subject, age, attribute) {
+    const firstAge = R.AGE_LEVELS[0].age, lastAge = R.AGE_LEVELS[R.AGE_LEVELS.length - 1].age;
+    return `<div class="subject-age" role="group" aria-label="${areas[subject]} 나이">` +
+      `<button ${attribute}="${subject}" data-step="-1" aria-label="${areas[subject]} 한 살 쉽게"${age <= firstAge ? ' disabled' : ''}>−</button>` +
+      `<output aria-live="polite"><span class="subject-age-name">${areas[subject]}</span>${age}세</output>` +
+      `<button ${attribute}="${subject}" data-step="1" aria-label="${areas[subject]} 한 살 어렵게"${age >= lastAge ? ' disabled' : ''}>+</button></div>`;
   }
   function button(label, action, secondary = false, small = false) {
     return `<button class="button${secondary ? ' secondary' : ''}${small ? ' small' : ''}" data-action="${action}">${label}</button>`;
@@ -2519,13 +2510,10 @@
     // 나이 칩은 네 과목을 한꺼번에, 「과목별로 다르게」의 − 나이 + 는 그 과목만 바꾼다(GameRules.AGE_LEVELS, 2026-12-02 세미 님).
     const age = R.ageOf(settings);
     const subjectAges = R.SUBJECTS.map(subject => ({ subject, age: R.subjectAge(settings, subject) }));
-    // 접은 줄에도 수학 단계 이름을 보인다(1.19.0). 단계 없이 옛 값으로 내는 옛 기록에는 없다.
-    const mathStepName = R.MATH_STEPS[R.mathStep(settings) - 1]?.name || '';
-    const subjectSummary = age ? `모두 ${age}세${mathStepName && ` · 수학 ${mathStepName}`}`
-      : subjectAges.map(item => `${areas[item.subject]} ${item.age}세${item.subject === 'math' && mathStepName ? `(${mathStepName})` : ''}`).join(' · ');
+    const subjectSummary = age ? `모두 ${age}세` : subjectAges.map(item => `${areas[item.subject]} ${item.age}세`).join(' · ');
     // 「문제로 맞추기」(1.11.0 시작 진단을 다시): 과목마다 지금 나이에서 출발한다. 수첩을 연 부모만. 펼쳤을 때만 보이고,
     // 설정 창이 스크롤 없이 들어가도록 새 줄 대신 「과목별로 다르게」 제목 줄 오른쪽 빈자리에 둔다(css/app.css .setting-placement).
-    const subjectRows = `<div class="subject-ages">${subjectAges.map(item => ageStepper(item.subject, item.subject === 'math' ? R.mathPosition(settings) : item.age, 'data-subject-age', { stepName: mathStepName ? 'below' : null })).join('')}</div>` +
+    const subjectRows = `<div class="subject-ages">${subjectAges.map(item => ageStepper(item.subject, item.age, 'data-subject-age')).join('')}</div>` +
       (signedIn ? `<div class="setting-placement"><button class="button secondary small" data-action="placement-open" aria-label="문제 풀고 과목 나이 다시 맞추기">${icon('star')}문제로 맞추기</button></div>` : '');
     // 기록 지키기: 다른 기기와 같이 하기(수첩을 연 부모만)·백업·복원. 서버에 저장이 안 되는 동안에만 경고 한 줄(saveWarning).
     // 수첩을 안 열었으면 「로그인」이 여기 맨 앞이다.
@@ -3391,7 +3379,7 @@
   const placementSettings = values => ({ ...Object.fromEntries(R.SUBJECTS.map(subject => [R.AGE_KEYS[subject], values[subject]])), ...R.mathStepSettings(values.math) });
   function startPlacement(starts, from, returnTo) {
     if (enterPlayRest()) return;
-    placement = { owner: S.user.name, from, returnTo, starts, before: from === 'settings' ? { ...starts } : null,
+    placement = { owner: S.user.name, from, returnTo, starts,
       subject: 0, history: Object.fromEntries(R.SUBJECTS.map(subject => [subject, []])), used: [], question: null, result: null, busy: false };
     nextPlacementQuestion();
     void travelTo(placement.result ? 'placementResult' : 'placement', 'travel');
@@ -3412,6 +3400,7 @@
     }
     placement.question = null;
     placement.result = Object.fromEntries(R.SUBJECTS.map(subject => [subject, placement.history[subject].length ? R.placementResult(placement.history[subject]) : placement.starts[subject]]));
+    placement.matchedMath = placement.result.math;
   }
   // 다른 계정으로 바뀌었거나 진단 상태가 없으면(새로 고침 등) 진단을 버리고 시작 단계(아직 나이가 없으면) 또는 처음 화면으로.
   function placementLost() {
@@ -3466,12 +3455,14 @@
     }, PLACEMENT_MARK_MS);
   }
   // 결과: 과목마다 추천 나이(기본값), 부모가 − + 로 바꾼다. 다시 진단이면 바뀐 과목에 옛 나이를 함께 보이고 「바꾸지 않기」를 둔다.
+  // 결과 화면에 보이는 나이. 수학은 단계로 들고 있어도 다른 과목처럼 나이만 보인다.
+  const placementAgeOf = subject => subject === 'math' ? R.MATH_STEPS[placement.result.math - 1].age : placement.result[subject];
   function placementResultScreen(redraw = false) {
     if (placementLost()) return;
     if (!placement.result) { setScreen('placement'); return; }
     window.Narration?.cancel();
     const again = placement.from === 'settings';
-    const rows = R.SUBJECTS.map(subject => ageStepper(subject, placement.result[subject], 'data-placement-age', { stepName: 'beside', before: again && placement.before[subject] !== placement.result[subject] ? placement.before[subject] : null })).join('');
+    const rows = R.SUBJECTS.map(subject => ageStepper(subject, placementAgeOf(subject), 'data-placement-age')).join('');
     const pop = order => redraw ? '' : ` pop" style="--order:${order}`;
     main.innerHTML = `<section class="tutorial-screen${redraw ? '' : ' is-entering'}" data-guide="placement" data-from="${placement.from}">` +
       '<div class="title-backdrop" aria-hidden="true"></div><span class="title-cloud title-cloud--one" aria-hidden="true"></span><span class="title-cloud title-cloud--two" aria-hidden="true"></span>' +
@@ -3486,9 +3477,12 @@
   }
   function stepPlacementAge(subject, step) {
     if (!placement?.result || !R.SUBJECTS.includes(subject)) return;
-    const next = placement.result[subject] + step;
-    if (subject === 'math' ? !R.MATH_STEPS[next - 1] : !R.AGE_LEVELS.some(row => row.age === next)) return;
-    placement.result[subject] = next;
+    const next = placementAgeOf(subject) + step;
+    if (!R.AGE_LEVELS.some(row => row.age === next)) return;
+    if (subject !== 'math') placement.result[subject] = next;
+    // 수학은 단계로 들고 있다. + 를 눌렀다가 − 로 맞춘 나이에 돌아오면 풀어서 나온 단계로 돌아온다.
+    else if (R.MATH_STEPS[placement.matchedMath - 1].age === next) placement.result.math = placement.matchedMath;
+    else placement.result.math = R.mathStepByAge(next - step, step);
     placementResultScreen(true);
   }
   // apply: 결과를 과목 나이 칸에 저장하고 자동 조절 기록을 비운다(새 나이에서 10문제 뒤 다시 판단). 건너뛰기(시작)는 고른 나이를 네 과목에 그대로.
@@ -3708,7 +3702,7 @@
     if (placementAgeElement) { stepPlacementAge(placementAgeElement.dataset.placementAge, Number(placementAgeElement.dataset.step)); return; }
     const subjectElement = event.target.closest('button[data-subject-age]');
     if (subjectElement) {
-      const patch = R.stepSubject(S.state.settings, subjectElement.dataset.subjectAge, Number(subjectElement.dataset.step));
+      const patch = R.stepAge(S.state.settings, subjectElement.dataset.subjectAge, Number(subjectElement.dataset.step));
       if (patch) S.update({ settings: patch }, true);
       settingsModal(); return;
     }

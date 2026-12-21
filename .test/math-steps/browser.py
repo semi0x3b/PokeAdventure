@@ -3,6 +3,7 @@
 주소는 빌드 결과를 띄운 것: npm run build && SERVE_DIST=1 PORT=4510 npm start"""
 import json
 import os
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -13,13 +14,15 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'generation-quiz-counts'))
 from browser import POPUP, QUESTION, answer_button, answer_shadow, encounter, screen, sign_in
 
+# 1.18.2 처럼 단계가 없는 앱을 같은 상태로 찍을 때는 BEFORE=1 (찍고 재기만 한다).
+NEW = not os.environ.get('BEFORE')
 SIZES = [(390, 664), (390, 844), (844, 390), (667, 331), (768, 1024), (768, 964), (1024, 768), (1024, 708), (1180, 820)]
 MIXED = {'mathAge': 5, 'mathStep': 2, 'koreanAge': 6, 'englishAge': 5, 'creativeAge': 7}
 # 창 스크롤, 글자 넘침(칸 밖), 가려진 글자(글자 가운데를 눌렀을 때 다른 것이 나옴), 작은 버튼, 화면 밖 버튼.
 MEASURE = '''() => {
   const modal = document.querySelector('.modal');
   const shown = element => element.getClientRects().length > 0 && !element.closest('details:not([open]) > :not(summary)');
-  const textRects = [...document.querySelectorAll('.modal h2, .modal h3, .modal button, .modal output span, .setting-more-note, .setting-more-title, .subject-step, .subject-age-before, .tutorial-pick button, .tutorial-pick h2, .tutorial-pick output span')].filter(shown);
+  const textRects = [...document.querySelectorAll('.modal h2, .modal h3, .modal button, .modal output span, .setting-more-note, .setting-more-title, .tutorial-pick button, .tutorial-pick h2, .tutorial-pick output span')].filter(shown);
   const overflowing = [], covered = [];
   for (const element of textRects) {
     const range = document.createRange(); range.selectNodeContents(element);
@@ -61,6 +64,19 @@ def start(playwright, url, size, settings, target=10):
     return browser, page
 
 
+# 화면 글과 읽어 주는 말(aria-label 등)에 나오면 안 되는 수학 단계 말(2026-12-21 세미 님 「그냥 나이만 남겨」).
+STEP_WORDS = r'가르기|모으기|10 만들기|\d+까지|한 단계|세에서'
+
+
+def only_ages(page):
+    words = page.evaluate('''() => [document.querySelector('.modal, .tutorial-pick').innerText, ...[...document.querySelectorAll('.modal *, .tutorial-pick *')].flatMap(e => ['aria-label', 'title', 'alt'].map(name => e.getAttribute(name) || ''))].join('\\n')''')
+    assert not re.search(STEP_WORDS, words), re.findall(STEP_WORDS, words)
+
+
+def math_age(page, root='.modal'):
+    return page.locator(f'{root} .subject-age output').first.inner_text().split()[-1]
+
+
 def shot(page, out, size, name, report, measure=MEASURE):
     page.screenshot(path=str(out / f'{size[0]}x{size[1]}-{name}.png'))
     report[name] = page.evaluate(measure)
@@ -83,6 +99,8 @@ def settings(playwright, url, out, size):
         page.locator('details[data-group=subjects] summary').tap()
         page.wait_for_timeout(300)
         shot(page, out, size, 'open' if name == 'closed' else 'mixed-open', report)
+        if NEW:
+            only_ages(page)
         if name == 'closed':
             # 제목 줄 가운데에는 「문제로 맞추기」가 떠 있어 왼쪽 글자를 누른다.
             page.locator('details[data-group=subjects] summary').tap(position={'x': 40, 'y': 14})
@@ -96,7 +114,7 @@ def settings(playwright, url, out, size):
 
 
 def result(playwright, url, out, size):
-    """문제로 맞추기 결과. 수학만 다 맞혀 단계가 오른 상태(옛 단계 이름이 함께 보인다)."""
+    """문제로 맞추기 결과. 수학만 다 맞힌 상태. 1.19.0 은 안의 단계만 1 → 3 으로 오르고 보이는 나이는 5세 그대로다."""
     report = {}
     browser, page = start(playwright, url, size, {'mathAge': 5, 'mathStep': 1, 'koreanAge': 5, 'englishAge': 5, 'creativeAge': 5})
     open_settings(page)
@@ -117,10 +135,16 @@ def result(playwright, url, out, size):
     screen(page, 'placementResult')
     page.wait_for_timeout(1500)
     shot(page, out, size, 'result', report)
+    if not NEW:
+        browser.close()
+        return report
     assert asked == [1, 2, 3], asked
+    only_ages(page)
+    assert math_age(page, '.tutorial-pick') == '5세'
     page.locator('[data-placement-age=math][data-step="1"]').tap()
     page.wait_for_timeout(200)
     shot(page, out, size, 'result-six', report)
+    assert math_age(page, '.tutorial-pick') == '6세'
     page.locator('[data-placement-age=math][data-step="-1"]').tap()
     page.locator('[data-action=placement-apply]').tap()
     screen(page, 'title')
@@ -286,24 +310,29 @@ def sync(playwright, url, out, size):
     phone.locator('details[data-group=subjects] summary').tap()
     plus = '[data-subject-age=math][data-step="1"]'
     minus = '[data-subject-age=math][data-step="-1"]'
+
+    def now():
+        return math_age(phone), phone.evaluate('GameStorage.state.settings.mathStep')
     walk = []
-    assert phone.locator(minus).is_disabled(), '첫 단계에서 − 는 꺼짐'
-    for _ in range(6):
+    assert phone.locator(minus).is_disabled(), '5세에서 − 는 꺼짐'
+    for _ in range(3):
         phone.locator(plus).tap()
-        walk.append(phone.locator('.modal .subject-step').text_content())
-    assert walk == ['가르기·모으기', '10 만들기', '20까지', '30까지', '50까지', '100까지'], walk
-    assert phone.locator(plus).is_disabled(), '마지막 단계에서 + 는 꺼짐'
-    for _ in range(4):
+        walk.append(now())
+    assert walk == [('6세', 4), ('7세', 6), ('8세', 7)], walk
+    assert phone.locator(plus).is_disabled(), '8세에서 + 는 꺼짐'
+    walk = []
+    for _ in range(3):
         phone.locator(minus).tap()
-    assert phone.locator('.modal .subject-step').text_content() == '10 만들기'
-    # 나이 버튼: 이미 5세면 단계 그대로, 6세를 누르면 20까지, 다시 5세면 10까지.
-    names = []
-    for age in (5, 6, 5):
+        walk.append(now())
+    assert walk == [('7세', 6), ('6세', 5), ('5세', 3)], walk
+    # 나이 버튼: 이미 5세면 단계 그대로, 다른 나이를 누르면 그 나이의 첫 단계.
+    walk = []
+    for age in (5, 5, 6, 5):
         phone.locator(f'[data-age="{age}"]').tap()
-        names.append(phone.locator('.modal .subject-step').text_content())
-    assert names == ['10 만들기', '20까지', '10까지'], names
-    phone.locator(plus).tap()
-    # 잇달아 두 번 눌러도 두 단계만.
+        walk.append(now())
+    assert walk == [('5세', 3), ('5세', 3), ('6세', 4), ('5세', 1)], walk
+    only_ages(phone)
+    # 잇달아 두 번 누르면 두 살.
     phone.evaluate('selector => { document.querySelector(selector).click(); document.querySelector(selector).click(); }', plus)
     open_settings(pad)
     pad.locator('details[data-group=subjects] summary').tap()
@@ -311,8 +340,8 @@ def sync(playwright, url, out, size):
     pad.evaluate('DeviceSync.syncNow()')
     pad.wait_for_timeout(500)
     report['phone'], report['pad'] = saved(phone), saved(pad)
-    assert (report['phone']['age'], report['phone']['step']) == (6, 4) == (report['pad']['age'], report['pad']['step']), report
-    assert pad.locator('.modal .subject-step').text_content() == '20까지', '열려 있던 설정 창도 바뀐다'
+    assert (report['phone']['age'], report['phone']['step']) == (7, 6) == (report['pad']['age'], report['pad']['step']), report
+    assert math_age(pad) == '7세', '열려 있던 설정 창도 바뀐다'
     shot(pad, out, (1024, 768), 'sync-pad', report)
     first.close()
     second.close()
@@ -343,8 +372,12 @@ def first(playwright, url, out, size):
         if ending == 'apply':
             screen(page, 'placementResult')
             page.wait_for_timeout(1500)
-            assert asked == [4, 3, 2], asked
             shot(page, out, size, 'first-result', report)
+            if not NEW:
+                break
+            assert asked == [4, 3, 2], asked
+            only_ages(page)
+            assert math_age(page, '.tutorial-pick') == '5세'
         page.locator(f'[data-action=placement-{ending}]').tap()
         page.wait_for_timeout(1500)
         report[ending] = saved(page)
