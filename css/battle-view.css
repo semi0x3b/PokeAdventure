@@ -348,6 +348,29 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 .gb-question-card .gb-ask { flex: 1 1 0; justify-content: flex-start; }
 .gb-question-card .gb-ask-head { flex: none; }
+/* 6세 이하 빈칸 셈의 이야기 문장(js/battle-view.js): 다시 듣기 버튼 아래, 식 위. 문장이 한 덩어리로 줄을 바꾼다. */
+.gb-ask-head > .gb-story {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--c-ink);
+  font-size: clamp(var(--fs-s), calc(var(--fs-s) * .6 + 1.3cqw + 1.4cqh), var(--fs-l));
+  font-weight: var(--fw-heavy);
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+}
+.gb-story > span { display: inline-block; }
+/* 낮은 가로 폰은 다시 듣기 버튼 오른쪽에 두어 그림 칸 높이를 지킨다. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .gb-ask-head:has(> .gb-story) { grid-template-columns: auto minmax(0, 1fr); }
+  .gb-ask-head:has(> .gb-story) > .gb-area { grid-column: 1; }
+  .gb-ask-head > .gb-story { grid-area: 1 / 2; text-align: left; }
+  .gb-art:has(.gb-slots) { --gb-art-min: 40px; }
+}
+/* 낮은 세로 폰에서 틀린 뒤 힌트가 뜨면 이야기 글을 접는다(다시 듣기로는 그대로 들린다). */
+@media (orientation: portrait) {
+  @container gb-popup (max-height: 540px) { .gb-ask:has(.gb-hint) .gb-story { display: none; } }
+}
 /* 질문 칸은 듣기 줄을 뺀 나머지 높이를 받는다. 내용이 길면 이 칸만 스크롤한다. */
 .gb-prompt {
   container-type: size;
@@ -584,6 +607,20 @@ body[data-screen=battle] .page-footer { display: none; }
     linear-gradient(-45deg, transparent calc(50% - var(--x-line)), var(--c-primary-press) calc(50% - var(--x-line)) calc(50% + var(--x-line)), transparent calc(50% + var(--x-line)));
   content: '';
 }
+
+/* 6세 이하 빈칸 셈(js/learning-art.js slotsHtml, lat.md/blank-slots-2026-12-21.md): 전체 수만큼의 자리에 있는 친구와 빈자리(<u>)·떠난 친구(<s>). */
+.gb-slots .gb-ten { align-self: start; justify-self: start; }
+.gb-slots u { display: block; width: var(--ball); height: var(--ball); text-decoration: none; }
+/* 빈자리 모양은 이 규칙 하나: 같은 포켓몬을 회색 그림자로. */
+.gb-slots u > i { filter: brightness(0); opacity: .26; scale: .9; }
+/* 21~30: 꽉 찬 묶음은 반 크기로 왼쪽에 쌓고, 세어야 할 마지막 묶음만 크게. --half 는 바깥(.gb-slots)의 --ball 로 계산한다. */
+.gb-slots {
+  --half: calc(var(--ball) * .5);
+  /* fitCounting 은 정수로 반올림한 크기로 맞춰 상자 테두리가 1px 못 되게 잘릴 수 있다. 그만큼 여유를 둔다. */
+  padding: 1px;
+}
+.gb-full-tens { --ball: var(--half); display: grid; gap: calc(var(--ball) * .3); }
+.gb-slots .gb-count-group .gb-ten { align-self: center; }
 
 /* 보기 칸을 실제 너비와 높이에 맞춰 나눈다. 두 보기는 한 줄, 셋째 보기만 남으면 같은 크기로 가운데에 놓는다. */
 .gb-choices:has(> .gb-answers) {

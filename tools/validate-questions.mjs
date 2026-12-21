@@ -49,7 +49,9 @@ export function validateQuestions(questions, { minPerArea = 80, minPerDifficulty
 
     // 세기 문제는 문장이 같고 그림의 개수만 다르므로 세는 그림도 내용에 넣어 비교한다.
     // 그림이 문제에 없는 「다른 하나 찾기」는 보기 그림이 곧 문제라 보기 묶음까지 넣는다.
-    const optionsKey = !question.visual && !question.counting && Array.isArray(question.options) ? [...question.options].sort().join('/') : '';
+    // 짝을 고르는 문제(가르기 고르기·10 짝)는 글과 그림이 같고 답인 짝만 다르다.
+    const picksPair = ['split-pick', 'ten-pair'].includes(question.pattern);
+    const optionsKey = (picksPair || !question.visual && !question.counting) && Array.isArray(question.options) ? [...question.options].sort().join('/') : '';
     // 듣기 문제(listen)는 글이 같아도 들려주는 낱말이 다르면 다른 문제다.
     const content = `${question.area}|${question.prompt}|${question.visual || ''}|${question.listen || ''}|${JSON.stringify(question.counting || '')}|${optionsKey}`;
     if (contents.has(content)) errors.push(`${label}: 같은 문제 내용이 중복됩니다.`);

@@ -1,5 +1,7 @@
 # 과목별 나이·자동 조절·시작 단계 (1.9.0, 2026-12-02)
 
+> 1.19.0 부터 수학은 나이 안에 단계가 있고, 수학의 자동 조절은 단계로 움직인다. 화면에는 나이만 보이고 − + 도 한 살씩이다([수학 단계](math-steps-2026-12-21.md)). 한글·영어·창의력은 아래 그대로다.
+
 - 결정: 세미 님 승인안. 설정 첫머리는 나이 칩 하나(네 과목 한꺼번에), 접힌 「과목별로 다르게」에 수학·한글·영어·창의력 「− 7세 +」. 옛 「학습 단계 자세히」 칩 네 줄(수 범위·한글·영어·난이도)은 없앴다. 버린 안 — 과목마다 난이도 칩을 따로 두기(버튼이 더 많아짐).
 - 저장: `settings.mathAge·koreanAge·englishAge·creativeAge`(5~8). 과목 출제 값은 `AGE_LEVELS` 그 나이 줄에서 그 과목 값만(수학 mathMax·difficulty, 한글 koreanLevel, 영어 englishLevel·difficulty, 창의력 difficulty). `GameRules.learning(settings)` → `QuestionBank.pick({ difficulty: 과목별 객체, levels })`. 금색 볼·전설 확률은 가장 높은 과목 난이도.
 - 옛 기록(나이 없음)은 옮겨 쓰지 않는다: 옛 값(mathMax·koreanLevel·englishLevel·difficulty) 그대로 문제를 낸다. 화면 나이는 같은 줄(옛 나이 칩 줄이면 그 나이), 표 사이 값이면 그보다 낮은 줄 중 가장 높은 줄. − / + 를 처음 누르면 그 과목만 적는다(옛 나이 칩 줄 그대로면 네 과목을 함께 적어 보이는 나이가 남게).

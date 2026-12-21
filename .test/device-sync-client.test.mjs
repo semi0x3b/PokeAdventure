@@ -245,6 +245,40 @@ test('수학 단계를 모르는 앱(1.18.1)과 같이 해도 맞추기·가구 
   assert.ok(pad.storage.state.furniture.owned.table);
 });
 
+// 1.18.2(단계를 받아서 지키기만 하는 앱) 소스. 1.19.0 을 낸 뒤 한 기기만 늦게 새로 고쳤거나, 이 버전으로 되돌린 때.
+test('단계를 지키기만 하는 앱(1.18.2)과 섞어 써도 단계가 남고, 그 앱에서 나이를 바꾸면 그 나이의 첫 단계가 된다', async t => {
+  const keeper = oldSources('3790e6d');
+  if (!keeper) return t.skip('git 기록 없음');
+  keeper.unshift(sources[0]);
+  const { GameRules } = yardScene.window;
+  const step = d => GameRules.mathStep(d.storage.state.settings);
+  const server = backend();
+  const pad = await opened(server, { caught: [25] });
+  const phone = await opened(server, { caught: [7] }, undefined, keeper);
+  await pair(server, pad, phone);
+  pad.storage.update({ settings: plain(GameRules.stepSubject({ ...GameRules.ageSettings(6) }, 'math', 1)) }, true);
+  await pad.runTimers(); await phone.sync.syncNow();
+  assert.equal(phone.sync.status.state, 'synced');
+  assert.equal(phone.storage.state.settings.mathStep, 5, '받아서 지킨다');
+  // 다른 설정만 바꾸면 단계는 그대로.
+  phone.storage.update({ caught: [...phone.caught(), 4], settings: { sound: false } }, true);
+  await phone.runTimers(); await pad.sync.syncNow();
+  assert.equal(step(pad), 5);
+  // 단계를 모르는 화면에서 수학 나이만 7세로: 저장된 단계(5)와 어긋나므로 50까지로 본다.
+  phone.storage.update({ settings: { mathAge: 7 } }, true);
+  await phone.runTimers(); await pad.sync.syncNow();
+  assert.equal(pad.storage.state.settings.mathStep, 5);
+  assert.equal(step(pad), 6);
+  // 1.19.0 이 쓴 수첩과 백업을 1.18.2 로 다시 열어도 열린다(되돌리기).
+  const reopened = device(server, pad.values, keeper);
+  await reopened.storage.init();
+  await reopened.storage.authenticate('login', NAME, PIN);
+  assert.deepEqual(reopened.caught(), [4, 7, 25]);
+  assert.equal(reopened.storage.state.settings.mathStep, 5);
+  await phone.storage.importBackup(await pad.storage.exportBackup());
+  assert.equal(phone.storage.state.settings.mathStep, 5);
+});
+
 test('수학 단계는 두 기기에서 나중에 바꾼 쪽으로 맞춰지고, 단계가 없던 수첩과 묶어도 남는다', async () => {
   const server = backend();
   const pad = await opened(server, { caught: [25] });

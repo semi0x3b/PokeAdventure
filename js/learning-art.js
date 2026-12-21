@@ -415,6 +415,7 @@
   function sumHtml(question) {
     const groups = (question?.sum || []).filter(group => group.count > 0);
     if (!groups.length) return '';
+    if (question.story) return sumBox(question, slotsHtml(groups), ' gb-slots');
     const pile = (count, cell) => {
       if (!count) return '';
       const tens = Math.floor(count / 10), ones = count % 10;
@@ -430,9 +431,30 @@
       if (ask === 'all') return asked(kept + away);
       return row(kept + (ask === 'gone' ? asked(away) : away));
     };
+    return sumBox(question, groups.map(groupHtml).join('<b>+</b>'));
+  }
+  function sumBox(question, inner, extraClass = '') {
     // 걷기 그림을 못 찾으면 CSS 기본 낱개(몬스터볼)로 그린다.
     const art = spriteArt(COUNT_POKEMON[questionNumber(question) % COUNT_POKEMON.length]);
-    return `<div class="gb-count gb-count--large gb-sum${art ? ' ' + art.className : ''}"${art ? ` style="${art.style}"` : ''} aria-hidden="true">${groups.map(groupHtml).join('<b>+</b>')}</div>`;
+    return `<div class="gb-count gb-count--large gb-sum${extraClass}${art ? ' ' + art.className : ''}"${art ? ` style="${art.style}"` : ''} aria-hidden="true">${inner}</div>`;
+  }
+  // 이야기가 있는 빈칸 셈(question.story, lat.md/blank-slots-2026-12-21.md): 전체 수만큼 자리를 다섯씩 두 줄, 10자리 한 묶음으로 그린다.
+  // 있는 친구 <i>, 더 와야 하는 빈자리 <u>, 떠난 친구 <s>. 빈자리 모양은 css/battle-view.css 의 .gb-slots u > i 한 규칙이다.
+  // 21부터는 꽉 찬 묶음을 반 크기로 왼쪽에 쌓고 세어야 할 마지막 묶음만 크게 둔다.
+  function slotsHtml(groups) {
+    const asked = groups.find(group => group.ask);
+    const total = groups.reduce((sum, group) => sum + group.count, 0);
+    const empty = asked.ask === 'all' ? asked.count : 0;
+    const gone = asked.ask === 'gone' ? asked.gone.reduce((sum, value) => sum + value, 0) : 0;
+    const cells = [
+      ...Array(total - empty - gone).fill('<i></i>'),
+      ...Array(empty).fill('<u><i></i></u>'),
+      ...Array(gone).fill('<s><i></i></s>')
+    ];
+    const packs = [];
+    for (let start = 0; start < total; start += 10) packs.push(`<span class="gb-ten">${cells.slice(start, start + 10).join('')}</span>`);
+    if (total <= 20) return `<span class="gb-count-packs">${packs.join('')}</span>`;
+    return `<span class="gb-count-group"><span class="gb-full-tens">${packs.slice(0, -1).join('')}</span>${packs.at(-1)}</span>`;
   }
 
   global.LearningArt = Object.freeze({ html, picture, optionPictures, shapePicture, isSmall, countingArt, tokenPicture, splittingHtml, figurePicture, sumHtml, countPokemon: Object.freeze([...COUNT_POKEMON]) });

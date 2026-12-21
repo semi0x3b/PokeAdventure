@@ -57,12 +57,12 @@
   function escape(value) {
     return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[char]));
   }
-  // 과목 나이 한 줄 「수학 − 7세 +」(설정 과목별·시작 진단 결과 공통). attribute: 누르면 처리할 data 이름. before: 바뀌기 전 나이(다시 진단 결과에서만).
-  function ageStepper(subject, age, attribute, before = null) {
+  // 과목 나이 한 줄 「수학 − 7세 +」(설정 과목별·시작 진단 결과 공통). attribute: 누르면 처리할 data 이름.
+  function ageStepper(subject, age, attribute) {
     const firstAge = R.AGE_LEVELS[0].age, lastAge = R.AGE_LEVELS[R.AGE_LEVELS.length - 1].age;
     return `<div class="subject-age" role="group" aria-label="${areas[subject]} 나이">` +
       `<button ${attribute}="${subject}" data-step="-1" aria-label="${areas[subject]} 한 살 쉽게"${age <= firstAge ? ' disabled' : ''}>−</button>` +
-      `<output aria-live="polite"><span class="subject-age-name">${areas[subject]}</span>${before === null ? '' : `<span class="subject-age-before">${before}세에서</span>`}${age}세</output>` +
+      `<output aria-live="polite"><span class="subject-age-name">${areas[subject]}</span>${age}세</output>` +
       `<button ${attribute}="${subject}" data-step="1" aria-label="${areas[subject]} 한 살 어렵게"${age >= lastAge ? ' disabled' : ''}>+</button></div>`;
   }
   function button(label, action, secondary = false, small = false) {
@@ -372,7 +372,18 @@
     if (!S.user) return {};
     try { const results = JSON.parse(readLocal(resultsKey()) || '{}'); return results && typeof results === 'object' ? results : {}; } catch { return {}; }
   }
-  function recordResult(subject, firstTry) { if (S.user && R.SUBJECTS.includes(subject)) writeLocal(resultsKey(), JSON.stringify(R.addResult(subjectResults(), subject, firstTry))); }
+  function recordResult(subject, firstTry, mathStep = null) { if (S.user && R.SUBJECTS.includes(subject)) writeLocal(resultsKey(), JSON.stringify(R.addResult(subjectResults(), subject, firstTry, mathStep))); }
+  // 수학 결과(1.19.0): 지금 단계에서 새로 나온 문제만 센다(도형·시계·앞 단계 문제는 세지 않는다). 같은 나이 안의 단계는 카드 없이 바로 옮기고,
+  // 다음 판부터 문제가 바뀐다. 나이가 바뀌는 단계는 배틀 뒤 카드로 묻는다(levelGuideScreen).
+  function recordMathResult(question, firstTry) {
+    const step = R.mathStep(S.state.settings);
+    if (step !== null && question.step !== step) return;
+    recordResult('math', firstTry, step);
+    const patch = S.user && R.quietMathStep(subjectResults(), S.state.settings);
+    if (!patch) return;
+    S.update({ settings: patch }, true);
+    clearResults('math');
+  }
   function clearResults(subject) { if (S.user) writeLocal(resultsKey(), JSON.stringify({ ...subjectResults(), [subject]: [] })); }
   function levelSuggestion() { return S.user ? R.levelSuggestion(subjectResults(), S.state.settings) : null; }
   function levelGuideDue() { return Boolean(window.Tutorial && S.user) && Boolean(levelSuggestion()); }
@@ -1383,7 +1394,7 @@
     // 문제 수는 만난 포켓몬의 세대와 볼로 정한다. 최근에 낸 문제는 되도록 다시 내지 않는다.
     // 과목마다 그 과목 나이의 단계·난이도로 고른다(GameRules.learning).
     const plan = R.learning(S.state.settings);
-    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns(), review: reviewQuestions(), canListen });
+    questions = QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty, levels: plan.levels, mathStep: plan.mathStep, count: battle.total, exclude: recentQuestions(), recentPatterns: recentPatterns(), review: reviewQuestions(), canListen });
     rememberQuestions(questions.map(q => q.id));
     rememberPatterns(questions.map(QuestionBank.patternKey));
     sound('encounter');
@@ -1442,7 +1453,9 @@
   function readQuestion(question, repeat = false) {
     if (!window.Narration) return false;
     const tone = text => window.PokemonText && text ? PokemonText.questionPrompt(text, question.area) : text;
-    return Narration.read({ ...question, prompt: tone(question.prompt), spoken: tone(question.spoken) }, { repeat, enabled: soundOn() });
+    // 이야기가 보이는 빈칸 셈은 이야기만 읽는다(식까지 읽으면 같은 말을 두 번 듣는다).
+    const story = storyOf(question)?.join(' ');
+    return Narration.read({ ...question, prompt: tone(question.prompt), spoken: story || tone(question.spoken) }, { repeat, enabled: soundOn() });
   }
   // 수학 나이 6세 이하에서는 덧셈·뺄셈에 세어 볼 그림 힌트(question.sum, js/learning-art.js sumHtml)를 그린다. 7세부터는 전과 같다.
   // 시작 진단은 저장된 나이가 아니라 지금 진단하는 나이(placementAge)로 가른다(lat.md/math-picture-hints-2026-12-13.md).
@@ -1451,6 +1464,8 @@
     if (!question?.sum) return false;
     return (question.placementAge ?? R.subjectAge(S.state.settings, 'math')) <= SUM_PICTURE_MAX_AGE;
   }
+  // 6세 이하 빈칸 셈의 이야기 문장(questions.js blankStory). 그림 힌트가 보일 때만 같이 보이고 읽는다.
+  const storyOf = question => sumPictured(question) && question.story || null;
   function countingPicture({ left, right, minus, versus, split }, question = currentQuestion()) {
     if (split) return LearningArt.splittingHtml({ left, right }, question);
     // 식의 왼쪽 수는 왼쪽에, 오른쪽 수는 오른쪽에 그린다(낱개 그림은 countingArt). 10개는 한 묶음(다섯 개씩 두 줄 상자), 나머지는 낱개다.
@@ -1495,7 +1510,7 @@
     // choosing: 문제 팝업 대신 「어떻게 잡을까?」 팝업(같은 자리). 그동안 문제는 그리지도 읽지도 않는다.
     const choosing = !options.scene && battlePopup && battleChoosing && phase === 'question';
     const popup = !options.scene && battlePopup && !choosing && ['silhouette', 'question'].includes(phase);
-    let heading = '', controls = '', artwork = '', questionId = null, trace = false, build = false, area = '';
+    let heading = '', story = null, controls = '', artwork = '', questionId = null, trace = false, build = false, area = '';
     if (phase === 'silhouette') {
       heading = '이 그림자는 누구일까?';
       artwork = `<img class="gb-art-silhouette" src="${modelImagePath(pokemon.id)}" alt="이름을 맞혀 볼 포켓몬 그림자" draggable="false">`;
@@ -1505,6 +1520,7 @@
       questionId = question.id;
       area = question.area;
       heading = questionHeading(question);
+      story = storyOf(question);
       build = Boolean(question.build);
       artwork = build ? buildArtwork(question) : sumPictured(question) ? LearningArt.sumHtml(question)
         : question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
@@ -1526,7 +1542,7 @@
     // 먹이 주기의 마음 막대(.gb-hp--heart)도 같은 방식으로 차오른다. 공격 → 마음으로 바뀌는 순간은 막대 이름이 달라 움직이지 않는다.
     const previousHeart = Number(document.querySelector('.gb-hp--heart')?.getAttribute?.('aria-valuenow'));
     main.innerHTML = BattleView.render({
-      battle, region, heading, controls, artwork, questionId, trace, build, popup, choosing, area, soundEnabled: soundOn(),
+      battle, region, heading, story, controls, artwork, questionId, trace, build, popup, choosing, area, soundEnabled: soundOn(),
       hint: popup ? battleHint : '', stay: options.stay === true, scene: options.scene === true, revealing: options.revealing === true,
       camera: battleCamera, userName: S.user?.name || '트레이너', ambient: window.AmbientScene?.html(region) || '',
       companion: companionPokemon ? {id:companionId,name:companionPokemon.name,backUrl:modelImagePath(companionId, true)} : null
@@ -1727,7 +1743,8 @@
   function recordBattleResult(question, firstTry) {
     if (!question || battle.tutorial) return;
     // 소리 꺼짐 영어 6세에 섞어 낸 5세 알파벳 문제(QuestionBank.pick borrowed)는 6세 자동 조절 기록에 넣지 않는다.
-    if (!question.borrowed) recordResult(question.area, firstTry);
+    if (question.area === 'math') recordMathResult(question, firstTry);
+    else if (!question.borrowed) recordResult(question.area, firstTry);
     rememberReview(question.id, firstTry);
   }
   function finishBattleAnswer(incorrect = null) {
@@ -3237,7 +3254,7 @@
     const paid = S.state.furniture?.practice?.includes(day);
     const plan = R.learning(S.state.settings);
     const picked = paid ? [] : QuestionBank.pick({ area: S.state.settings.area, difficulty: plan.difficulty,
-      levels: plan.levels, count: 3, allowTrace: false, exclude: recentQuestions(), recentPatterns: recentPatterns(), canListen });
+      levels: plan.levels, mathStep: plan.mathStep, count: 3, allowTrace: false, exclude: recentQuestions(), recentPatterns: recentPatterns(), canListen });
     dailyPractice = { day, questions: picked, index: 0, wrong: [], paid };
     if (picked.length) {
       rememberQuestions(picked.map(question => question.id));
@@ -3260,7 +3277,7 @@
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, dailyPractice.wrong);
     main.innerHTML = `<section class="go-battle daily-practice" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>
       <h1>오늘의 연습 <span>${dailyPractice.index + 1} / 3</span></h1>
-      ${BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, '')}</section>`;
+      ${BattleView.questionPopup({ heading, story: storyOf(question), artwork, controls, questionId: question.id, soundEnabled: soundOn() }, '')}</section>`;
     observeCounting();
     readQuestion(question);
   }
@@ -3353,7 +3370,7 @@
     window.Narration?.cancel();
     Tutorial.mountStart(main, {
       ages: R.AGE_LEVELS.map(row => row.age),
-      onPick: age => startPlacement(Object.fromEntries(R.SUBJECTS.map(subject => [subject, age])), 'start', startLevelReturn)
+      onPick: age => startPlacement(Object.fromEntries(R.SUBJECTS.map(subject => [subject, subject === 'math' ? R.firstMathStep(age) : age])), 'start', startLevelReturn)
     });
     window.VoiceGuide?.say('startLevel', { guard: () => Boolean(document.querySelector('.tutorial-screen[data-guide="start"]')) });
   }
@@ -3361,11 +3378,13 @@
   // 시작 진단(1.11.0 세미 님, lat.md/placement-1.11.0-2026-12-04.md): 과목마다 계단식(GameRules.placementNext)으로 1~3문제,
   // 수학 → 한글 → 영어 → 창의력 차례. 진행은 저장하지 않는다(중간에 닫으면 시작 단계부터 다시). 결과는 기존 과목 나이 칸에만 저장한다.
   // from: 'start'(튜토리얼 뒤 시작 단계) · 'settings'(설정 「문제 풀고 다시 맞추기」). 진단 문제는 최근 문제·패턴·다시 풀기·자동 조절 기록에 넣지 않는다.
+  // starts·history·result 는 과목 나이이고, 수학만 단계 번호다(1.19.0).
   let placement = null;
   const PLACEMENT_MARK_MS = 500;
+  const placementSettings = values => ({ ...Object.fromEntries(R.SUBJECTS.map(subject => [R.AGE_KEYS[subject], values[subject]])), ...R.mathStepSettings(values.math) });
   function startPlacement(starts, from, returnTo) {
     if (enterPlayRest()) return;
-    placement = { owner: S.user.name, from, returnTo, starts, before: from === 'settings' ? { ...starts } : null,
+    placement = { owner: S.user.name, from, returnTo, starts,
       subject: 0, history: Object.fromEntries(R.SUBJECTS.map(subject => [subject, []])), used: [], question: null, result: null, busy: false };
     nextPlacementQuestion();
     void travelTo(placement.result ? 'placementResult' : 'placement', 'travel');
@@ -3373,17 +3392,20 @@
   function nextPlacementQuestion() {
     for (; placement.subject < R.SUBJECTS.length; placement.subject++) {
       const subject = R.SUBJECTS[placement.subject];
-      const age = R.placementNext(subject, placement.starts[subject], placement.history[subject]);
-      if (age === null) continue;
-      const below = R.placementBelow(subject, age);
-      const question = QuestionBank.placement({ area: subject, plan: R.learning(R.ageSettings(age)), below: below === null ? null : R.learning(R.ageSettings(below)), used: placement.used, canListen });
+      const at = R.placementNext(subject, placement.starts[subject], placement.history[subject]);
+      if (at === null) continue;
+      const age = subject === 'math' ? R.MATH_STEPS[at - 1].age : at;
+      const below = subject === 'math' ? null : R.placementBelow(subject, age);
+      const question = QuestionBank.placement({ area: subject, plan: R.learning(R.ageSettings(age)), below: below === null ? null : R.learning(R.ageSettings(below)),
+        mathStep: subject === 'math' ? at : null, used: placement.used, canListen });
       if (!question) continue;
-      placement.question = { ...question, placementAge: age };
+      placement.question = { ...question, placementAge: age, placementAt: at };
       placement.used.push(QuestionBank.patternKey(question));
       return;
     }
     placement.question = null;
     placement.result = Object.fromEntries(R.SUBJECTS.map(subject => [subject, placement.history[subject].length ? R.placementResult(placement.history[subject]) : placement.starts[subject]]));
+    placement.matchedMath = placement.result.math;
   }
   // 다른 계정으로 바뀌었거나 진단 상태가 없으면(새로 고침 등) 진단을 버리고 시작 단계(아직 나이가 없으면) 또는 처음 화면으로.
   function placementLost() {
@@ -3409,7 +3431,7 @@
       : '<button class="gb-run-away" type="button" data-action="placement-skip">그만하기</button>';
     main.innerHTML = '<section class="go-battle gb-placement" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>' +
       `<ol class="placement-steps" aria-label="과목 진행">${steps}</ol>` +
-      BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
+      BattleView.questionPopup({ heading, story: storyOf(question), artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
     observeCounting();
     readQuestion(question);
     musicForScreen();
@@ -3423,7 +3445,7 @@
     if (selected === undefined) return;
     window.Narration?.cancel();
     const right = selected === question.answer;
-    placement.history[question.area].push({ age: question.placementAge, right });
+    placement.history[question.area].push({ age: question.placementAt, right });
     placement.busy = true;
     if (right) sound('correct');
     main.querySelector(`.gb-answer[data-answer="${index}"]`)?.classList.add(right ? 'is-right' : 'is-chosen');
@@ -3438,12 +3460,14 @@
     }, PLACEMENT_MARK_MS);
   }
   // 결과: 과목마다 추천 나이(기본값), 부모가 − + 로 바꾼다. 다시 진단이면 바뀐 과목에 옛 나이를 함께 보이고 「바꾸지 않기」를 둔다.
+  // 결과 화면에 보이는 나이. 수학은 단계로 들고 있어도 다른 과목처럼 나이만 보인다.
+  const placementAgeOf = subject => subject === 'math' ? R.MATH_STEPS[placement.result.math - 1].age : placement.result[subject];
   function placementResultScreen(redraw = false) {
     if (placementLost()) return;
     if (!placement.result) { setScreen('placement'); return; }
     window.Narration?.cancel();
     const again = placement.from === 'settings';
-    const rows = R.SUBJECTS.map(subject => ageStepper(subject, placement.result[subject], 'data-placement-age', again && placement.before[subject] !== placement.result[subject] ? placement.before[subject] : null)).join('');
+    const rows = R.SUBJECTS.map(subject => ageStepper(subject, placementAgeOf(subject), 'data-placement-age')).join('');
     const pop = order => redraw ? '' : ` pop" style="--order:${order}`;
     main.innerHTML = `<section class="tutorial-screen${redraw ? '' : ' is-entering'}" data-guide="placement" data-from="${placement.from}">` +
       '<div class="title-backdrop" aria-hidden="true"></div><span class="title-cloud title-cloud--one" aria-hidden="true"></span><span class="title-cloud title-cloud--two" aria-hidden="true"></span>' +
@@ -3458,9 +3482,12 @@
   }
   function stepPlacementAge(subject, step) {
     if (!placement?.result || !R.SUBJECTS.includes(subject)) return;
-    const next = placement.result[subject] + step;
+    const next = placementAgeOf(subject) + step;
     if (!R.AGE_LEVELS.some(row => row.age === next)) return;
-    placement.result[subject] = next;
+    if (subject !== 'math') placement.result[subject] = next;
+    // 수학은 단계로 들고 있다. + 를 눌렀다가 − 로 맞춘 나이에 돌아오면 풀어서 나온 단계로 돌아온다.
+    else if (R.MATH_STEPS[placement.matchedMath - 1].age === next) placement.result.math = placement.matchedMath;
+    else placement.result.math = R.mathStepByAge(next - step, step);
     placementResultScreen(true);
   }
   // apply: 결과를 과목 나이 칸에 저장하고 자동 조절 기록을 비운다(새 나이에서 10문제 뒤 다시 판단). 건너뛰기(시작)는 고른 나이를 네 과목에 그대로.
@@ -3470,10 +3497,10 @@
     const done = placement;
     placement = null;
     if (kind === 'apply') {
-      S.update({ settings: Object.fromEntries(R.SUBJECTS.map(subject => [R.AGE_KEYS[subject], done.result[subject]])) }, true);
+      S.update({ settings: placementSettings(done.result) }, true);
       for (const subject of R.SUBJECTS) clearResults(subject);
     } else if (kind === 'skip' && done.from === 'start') {
-      S.update({ settings: Object.fromEntries(R.SUBJECTS.map(subject => [R.AGE_KEYS[subject], done.starts[subject]])) }, true);
+      S.update({ settings: placementSettings(done.starts) }, true);
     }
     window.Narration?.cancel();
     void travelTo(done.returnTo, 'travel');
@@ -3672,7 +3699,7 @@
     if (lookElement) { setTrainerLook(lookElement.dataset.trainerLook); settingsModal(); return; }
     const ageElement = event.target.closest('button[data-age]');
     if (ageElement) {
-      const patch = R.ageSettings(Number(ageElement.dataset.age));
+      const patch = R.ageSettings(Number(ageElement.dataset.age), S.state.settings);
       if (patch) S.update({ settings: patch }, true);
       settingsModal(); return;
     }
@@ -3680,7 +3707,7 @@
     if (placementAgeElement) { stepPlacementAge(placementAgeElement.dataset.placementAge, Number(placementAgeElement.dataset.step)); return; }
     const subjectElement = event.target.closest('button[data-subject-age]');
     if (subjectElement) {
-      const patch = R.stepSubject(S.state.settings, subjectElement.dataset.subjectAge, Number(subjectElement.dataset.step));
+      const patch = R.stepAge(S.state.settings, subjectElement.dataset.subjectAge, Number(subjectElement.dataset.step));
       if (patch) S.update({ settings: patch }, true);
       settingsModal(); return;
     }
@@ -3775,7 +3802,7 @@
       case 'placement-open':
         if (!S.user || S.needsLogin) break;
         closeModal();
-        startPlacement(Object.fromEntries(R.SUBJECTS.map(subject => [subject, R.subjectAge(S.state.settings, subject)])), 'settings', RETURNABLE.includes(screen) ? screen : 'title');
+        startPlacement(Object.fromEntries(R.SUBJECTS.map(subject => [subject, subject === 'math' ? R.mathPosition(S.state.settings) : R.subjectAge(S.state.settings, subject)])), 'settings', RETURNABLE.includes(screen) ? screen : 'title');
         break;
       case 'placement-skip': finishPlacement('skip'); break;
       case 'placement-apply': finishPlacement('apply'); break;

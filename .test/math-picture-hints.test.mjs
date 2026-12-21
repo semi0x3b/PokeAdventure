@@ -14,7 +14,9 @@ const run = file => vm.runInContext(fs.readFileSync(new URL(file, root), 'utf8')
 for (const file of ['learn-pictures', 'words', 'questions', 'field-sprites']) run(`js/data/${file}.js`);
 loadPokemonAssets(scope);
 run('js/learning-art.js');
-const { QUESTIONS, LearningArt, FIELD_SPRITES } = scope.window;
+run('js/battle-view.js');
+run('js/narration.js');
+const { QUESTIONS, LearningArt, FIELD_SPRITES, BattleView, Narration } = scope.window;
 const R = (() => {
   const context = { window: {} };
   vm.createContext(context);
@@ -74,6 +76,7 @@ test('5·6세에 나오는 덧셈·뺄셈 문제는 모두 그림 힌트 값이 
 
       const html = LearningArt.sumHtml(question);
       if (!drawn) { assert.equal(html, '', label); continue; }
+      if (question.story) continue; // 자리 그림은 아래 시험에서.
       assert.equal(count(html, /<i><\/i>/g), drawn, `${label}: 그림 낱개 수`);
       assert.equal(count(html, /<s><i><\/i><\/s>/g), gone, `${label}: X 표 수`);
       assert.equal(count(html, /gb-count-mark/g), asked.length, `${label}: ? 표`);
@@ -108,8 +111,62 @@ test('뺀 차례대로 떠난 친구를 나누고, 빈칸은 정답만큼 그린
   assert.equal(count(LearningArt.sumHtml(calculation.find(question => question.prompt === '3 − 3 = 얼마일까요?')), /<s>/g), 3);
 });
 
-test('21부터의 셈과 세로셈에는 그림 힌트 값이 없다', () => {
-  const big = calculation.filter(question => question.level > 20);
+// 이야기가 있는 빈칸 셈(lat.md/blank-slots-2026-12-21.md): 6세 이하 단계에서 나오는 뒤 빈칸 식 전부.
+const stories = calculation.filter(question => question.story);
+const numbersIn = text => (text.match(/\d+/g) || []).map(Number);
+
+test('6세 이하 단계의 뒤 빈칸 식에는 모두 이야기가 있고, 이야기의 수가 식과 같으며 답은 말하지 않는다', () => {
+  const wanted = calculation.filter(question => ['add-blank', 'subtract-blank'].includes(question.pattern) && question.step <= 5);
+  assert.deepEqual([...stories.map(question => question.id)], [...wanted.map(question => question.id)]);
+  assert.ok(wanted.length > 200, `${wanted.length}문제`);
+  for (const question of stories) {
+    const [have, total] = question.pattern === 'add-blank' ? numbersIn(question.prompt) : numbersIn(question.prompt).reverse();
+    const said = question.story.join(' ');
+    assert.equal(said, question.pattern === 'add-blank'
+      ? `${have}마리 있어. 몇 마리 더 오면 ${total}마리가 될까?`
+      : `${total}마리 있었어. ${have}마리만 남았어. 몇 마리가 떠났을까?`, question.prompt);
+    assert.equal(numbersIn(said).length, 2, '식에 있는 두 수만');
+  }
+});
+
+test('자리 그림: 전체 수만큼 자리가 있고, 있는 친구 → 빈자리(더하기)·떠난 친구(빼기) 차례이며, 세어서 얻는 수가 정답이다', () => {
+  for (const question of stories) {
+    const label = `${question.id} ${question.prompt}`;
+    const answer = Number(question.answer);
+    const plus = question.pattern === 'add-blank';
+    const total = Math.max(...numbersIn(question.prompt));
+    const html = LearningArt.sumHtml(question);
+    const cells = html.match(/<u><i><\/i><\/u>|<s><i><\/i><\/s>|<i><\/i>/g).map(cell => cell[1]).join('');
+    assert.equal(cells, 'i'.repeat(total - answer) + (plus ? 'u' : 's').repeat(answer), label);
+    assert.match(html, /gb-slots is-sprite/, label);
+    assert.doesNotMatch(html, /\?|<b>/, `${label}: ? 상자와 + 가 없다`);
+    // 다섯씩 두 줄, 10자리 한 묶음. 마지막 묶음만 덜 찰 수 있다.
+    const packs = html.split('<span class="gb-ten">').slice(1).map(pack => count(pack, /<i>/g));
+    assert.deepEqual(packs, [...Array(Math.ceil(total / 10) - 1).fill(10), total % 10 || 10], label);
+    assert.equal(html.includes('gb-full-tens'), total > 20, `${label}: 21부터만 꽉 찬 묶음을 작게`);
+    // 21부터는 세어야 할 것이 모두 큰 마지막 묶음에 있다.
+    if (total > 20) assert.ok(answer <= packs.at(-1), `${label}: 마지막 묶음에서 다 센다`);
+    // 보이는 그대로 부르고 답은 말하지 않는다.
+    assert.equal(question.sumHint, plus ? '회색 친구를 하나씩 세어 보자!' : '떠난 친구를 하나씩 세어 보자!', label);
+  }
+});
+
+test('이야기는 문제 창의 식 위에 보이고, 이야기를 읽을 때 식을 또 읽지 않는다. 이야기가 없으면 전과 같다', () => {
+  const question = stories.find(item => item.prompt === '8 + □ = 15');
+  const popup = BattleView.questionPopup({ heading: question.prompt, story: question.story, questionId: question.id });
+  assert.ok(popup.indexOf('gb-story') > 0 && popup.indexOf('gb-story') < popup.indexOf('id="gb-question"'));
+  assert.match(popup, /<p class="gb-story"><span>8마리 있어\.<\/span> <span>몇 마리 더 오면 15마리가 될까\?<\/span><\/p>/);
+  assert.doesNotMatch(BattleView.questionPopup({ heading: question.prompt }), /gb-story/);
+  const heard = Narration.textFor({ ...question, spoken: question.story.join(' ') });
+  assert.match(heard, /^8마리 있어\. 몇 마리 더 오면 15마리가 될까\?/);
+  assert.doesNotMatch(heard, /빈칸|더하기|더하면|□/);
+  const game = fs.readFileSync(new URL('js/game.js', root), 'utf8');
+  assert.match(game, /spoken: story \|\| tone\(question\.spoken\)/);
+  assert.equal(count(game, /story: storyOf\(question\)|^ +story = storyOf\(question\);/gm), 3, '배틀·오늘의 연습·시작 진단');
+});
+
+test('30까지의 이야기 있는 빈칸 셈을 뺀 21부터의 셈과 세로셈에는 그림 힌트 값이 없다', () => {
+  const big = calculation.filter(question => question.level > 20 && !question.story);
   assert.ok(big.length > 1000);
   assert.deepEqual([...big.filter(question => question.sum).map(question => question.id)], []);
   // 덧셈·뺄셈이 아닌 문제에도 없다.
