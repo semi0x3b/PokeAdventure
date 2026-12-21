@@ -98,10 +98,12 @@
     const controls = typeof input.controls === 'string' ? input.controls : '';
     // 긴 문제는 좁은 창에서 글씨를 줄인다. 소리 대신 덧붙인 듣기 낱말도 길이에 포함한다.
     const longAsk = String(input.heading || '').replace(/<br\s*\/?>/gi, '').length > 24;
+    // 6세 이하 빈칸 셈의 이야기 문장(문장마다 한 덩어리로 줄을 바꾼다).
+    const story = input.story ? `<p class="gb-story">${input.story.map(sentence => `<span>${escape(sentence)}</span>`).join(' ')}</p>` : '';
     return `<div class="gb-popup${input.stay ? ' is-static' : ''}" role="dialog" aria-modal="true" aria-labelledby="gb-question">` +
       // 같은 글자 만들기(input.build)도 따라 쓰기처럼 아래(가로는 오른쪽) 칸을 크게 쓴다.
       `<div class="gb-card gb-question-card${input.trace || input.build ? ' is-trace' : ''}${input.build ? ' is-build' : ''}"><div class="gb-ask">` +
-      askHead(`<button class="gb-area gb-read-question" type="button" data-action="read-question" aria-label="문제 다시 듣기"${input.soundEnabled === false ? ' disabled' : ''}><span class="ui-icon icon-sound-on" aria-hidden="true"></span></button>`) +
+      askHead(`<button class="gb-area gb-read-question" type="button" data-action="read-question" aria-label="문제 다시 듣기"${input.soundEnabled === false ? ' disabled' : ''}><span class="ui-icon icon-sound-on" aria-hidden="true"></span></button>${story}`) +
       `<div class="gb-prompt"><h1 id="gb-question" class="gb-question${longAsk ? ' is-long' : ''}"${input.questionId == null ? '' : ` data-question-id="${escape(input.questionId)}"`}>${text(input.heading)}</h1>` +
       `${artwork ? `<div class="gb-art">${artwork}</div>` : ''}${input.hint ? `<p class="gb-hint" role="status"><span class="ui-icon icon-hint" aria-hidden="true"></span><span>${escape(input.hint)}</span></p>` : ''}</div></div>` +
       `<div class="gb-choices">${controls}</div>${footer}</div></div>`;

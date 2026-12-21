@@ -56,6 +56,9 @@
   const SUM_MAX = 20;
   function sumPicture(area, prompt, answer, extra) {
     if (area !== 'math' || !SUM_KINDS.includes(extra.kind) || !(extra.level <= SUM_MAX)) return null;
+    return sumGroups(prompt, answer);
+  }
+  function sumGroups(prompt, answer) {
     const tokens = prompt.split(' = ')[0].match(/□|\d+|[+−]/g);
     if (!tokens || !/^(□|\d+)( [+−] (□|\d+))+ = /.test(prompt)) return null;
     const groups = [];
@@ -85,6 +88,26 @@
       }
     }
     return { sum: groups };
+  }
+  // 6세 이하 빈칸 셈(lat.md/blank-slots-2026-12-21.md): 뒤가 빈칸인 식(8 + □ = 15·15 − □ = 8)은 식 위에 이야기 문장(story)을 보이고 읽는다.
+  // 그림은 전체 수만큼 자리를 그려 빈자리나 떠난 친구를 세게 한다(js/learning-art.js slotsHtml). 숫자 뒤가 늘 「마리」라 조사가 바뀌지 않는다.
+  // 30까지의 문제에만 두고, 쓰는 쪽은 수학 나이 6세 이하뿐이다(game.js sumPictured). 7세부터는 식과 hint 그대로.
+  const STORY_PATTERNS = ['add-blank', 'subtract-blank'];
+  const STORY_MAX_STEP = 5;
+  function blankStory(question) {
+    if (!STORY_PATTERNS.includes(question.pattern) || !(question.step <= STORY_MAX_STEP)) return null;
+    const [first, second] = question.prompt.match(/\d+/g).map(Number);
+    const plus = question.pattern === 'add-blank';
+    const have = plus ? first : second;
+    const total = plus ? second : first;
+    return {
+      ...sumGroups(question.prompt, question.answer),
+      story: plus
+        ? [`${have}마리 있어.`, `몇 마리 더 오면 ${total}마리가 될까?`]
+        : [`${total}마리 있었어. ${have}마리만 남았어.`, '몇 마리가 떠났을까?'],
+      // 화면에 보이는 그대로 부른다: 빈자리는 회색 그림자, 떠난 친구는 X. 세어야 할 것은 늘 그것뿐이라 식마다 힌트를 나누지 않는다.
+      sumHint: plus ? '회색 친구를 하나씩 세어 보자!' : '떠난 친구를 하나씩 세어 보자!'
+    };
   }
   // 빈칸 표시(□·____) → 「빈칸」. 빈칸 뒤 조사는 「빈칸」에 맞춘다(‘나는 □□로’ → ‘나는 빈칸으로’).
   // 그림 이름 빈칸(‘그림 이름 나□의 빈칸에는’)은 이름을 먼저 끊어 읽는다.
@@ -1191,8 +1214,7 @@
         kind: 'add', pattern: 'add-blank', level, hint: `${have}에서 ${total}까지 손가락을 하나씩 펴며 세어 보자!`
       });
       add('math', 1, `${total} − □ = ${have}`, answer, rankedDistractors(answer, total, rankTurn++ % 4), {
-        kind: 'subtract', pattern: 'subtract-blank', level, hint: `${total}개에서 몇 개를 덜어 내야 ${have}개가 남을까?`,
-        sumHint: `${total}마리에서 몇 마리가 떠나야 ${have}마리가 남을까?`
+        kind: 'subtract', pattern: 'subtract-blank', level, hint: `${total}개에서 몇 개를 덜어 내야 ${have}개가 남을까?`
       });
     }
   }
@@ -2718,11 +2740,14 @@
     // 초2 내용(두 자리끼리 받아올림·세로셈·곱셈)과 세 수 계산은 8세.
     if (question.difficulty === 3) return 7;
     const isSum = SUM_KINDS.includes(question.kind);
+    // 앞이 빈칸인 식(□ + 7 = 15)은 처음 수를 거꾸로 찾아야 해서 7세부터(2026-12-21 세미 님, lat.md/blank-slots-2026-12-21.md).
+    const blankFirst = ['blank-add', 'blank-subtract'].includes(question.pattern);
     if (question.level <= 10) {
       if (question.kind === 'split' || question.pattern === 'even-up') return 2;
       return isSum || question.kind === 'make' ? 3 : 1;
     }
-    if (question.level === 20) return 4;
+    // 11~20 의 빼기 빈칸(15 − □ = 8)은 더하기 빈칸이 익숙해진 다음 단계(30까지)에서. 10까지의 빼기 빈칸은 5세에 그대로 둔다.
+    if (question.level === 20) return blankFirst ? 6 : question.pattern === 'subtract-blank' ? 5 : 4;
     // 짝수·홀수는 교육과정이 20까지로 한정한다. 21 넘는 것은 전처럼 8세에서만.
     if (question.level === 100 || question.kind === 'parity') return 7;
     const numbers = [...question.prompt.replace('□', question.answer).matchAll(/\d+/g)].map(match => Number(match[0]));
@@ -2735,9 +2760,13 @@
     if (counting) numbers.push(counting.left, counting.right, counting.split ? counting.left + counting.right : 0);
     if (['largest', 'smallest'].includes(question.pattern)) numbers.push(...question.options.map(Number));
     if (/^\d+$/.test(question.answer)) numbers.push(Number(question.answer));
-    return Math.max(...numbers) <= 30 ? 5 : 6;
+    return Math.max(...numbers) <= 30 && !blankFirst ? 5 : 6;
   }
-  for (const question of questions) if (question.area === 'math') question.step = mathStepOf(question);
+  for (const question of questions) {
+    if (question.area !== 'math') continue;
+    question.step = mathStepOf(question);
+    Object.assign(question, blankStory(question));
+  }
 
   const AREAS = ['math', 'korean', 'english', 'creative'];
   // 단계가 정해진 영역은 그 단계 문제만, 아니면 쉬움·도전으로 고른다. 수 범위 10은 5까지, 100은 50까지의 셈도 포함한다.

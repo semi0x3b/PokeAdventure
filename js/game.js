@@ -1453,7 +1453,9 @@
   function readQuestion(question, repeat = false) {
     if (!window.Narration) return false;
     const tone = text => window.PokemonText && text ? PokemonText.questionPrompt(text, question.area) : text;
-    return Narration.read({ ...question, prompt: tone(question.prompt), spoken: tone(question.spoken) }, { repeat, enabled: soundOn() });
+    // 이야기가 보이는 빈칸 셈은 이야기만 읽는다(식까지 읽으면 같은 말을 두 번 듣는다).
+    const story = storyOf(question)?.join(' ');
+    return Narration.read({ ...question, prompt: tone(question.prompt), spoken: story || tone(question.spoken) }, { repeat, enabled: soundOn() });
   }
   // 수학 나이 6세 이하에서는 덧셈·뺄셈에 세어 볼 그림 힌트(question.sum, js/learning-art.js sumHtml)를 그린다. 7세부터는 전과 같다.
   // 시작 진단은 저장된 나이가 아니라 지금 진단하는 나이(placementAge)로 가른다(lat.md/math-picture-hints-2026-12-13.md).
@@ -1462,6 +1464,8 @@
     if (!question?.sum) return false;
     return (question.placementAge ?? R.subjectAge(S.state.settings, 'math')) <= SUM_PICTURE_MAX_AGE;
   }
+  // 6세 이하 빈칸 셈의 이야기 문장(questions.js blankStory). 그림 힌트가 보일 때만 같이 보이고 읽는다.
+  const storyOf = question => sumPictured(question) && question.story || null;
   function countingPicture({ left, right, minus, versus, split }, question = currentQuestion()) {
     if (split) return LearningArt.splittingHtml({ left, right }, question);
     // 식의 왼쪽 수는 왼쪽에, 오른쪽 수는 오른쪽에 그린다(낱개 그림은 countingArt). 10개는 한 묶음(다섯 개씩 두 줄 상자), 나머지는 낱개다.
@@ -1506,7 +1510,7 @@
     // choosing: 문제 팝업 대신 「어떻게 잡을까?」 팝업(같은 자리). 그동안 문제는 그리지도 읽지도 않는다.
     const choosing = !options.scene && battlePopup && battleChoosing && phase === 'question';
     const popup = !options.scene && battlePopup && !choosing && ['silhouette', 'question'].includes(phase);
-    let heading = '', controls = '', artwork = '', questionId = null, trace = false, build = false, area = '';
+    let heading = '', story = null, controls = '', artwork = '', questionId = null, trace = false, build = false, area = '';
     if (phase === 'silhouette') {
       heading = '이 그림자는 누구일까?';
       artwork = `<img class="gb-art-silhouette" src="${modelImagePath(pokemon.id)}" alt="이름을 맞혀 볼 포켓몬 그림자" draggable="false">`;
@@ -1516,6 +1520,7 @@
       questionId = question.id;
       area = question.area;
       heading = questionHeading(question);
+      story = storyOf(question);
       build = Boolean(question.build);
       artwork = build ? buildArtwork(question) : sumPictured(question) ? LearningArt.sumHtml(question)
         : question.counting ? countingPicture(question.counting) : question.visual && question.visual !== question.trace ? visualPicture(question.visual) : '';
@@ -1537,7 +1542,7 @@
     // 먹이 주기의 마음 막대(.gb-hp--heart)도 같은 방식으로 차오른다. 공격 → 마음으로 바뀌는 순간은 막대 이름이 달라 움직이지 않는다.
     const previousHeart = Number(document.querySelector('.gb-hp--heart')?.getAttribute?.('aria-valuenow'));
     main.innerHTML = BattleView.render({
-      battle, region, heading, controls, artwork, questionId, trace, build, popup, choosing, area, soundEnabled: soundOn(),
+      battle, region, heading, story, controls, artwork, questionId, trace, build, popup, choosing, area, soundEnabled: soundOn(),
       hint: popup ? battleHint : '', stay: options.stay === true, scene: options.scene === true, revealing: options.revealing === true,
       camera: battleCamera, userName: S.user?.name || '트레이너', ambient: window.AmbientScene?.html(region) || '',
       companion: companionPokemon ? {id:companionId,name:companionPokemon.name,backUrl:modelImagePath(companionId, true)} : null
@@ -3272,7 +3277,7 @@
     const controls = answerButtons(question.options, false, !question.visual && !question.counting, question, dailyPractice.wrong);
     main.innerHTML = `<section class="go-battle daily-practice" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>
       <h1>오늘의 연습 <span>${dailyPractice.index + 1} / 3</span></h1>
-      ${BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, '')}</section>`;
+      ${BattleView.questionPopup({ heading, story: storyOf(question), artwork, controls, questionId: question.id, soundEnabled: soundOn() }, '')}</section>`;
     observeCounting();
     readQuestion(question);
   }
@@ -3426,7 +3431,7 @@
       : '<button class="gb-run-away" type="button" data-action="placement-skip">그만하기</button>';
     main.innerHTML = '<section class="go-battle gb-placement" data-phase="question"><div class="title-backdrop" aria-hidden="true"></div>' +
       `<ol class="placement-steps" aria-label="과목 진행">${steps}</ol>` +
-      BattleView.questionPopup({ heading, artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
+      BattleView.questionPopup({ heading, story: storyOf(question), artwork, controls, questionId: question.id, soundEnabled: soundOn() }, footer) + '</section>';
     observeCounting();
     readQuestion(question);
     musicForScreen();
