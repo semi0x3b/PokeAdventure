@@ -24,7 +24,7 @@ const oldPick = (row, area, seed = 7) => bank.pick({ area, difficulty: row.diffi
 test('나이 칩은 네 과목 나이를 함께 정하고, 저장 검사를 통과하고, 그 나이로 다시 읽힌다', () => {
   for (const row of R.AGE_LEVELS) {
     const patch = R.ageSettings(row.age);
-    assert.deepEqual(plain(patch), { mathAge: row.age, koreanAge: row.age, englishAge: row.age, creativeAge: row.age });
+    assert.deepEqual(plain(patch), { mathAge: row.age, koreanAge: row.age, englishAge: row.age, creativeAge: row.age, mathStep: { 5: 1, 6: 4, 7: 6, 8: 7 }[row.age] });
     assert.equal(R.ageOf(patch), row.age);
     const saved = validState(baseState({ sound: true, area: 'mixed', ...patch }));
     assert.deepEqual(plain(saved.settings), { sound: true, area: 'mixed', difficulty: 1, ...plain(patch) });
@@ -65,7 +65,9 @@ test('과목 칸 − / +: 그 과목만 한 살, 끝에서는 null, 옛 나이 �
   assert.equal(R.stepSubject(R.ageSettings(5), 'creative', -1), null);
   const legacySix = { mathMax: 20, koreanLevel: 3, englishLevel: 2, difficulty: 1 };
   assert.equal(R.ageOf(legacySix), 6, '옛 6세 칩(창의력 5·6세는 값이 같다)');
-  assert.deepEqual(plain(R.stepSubject(legacySix, 'math', 1)), { mathAge: 7, koreanAge: 6, englishAge: 6, creativeAge: 6 });
+  assert.deepEqual(plain(R.stepSubject(legacySix, 'korean', 1)), { mathAge: 6, koreanAge: 7, englishAge: 6, creativeAge: 6, mathStep: 4 });
+  // 수학은 한 살이 아니라 한 단계씩(1.19.0): 20까지 → 30까지는 같은 6세.
+  assert.deepEqual(plain(R.stepSubject(legacySix, 'math', 1)), { mathAge: 6, koreanAge: 6, englishAge: 6, creativeAge: 6, mathStep: 5 });
 });
 
 test('옛 기록은 옮기지 않는다: 표 사이 값도 그대로 문제를 내고, 화면 나이는 그보다 낮은 줄', () => {
@@ -87,7 +89,7 @@ test('기기 맞추기: 나중에 바꾼 기기의 과목 나이가 남고, 나�
   const merged = validState(R.mergeState(server, local));
   assert.equal(R.subjectAge(merged.settings, 'math'), 8);
   assert.equal(R.subjectAge(merged.settings, 'english'), 7);
-  assert.deepEqual(plain(R.keepSubjectAges({ sound: false }, local.settings)), { sound: false, mathAge: 8, koreanAge: 7, englishAge: 7, creativeAge: 7 });
+  assert.deepEqual(plain(R.keepSubjectAges({ sound: false }, local.settings)), { sound: false, mathAge: 8, koreanAge: 7, englishAge: 7, creativeAge: 7, mathStep: 6 });
   assert.deepEqual(plain(R.keepSubjectAges({ mathAge: 5 }, local.settings)).mathAge, 5, '새 값이 있으면 새 값');
   const stripped = R.withoutSubjectAges(merged);
   assert.deepEqual(Object.keys(stripped.settings).filter(key => key.endsWith('Age')), []);

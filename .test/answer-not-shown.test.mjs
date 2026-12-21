@@ -280,8 +280,8 @@ test('소리 꺼짐 영어 6세에만 5세 알파벳 문제를 섞고, 패턴 �
   }
   // 6세 자동 조절 기록: 빌린 문제는 과목별 결과(GameRules.addResult)에 넣지 않는다.
   const game = fs.readFileSync(new URL('js/game.js', root), 'utf8');
-  assert.match(game, /if \(!question\.borrowed\) recordResult\(question\.area, firstTry\);/);
-  assert.equal(game.match(/recordResult\(/g).length, 2, '결과를 적는 곳은 recordBattleResult 하나');
+  assert.match(game, /else if \(!question\.borrowed\) recordResult\(question\.area, firstTry\);/);
+  assert.equal(game.match(/recordResult\(/g).length, 3, '결과를 적는 곳은 recordBattleResult 하나(수학은 recordMathResult 를 거친다)');
 });
 
 // 표준 발음으로 같은 소리가 되는 글자를 한 모양으로: 받침 대표음, ㅐ=ㅔ, 자음 뒤 ㅖ=ㅔ, ㅙ=ㅚ=ㅞ, ㅈ·ㅉ·ㅊ 뒤 ㅑㅕㅛㅠ=ㅏㅓㅗㅜ.

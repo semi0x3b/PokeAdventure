@@ -50,7 +50,7 @@ function harness(caught = [], { sound = false, extra = {}, companions = null, lo
     touch() {}, idle() { return false; },
   };
   const quiz = [
-    { id: 't1', area: 'math', prompt: '1 + 1 = ?', options: ['2', '3', '4', '5'], answer: '2' },
+    { id: 't1', area: 'math', step: 6, prompt: '1 + 1 = ?', options: ['2', '3', '4', '5'], answer: '2' },
     { id: 't2', area: 'korean', prompt: '「가」는 어느 것?', options: ['나', '가', '다', '라'], answer: '가' },
   ];
   const media = { matches: false, addEventListener() {}, removeEventListener() {} };
@@ -471,7 +471,7 @@ test('0마리: 지역 대신 카드 3장 → 숲에서 피카츄 첫 배틀 → 
 });
 
 // 시작 진단(1.11.0 세미 님, lat.md/placement-1.11.0-2026-12-04.md): 과목마다 계단식, 결과에서 − + 로 바꾸고 「이대로 시작」에 저장.
-test('시작 진단: 틀리면 한 살씩 내려 최대 3문제, 결과 − + 로 바꿔 저장, 자동 조절 기록 비움, 진단 문제는 기록에 안 남김', async () => {
+test('시작 진단: 틀리면 한 살(수학은 한 단계)씩 내려 최대 3문제, 결과 − + 로 바꿔 저장, 자동 조절 기록 비움, 진단 문제는 기록에 안 남김', async () => {
   const h = harness([25], { companions: [25] });
   h.local.set('pokemon-adventure:subject-results:새친구', JSON.stringify({ math: [1, 1, 1] }));
   h.game.setScreen('regions');
@@ -483,7 +483,7 @@ test('시작 진단: 틀리면 한 살씩 내려 최대 3문제, 결과 − + �
   const asked = [];
   for (let turn = 0; turn < 20 && h.game.screen === 'placement'; turn++) {
     asked.push(h.main.innerHTML.match(/data-question-id="([^"]+)"/)?.[1]);
-    // 수학은 다 틀림(7 → 6 → 5), 한글·영어·창의력은 다 맞힘(7 → 8, 창의력도 8).
+    // 수학은 다 틀림(50까지 → 30까지 → 20까지), 한글·영어·창의력은 다 맞힘(7 → 8, 창의력도 8).
     h.press(asked[asked.length - 1] === 'p-math' ? '2' : '1');
     await h.advance(2000);
   }
@@ -491,17 +491,18 @@ test('시작 진단: 틀리면 한 살씩 내려 최대 3문제, 결과 − + �
   assert.equal(h.game.screen, 'placementResult');
   assert.match(h.main.innerHTML, /이렇게 시작해 볼까요\?/);
   assert.doesNotMatch(h.main.innerHTML, /placement-keep/, '처음 진단에는 「바꾸지 않기」 없음');
-  assert.match(h.main.innerHTML, /수학<\/span>5세/);
-  assert.match(h.main.innerHTML, /한글<\/span>8세/);
+  assert.match(h.main.innerHTML, /수학<\/span><span>6세<span class="subject-step">20까지</);
+  assert.match(h.main.innerHTML, /한글<\/span><span>8세<\/span>/);
   await h.click('button[data-placement-age]', { placementAge: 'math', step: '1' });
-  assert.match(h.main.innerHTML, /수학<\/span>6세/, '− + 로 바꾼다');
+  assert.match(h.main.innerHTML, /수학<\/span><span>6세<span class="subject-step">30까지</, '− + 로 한 단계 바꾼다');
   await h.click('button[data-placement-age]', { placementAge: 'korean', step: '1' });
-  assert.match(h.main.innerHTML, /한글<\/span>8세/, '8세 위로는 안 오른다');
+  assert.match(h.main.innerHTML, /한글<\/span><span>8세<\/span>/, '8세 위로는 안 오른다');
   assert.equal(h.writes.length, 0, '「이대로 시작」 전에는 저장하지 않는다');
   await h.click('[data-action]', { action: 'placement-apply' });
   await h.advance(2000);
   assert.equal(h.game.screen, 'regions');
   assert.deepEqual(['mathAge', 'koreanAge', 'englishAge', 'creativeAge'].map(key => h.storage.state.settings[key]), [6, 8, 8, 8]);
+  assert.equal(h.storage.state.settings.mathStep, 5, '수학은 고른 단계도 저장한다');
   assert.deepEqual(JSON.parse(h.local.get('pokemon-adventure:subject-results:새친구')), { math: [], korean: [], english: [], creative: [] }, '새 나이에서 10문제 뒤 다시 판단');
   assert.equal(h.local.has('pokemon-adventure:recent-questions:새친구'), false, '진단 문제는 최근 문제 기록에 안 남김');
   assert.equal(h.local.has('pokemon-adventure:review-questions:새친구'), false, '틀린 진단 문제는 다시 풀기에 안 넣음');
@@ -524,7 +525,8 @@ test('설정에서 다시 진단: 지금 나이에서 출발, 「그만하기」
       for (let turn = 0; turn < 20 && h.game.screen === 'placement'; turn++) { h.press('1'); await h.advance(2000); }
       assert.equal(h.game.screen, 'placementResult');
       assert.match(h.main.innerHTML, /이렇게 바꿔 볼까요\?/);
-      assert.match(h.main.innerHTML, /<span class="subject-age-before">6세에서<\/span>8세/, '바뀐 과목은 옛 나이도 보인다');
+      assert.match(h.main.innerHTML, /수학<\/span><span class="subject-age-before">6세에서<\/span><span>7세<span class="subject-step">50까지</, '바뀐 과목은 옛 나이도 보인다(수학은 20까지 → 30까지 → 50까지)');
+      assert.match(h.main.innerHTML, /한글<\/span><span class="subject-age-before">7세에서<\/span><span>8세<\/span>/);
     }
     await h.click('[data-action]', { action: leave });
     await h.advance(2000);
@@ -781,7 +783,7 @@ test('스티커 수첩 도감: 칸을 누르면 오른쪽 쪽에 상세, 「목�
 
 // 과목별 단계 카드(2026-12-02): 배틀이 끝난 뒤 그 과목 최근 10문제를 보고 한 장만. 내리기가 먼저, 어느 버튼이든 그 과목 기록을 비운다.
 test('과목별 카드: 수학 10문제 다 맞힘·한글 6개 틀림이 같은 배틀에서 차면 한글 내리기 한 장만, 쉽게 하기는 한글만 한 살 내린다', async () => {
-  const local = new Map([['pokemon-adventure:subject-results:새친구', JSON.stringify({ math: Array(9).fill(1), korean: [1, 1, 1, 1, 0, 0, 0, 0, 0] })], ['pokemon-adventure:party-guide:새친구', '1']]);
+  const local = new Map([['pokemon-adventure:subject-results:새친구', JSON.stringify({ math: Array(9).fill(1), mathStep: 6, korean: [1, 1, 1, 1, 0, 0, 0, 0, 0] })], ['pokemon-adventure:party-guide:새친구', '1']]);
   const h = harness([1, 4], { local, extra: { mathAge: 7, koreanAge: 7, englishAge: 7, creativeAge: 7 } });
   h.game.encounter(false, null, { id: 10, gen: 1, tier: 'normal', name: '캐터피', types: ['bug'] });
   await h.advance(1500);
@@ -830,8 +832,8 @@ test('설정 창 과목 칸: + 는 그 과목만 한 살, 나이 칩은 네 과�
   await h.click('button[data-subject-age]', { subjectAge: 'english', step: '1' });
   assert.equal(h.storage.state.settings.englishAge, 8);
   assert.equal(h.storage.state.settings.mathAge, 7);
-  assert.match(h.node('#modal-root').innerHTML, /수학 7세 · 한글 7세 · 영어 8세 · 창의력 7세/);
+  assert.match(h.node('#modal-root').innerHTML, /수학 7세\(50까지\) · 한글 7세 · 영어 8세 · 창의력 7세/);
   await h.click('button[data-age]', { age: '6' });
   assert.deepEqual(['mathAge', 'koreanAge', 'englishAge', 'creativeAge'].map(key => h.storage.state.settings[key]), [6, 6, 6, 6]);
-  assert.match(h.node('#modal-root').innerHTML, /모두 6세/);
+  assert.match(h.node('#modal-root').innerHTML, /모두 6세 · 수학 20까지/);
 });

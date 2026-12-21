@@ -24,19 +24,19 @@ const ofPattern = name => math.filter(question => question.pattern === name);
 test('모든 문제에 패턴이 있고, 과목별 패턴 수는 정한 대로다', () => {
   assert.deepEqual([...QUESTIONS.filter(question => typeof question.pattern !== 'string' || !question.pattern).map(question => question.id)], []);
   const counts = Object.fromEntries(QuestionBank.areas.map(area => [area, new Set(QUESTIONS.filter(question => question.area === area).map(question => question.pattern)).size]));
-  assert.deepEqual(counts, { math: 57, korean: 56, english: 23, creative: 24 });
+  assert.deepEqual(counts, { math: 60, korean: 56, english: 23, creative: 24 });
 });
 
 // 나이 칩(GameRules.AGE_LEVELS) 그대로 고른 설정에서 나올 수 있는 패턴 수.
 const patternsFor = (row, area) => {
-  const levels = { math: row.mathMax, korean: row.koreanLevel, english: row.englishLevel };
+  const { levels, difficulty, mathStep } = R.learning(row);
   const seen = new Set();
   // pick 의 거르기(fits)를 그대로 타도록 많이 뽑아 모은다.
   let seed = 7;
   const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   let recentPatterns = [];
   for (let battle = 0; battle < 400; battle++) {
-    const picked = QuestionBank.pick({ area, difficulty: row.difficulty, levels, count: 4, recentPatterns, random });
+    const picked = QuestionBank.pick({ area, difficulty, levels, mathStep, count: 4, recentPatterns, random });
     for (const question of picked) seen.add(question.pattern);
     recentPatterns = [...recentPatterns.filter(key => !picked.some(question => QuestionBank.patternKey(question) === key)), ...picked.map(QuestionBank.patternKey)];
   }
@@ -44,9 +44,9 @@ const patternsFor = (row, area) => {
 };
 
 // 2026-12-13: 측정·규칙 8패턴 더함(5세 +3, 6세 +7, 7·8세 +8), 몇 시·30분 시계 4패턴은 6세부터, 세 수 계산 3패턴은 8세부터(6·7세 −3).
-test('나이별 수학 패턴 수: 5세 29 · 6세 41 · 7세 46 · 8세 54', () => {
-  const counts = Object.fromEntries(R.AGE_LEVELS.map(row => [row.age, patternsFor(row, 'math')]));
-  assert.deepEqual(counts, { 5: 29, 6: 41, 7: 46, 8: 54 });
+// 1.19.0: 수학은 단계로 낸다(lat.md/math-steps-2026-12-21.md).
+test('단계별 수학 패턴 수: 5세 22·26·32 · 6세 44·44 · 7세 48 · 8세 54', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(step => patternsFor(R.mathStepSettings(step), 'math')), [22, 26, 32, 44, 44, 48, 54]);
 });
 
 test('한 바퀴: 나올 수 있는 패턴을 다 내기 전에는 같은 패턴을 다시 내지 않는다(나이·과목마다)', () => {

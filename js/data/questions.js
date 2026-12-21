@@ -2654,6 +2654,91 @@
     }
   }
 
+  // ── 수학 단계(1.19.0, lat.md/math-steps-2026-12-21.md)에 더한 문제. 기존 문제 id 가 바뀌지 않도록 모두 여기(맨 끝)에 덧붙인다. ──
+
+  // 모으기: 두 무더기를 나란히 보고 모두 몇인지 고른다(2~10의 모든 조합). 그림은 크기 비교처럼 사이에 기호가 없다.
+  for (let total = 2; total <= 10; total++) {
+    for (let left = 1; left < total; left++) {
+      const right = total - left;
+      const distractors = rankedDistractors(total, Math.max(left, right), rankTurn++ % 4).filter(value => value >= 1 && value <= 10);
+      for (let value = 1; distractors.length < 3; value++) if (value !== total && !distractors.includes(value)) distractors.push(value);
+      add('math', 1, `${numberWithJosa(left, '과', '와')} ${numberWithJosa(right, '을', '를')} 모으면 몇일까요?`, total, distractors, {
+        kind: 'split', pattern: 'join', level: mathLevel(total), counting: { left, right, minus: false, versus: true }, hint: '양쪽을 이어서 세어 보자!'
+      });
+    }
+  }
+  // 두 수의 짝 보기 「3과 4」. 오답은 한쪽만 하나 다른 짝이라 모으면 total 이 되지 않는다.
+  const pairText = (left, right) => `${numberWithJosa(left, '과', '와')} ${right}`;
+  function wrongPairs(total, left, turn) {
+    const right = total - left;
+    const near = [[left, right + 1], [left - 1, right], [left + 1, right], [left, right - 1], [left + 1, right + 1], [left + 2, right], [left - 2, right]];
+    const usable = near.filter(([first, second]) => first >= 1 && second >= 1 && first <= 9 && second <= 9);
+    return [0, 1, 2].map(index => pairText(...usable[(turn + index) % usable.length]));
+  }
+  // 가르기 고르기: 그림 한 무더기를 어떻게 나눌지 짝을 고른다(3~9). 문제 글은 작은 가로 폰에서 그림이 잘리지 않게 한 줄로 짧게.
+  for (let total = 3; total <= 9; total++) {
+    for (let left = 1; left < total; left++) {
+      add('math', 1, `${numberWithJosa(total, '을', '를')} 어떻게 나눌까요?`, pairText(left, total - left), wrongPairs(total, left, total + left), {
+        kind: 'split', pattern: 'split-pick', level: mathLevel(total), ...ballPicture(total), hint: '그림을 두 무더기로 나눠 보자!'
+      });
+    }
+  }
+  // 10 짝: 모으면 10이 되는 짝을 고른다.
+  for (let left = 1; left <= 9; left++) {
+    add('math', 1, '10이 되는 짝은 뭘까요?', pairText(left, 10 - left), wrongPairs(10, left, left), {
+      kind: 'make', pattern: 'ten-pair', level: 10, ...ballPicture(10), hint: '두 수를 이어서 세어 보자!'
+    });
+  }
+  // 빈칸 셈(받아올림·받아내림 없음): 21~30 과 31~50. 받아올림이 있는 21~99 는 위에 있고 8세(100까지)에서만 낸다.
+  for (let total = 21; total <= 50; total++) {
+    for (let part = 1; part <= total % 10; part++) {
+      // 수가 많아 21~30 은 둘 중 하나, 31~50 은 셋 중 하나만 둔다.
+      if ((total + part) % (total <= 30 ? 2 : 3)) continue;
+      const have = total - part;
+      const level = mathLevel(total);
+      add('math', 2, `${have} + □ = ${total}`, part, rankedDistractors(part, part + 10, rankTurn++ % 4), {
+        level, kind: 'add', pattern: 'add-blank', hint: `${have}에서 ${total}까지 몇을 더 세야 할까?`
+      });
+      add('math', 2, `${total} − □ = ${have}`, part, rankedDistractors(part, have, rankTurn++ % 4), {
+        level, kind: 'subtract', pattern: 'subtract-blank', hint: `${total}에서 몇을 덜어 내야 ${numberWithJosa(have, '이', '가')} 될지 거꾸로 세어 보자!`
+      });
+      add('math', 2, `□ + ${part} = ${total}`, have, rankedDistractors(have, total, rankTurn++ % 4), {
+        level, kind: 'add', pattern: 'blank-add', hint: `${total}에서 ${part}만큼 거꾸로 세어 보자!`
+      });
+      add('math', 2, `□ − ${part} = ${have}`, total, rankedDistractors(total, have - part, rankTurn++ % 4), {
+        level, kind: 'subtract', pattern: 'blank-subtract', hint: `${have}에 ${part}만큼 더 세어 보자!`
+      });
+    }
+  }
+
+  // 수학 문제가 처음 나오는 단계(question.step, 이름·나이는 js/core.js MATH_STEPS): 1 10까지 · 2 가르기·모으기 · 3 10 만들기 · 4 20까지 ·
+  // 5 30까지 · 6 50까지 · 7 100까지. 수 범위가 없는 문제(도형·크기·시계 등)는 단계가 없고 전처럼 나이(난이도)로 낸다.
+  function mathStepOf(question) {
+    if (question.level === undefined) return undefined;
+    // 초2 내용(두 자리끼리 받아올림·세로셈·곱셈)과 세 수 계산은 8세.
+    if (question.difficulty === 3) return 7;
+    const isSum = SUM_KINDS.includes(question.kind);
+    if (question.level <= 10) {
+      if (question.kind === 'split' || question.pattern === 'even-up') return 2;
+      return isSum || question.kind === 'make' ? 3 : 1;
+    }
+    if (question.level === 20) return 4;
+    // 짝수·홀수는 교육과정이 20까지로 한정한다. 21 넘는 것은 전처럼 8세에서만.
+    if (question.level === 100 || question.kind === 'parity') return 7;
+    const numbers = [...question.prompt.replace('□', question.answer).matchAll(/\d+/g)].map(match => Number(match[0]));
+    if (isSum) {
+      // 21~50 의 받아올림·받아내림(18 + 5)은 8세에서만.
+      const [first, second] = numbers;
+      if (question.kind === 'add' ? first % 10 + second % 10 >= 10 : first % 10 < second % 10) return 7;
+    }
+    const { counting } = question;
+    if (counting) numbers.push(counting.left, counting.right, counting.split ? counting.left + counting.right : 0);
+    if (['largest', 'smallest'].includes(question.pattern)) numbers.push(...question.options.map(Number));
+    if (/^\d+$/.test(question.answer)) numbers.push(Number(question.answer));
+    return Math.max(...numbers) <= 30 ? 5 : 6;
+  }
+  for (const question of questions) if (question.area === 'math') question.step = mathStepOf(question);
+
   const AREAS = ['math', 'korean', 'english', 'creative'];
   // 단계가 정해진 영역은 그 단계 문제만, 아니면 쉬움·도전으로 고른다. 수 범위 10은 5까지, 100은 50까지의 셈도 포함한다.
   // difficulty 는 모든 과목 같은 수 하나, 또는 과목별 { math, korean, english, creative }(1.9.0 과목별 나이, GameRules.learning).
@@ -2707,7 +2792,14 @@
   const ENGLISH_HEARD = questions.find(question => question.area === 'english' && heardOnly(question));
   const borrowsAlphabet = (levels, canListen) => levels.english === 2 && !canListen(ENGLISH_HEARD);
   const borrowedAlphabet = question => question.area === 'english' && question.level === 1 && !question.trace && !heardOnly(question);
-  function pick({ area, difficulty, levels = {}, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
+  // 수학 단계(1.19.0): mathStep(1~7)을 주면 수 범위가 있는 수학 문제는 levels.math 대신 단계로 고른다 — 지금 단계와 앞 두 단계.
+  // 7단계(100까지)는 50까지·30까지를 함께 내 전과 같은 문제가 나온다. mathStep 이 없으면(나이 표 사이 값인 옛 기록) 전처럼 levels 로.
+  const EARLIER_STEPS = 2;
+  // 한 틀에 지금 단계 숫자와 앞 단계 숫자가 다 있으면 넷 중 셋은 지금 단계.
+  const NOW_SHARE = .75;
+  // 3단계까지는 절반을 「그 단계에서 새로 나온 틀」에서, 4단계(20까지)부터는 전처럼 셈에서 고른다.
+  const CALCULATION_STEP = 4;
+  function pick({ area, difficulty, levels = {}, mathStep = null, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
     const patternSeenAt = new Map(recentPatterns.map((key, index) => [key, index]));
@@ -2717,7 +2809,9 @@
     // 그림이 아직 없는 유형(ART_READY 가 꺼진 것)은 내지 않는다. allowTrace 가 거짓(오늘의 연습)이면 따라 쓰기·같은 글자 만들기(배틀에만 있는 판)를 뺀다.
     const pools = areaNames.map(name => questions.filter(question => question.area === name && (allowTrace || (!question.trace && !question.build)) &&
       (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
-      (fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)))));
+      (mathStep && question.step ? question.step <= mathStep && question.step >= mathStep - EARLIER_STEPS
+        : fits(question, difficulty, levels) || (borrowing && borrowedAlphabet(question)))));
+    const isNow = question => Boolean(mathStep) && question.step === mathStep;
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);
@@ -2747,15 +2841,20 @@
       if (different.length) unused = different;
       // 수학은 절반을 셈, 나머지 절반을 다른 패턴에서 고른다(2026-11-13 사용자: 계산 문제가 잘 안 나온다).
       // 창의력도 절반은 기존 문제, 절반은 사고력 여섯 유형. 한글·영어는 모두 바탕이라 묶음 하나.
-      const bases = unused.filter(key => isBaseKind(firstOf.get(key).kind));
-      const others = unused.filter(key => !isBaseKind(firstOf.get(key).kind));
+      const newPatterns = mathStep && mathStep < CALCULATION_STEP ? new Set(pool.filter(isNow).map(patternKey)) : new Set();
+      const isBase = key => newPatterns.size ? newPatterns.has(key) : isBaseKind(firstOf.get(key).kind);
+      const bases = unused.filter(isBase);
+      const others = unused.filter(key => !isBase(key));
       const candidates = bases.length && others.length ? (random() < .5 ? bases : others) : unused;
       // 한 바퀴: 안 낸 패턴이 먼저, 다 냈으면 가장 오래전에 낸 패턴.
       const neverShown = candidates.filter(key => !patternSeenAt.has(key));
       const patternKeyPicked = neverShown.length
         ? choose(neverShown)
         : candidates.reduce((best, key) => patternSeenAt.get(key) < patternSeenAt.get(best) ? key : best);
-      const samePattern = pool.filter(question => patternKey(question) === patternKeyPicked);
+      const wholePattern = pool.filter(question => patternKey(question) === patternKeyPicked);
+      const now = wholePattern.filter(isNow);
+      const samePattern = !now.length || now.length === wholePattern.length ? wholePattern
+        : random() < NOW_SHARE ? now : wholePattern.filter(question => question.step && !isNow(question));
       const fresh = samePattern.filter(question => !seenAt.has(question.id));
       remember(fresh.length ? choose(fresh) : oldest(samePattern));
     }
@@ -2765,10 +2864,11 @@
 
   // 시작 진단(1.11.0, GameRules.placementNext): plan 나이에서 새로 나오는 문제 하나. below 는 한 칸 아래 나이의 출제 값(없으면 null)이고
   // 그 범위에서도 나오는 문제는 뺀다. 따라 쓰기는 처음 고른 답이 없어 뺀다. 같은 글자 만들기도 자모판이 배틀에만 있어 뺀다. used(이 진단에서 낸 패턴, patternKey)는 피하고, 다 썼으면 다시 쓴다.
-  function placement({ area, plan, below = null, used = [], random = Math.random, canListen = () => true } = {}) {
+  // 수학은 단계로 맞춘다(1.19.0): mathStep 을 주면 그 단계에서 새로 나오는 문제만 낸다.
+  function placement({ area, plan, below = null, mathStep = null, used = [], random = Math.random, canListen = () => true } = {}) {
     const fitsPlan = (question, learning) => fits(question, learning.difficulty, learning.levels);
     const pool = questions.filter(question => question.area === area && !question.trace && !question.build && (!heardOnly(question) || canListen(question)) && (!question.art || ART_READY[question.art]) &&
-      fitsPlan(question, plan) && !(below && fitsPlan(question, below)));
+      (mathStep ? question.step === mathStep : fitsPlan(question, plan) && !(below && fitsPlan(question, below))));
     const fresh = pool.filter(question => !used.includes(patternKey(question)));
     const list = fresh.length ? fresh : pool;
     if (!list.length) return null;

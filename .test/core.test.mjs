@@ -345,13 +345,14 @@ test('과목별 자동 조절: 최근 10문제를 다 맞히면 그 과목 올�
   assert.equal(R.EASIER_MISSES, 6);
   const fill = (subject, pattern, results = {}) => [...pattern].reduce((all, mark) => R.addResult(all, subject, mark === 'o'), results);
   const seven = R.ageSettings(7);
-  assert.equal(R.levelSuggestion(fill('math', 'ooooooooo'), seven), null, '9문제로는 판단하지 않는다');
-  assert.deepEqual({ ...R.levelSuggestion(fill('math', 'xoooooooooo'), seven) }, { subject: 'math', step: 1 }, '최근 10개만 본다(오래된 틀림은 밀려남)');
-  assert.equal(R.levelSuggestion(fill('math', 'oooooooooo'), R.ageSettings(8)), null, '8세면 올리기 없음');
+  assert.equal(R.levelSuggestion(fill('korean', 'ooooooooo'), seven), null, '9문제로는 판단하지 않는다');
+  assert.deepEqual({ ...R.levelSuggestion(fill('korean', 'xoooooooooo'), seven) }, { subject: 'korean', step: 1 }, '최근 10개만 본다(오래된 틀림은 밀려남)');
+  assert.equal(R.levelSuggestion(fill('korean', 'xooooooooo'), seven), null, '수학 말고는 10개 모두 맞아야 올린다(수학 단계는 .test/math-steps.test.mjs)');
+  assert.equal(R.levelSuggestion(fill('korean', 'oooooooooo'), R.ageSettings(8)), null, '8세면 올리기 없음');
   assert.equal(R.levelSuggestion(fill('english', 'xxxxxooooo'), seven), null, '5개 틀림은 그대로');
   assert.deepEqual({ ...R.levelSuggestion(fill('english', 'xxxxxxoooo'), seven) }, { subject: 'english', step: -1 });
   assert.equal(R.levelSuggestion(fill('english', 'xxxxxxxxxx'), R.ageSettings(5)), null, '5세면 내리기 없음');
-  const both = fill('korean', 'xxxxxxxooo', fill('english', 'xxxxxxoooo', fill('math', 'oooooooooo')));
+  const both = fill('korean', 'xxxxxxxooo', fill('english', 'xxxxxxoooo', fill('creative', 'oooooooooo')));
   assert.deepEqual({ ...R.levelSuggestion(both, seven) }, { subject: 'korean', step: -1 }, '둘 다면 내리기 먼저, 가장 많이 틀린 과목');
   assert.deepEqual([...R.addResult({ math: Array(10).fill(1) }, 'math', false).math], [1, 1, 1, 1, 1, 1, 1, 1, 1, 0]);
   assert.deepEqual(JSON.parse(JSON.stringify(R.addResult(null, 'math', true))), { math: [1] }, '망가진 기록은 새로');
