@@ -70,10 +70,13 @@ async function deviceOf(req, store) {
 const newKey = () => randomBytes(32).toString('base64url');
 const rules = () => globalThis.window.GameRules;
 // 앱이 읽을 수 있는 필드와 마을만 내려 보낸다.
-const supportsFurniture = req => req.headers?.['x-save-format'] === 'yard-furniture';
+const supportsMathStep = req => req.headers?.['x-save-format'] === 'math-step';
+const supportsFurniture = req => supportsMathStep(req) || req.headers?.['x-save-format'] === 'yard-furniture';
 const supportsYardKeys = req => supportsFurniture(req) || req.headers?.['x-save-format'] === 'yard-keys';
 const supportsPlayLimit = req => supportsYardKeys(req) || req.headers?.['x-save-format'] === 'play-limit';
-function forClient(req, state) {
+function forClient(req, saved) {
+  if (supportsMathStep(req)) return saved;
+  const state = rules().withoutMathStep(saved);
   if (supportsFurniture(req)) return state;
   const { furniture, ...legacy } = state;
   const visible = id => !Object.hasOwn(rules().GENERATION_YARDS, id) &&
@@ -155,14 +158,14 @@ export function createHandler(getStore, enabled = () => process.env.SYNC_ENABLED
         }
         const device = await deviceOf(req, store);
         const { state, revision } = device;
-        if (baseRevision !== revision || resetAt !== state.resetAt) return send(res, 409, { revision, state });
+        if (baseRevision !== revision || resetAt !== state.resetAt) return send(res, 409, { revision, state: forClient(req, state) });
         const order = rules().buyFurniture(state, { kind, id, step, requestId });
-        if (order.status !== 'bought') return send(res, 200, { revision, state, purchase: order.status });
+        if (order.status !== 'bought') return send(res, 200, { revision, state: forClient(req, state), purchase: order.status });
         const next = { ...state, furniture: order.furniture };
         const written = await store.writeRecord(device.recordId, next, revision);
-        if (written.ok) return send(res, 200, { revision: written.revision, state: next, purchase: order.status });
+        if (written.ok) return send(res, 200, { revision: written.revision, state: forClient(req, next), purchase: order.status });
         if (written.gone) refuse(401, '이 기기 연결을 찾지 못했어요.');
-        return send(res, 409, { revision: written.revision, state: written.state });
+        return send(res, 409, { revision: written.revision, state: forClient(req, written.state) });
       }
       if (body.action === 'create') {
         onlyFields(body, ['action', 'state']);

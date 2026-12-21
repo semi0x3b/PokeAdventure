@@ -163,8 +163,15 @@ test('백업은 암호를 담지 않고 현재 부모 수첩 기록과 합쳐 �
   await b.storage.reset(PIN);await b.storage.importBackup(raw);assert.deepEqual(plain(b.storage.state.caught),[7,25],'처음부터 다시 한 뒤에도 예전 백업을 합쳐 되살릴 수 있음');
 });
 
+test('수학 단계(1~7)는 백업에 담기고 복원해도 남으며, 처음부터 다시 해도 학습 설정으로 남는다',async()=>{
+  const a=await registered();a.storage.update({settings:{mathAge:6,mathStep:5}},true);const raw=await a.storage.exportBackup();assert.equal(JSON.parse(raw).state.settings.mathStep,5);
+  const b=await registered();await b.storage.importBackup(raw);assert.equal(b.storage.state.settings.mathStep,5);assert.equal(b.disk().state.settings.mathStep,5);
+  const reopened=harness(b.values);await reopened.storage.init();assert.equal(reopened.storage.state.settings.mathStep,5);
+  await b.storage.reset(PIN);assert.equal(b.storage.state.settings.mathStep,5);
+});
+
 for(const [label,edit] of [
-  ['다른 버전',b=>{b.version=99;}],['비어 있는 진행',b=>{b.state={};}],['누락된 진행',b=>{delete b.state.caught;}],['범위 밖 번호',b=>{b.state.caught=[494];}],['중복 번호',b=>{b.state.caught=[25,25];}],['잡지 않은 동행',b=>{b.state.companion=7;b.state.companions=[7];}],['잘못된 설정',b=>{b.state.settings.area='unknown';}],['임의 필드',b=>{b.state.script='alert(1)';}],['프로토타입 필드',b=>{b.state=JSON.parse('{"__proto__":{"polluted":true}}');}],['미래 출석',b=>{b.state.stamps=['2099-01-01'];}],['지나친 보상',b=>{b.state.wordRewards=999;}]
+  ['다른 버전',b=>{b.version=99;}],['비어 있는 진행',b=>{b.state={};}],['누락된 진행',b=>{delete b.state.caught;}],['범위 밖 번호',b=>{b.state.caught=[494];}],['중복 번호',b=>{b.state.caught=[25,25];}],['잡지 않은 동행',b=>{b.state.companion=7;b.state.companions=[7];}],['잘못된 설정',b=>{b.state.settings.area='unknown';}],['없는 수학 단계',b=>{b.state.settings.mathStep=8;}],['글자로 적힌 수학 단계',b=>{b.state.settings.mathStep='2';}],['임의 필드',b=>{b.state.script='alert(1)';}],['프로토타입 필드',b=>{b.state=JSON.parse('{"__proto__":{"polluted":true}}');}],['미래 출석',b=>{b.state.stamps=['2099-01-01'];}],['지나친 보상',b=>{b.state.wordRewards=999;}]
 ])test('잘못된 백업 거절: '+label,async()=>{
   const h=await registered();h.storage.update({caught:[25]});const before=plain(h.storage.state),disk=h.values.get(KEY),backup=JSON.parse(await h.storage.exportBackup());edit(backup);
   await assert.rejects(h.storage.importBackup(JSON.stringify(backup)),/백업|기록|설정|동행|출석|보상|필드/);assert.deepEqual(plain(h.storage.state),before);assert.equal(h.values.get(KEY),disk);

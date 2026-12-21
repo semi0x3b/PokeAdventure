@@ -48,7 +48,7 @@ function backend() {
 }
 
 // values: 기기 하나의 localStorage(같은 기기의 두 창은 같은 Map 을 쓴다).
-// code: 앱 소스(기본은 지금 소스, 옛 앱 시험은 1.8.0 소스).
+// code: 앱 소스(기본은 지금 소스, 옛 앱 시험은 그 버전 소스).
 function device(server, values = new Map(), code = sources) {
   const listeners = new Map(), events = [], timers = [];
   let offline = false;
@@ -208,6 +208,54 @@ test('과목 나이를 모르는 옛 앱(1.8.0)과 같이 해도 맞추기가 �
   assert.deepEqual(pad.caught(), [4, 7, 25]);
   assert.deepEqual(plain(pad.storage.state.settings), { sound: false, area: 'mixed', difficulty: 1, mathAge: 8, koreanAge: 6, englishAge: 5, creativeAge: 7 });
   assert.deepEqual([...server.store.records.values()][0].state.settings.mathAge, 8);
+});
+
+// 1.18.1(수학 단계 전, 운영에 있던 앱) 소스.
+test('수학 단계를 모르는 앱(1.18.1)과 같이 해도 맞추기·가구 사기가 깨지지 않고 단계가 지워지지 않는다', async t => {
+  const old = oldSources('29b5e22');
+  if (!old) return t.skip('git 기록 없음');
+  old.unshift(sources[0]);
+  const server = backend();
+  const saved = () => [...server.store.records.values()][0].state.settings;
+  const context = vm.createContext({ window: {} });
+  vm.runInContext(sources[0], context);
+  const firstGeneration = context.window.POKEMON.filter(pokemon => pokemon.gen === 1 && pokemon.tier !== 'legend').map(pokemon => pokemon.id);
+  const pad = await opened(server, { caught: firstGeneration });
+  for (const id of range(152, 157)) pad.storage.completeCapture(id, { learned: true });
+  const phone = await opened(server, { caught: [7] }, undefined, old);
+  await pair(server, pad, phone);
+  pad.storage.update({ settings: { mathAge: 6, mathStep: 5 } }, true);
+  await pad.runTimers();
+  assert.equal(saved().mathStep, 5, '서버에 단계');
+  await phone.sync.syncNow();
+  assert.equal(phone.sync.status.state, 'synced', '옛 앱은 단계가 빠진 기록을 받아 그대로 맞춘다');
+  assert.equal(phone.storage.state.settings.mathAge, 6);
+  assert.equal(Object.hasOwn(phone.storage.state.settings, 'mathStep'), false);
+  // 가구 주문 응답(산 것·이미 산 것)도 옛 앱에는 단계를 빼고 보낸다. 빼지 않으면 산 뒤에 맞추기가 멈춘다.
+  assert.equal(await phone.sync.purchase('furniture', 'table'), 'bought');
+  assert.equal(await phone.sync.purchase('furniture', 'table'), 'owned');
+  assert.equal(phone.sync.status.state, 'synced');
+  // 옛 앱이 나중에 설정을 바꿔 올려도(단계 없음) 서버와 새 앱의 단계는 남는다.
+  phone.storage.update({ settings: { sound: false } }, true);
+  await phone.runTimers();
+  assert.equal(saved().mathStep, 5);
+  await pad.sync.syncNow();
+  assert.equal(pad.storage.state.settings.mathStep, 5);
+  assert.equal(pad.storage.state.settings.sound, false);
+  assert.ok(pad.storage.state.furniture.owned.table);
+});
+
+test('수학 단계는 두 기기에서 나중에 바꾼 쪽으로 맞춰지고, 단계가 없던 수첩과 묶어도 남는다', async () => {
+  const server = backend();
+  const pad = await opened(server, { caught: [25] });
+  const phone = await opened(server, { caught: [7] });
+  await pair(server, pad, phone);
+  pad.storage.update({ settings: { mathAge: 5, mathStep: 2 } }, true);
+  await pad.runTimers(); await phone.sync.syncNow();
+  assert.equal(phone.storage.state.settings.mathStep, 2);
+  phone.storage.update({ settings: { mathStep: 3 } }, true);
+  await phone.runTimers(); await pad.sync.syncNow();
+  assert.equal(pad.storage.state.settings.mathStep, 3);
 });
 
 // 2026-12-03 세미 님 신고 「타기기연결햇더니 갑자기 열쇠안내뜨면서 마당어쩌고 함」(1.10.4).

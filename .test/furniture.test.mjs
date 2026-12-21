@@ -90,9 +90,8 @@ test('독립 수첩의 지출 부족분을 유지하고 중복 구입은 한 번
   assert.equal(R.mergeState(combined, { ...a, resetAt: 3, furniture: undefined }).furniture, undefined);
 });
 
-function setupServer() {
+function setupServer(store = memoryStore()) {
   const handler = createHandler(() => store, () => true);
-  const store = memoryStore();
   async function request(method, body, key, format = 'yard-furniture') {
     const headers = { 'x-save-format': format };
     if (key) headers.authorization = 'Bearer ' + key;
@@ -184,4 +183,27 @@ test('완성 도감·모든 가구와 마당·여러 해의 날짜 기록을 64K
   assert.equal(Object.keys(saved.furniture.expansions).length, 25);
   assert.equal((await req('POST', { packed: 'a'.repeat(MAX_BODY) })).status, 413);
   assert.equal((await req('POST', { packed: 'invalid' })).status, 400);
+});
+
+test('가구 주문 응답 네 갈래 모두 수학 단계를 모르는 앱에는 단계를 빼고 보낸다', async () => {
+  const caught = firstGenerations(1);
+  const initial = { caught, settings: { mathAge: 6, mathStep: 5 }, furniture: { captures: caught.slice(0, 5) } };
+  for (const [format, step] of [['yard-furniture', undefined], ['math-step', 5]]) {
+    const store = memoryStore();
+    const req = setupServer(store);
+    const { key } = await req('POST', { action: 'create', state: initial }, undefined, format);
+    const buy = (id, requestId, baseRevision) => req('POST', { action: 'purchase', kind: 'furniture', id, requestId, baseRevision, resetAt: 0 }, key, format);
+    const answers = [await buy('bench', order('a'), 9), await buy('tent', order('b'), 1), await buy('bench', order('c'), 1)];
+    // 주문을 확정하는 순간 다른 기기가 먼저 썼을 때.
+    const write = store.writeRecord;
+    store.writeRecord = async () => ({ ok: false, revision: 3, state: (await store.recordFor([...store.devices.keys()][0])).state });
+    answers.push(await buy('planter', order('d'), 2));
+    store.writeRecord = write;
+    assert.deepEqual(answers.map(answer => [answer.status, answer.purchase]), [[409, undefined], [200, 'short'], [200, 'bought'], [409, undefined]]);
+    for (const answer of answers) {
+      assert.equal(answer.state.settings.mathStep, step, format);
+      assert.equal(answer.state.settings.mathAge, 6);
+    }
+    assert.equal([...store.records.values()][0].state.settings.mathStep, 5, '서버 기록은 그대로');
+  }
 });
