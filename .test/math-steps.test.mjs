@@ -20,13 +20,16 @@ const NEW_PATTERNS = ['join', 'split-pick', 'ten-pair'];
 const pair = text => text.match(/\d+/g).map(Number);
 const at = step => plain(R.mathStepSettings(step));
 
+// 6세 이하 빈칸 셈에 더한 이야기·힌트 줄과 21~30 의 그림 값은 .test/math-picture-hints.test.mjs 가 본다.
 test('1.18.1 까지의 문제는 번호·글·보기·답·그림이 하나도 바뀌지 않았다', t => {
   let old;
   try { old = load(file => execFileSync('git', ['show', `29b5e22:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).QUESTIONS; } catch { return t.skip('git 기록 없음'); }
   const now = new Map(QUESTIONS.map(question => [question.id, question]));
   for (const question of old) {
-    const { step, ...rest } = now.get(question.id);
-    assert.equal(JSON.stringify(rest), JSON.stringify(question), question.id);
+    const { step, story, ...rest } = now.get(question.id);
+    const before = { ...question };
+    if (story) { delete rest.sumHint; delete before.sumHint; }
+    assert.equal(JSON.stringify(rest), JSON.stringify(before), question.id);
   }
   const known = new Set(old.map(question => question.id));
   const added = QUESTIONS.filter(question => !known.has(question.id));
@@ -56,8 +59,9 @@ test('새 문제의 답은 문제 글과 그림에서 다시 계산해도 맞고
   }
   // 21~50 빈칸 셈(받아올림·받아내림 없음).
   const blanks = math.filter(question => ['add-blank', 'subtract-blank', 'blank-add', 'blank-subtract'].includes(question.pattern) && [5, 6].includes(question.step));
-  assert.deepEqual([5, 6].map(step => blanks.filter(question => question.step === step).length), [100, 120]);
-  for (const { prompt, answer, options } of blanks) {
+  assert.deepEqual([5, 6].map(step => blanks.filter(question => question.step === step).length), [94, 258]);
+  for (const { prompt, answer, options, level } of blanks) {
+    if (level === 20) continue; // 7세로 옮긴 11~20 의 앞 빈칸과 30까지로 옮긴 빼기 빈칸은 받아올림·받아내림이 있다.
     const [, first, sign, second, result] = prompt.replace('□', answer).match(/^(\d+) ([+−]) (\d+) = (\d+)$/).map((value, index) => index === 0 || index === 2 ? value : Number(value));
     assert.equal(sign === '+' ? first + second : first - second, result, prompt);
     assert.ok(sign === '+' ? first % 10 + second % 10 < 10 : first % 10 >= second % 10, `받아올림 없음: ${prompt}`);
@@ -67,7 +71,7 @@ test('새 문제의 답은 문제 글과 그림에서 다시 계산해도 맞고
 
 test('단계마다 새로 나오는 문제 수와 수의 크기가 정한 대로다', () => {
   const steps = [1, 2, 3, 4, 5, 6, 7].map(step => math.filter(question => question.step === step));
-  assert.deepEqual(steps.map(list => [list.length, new Set(list.map(question => question.pattern)).size]), [[136, 9], [155, 4], [242, 6], [727, 21], [390, 18], [788, 20], [3821, 29]]);
+  assert.deepEqual(steps.map(list => [list.length, new Set(list.map(question => question.pattern)).size]), [[136, 9], [155, 4], [242, 6], [595, 18], [384, 16], [926, 20], [3821, 29]]);
   const limits = [10, 10, 10, 20, 30, 50, 100];
   steps.forEach((list, index) => {
     for (const question of list) {
@@ -100,7 +104,7 @@ test('6세에도 5세 문제가 나온다(세미 님 「6세여도 5세 문제�
   assert.ok(five.byStep[3] > .1, '30까지에 20까지도');
 });
 
-test('지금 쓰는 수첩: 5세는 10까지부터, 6·7·8세는 보던 문제가 하나도 빠지지 않는다. 나이 표 사이 값인 옛 기록은 단계 없이 그대로', () => {
+test('지금 쓰는 수첩: 5세는 10까지부터, 6세는 옮긴 빈칸 셈만 빠지고 7·8세는 보던 문제가 하나도 빠지지 않는다. 나이 표 사이 값인 옛 기록은 단계 없이 그대로', () => {
   for (const [age, step] of [[5, 1], [6, 4], [7, 6], [8, 7]]) {
     const { mathStep, ...stored } = plain(R.ageSettings(age)); // 1.18.2 까지의 수첩에는 단계가 없다.
     assert.equal(mathStep, step);
@@ -114,7 +118,9 @@ test('지금 쓰는 수첩: 5세는 10까지부터, 6·7·8세는 보던 문제�
     };
     if (age === 8) continue; // 5천 문제를 한 번에 뽑으면 오래 걸려 아래에서 범위로 본다.
     const now = pool(stored, true);
-    const lost = [...pool(stored, false)].filter(id => !now.has(id));
+    // 앞이 빈칸인 식은 7세로, 11~20 의 빼기 빈칸은 6세 다음 단계(30까지)로 옮겼다(2026-12-21 세미 님).
+    const moved = question => ['blank-add', 'blank-subtract'].includes(question.pattern) || question.pattern === 'subtract-blank' && question.level === 20;
+    const lost = [...pool(stored, false)].filter(id => !now.has(id) && !(age === 6 && moved(math.find(question => question.id === id))));
     assert.deepEqual(lost, [], `${age}세에서 빠진 문제`);
   }
   // 8세가 보던 것: 수 범위 21~100 전부와 도전+ 전부 → 5·6·7단계.
@@ -123,6 +129,18 @@ test('지금 쓰는 수첩: 5세는 10까지부터, 6·7·8세는 보던 문제�
   assert.equal(R.mathStep(between), null);
   assert.equal(R.learning(between).mathStep, null);
   assert.equal(R.mathStep({}), 1, '새 수첩');
+});
+
+test('빈칸 셈의 차례: 5세 뒤 빈칸(더하기·빼기 10까지) → 6세 더하기 20까지 → 더하기·빼기 30까지 → 7세 앞 빈칸', () => {
+  const stepsOf = (pattern, level) => [...new Set(math.filter(question => question.pattern === pattern && level(question.level)).map(question => question.step))].sort();
+  assert.deepEqual(stepsOf('subtract-blank', level => level <= 10), [3], '10까지의 빼기 빈칸은 5세에 그대로');
+  assert.deepEqual(stepsOf('add-blank', level => level <= 10), [3]);
+  assert.deepEqual(stepsOf('add-blank', level => level === 20), [4]);
+  assert.deepEqual(stepsOf('subtract-blank', level => level === 20), [5]);
+  assert.deepEqual([...new Set(math.filter(question => ['blank-add', 'blank-subtract'].includes(question.pattern)).map(question => question.step))].sort(), [6, 7]);
+  const shown = [1, 2, 3, 4, 5].flatMap(step => play(step, 200).flat());
+  assert.ok(shown.some(question => question.pattern === 'subtract-blank' && question.step === 5));
+  assert.equal(shown.some(question => /^□/.test(question.prompt)), false, '6세 이하에 앞 빈칸이 나오지 않는다');
 });
 
 test('자동 조절은 한 단계씩, 끝에서는 null, 나이 칩은 그 나이 첫 단계(이미 그 나이면 그대로)', () => {
