@@ -575,15 +575,21 @@
     };
   }
   // 과목 나이는 지우는 동작이 없다. 과목 나이를 모르는 옛 앱(1.8.0 까지)이 나이 없이 올린 설정과 합칠 때 앞 기록의 나이를 남긴다(서버 api/sync.mjs·기기 storage.js 합치기).
+  // 수학 단계(mathStep)도 같다: 단계를 모르는 1.18.1 까지의 앱이 빼고 올려도 앞 기록의 단계를 남긴다.
   function keepSubjectAges(settings, previous) {
     const kept = { ...settings };
-    for (const key of Object.values(AGE_KEYS)) if (!Object.hasOwn(kept, key) && previous && Object.hasOwn(previous, key)) kept[key] = previous[key];
+    for (const key of [...Object.values(AGE_KEYS), 'mathStep']) if (!Object.hasOwn(kept, key) && previous && Object.hasOwn(previous, key)) kept[key] = previous[key];
     return kept;
   }
   // 옛 앱은 모르는 설정 키가 든 서버 기록을 받으면 맞추기를 거절하므로, 서버는 과목 나이를 아는 앱(X-Save-Format: subject-age)에만 나이를 보낸다.
   function withoutSubjectAges(state) {
     const settings = { ...state.settings };
     for (const key of Object.values(AGE_KEYS)) delete settings[key];
+    return { ...state, settings };
+  }
+  // 수학 단계도 단계를 아는 앱(X-Save-Format: math-step)에만 보낸다.
+  function withoutMathStep(state) {
+    const { mathStep, ...settings } = state.settings;
     return { ...state, settings };
   }
   // 시작 진단(1.11.0 세미 님, lat.md/placement-1.11.0-2026-12-04.md): 과목마다 따로 계단식. 첫 문제는 출발 나이,
@@ -695,7 +701,7 @@
     if (!middle) return first;
     return String.fromCharCode(0xac00 + (NAME_FIRST.indexOf(first) * 21 + NAME_MIDDLE.indexOf(middle)) * 28 + NAME_LAST.indexOf(last || ' '));
   }
-  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
+  root.GameRules = { companionCapacity, MOODS, MAX_DIFFICULTY, AGE_LEVELS, SUBJECTS, AGE_KEYS, subjectAge, subjectLearning, ageOf, ageSettings, stepSubject, learning, PLACEMENT_MAX, placementSteps, placementNext, placementResult, placementBelow, topDifficulty, keepSubjectAges, withoutMathStep, withoutSubjectAges, RESULT_WINDOW, EASIER_MISSES, addResult, levelSuggestion, REVIEW_LIMIT, updateReview, REGIONS, generation, pool, choose, newBattle, answer, startQuestions, mergeState, wordsTotal, stampGift, wordGift, grassStep, GRASS, grade, pickByGrade, bodySize, GRADE_WEIGHTS, GRADE_LABELS, EARLY_FAVORITES, EARLY_FAVORITES_CHANCE, GIFT_GRADE_WEIGHTS, shuffle, STAMPS_PER_GIFT: 5, WORDS_PER_GIFT: 5,
     NEW_YARD_KEY_COSTS, GENERATION_YARDS, YARD_KEY_COSTS, YARD_SNOW_AT, YARD_KEY_EVERY, yardKeysEarned, yardKeySpending, yardKeysSpent, openYard, mergeYardProgress,
     FURNITURE, YARD_EXPANSIONS, YARD_BASE, yardGeneration, yardAvailable, yardOpened, yardStage, yardSize, expansionOffer, stars, awardWord, awardPractice, buyFurniture, furnitureCells, footprint, furnitureFits, moveFurniture, mergeFurniture };
   Object.assign(root.GameRules, { nameMatches, BUILD_START, buildDone, buildPress, buildUndo, buildLetter, PLAY_LIMIT_MAX, PLAY_MINUTE_MS, validPlayLimitAmount, playLimitUsed, playLimitReached, playTimeLeft, jumpRunLocked, playTimeDelta, recordPlayCatch, recordPlayTime, mergePlayLimit, captureProgress });

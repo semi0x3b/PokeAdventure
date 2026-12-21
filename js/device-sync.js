@@ -41,7 +41,7 @@
     return next;
   }
   async function call(method, body, key, keepalive = false) {
-    const headers = { 'X-Save-Format': 'yard-furniture' };
+    const headers = { 'X-Save-Format': 'math-step' };
     if (body) headers['Content-Type'] = 'application/json';
     if (key) headers.Authorization = 'Bearer ' + key;
     let payload = body ? JSON.stringify(body) : undefined;

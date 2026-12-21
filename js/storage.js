@@ -26,7 +26,8 @@
   const STATE_KEYS = [...PROGRESS_KEYS, 'playLimit'];
   const DEVICE_ID = /^[a-z0-9]{8,32}$/;
   // 과목별 나이(mathAge·koreanAge·englishAge·creativeAge, 1.9.0)는 옛 값(mathMax·koreanLevel·englishLevel·difficulty)과 함께 둔다(js/core.js subjectLearning).
-  const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel', 'mathAge', 'koreanAge', 'englishAge', 'creativeAge'];
+  // 수학 단계(mathStep 1~7)는 1.18.2 부터 받아서 지키기만 한다(lat.md/math-step-save-2026-12-21.md). 이 칸을 모르는 앱은 기록을 통째로 거절한다.
+  const SETTINGS_KEYS = ['sound', 'area', 'difficulty', 'readAloud', 'music', 'voiceGuide', 'trainerLook', 'mathMax', 'koreanLevel', 'englishLevel', 'mathAge', 'koreanAge', 'englishAge', 'creativeAge', 'mathStep'];
   const { YARD_KEY_COSTS, NEW_YARD_KEY_COSTS, GENERATION_YARDS, FURNITURE } = root.GameRules;
   const YARD_KEY_THEMES = Object.keys(YARD_KEY_COSTS);
   const YARD_THEMES = ['snow', ...YARD_KEY_THEMES];
@@ -207,7 +208,7 @@
     check(typeof settings.sound === 'boolean' && ['mixed', 'math', 'korean', 'english', 'creative'].includes(settings.area) && [1, 2, 3].includes(settings.difficulty), '게임 설정이 올바르지 않아요.');
     for (const key of ['readAloud', 'music', 'voiceGuide']) if (Object.hasOwn(settings, key)) check(typeof settings[key] === 'boolean', '소리 설정이 올바르지 않아요.');
     const ages = root.GameRules.AGE_LEVELS.map(row => row.age);
-    for (const [key, allowed] of [['mathMax', [5, 10, 20, 50, 100]], ['koreanLevel', [1, 2, 3, 4, 5, 6, 7]], ['englishLevel', [1, 2, 3, 4]], ...Object.values(root.GameRules.AGE_KEYS).map(key => [key, ages])]) {
+    for (const [key, allowed] of [['mathMax', [5, 10, 20, 50, 100]], ['koreanLevel', [1, 2, 3, 4, 5, 6, 7]], ['englishLevel', [1, 2, 3, 4]], ['mathStep', [1, 2, 3, 4, 5, 6, 7]], ...Object.values(root.GameRules.AGE_KEYS).map(key => [key, ages])]) {
       if (Object.hasOwn(settings, key)) check(allowed.includes(settings[key]), '학습 설정이 올바르지 않아요.');
     }
     if (Object.hasOwn(settings, 'trainerLook')) check(['boy', 'girl'].includes(settings.trainerLook), '캐릭터 설정이 올바르지 않아요.');
