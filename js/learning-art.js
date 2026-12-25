@@ -214,23 +214,8 @@
     return `<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>` +
       `<polygon points="${point(length, 0)} ${point(length - head, half)} ${point(length - head, -half)}" fill="${color}"/>`;
   }
-  function clockPicture(key) {
-    const match = /^(\d{1,2}):(\d{2})$/.exec(key);
-    if (!match) return null;
-    const hour = Number(match[1]), minute = Number(match[2]);
-    if (hour < 1 || hour > 12 || minute > 59) return null;
-    const numbers = Array.from({ length: 12 }, (_, index) => {
-      const angle = (index + 1) / 12 * 2 * Math.PI;
-      return `<text x="${(50 + Math.sin(angle) * 37.5).toFixed(2)}" y="${(50 - Math.cos(angle) * 37.5 + 3.6).toFixed(2)}">${index + 1}</text>`;
-    }).join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#222" stroke-width="4"/>` +
-      `<g font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle" fill="#222">${numbers}</g>` +
-      clockHand(((hour % 12) + minute / 60) / 12, 22, 4.5, '#2f6fd6') + clockHand(minute / 60, 33, 4.5, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
-    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  }
-  // 몇 시 몇 분 시계(‘clockm:3:25’, 7세부터 5분 단위, 2026-12-13): 테 안쪽에 분 눈금(5분 굵게·1분 가늘게)을 두고 숫자는 조금 안쪽(36→33),
-  // 시침은 짧게, 분침은 길게, 굵기는 같게(2026-12-25 「긴바늘 작은바늘 크기 차이 있게」). 분 눈금 시계는 숫자가 안쪽이라 둘 다 조금 짧다. 보기 시계(option)는 칸이 작아 1분 눈금을 빼고 숫자를 크고 굵게 한다.
-  // 몇 시·30분 시계(‘clock:’)는 위 clockPicture 를 쓴다.
+  // 시계(‘clock:3:30’·‘clockm:3:25’ 모두 같은 모양, 2026-12-25 「1분단위 시계로 통일」): 테 안쪽에 분 눈금(5분 굵게·1분 가늘게)을 두고
+  // 숫자는 그 안쪽에 둔다. 보기 시계(option)는 칸이 작아 숫자를 크고 굵게 한다.
   function minuteClockPicture(key, option = false) {
     const match = /^(\d{1,2}):(\d{2})$/.exec(key);
     if (!match) return null;
@@ -240,7 +225,6 @@
     let ticks = '';
     for (let step = 0; step < 60; step++) {
       const five = step % 5 === 0;
-      if (option && !five) continue;
       const [x1, y1] = at(step / 60, 43.5), [x2, y2] = at(step / 60, five ? 39.5 : 41.5);
       ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#222" stroke-width="${five ? 1.8 : 0.8}"/>`;
     }
@@ -267,7 +251,7 @@
     if (!match) return null;
     const [, kind, key] = match;
     if (kind === 'pokemon') return /^\d+$/.test(key) && Number(key) >= 1 && Number(key) <= 493 ? global.PokemonAssets.image(Number(key)) : null;
-    if (kind === 'clock') return clockPicture(key);
+    if (kind === 'clock') return minuteClockPicture(key, option);
     if (kind === 'clockm') return minuteClockPicture(key, option);
     if (kind === 'fig') return figurePicture(key);
     if (kind === 'position') return /^[a-z]+-[a-z]+-[a-z]+$/.test(key) ? `img/art/position/${key}.webp` : null;

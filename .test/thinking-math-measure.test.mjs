@@ -132,7 +132,7 @@ test('블록 몇 개만큼·자로 재기: 그린 연필·막대 길이가 정�
   }
 });
 
-test('몇 시 몇 분: 바늘이 가리키는 시각이 정답, 5분 단위이고 0·30분은 없다. 문제 그림은 1분 눈금까지, 보기 시계는 5분 눈금만', () => {
+test('몇 시 몇 분: 바늘이 가리키는 시각이 정답, 5분 단위이고 0·30분은 없다. 문제 그림도 보기 시계도 1분 눈금까지', () => {
   for (const question of ofPattern('clock-minutes')) {
     const time = readClock(question.visual);
     assert.equal(clockText(time), question.answer, question.id);
@@ -145,7 +145,7 @@ test('몇 시 몇 분: 바늘이 가리키는 시각이 정답, 5분 단위이�
     assert.equal(clockText(readClock(question.answer, true)), plain(question.prompt).split('을 가리키는')[0], question.id);
     for (const time of readings) {
       assert.ok(time.minute % 30 !== 0, `${question.id}: 0·30분 시계는 얼굴이 달라 보기에 섞지 않는다`);
-      assert.equal(time.ticks, 12, question.id);
+      assert.equal(time.ticks, 60, question.id);
       assert.match(time.svg, /font-weight="900"/);
     }
   }
@@ -196,7 +196,7 @@ test('나이(2026-12-13 세미 님): 시계 몇 시·30분·1시간 뒤·블록�
     if (age === 6) {
       assert.ok(ruler.length && ruler.every(question => spec(question.visual).s === 0), '6세 자는 0부터만');
       assert.ok(later.length && later.every(question => /1시간 뒤/.test(question.prompt)), '6세는 1시간 뒤만');
-      // 6세에게 나오는 시계는 지금 시계 그림(분 눈금 없는 clock:, 몇 시 몇 분 시계 clockm: 은 없음)이다.
+      // 6세에게 나오는 시계는 clock: 만(몇 시 몇 분을 묻는 clockm: 은 없음)이다.
       for (const question of served.filter(item => item.kind === 'clock')) {
         for (const value of [question.visual, ...question.options]) if (value && /^clock/.test(value)) assert.match(value, /^clock:\d+:\d\d$/, question.id);
       }
