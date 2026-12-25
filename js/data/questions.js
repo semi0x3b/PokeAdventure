@@ -207,13 +207,13 @@
     }
   }
 
-  // 수 순서: 바로 뒤의 수·바로 앞의 수·두 수 사이의 수. 20까지는 주어진 수만큼 그림을 그린다.
+  // 수 순서: 하나 큰 수·하나 작은 수·두 수 사이의 수(「바로 앞·뒤의 수」는 아이에게 어려워 2026-12-25 에 바꿈). 20까지는 주어진 수만큼 그림을 그린다.
   for (let number = 1; number <= 99; number++) {
     const next = number + 1;
-    add('math', mathDifficulty(next), `${number} 바로 뒤의 수는 뭘까요?`, next, rankedDistractors(next, number, 1 + number % 3), {
+    add('math', mathDifficulty(next), `${number}보다 하나 큰 수는 뭘까요?`, next, rankedDistractors(next, number, 1 + number % 3), {
       kind: 'order', pattern: 'after', level: mathLevel(next), ...(number <= 20 ? ballPicture(number) : {}), hint: '하나 더 많은 수야. 하나 더 세어 보자!'
     });
-    add('math', mathDifficulty(next), `${next} 바로 앞의 수는 뭘까요?`, number, rankedDistractors(number, next, (number + 1) % 3), {
+    add('math', mathDifficulty(next), `${next}보다 하나 작은 수는 뭘까요?`, number, rankedDistractors(number, next, (number + 1) % 3), {
       kind: 'order', pattern: 'before', level: mathLevel(next), ...(next <= 20 ? ballPicture(next) : {}), hint: '하나 더 적은 수야. 하나 빼고 세어 보자!'
     });
     if (number + 2 <= 100) {
@@ -1984,7 +1984,7 @@
     for (let step = 2; others.length < 3; step++) {
       for (const value of [number - step, number + step]) if (value >= 1 && value <= 99 && others.length < 3 && !others.includes(value)) others.push(value);
     }
-    add('math', mathDifficulty(number), `${numberWithJosa(number, '은', '는')} 어떻게 읽을까요?`, nativeNumber(number), others.map(nativeNumber), {
+    add('math', mathDifficulty(number), `${numberWithJosa(number, '은', '는')} 다르게 어떻게 읽을까요?`, nativeNumber(number), others.map(nativeNumber), {
       kind: 'read', pattern: 'number-to-word', level, hint: number > 10 ? '열, 스물, 서른… 몇십부터 읽고 낱개를 붙여 보자!' : '하나, 둘, 셋… 세어 보자!'
     });
   }
