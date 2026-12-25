@@ -1010,7 +1010,7 @@
   function settleHuntColors() {
     const hunting = huntingGold();
     if (hunting) field.balls.forEach((ball, index) => { ball.gold = index === 0; });
-    else if (field.hunting) field.balls[0].gold = Math.random() < goldChance();
+    else if (field.hunting && field.balls[0]) field.balls[0].gold = Math.random() < goldChance();
     field.hunting = hunting;
   }
   // 금색 볼이 화면 밖이거나 높은 풀·버튼·말풍선·동행에 가리면 보이는 자리로 옮긴다. 필드 화면을 그린 뒤라 버튼·미니맵 자리를 잴 수 있다.
@@ -1023,6 +1023,8 @@
     if (ballOnScreen(view, sizes, ball, insets) && !FieldWorld.isTallGrass(fieldMap(), ball) && !ballUnderHud(view, sizes, ball, [...hudRects(view), ...covers])) return;
     placeBall(ball, view, walkMargin(view, sizes, insets), insets, sizes, covers);
   }
+  // 이 지역에서 만날 새 포켓몬이 없으면(지역 카드의 「새 포켓몬 0마리」) 볼을 두지 않고 다른 곳으로 가자고 말한다(2026-12-25).
+  function regionCleared() { return !R.pool(POKEMON, S.state.caught, region, false).length; }
   // from: 출구로 넘어왔으면 떠나온 지역. 그 지역으로 돌아가는 출구 앞에서 지도 안쪽을 보고 선다.
   function createField(from = null) {
     const view = fieldView(window.innerWidth || 1, window.innerHeight || 1);
@@ -1190,7 +1192,7 @@
     },
     gold: ['반짝! 금색 볼이다!', '저기 금색 볼이 있어!', '특별한 볼을 찾았어!', '금색 볼, 잡으러 가자!', '와, 반짝반짝 빛나!'],
     boat: ['배를 타고 출발!', '출렁출렁, 바다로 가자!', '물 위 친구를 찾아보자!', '꽉 잡아, 출발!'],
-    done: ['여기 친구들은 다 만났어!', '다른 곳에도 가 볼까?', '이곳 친구는 모두 만났네!', '새 친구는 다른 지역에 있을 거야!'],
+    done: ['다 만났어! 다른 곳에 가 보자!', '모두 만났네! 다른 지역에 가 보자!'],
   };
   function fieldSay(kind) {
     if (!field) return;
@@ -1205,7 +1207,10 @@
     if (bubble) { bubble.textContent = line; bubble.hidden = false; bubble.classList.remove('is-popping'); void bubble.offsetWidth; bubble.classList.add('is-popping'); }
   }
   function fieldScreen() {
+    // 다 잡아 볼을 치웠던 필드에 새 포켓몬이 열렸으면 다시 만든다.
+    if (field && !field.balls.length && !regionCleared()) field = null;
     if (!field) createField();
+    if (regionCleared()) { field.balls = []; field.chase = null; }
     field.ballHalf = 0;
     settleHuntColors();
     // 볼에 닿자마자 배틀 배경이 바로 보이도록 이 지역 배틀 배경(가로·세로)을 미리 읽어 둔다.
@@ -4971,6 +4976,7 @@
   }
   const FIELD_IDLE_S = 10;
   function guideIdle() {
+    if (!field.balls.length) { fieldSay('done'); return; }
     const player = field.player;
     const distance = ball => Math.hypot(ball.x - player.x, ball.y - player.y);
     const nearest = field.balls.filter(ball => ball.spawn >= 1).sort((a, b) => distance(a) - distance(b))[0];
@@ -5001,7 +5007,7 @@
       field.hint = Math.max(0, field.hint - dt);
       if (field.marker) field.marker.age += dt;
       // 찾는 금색 볼이 보이는 필드는 첫마디로 금색 볼을 알린다(placeBalls).
-      if (!field.greeted) { field.greeted = true; if (!field.hunting) fieldSay('enter'); }
+      if (!field.greeted) { field.greeted = true; if (!field.hunting) fieldSay(field.balls.length ? 'enter' : 'done'); }
       moved = moveTrainer(dt, view, margin);
       if (moved) { recordTrail(view); field.walked = true; }
       // 오래 가만히 있으면 음성 안내(걸어 보자·가까운 볼이 있는 쪽). 말한 뒤 30초 동안은 다시 하지 않는다.
