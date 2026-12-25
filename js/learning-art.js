@@ -205,28 +205,32 @@
     return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FIG_VIEW[spec.k] || '0 0 100 100'}">${body}</svg>`)}`;
   }
   // 시계(‘3:30’ = 3시 30분): 바늘 두 개짜리 둥근 시계를 SVG 로 그린다(그림 파일 없음). 짧은 바늘은 분만큼 다음 수 쪽으로 간다.
+  // 시곗바늘: 끝에 화살촉을 단다. 시침은 파랑·짧고 굵게, 분침은 빨강·길고 가늘게.
+  function clockHand(turn, length, width, color) {
+    const angle = turn * 2 * Math.PI, sin = Math.sin(angle), cos = Math.cos(angle);
+    const head = 7, half = width * .5 + 2.5;
+    const point = (along, side) => `${(50 + sin * along + cos * side).toFixed(2)},${(50 - cos * along + sin * side).toFixed(2)}`;
+    const [x, y] = point(length - head + 1, 0).split(',');
+    return `<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>` +
+      `<polygon points="${point(length, 0)} ${point(length - head, half)} ${point(length - head, -half)}" fill="${color}"/>`;
+  }
   function clockPicture(key) {
     const match = /^(\d{1,2}):(\d{2})$/.exec(key);
     if (!match) return null;
     const hour = Number(match[1]), minute = Number(match[2]);
     if (hour < 1 || hour > 12 || minute > 59) return null;
-    const hand = (turn, length, width, color) => {
-      const angle = turn * 2 * Math.PI;
-      const x = (50 + Math.sin(angle) * length).toFixed(2), y = (50 - Math.cos(angle) * length).toFixed(2);
-      return `<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
-    };
     const numbers = Array.from({ length: 12 }, (_, index) => {
       const angle = (index + 1) / 12 * 2 * Math.PI;
       return `<text x="${(50 + Math.sin(angle) * 36).toFixed(2)}" y="${(50 - Math.cos(angle) * 36 + 4).toFixed(2)}">${index + 1}</text>`;
     }).join('');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#222" stroke-width="4"/>` +
       `<g font-family="sans-serif" font-size="11" font-weight="700" text-anchor="middle" fill="#222">${numbers}</g>` +
-      hand(((hour % 12) + minute / 60) / 12, 18, 6, '#222') + hand(minute / 60, 27, 3.5, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
+      clockHand(((hour % 12) + minute / 60) / 12, 15, 6.5, '#2f6fd6') + clockHand(minute / 60, 30, 3, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
   // 몇 시 몇 분 시계(‘clockm:3:25’, 7세부터 5분 단위, 2026-12-13): 테 안쪽에 분 눈금(5분 굵게·1분 가늘게)을 두고 숫자는 조금 안쪽(36→33),
-  // 바늘은 숫자를 덮지 않게 조금 짧게(18→16·27→25). 보기 시계(option)는 칸이 작아 1분 눈금을 빼고 숫자를 크고 굵게 한다.
-  // 몇 시·30분 시계(‘clock:’)는 위 clockPicture 그대로라 6세가 보는 시계는 바뀌지 않는다.
+  // 시침은 짧고 굵게, 분침은 길고 가늘게(2026-12-25 「긴바늘 작은바늘 크기 차이 있게」). 분 눈금 시계는 숫자가 안쪽이라 둘 다 조금 짧다. 보기 시계(option)는 칸이 작아 1분 눈금을 빼고 숫자를 크고 굵게 한다.
+  // 몇 시·30분 시계(‘clock:’)는 위 clockPicture 를 쓴다.
   function minuteClockPicture(key, option = false) {
     const match = /^(\d{1,2}):(\d{2})$/.exec(key);
     if (!match) return null;
@@ -245,13 +249,9 @@
       const [x, y] = at((index + 1) / 12, radius);
       return `<text x="${x}" y="${(Number(y) + size * 0.36).toFixed(2)}">${index + 1}</text>`;
     }).join('');
-    const hand = (turn, length, width, color) => {
-      const [x, y] = at(turn, length);
-      return `<line x1="50" y1="50" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
-    };
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#222" stroke-width="4"/>${ticks}` +
       `<g font-family="sans-serif" font-size="${size}" font-weight="${option ? 900 : 700}" text-anchor="middle" fill="#222">${numbers}</g>` +
-      hand(((hour % 12) + minute / 60) / 12, 16, 6, '#222') + hand(minute / 60, 25, 3.5, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
+      clockHand(((hour % 12) + minute / 60) / 12, 14, 6.5, '#2f6fd6') + clockHand(minute / 60, 27, 3, '#e0453a') + '<circle cx="50" cy="50" r="4" fill="#222"/></svg>';
     return `data:image/svg+xml,${encodeURIComponent(svg)}`;
   }
   // ‘작은 ’으로 시작하고 그림이 있는 낱말. 그림을 작게 그린다(큰 것은 보통 크기).
