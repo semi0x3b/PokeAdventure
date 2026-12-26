@@ -65,26 +65,56 @@ async function check(browser, size) {
   await openTool(page, 'dice');
   await page.waitForFunction(() => document.body.dataset.screen === 'dice');
   await shot('dice-empty', '.dice-screen');
+  const NAMES = { 25: '지우', 133: '할아버지', 7: '엄마', 4: '아빠' };
   for (const id of [25, 133, 7, 4, 1, 39]) {
     await page.locator('.dice-player--add').tap();
     if (id === 133) await shot('dice-pick');
     await page.locator(`[data-dice-pick="${id}"]`).tap();
+    if (NAMES[id]) await page.locator('.dice-name input').fill(NAMES[id]);
+    if (id === 133) await shot('dice-name', '.dice-name');
+    await page.locator('.dice-name .button').first().tap();
   }
   assert.equal(await page.locator('.dice-player--add').count(), 0, '여섯 명이면 더하기가 없다');
   for (let i = 0; i < 6; i++) await page.locator('[data-dice-step="1"]').tap();
   assert.equal(await page.locator('.dice-count output').textContent(), '8개');
   assert.equal(await page.locator('[data-dice-step="1"]').isDisabled(), true);
-  const turns = [], colors = [];
+  // 마지막 칸을 같은 포켓몬으로 바꾼다.
+  await page.locator('[data-dice-slot="5"]').tap();
+  await page.locator('[data-action=dice-change]').tap();
+  await page.locator('[data-dice-pick="25"]').tap();
+  await page.locator('.dice-name .button').first().tap();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pokemon-adventure:dice:시험수첩')).players.filter(p => p.id === 25).length), 2);
+  await shot('dice-ready', '.dice-screen');
+  // 나오는 눈을 1·2·3·4·5·6 차례로 정해 멈춘 면이 맞는지 화면에서도 본다.
+  await page.evaluate(() => { const real = crypto.getRandomValues.bind(crypto); let turn = 0; crypto.getRandomValues = list => { real(list); if (list.length === 1) list[0] = turn++ % 6; return list; }; });
+  await page.locator('[data-dice-start]').tap();
+  const turns = [], colors = [], stopped = () => page.waitForFunction(() => !document.querySelector('.is-rolling'));
   for (let i = 0; i < 7; i++) {
-    turns.push((await page.locator('.dice-player.active').getAttribute('aria-label')).split(',')[0]);
-    await page.locator('[data-dice-roll]').tap();
-    await page.waitForFunction(() => !document.querySelector('.is-rolling'));
+    turns.push(await page.locator('.dice-seat.active strong').textContent());
+    if (i === 1) await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.locator('.dice-tray').tap();
+    // 구르는 동작은 시점마다 멈춰 놓고 찍는다.
+    if (i === 1) {
+      const frames = await page.evaluate(() => { const all = document.querySelector('.dice-row').getAnimations({ subtree: true }); all.forEach(a => a.pause()); return all.length; });
+      assert.equal(frames, 16, '주사위마다 날아오기와 돌기');
+      for (const at of [120, 420, 750]) { await page.evaluate(at => document.querySelector('.dice-row').getAnimations({ subtree: true }).forEach(a => { a.currentTime = at; }), at); await page.screenshot({ path: `${out}/${size}-dice-roll${at === 420 ? '' : '-' + at}.png` }); }
+      await page.evaluate(() => document.querySelector('.dice-row').getAnimations({ subtree: true }).forEach(a => a.play()));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+    }
+    await stopped();
     colors.push(await page.locator('.dice-screen').getAttribute('data-color'));
-    if (i === 5) await shot('dice-8', '.dice-screen');
-    if (i === 1) await shot('dice-brown', '.dice-screen');
+    if (i === 0) {
+      await shot('dice-play', '.dice-screen');
+      // 앞을 보는 면(화면에서 누르는 자리의 면)이 뽑힌 눈과 같다.
+      const front = await page.evaluate(() => [...document.querySelectorAll('.cube')].map(cube => { const m = side => new DOMMatrix(getComputedStyle(cube).transform).multiply(new DOMMatrix(getComputedStyle(side).transform)).m33; return [...cube.children].findIndex(side => m(side) > .99) + 1; }));
+      assert.deepEqual(front, [1, 2, 3, 4, 5, 6, 1, 2]);
+    }
   }
-  assert.deepEqual(colors, ['yellow', 'brown', 'blue', 'red', 'green', 'pink', 'yellow'], '굴린 친구의 색');
-  assert.deepEqual(turns, ['피카츄', '이브이', '꼬부기', '파이리', '이상해씨', '푸린', '피카츄']);
+  assert.deepEqual(colors, ['yellow', 'brown', 'blue', 'red', 'green', 'yellow', 'yellow'], '굴린 친구의 색');
+  assert.deepEqual(turns, ['지우', '할아버지', '엄마', '아빠', '이상해씨', '피카츄', '지우']);
+  // 「이전」은 준비로, 한 번 더 누르면 나간다.
+  await page.locator('#home-button').tap();
+  assert.equal(await page.locator('.dice-screen').getAttribute('data-phase'), 'ready');
   await page.locator('#menu-button').tap();
   await shot('menu', '.modal--menu');
   report.menu.scroll = await page.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollHeight - m.clientHeight; });

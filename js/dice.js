@@ -1,12 +1,12 @@
 // 주사위 굴리기(1.20.0, lat.md/dice-and-brush-2026-12-26.md): 주사위 1~8개, 포켓몬을 고른 여섯 명까지 차례대로 굴린다.
-// 보상·기록은 없다. 고른 친구와 개수는 앱을 켜 둔 동안만 기억하고 어디에도 저장하지 않는다.
+// 보상·기록은 없다. 고른 친구·적은 이름·개수는 수첩마다 이 기기에만 둔다(서버로 보내지 않는다).
 (function (global) {
   'use strict';
-  const MAX_DICE = 8, MAX_PLAYERS = 6, ROLL_MS = 800, FACE_MS = 90;
+  const MAX_DICE = 8, MAX_PLAYERS = 6, NAME_MAX = 6, NOBODY = 25, ROLL_MS = 1150;
   // 아직 몇 마리 못 잡은 아이도 여섯 명이 놀 수 있게 늘 고를 수 있는 친구: 이상해씨·파이리·꼬부기·피카츄·푸린·이브이.
   const ALWAYS = Object.freeze([1, 4, 7, 25, 39, 133]);
   const COLORS = Object.freeze({ r: 'red', b: 'blue', g: 'green', y: 'yellow', p: 'purple', k: 'pink', n: 'brown', a: 'gray', l: 'black', w: 'white' });
-  // 주사위는 굴리는 포켓몬의 색이다. 고른 친구가 없으면 빨강.
+  // 주사위는 굴리는 포켓몬의 색이고, 1은 그 포켓몬 얼굴이다. 고른 친구가 없으면 피카츄(NOBODY).
   const colorOf = id => COLORS[global.POKEMON_COLORS?.[id - 1]] || 'red';
   const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
@@ -22,12 +22,28 @@
     game.count = count;
     return true;
   }
+  const cleanName = value => [...String(value ?? '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
+  // 같은 포켓몬을 여럿이 골라도 된다. 이름은 자리에 붙어 있어 포켓몬을 바꿔도 남는다.
   function setPlayer(game, slot, id) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PLAYERS || slot > game.players.length) return false;
-    if (game.players.some((player, index) => player.id === id && index !== slot)) return false;
-    game.players[slot] = { id };
+    game.players[slot] = { id, name: game.players[slot]?.name || '' };
     return true;
   }
+  function setName(game, slot, value) {
+    if (!game.players[slot]) return false;
+    game.players[slot].name = cleanName(value);
+    return true;
+  }
+  const key = owner => `pokemon-adventure:dice:${owner}`;
+  // 못 만난 포켓몬이나 망가진 기록은 버린다.
+  function restore(saved, allowed) {
+    const game = newGame();
+    for (const player of Array.isArray(saved?.players) ? saved.players : []) if (allowed.includes(player?.id) && setPlayer(game, game.players.length, player.id)) setName(game, game.players.length - 1, player.name);
+    setCount(game, saved?.count);
+    return game;
+  }
+  function load(owner, allowed) { try { return restore(JSON.parse(global.localStorage?.getItem(key(owner)) || '{}'), allowed); } catch { return newGame(); } }
+  function save(owner, game) { try { global.localStorage?.setItem(key(owner), JSON.stringify({ players: game.players, count: game.count })); } catch { /* 저장이 막혀도 놀이는 계속한다 */ } }
   // 앞 사람이 빠져도 지금 차례인 친구는 그대로다. 차례인 친구가 빠지면 그 다음 친구 차례가 된다.
   function removePlayer(game, slot) {
     if (!game.players[slot]) return false;
@@ -41,12 +57,9 @@
     game.faces = Array.from({ length: game.count }, () => fairFace(byte));
     const player = game.players[game.turn] || null;
     if (player) game.turn = (game.turn + 1) % game.players.length;
-    return { player: player?.id ?? null, next: game.players.length > 1 ? game.players[game.turn].id : null };
+    return { player: player?.id ?? null, next: player ? game.turn : null };
   }
-  function choices(pokemon, caught, game, slot) {
-    const used = game.players.filter((_, index) => index !== slot).map(player => player.id);
-    return pokemon.filter(p => (ALWAYS.includes(p.id) || caught.includes(p.id)) && !used.includes(p.id));
-  }
+  const choices = (pokemon, caught) => pokemon.filter(p => ALWAYS.includes(p.id) || caught.includes(p.id));
   // 칸 안에 n개를 가장 크게 놓는 줄 수와 크기.
   function fit(count, width, height, gap = 14, most = 150) {
     let best = { columns: 1, size: 0 };
@@ -58,99 +71,166 @@
     }
     return best;
   }
-  function face(value) {
+  function face(value, picture = '') {
+    if (value === 1 && picture) return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="die-one" cx="50" cy="50" r="42"/><image href="${picture}" x="14" y="14" width="72" height="72"/></svg>`;
     const dots = PIPS[value].map(cell => `<circle cx="${26 + cell % 3 * 24}" cy="${26 + Math.floor(cell / 3) * 24}" r="${value === 1 ? 12 : 8.5}"/>`).join('');
     return `<svg viewBox="0 0 100 100" aria-hidden="true">${dots}</svg>`;
   }
 
+  // 둘레에 앉는 자리: 아래 가운데가 첫 친구, 시계 방향으로 같은 간격. 값은 자리 줄(네모)의 0~1 좌표.
+  function seatPoint(ratio, width, height) {
+    const around = 2 * (width + height);
+    let way = ((ratio % 1) + 1) % 1 * around;
+    const sides = [[width / 2, t => [width / 2 - t, height]], [height, t => [0, height - t]], [width, t => [t, 0]], [height, t => [width, t]], [width / 2, t => [width - t, height]]];
+    for (const [length, point] of sides) { if (way <= length) return point(way); way -= length; }
+    return [width / 2, height];
+  }
+  // 정육면체: 마주 보는 면의 합은 7. 나온 눈의 면이 앞으로 오는 각도.
+  const SIDES = { 1: 'rotateY(0deg)', 6: 'rotateY(180deg)', 3: 'rotateY(90deg)', 4: 'rotateY(-90deg)', 2: 'rotateX(90deg)', 5: 'rotateX(-90deg)' };
+  const FRONT = { 1: [0, 0], 6: [0, -180], 3: [0, -90], 4: [0, 90], 2: [-90, 0], 5: [90, 0] };
+  const turned = (value, x = 0, y = 0) => `rotateX(${FRONT[value][0] + x}deg) rotateY(${FRONT[value][1] + y}deg)`;
+
   // 앱을 켜 둔 동안 수첩마다 하나씩. 다른 수첩의 친구가 섞이지 않게 이름으로 나눈다.
   const games = new Map();
+  function forget(owner) { games.delete(owner); try { global.localStorage?.removeItem(key(owner)); } catch { /* 저장소가 막혀 있으면 지울 것도 없다 */ } }
+  // 두 단계: 준비(친구·이름·개수를 고르고 「시작!」) → 놀이(친구들이 둘러앉고, 주사위 판을 누르면 굴러간다).
   function mount(container, options) {
     const { owner, pokemon, image, sound = () => {}, read = () => {}, escape = String, reduced = () => false } = options;
-    if (!games.has(owner)) games.set(owner, newGame());
+    if (!games.has(owner)) games.set(owner, load(owner, choices(pokemon, options.caught()).map(p => p.id)));
     const game = games.get(owner);
-    const name = id => pokemon.find(p => p.id === id)?.name || '';
-    let rolling = false, timer = null, faceTimer = null, destroyed = false, message = '';
-    // 지금 주사위 색의 주인. 굴린 뒤에는 다음 친구가 굴릴 때까지 굴린 친구의 색으로 둔다.
-    let shown = game.players[game.turn]?.id;
+    const species = id => pokemon.find(p => p.id === id)?.name || '';
+    // 부르는 말: 적은 이름, 없으면 포켓몬 이름.
+    const call = player => player.name || species(player.id);
+    let playing = false, rolling = false, timer = null, destroyed = false, message = '';
+    // 지금 차례로 보이는 자리와 주사위 색의 주인. 주사위가 멈춘 뒤에 다음 자리로 넘어가고, 색은 다음에 굴릴 때 바뀐다.
+    let seat = 0, shown;
 
     container.innerHTML = `<section class="dice-screen" aria-label="주사위 굴리기">
-      <div class="dice-players" role="group" aria-label="같이 굴릴 친구"></div>
-      <div class="dice-tray"><div class="dice-row"></div></div>
+      <div class="dice-ready">
+        <h2>누가 굴릴까?</h2>
+        <div class="dice-players" role="group" aria-label="같이 굴릴 친구"></div>
+        <div class="dice-count" role="group" aria-label="주사위 개수"><span>주사위</span><button type="button" class="dice-step" data-dice-step="-1" aria-label="주사위 하나 빼기">−</button><output></output><button type="button" class="dice-step" data-dice-step="1" aria-label="주사위 하나 더하기">+</button></div>
+        <button type="button" class="button" data-dice-start>시작!</button>
+      </div>
       <p class="dice-say" role="status"></p>
-      <div class="dice-controls">
-        <div class="dice-count" role="group" aria-label="주사위 개수"><button type="button" class="dice-step" data-dice-step="-1" aria-label="주사위 하나 빼기">−</button><output></output><button type="button" class="dice-step" data-dice-step="1" aria-label="주사위 하나 더하기">+</button></div>
-        <button type="button" class="button dice-roll" data-dice-roll>굴리기!</button>
+      <div class="dice-table">
+        <button type="button" class="dice-tray" data-dice-roll aria-label="주사위 굴리기"><span class="dice-row"></span></button>
+        <div class="dice-seats"></div>
       </div></section>`;
-    const root = container.querySelector('.dice-screen');
-    const tray = root.querySelector('.dice-tray'), row = root.querySelector('.dice-row'), say = root.querySelector('.dice-say');
+    const root = container.querySelector('.dice-screen'), find = selector => root.querySelector(selector);
+    const table = find('.dice-table'), tray = find('.dice-tray'), row = find('.dice-row'), say = find('.dice-say'), seats = find('.dice-seats');
 
-    const turnText = () => game.players.length ? `${name(game.players[game.turn].id)} 차례!` : '';
+    function drawReady() {
+      const slots = game.players.map((player, slot) => `<button type="button" class="dice-player" data-dice-slot="${slot}" aria-label="${escape(call(player))}, 바꾸기"><b>${slot + 1}</b><img src="${image(player.id)}" alt=""><strong>${escape(call(player))}</strong></button>`);
+      if (game.players.length < MAX_PLAYERS) slots.push(`<button type="button" class="dice-player dice-player--add" data-dice-slot="${game.players.length}" aria-label="친구 더하기"><span aria-hidden="true">+</span></button>`);
+      find('.dice-players').innerHTML = slots.join('');
+      find('.dice-count output').textContent = game.count + '개';
+      for (const step of root.querySelectorAll('[data-dice-step]')) { const count = game.count + Number(step.dataset.diceStep); step.disabled = count < 1 || count > MAX_DICE; }
+    }
     function layout() {
+      if (!playing) return;
       const { columns, size } = fit(game.count, tray.clientWidth, tray.clientHeight);
       row.style.setProperty('--dice-columns', columns);
       row.style.setProperty('--dice-size', Math.max(24, size) + 'px');
+      const box = seats.getBoundingClientRect();
+      for (const place of seats.children) {
+        const at = Number(place.dataset.at), [x, y] = seatPoint(at, box.width, box.height);
+        place.style.left = x + 'px'; place.style.top = y + 'px';
+        if (place.matches('.dice-way')) { const [nx, ny] = seatPoint(at + .01, box.width, box.height); place.style.rotate = Math.atan2(ny - y, nx - x) + 'rad'; }
+      }
     }
-    function drawFaces(values) {
-      row.innerHTML = values.map(value => `<span class="die">${face(value)}</span>`).join('');
-      row.setAttribute('role', 'img');
-      row.setAttribute('aria-label', '주사위 ' + values.join(', '));
+    function drawSeats() {
+      const total = game.players.length;
+      seats.innerHTML = game.players.map((player, index) => `<div class="dice-seat${index === seat ? ' active' : ''}" data-at="${index / total}"><img src="${image(player.id)}" alt=""><strong>${escape(call(player))}</strong></div>`).join('') +
+        (total > 1 ? game.players.map((_, index) => `<svg class="dice-way" data-at="${(index + .5) / total}" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l9 8-9 8"/></svg>`).join('') : '');
+    }
+    function drawDice() {
+      const picture = escape(image(shown ?? NOBODY));
+      root.dataset.color = colorOf(shown ?? NOBODY);
+      row.innerHTML = game.faces.map(value => `<span class="die"><span class="cube" style="transform:translateZ(calc(var(--dice-size) / -2)) ${turned(value)}">${[1, 2, 3, 4, 5, 6].map(side => `<span class="die-side" style="transform:${SIDES[side]} translateZ(calc(var(--dice-size) / 2))">${face(side, picture)}</span>`).join('')}</span></span>`).join('');
+      tray.setAttribute('aria-label', `주사위 굴리기, 지금 ${game.faces.join(', ')}`);
     }
     function draw() {
-      root.dataset.color = colorOf(shown);
-      root.classList.toggle('is-rolling', rolling);
-      const slots = game.players.map((player, slot) => {
-        const active = slot === game.turn;
-        return `<button type="button" class="dice-player${active ? ' active' : ''}" data-dice-slot="${slot}"${active ? ' aria-current="true"' : ''} aria-label="${escape(name(player.id))}${active ? ', 지금 차례' : ''}, 바꾸기"><img src="${image(player.id)}" alt=""></button>`;
-      });
-      if (game.players.length < MAX_PLAYERS) slots.push(`<button type="button" class="dice-player dice-player--add" data-dice-slot="${game.players.length}" aria-label="친구 더하기"><span aria-hidden="true">+</span>${game.players.length ? '' : '<em>누가 굴릴까?</em>'}</button>`);
-      root.querySelector('.dice-players').innerHTML = slots.join('');
-      root.querySelector('.dice-count output').textContent = game.count + '개';
-      for (const step of root.querySelectorAll('[data-dice-step]')) step.disabled = rolling || !(game.count + Number(step.dataset.diceStep) >= 1 && game.count + Number(step.dataset.diceStep) <= MAX_DICE);
-      for (const locked of root.querySelectorAll('[data-dice-slot], [data-dice-roll]')) locked.disabled = rolling;
+      root.dataset.phase = playing ? 'play' : 'ready';
+      if (playing) { drawSeats(); drawDice(); layout(); } else drawReady();
       say.textContent = message;
-      layout();
     }
+    function start() {
+      playing = true; game.turn = seat = 0; shown = game.players[0]?.id;
+      message = game.players.length ? `${call(game.players[0])} 차례! 주사위를 눌러!` : '주사위를 눌러!';
+      sound('tap'); draw(); options.onPhase?.();
+      read(message);
+    }
+    // 놀이에서 「이전」을 누르면 준비로 돌아온다.
+    function back() {
+      if (!playing) return false;
+      stop(); playing = false; message = ''; draw(); options.onPhase?.();
+      return true;
+    }
+    function stop() { global.clearTimeout(timer); rolling = false; root.classList.remove('is-rolling'); }
     function settle() {
-      global.clearInterval(faceTimer);
       if (destroyed) return;
-      const result = roll(game);
-      rolling = false;
-      message = result.next === null ? '' : `다음은 ${name(result.next)}!`;
-      drawFaces(game.faces);
-      draw();
-      sound('correct');
+      stop();
+      seat = game.turn;
+      message = game.players.length > 1 ? `다음은 ${call(game.players[seat])}!` : game.players.length ? `${call(game.players[0])}, 또 굴려!` : '';
+      drawSeats(); layout(); say.textContent = message;
       if (message) read(message);
     }
     function startRoll() {
-      if (rolling) return;
+      if (rolling || !playing) return;
       rolling = true;
+      root.classList.add('is-rolling');
       shown = game.players[game.turn]?.id;
-      message = '';
-      sound('tap');
-      draw();
-      if (reduced()) { timer = global.setTimeout(settle, 200); return; }
-      // 구르는 동안 보이는 눈은 그림일 뿐이고, 나온 수는 멈출 때 새로 뽑는다.
-      faceTimer = global.setInterval(() => drawFaces(game.faces.map(() => fairFace(secureByte))), FACE_MS);
-      timer = global.setTimeout(settle, ROLL_MS);
+      roll(game);
+      message = ''; say.textContent = '';
+      drawDice();
+      if (reduced() || !row.animate) { sound('tap'); timer = global.setTimeout(settle, 200); return; }
+      sound('dice');
+      timer = global.setTimeout(settle, throwDice());
+    }
+    // 차례인 친구 자리(혼자면 판 아래)에서 날아와 두 번 튀고 구르다 멈춘다. 마지막 각도가 나온 눈이다.
+    function throwDice() {
+      const from = (seats.querySelector('.dice-seat.active') || tray).getBoundingClientRect(), startX = from.left + from.width / 2, startY = seats.querySelector('.dice-seat.active') ? from.top + from.height / 2 : from.bottom;
+      let longest = 0;
+      [...row.children].forEach((die, index) => {
+        const box = die.getBoundingClientRect(), x = startX - box.left - box.width / 2, y = startY - box.top - box.height / 2, hop = box.height * .7;
+        const duration = ROLL_MS + Math.random() * 300, delay = index * 45, spin = () => (Math.random() < .5 ? -1 : 1) * 360 * (2 + Math.floor(Math.random() * 2));
+        const spinX = spin(), spinY = spin(), drift = (Math.random() - .5) * box.width;
+        die.animate([
+          { transform: `translate(${x}px, ${y}px) scale(.35)`, easing: 'ease-out' },
+          { transform: `translate(${x * .45 + drift}px, ${y * .45 - hop}px) scale(1.25)`, offset: .3, easing: 'ease-in' },
+          { transform: `translate(${x * .2 + drift * .7}px, ${y * .2}px) scale(.95)`, offset: .52, easing: 'ease-out' },
+          { transform: `translate(${x * .08 + drift * .3}px, ${y * .08 - hop * .4}px) scale(1.1)`, offset: .68, easing: 'ease-in' },
+          { transform: 'translate(0, 0) scale(.97)', offset: .85, easing: 'ease-out' },
+          { transform: 'none' }
+        ], { duration, delay, fill: 'backwards' });
+        const rest = `translateZ(calc(var(--dice-size) / -2)) `, value = game.faces[index];
+        die.firstChild.animate([{ transform: rest + turned(value, spinX, spinY) }, { transform: rest + turned(value) }], { duration: duration * .95, delay, fill: 'backwards', easing: 'cubic-bezier(.2, .6, .35, 1)' });
+        longest = Math.max(longest, duration + delay);
+      });
+      return longest + 120;
     }
     function pick(slot, id) {
-      if (destroyed || rolling) return;
-      if (id === null ? removePlayer(game, slot) : setPlayer(game, slot, id)) { message = turnText(); shown = game.players[game.turn]?.id; draw(); if (id !== null) options.cry?.(id); }
+      if (destroyed || playing) return;
+      if (id === null ? removePlayer(game, slot) : setPlayer(game, slot, id)) { save(owner, game); draw(); if (id !== null) options.cry?.(id); }
+    }
+    function rename(slot, value) {
+      if (destroyed || playing || !setName(game, slot, value)) return;
+      save(owner, game); draw();
+      if (game.players[slot].name) read(`${game.players[slot].name}!`);
     }
     root.addEventListener('click', event => {
       const target = event.target.closest('button');
       if (!target || target.disabled) return;
-      if (target.dataset.diceStep && setCount(game, game.count + Number(target.dataset.diceStep))) { message = turnText(); shown = game.players[game.turn]?.id; drawFaces(game.faces); draw(); sound('tap'); }
-      else if (target.dataset.diceSlot) { const slot = Number(target.dataset.diceSlot); options.onPick?.(slot, choices(pokemon, options.caught(), game, slot), game.players[slot]?.id ?? null); }
+      if (target.dataset.diceStep && setCount(game, game.count + Number(target.dataset.diceStep))) { save(owner, game); draw(); sound('tap'); }
+      else if (target.dataset.diceSlot) { const slot = Number(target.dataset.diceSlot); options.onPick?.(slot, choices(pokemon, options.caught()), game.players[slot] || null); }
+      else if ('diceStart' in target.dataset) start();
       else if ('diceRoll' in target.dataset) startRoll();
     });
     const observer = global.ResizeObserver ? new global.ResizeObserver(layout) : null;
-    observer?.observe(tray);
-    message = turnText();
-    drawFaces(game.faces);
+    observer?.observe(table);
     draw();
-    return { pick, destroy() { destroyed = true; global.clearTimeout(timer); global.clearInterval(faceTimer); observer?.disconnect(); } };
+    return { back, pick, rename, player: slot => game.players[slot] || null, destroy() { destroyed = true; global.clearTimeout(timer); observer?.disconnect(); } };
   }
-  global.DiceRoll = Object.freeze({ MAX_DICE, MAX_PLAYERS, ALWAYS, colorOf, newGame, fairFace, setCount, setPlayer, removePlayer, roll, choices, fit, face, mount });
+  global.DiceRoll = Object.freeze({ MAX_DICE, MAX_PLAYERS, NAME_MAX, ALWAYS, colorOf, newGame, fairFace, setCount, setPlayer, setName, restore, forget, removePlayer, roll, choices, fit, face, seatPoint, mount });
 })(window);

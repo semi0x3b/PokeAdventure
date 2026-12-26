@@ -40,7 +40,7 @@
   let wordbookSession = null;
   let yardSession = null;
   let jumpSession = null;
-  let diceSession = null, brushSession = null, routineSession = null, diceSlot = 0; // 주사위(js/dice.js)·양치하기(js/brush.js)·오늘 할 일(js/routine.js)
+  let diceSession = null, brushSession = null, routineSession = null, diceSlot = 0, diceList = []; // 주사위(js/dice.js)·양치하기(js/brush.js)·오늘 할 일(js/routine.js)
   let yardTheme = 'meadow';
   let yardMeals = null; // 지금 마당에서 더 줄 수 있는 먹이(js/yard.js mealsFor)
   let furnitureSession = null;
@@ -2763,6 +2763,7 @@
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
     window.Routine?.forget?.(name);
+    window.DiceRoll?.forget?.(name);
     toast('수첩을 지웠어요.');
   }
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
@@ -2776,6 +2777,7 @@
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
     window.Routine?.forget?.(name);
+    window.DiceRoll?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     encounterTargetId = null;
@@ -3266,12 +3268,27 @@
   // 주사위 굴리기(js/dice.js): 잡은 친구와 늘 고를 수 있는 여섯 마리 가운데 여섯 명까지 골라 차례대로 굴린다.
   function diceScreen() {
     diceSession = DiceRoll.mount(main, { owner: S.user.name, pokemon: POKEMON, image: id => pokemonImage({ id }, true), escape, sound, cry,
-      caught: () => S.state.caught, reduced: () => Boolean(motionPreference?.matches), read: text => readAloud('dice-' + text, text), onPick: diceFriendPicker });
+      caught: () => S.state.caught, reduced: () => Boolean(motionPreference?.matches), read: text => readAloud('dice-' + text, text), onPick: diceFriendPicker, onPhase: updateHeader });
   }
-  function diceFriendPicker(slot, list, current) {
-    diceSlot = slot;
-    const choices = list.map(p => `<button class="party-choice${p.id === current ? ' active' : ''}" data-dice-pick="${p.id}" aria-pressed="${p.id === current}"><img src="${pokemonImage(p, true)}" alt="" loading="lazy"><span>${escape(p.name)}</span></button>`).join('');
-    showModal(`<h2 id="modal-title">누가 굴릴까?</h2>${nameSearchField()}`, `<div class="party-picker">${choices}</div><p class="name-search-empty" role="status" hidden>${NAME_SEARCH_EMPTY}</p>${current ? `<div class="modal-actions">${button('빼기', 'dice-remove', true)}</div>` : ''}`, 'modal--wide modal--pop');
+  // 빈 칸은 포켓몬 고르기 → 이름 적기, 고른 칸은 이름 적기(포켓몬 바꾸기·빼기)가 열린다.
+  function diceFriendPicker(slot, list, player) {
+    diceSlot = slot; diceList = list;
+    if (player) diceNameModal(); else dicePokemonPicker(null);
+  }
+  function dicePokemonPicker(current) {
+    const choices = diceList.map(p => `<button class="party-choice${p.id === current ? ' active' : ''}" data-dice-pick="${p.id}" aria-pressed="${p.id === current}"><img src="${pokemonImage(p, true)}" alt="" loading="lazy"><span>${escape(p.name)}</span></button>`).join('');
+    showModal(`<h2 id="modal-title">누가 굴릴까?</h2>${nameSearchField()}`, `<div class="party-picker">${choices}</div><p class="name-search-empty" role="status" hidden>${NAME_SEARCH_EMPTY}</p>`, 'modal--wide modal--pop');
+  }
+  function diceNameModal() {
+    const player = diceSession?.player(diceSlot);
+    if (!player) return;
+    const pokemon = POKEMON.find(p => p.id === player.id);
+    showModal('<h2 id="modal-title">이름이 뭐야?</h2>', `<form class="dice-name"><img src="${pokemonImage(pokemon, true)}" alt="${escape(pokemon.name)}"><label class="form-field"><input name="name" maxlength="${DiceRoll.NAME_MAX}" autocomplete="off" enterkeyhint="done" aria-label="이름" placeholder="이름 쓰기" value="${escape(player.name)}"></label><button class="button">좋아!</button><div class="modal-actions">${button('포켓몬 바꾸기', 'dice-change', true)}${button('빼기', 'dice-remove', true)}</div></form>`, 'modal--pop');
+    modalRoot.querySelector('.dice-name').addEventListener('submit', event => {
+      event.preventDefault();
+      const value = event.target.elements.name.value;
+      closeModal(); diceSession?.rename(diceSlot, value);
+    });
   }
   // 포켓몬과 양치하기(js/brush.js): 카메라는 이 화면에서 「양치 시작!」을 눌렀을 때만 켜고, 화면을 떠나면 끈다(setScreen·lock 이 destroy).
   function brushScreen() {
@@ -3286,7 +3303,7 @@
   // 오늘 할 일(js/routine.js): 요일마다 고른 아침·저녁 할 일에 하트를 채운다. 「이전」은 고르기 → 할 일 → 처음 화면.
   function routineScreen() {
     routineSession = Routine.mount(main, { owner: S.user.name, pokemon: POKEMON, image: id => window.PokemonAssets.image(id), thumb: id => pokemonImage({ id }, true), escape, sound, notify: toast, showModal,
-      read: text => readAloud('routine-' + text, text) });
+      read: text => readAloud('routine-' + text, text), onPhase: updateHeader });
   }
   function startDailyPractice() {
     if (S.state.caught.length !== POKEMON.length || enterPlayRest()) return;
@@ -3587,12 +3604,14 @@
   const RETURNABLE = ['title', 'regions', 'field', 'dex', 'wordbook', 'yards', 'yard'];
   let yardsReturn = 'title', brushReturn = 'title';
   // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
-  function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
+  function backDestination() { const inner = { wordbook: '.wordbook[data-view="list"]', dice: '.dice-screen[data-phase="play"]', routine: '.routine-screen.is-editing' }[screen];
+    return inner && document.querySelector(inner) ? null : backTarget(); }
   function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', jump: 'yard', practice: 'title', dice: 'title', brush: brushReturn, routine: 'title' }[screen]; }
   function goBack() {
     if (enterPlayRest()) return;
     if (screen === 'furniture' && furnitureSession) { furnitureSession.back(); return; }
     if (screen === 'routine' && routineSession?.back()) return;
+    if (screen === 'dice' && diceSession?.back()) return;
     if (screen === 'wordbook' && wordbookSession?.back()) return;
     if (screen === 'tutorial') { leaveTutorial(); return; }
     if (screen === 'startLevel' || screen === 'placementResult') { leaveAfterTutorial(); return; }
@@ -3676,7 +3695,7 @@
     const jumpPick = event.target.closest('[data-jump-pick]');
     if (jumpPick) { closeModal(); jumpSession?.setRunner(Number(jumpPick.dataset.jumpPick)); return; }
     const dicePick = event.target.closest('[data-dice-pick]');
-    if (dicePick) { closeModal(); diceSession?.pick(diceSlot, Number(dicePick.dataset.dicePick)); return; }
+    if (dicePick) { diceSession?.pick(diceSlot, Number(dicePick.dataset.dicePick)); diceNameModal(); return; }
     const pickElement = event.target.closest('[data-party-pick]');
     if (pickElement) {
       const id = Number(pickElement.dataset.partyPick);
@@ -3779,6 +3798,7 @@
       case 'wordbook': openWordbook(); break;
       case 'practice': startDailyPractice(); break;
       case 'dice': void travelTo('dice', 'travel', '주사위를 굴리자!'); break;
+      case 'dice-change': dicePokemonPicker(diceSession?.player(diceSlot)?.id); break;
       case 'dice-remove': closeModal(); diceSession?.pick(diceSlot, null); break;
       case 'routine': void travelTo('routine', 'travel', '오늘 할 일을 해 보자!'); break;
       case 'brush': brushReturn = screen === 'routine' ? 'routine' : 'title'; void travelTo('brush', 'travel', '치카치카 양치하자!'); break;

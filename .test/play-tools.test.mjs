@@ -36,7 +36,9 @@ test('주사위: 여섯 명까지 고르고 고른 차례대로 돈다', () => {
   const game = D.newGame(), ids = [25, 133, 7, 4, 1, 39];
   ids.forEach((id, slot) => assert.equal(D.setPlayer(game, slot, id), true));
   assert.equal(D.setPlayer(game, 6, 10), false, '일곱째는 없다');
-  assert.equal(D.setPlayer(game, 0, 133), false, '같은 친구는 한 번만');
+  const twins = D.newGame();
+  assert.ok(D.setPlayer(twins, 0, 25) && D.setPlayer(twins, 1, 25), '같은 포켓몬을 여럿이 고른다');
+  D.roll(twins); assert.equal(twins.turn, 1); D.roll(twins); assert.equal(twins.turn, 0);
   const order = Array.from({ length: 7 }, () => D.roll(game).player);
   assert.deepEqual(order, [...ids, 25]);
 });
@@ -61,13 +63,36 @@ test('주사위: 친구를 빼도 지금 차례가 어긋나지 않는다', () =
   assert.equal(game.turn, 0); assert.equal(D.removePlayer(game, 0), false);
 });
 
-test('주사위: 잡은 친구와 늘 고를 수 있는 여섯 마리만, 이미 고른 친구는 빼고 보인다', () => {
+test('주사위: 잡은 친구와 늘 고를 수 있는 여섯 마리만 보인다', () => {
+  assert.deepEqual(plain(D.choices(POKEMON, [])).map(p => p.id), [1, 4, 7, 25, 39, 133]);
+  const shown = plain(D.choices(POKEMON, [25, 10])).map(p => p.id);
+  assert.ok(shown.includes(10) && shown.includes(25) && !shown.includes(150));
+});
+
+test('주사위: 이름은 여섯 글자까지이고 포켓몬을 바꿔도 남으며, 다시 열면 망가진 기록만 버린다', () => {
   const game = D.newGame();
-  assert.deepEqual(plain(D.choices(POKEMON, [], game, 0)).map(p => p.id), [1, 4, 7, 25, 39, 133]);
-  D.setPlayer(game, 0, 25);
-  const shown = plain(D.choices(POKEMON, [25, 10], game, 1)).map(p => p.id);
-  assert.ok(shown.includes(10) && !shown.includes(25) && !shown.includes(150));
-  assert.ok(plain(D.choices(POKEMON, [25], game, 0)).some(p => p.id === 25), '바꿀 때는 지금 친구도 보인다');
+  assert.equal(D.setName(game, 0, '지우'), false, '빈 칸에는 이름이 없다');
+  D.setPlayer(game, 0, 25); D.setName(game, 0, '  아주아주긴이름 '); assert.equal(game.players[0].name, '아주아주긴이');
+  D.setName(game, 0, ' 지우 '); D.setPlayer(game, 0, 7); assert.deepEqual(plain(game.players[0]), { id: 7, name: '지우' });
+  const saved = { players: [{ id: 7, name: '지우' }, { id: 7, name: 3 }, { id: 150, name: '못 만남' }, null], count: 5 };
+  const back = D.restore(saved, [7, 25]);
+  assert.deepEqual(plain(back.players), [{ id: 7, name: '지우' }, { id: 7, name: '3' }]); assert.equal(back.count, 5); assert.equal(back.faces.length, 5);
+  assert.equal(D.restore({ players: 1, count: 99 }, [7]).count, 2);
+});
+
+test('주사위: 친구들은 판 둘레에 시계 방향으로 고르게 앉는다', () => {
+  assert.deepEqual(plain(D.seatPoint(0, 300, 500)), [150, 500]); assert.deepEqual(plain(D.seatPoint(.5, 300, 500)), [150, 0]);
+  assert.deepEqual(plain(D.seatPoint(.25, 300, 500)), [0, 250]); assert.deepEqual(plain(D.seatPoint(.75, 300, 500)), [300, 250]);
+  // 폰·패드의 자리 줄 크기에서 여섯 명까지 자리끼리 겹치지 않는다.
+  for (const [width, height, seat] of [[292, 512, 66], [575, 187, 60], [752, 246, 60], [624, 780, 112], [868, 520, 112]]) for (let total = 2; total <= 6; total++) {
+    const spots = Array.from({ length: total }, (_, index) => D.seatPoint(index / total, width, height));
+    spots.forEach(([x, y], i) => spots.slice(i + 1).forEach(([u, v]) => assert.ok(Math.abs(x - u) >= seat || Math.abs(y - v) >= seat, `${width}×${height} ${total}명`)));
+  }
+});
+
+test('주사위: 1은 포켓몬 그림, 나머지는 눈이다', () => {
+  assert.match(D.face(1, 'https://example.com/a.png'), /<image href="https:\/\/example\.com\/a\.png"/);
+  for (let value = 2; value <= 6; value++) assert.equal(D.face(value, 'x').match(/<circle/g).length, value);
 });
 
 test('주사위: 여덟 개까지 칸 안에 겹치지 않고 들어간다', () => {

@@ -7,12 +7,8 @@
   padding: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s)) calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m));
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
-.dice-screen {
-  --die: var(--c-primary); --pip: var(--c-surface);
-  display: grid; justify-content: center; gap: var(--gap-s) var(--gap-m);
-  grid-template: "players" auto "tray" minmax(0, 1fr) "say" auto "controls" auto / minmax(0, 760px);
-  background: var(--c-sky);
-}
+.dice-screen { --die: var(--c-primary); --pip: var(--c-surface); --seat: 66px; display: grid; place-items: center; background: var(--c-sky); }
+.dice-screen[data-phase="ready"] :is(.dice-table, .dice-say), .dice-screen[data-phase="play"] .dice-ready { display: none; }
 .dice-screen[data-color="blue"] { --die: var(--c-blue-press); }
 .dice-screen[data-color="green"] { --die: var(--c-green-press); }
 .dice-screen[data-color="yellow"] { --die: var(--c-gold); --pip: var(--c-ink); }
@@ -22,34 +18,44 @@
 .dice-screen[data-color="gray"] { --die: #868e96; }
 .dice-screen[data-color="black"] { --die: #453d50; }
 .dice-screen[data-color="white"] { --die: var(--c-surface); --pip: var(--c-ink); }
-.dice-players { grid-area: players; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.dice-player {
-  position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center;
-  min-width: 0; height: 84px; padding: 4px 2px;
-  border: var(--border); border-radius: var(--r-s); background: var(--c-surface); color: var(--c-ink);
-}
+/* 준비: 친구·이름·개수를 고른다. */
+.dice-ready { display: grid; justify-items: center; gap: var(--gap-m); box-sizing: border-box; width: min(100%, 560px); padding: var(--gap-m); border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: var(--press-strong); }
+.dice-ready h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.dice-players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-s); width: 100%; }
+.dice-player { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; min-width: 0; height: 116px; padding: 6px 4px; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); }
+.dice-player b { position: absolute; top: 5px; left: 5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c-primary); color: var(--c-on-primary); font-size: var(--fs-s); }
 .dice-player img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.dice-player.active { background: var(--c-gold); box-shadow: var(--press); }
-.dice-player--add { display: flex; align-items: center; justify-content: center; gap: var(--gap-s); border-style: dashed; background: var(--c-glass); font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
-.dice-player--add em { font-size: var(--fs-l); font-style: normal; }
-.dice-player--add:first-child { grid-column: 1 / -1; }
-.dice-tray {
-  grid-area: tray; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden;
-  border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: inset 0 5px 0 var(--c-line);
-}
-.dice-row { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 14px; width: calc(var(--dice-columns) * (var(--dice-size) + 14px)); }
-.die { box-sizing: border-box; width: var(--dice-size); height: var(--dice-size); border: var(--border); border-radius: 22%; background: var(--die); box-shadow: var(--press); }
-.die svg { display: block; width: 100%; height: 100%; fill: var(--pip); }
-.is-rolling .die { animation: die-roll .4s linear infinite; }
-.is-rolling .die:nth-child(even) { animation-direction: reverse; animation-duration: .5s; }
-@keyframes die-roll { 0% { transform: rotate(0) } 25% { transform: translateY(-10px) rotate(90deg) } 50% { transform: rotate(180deg) } 75% { transform: translateY(-10px) rotate(270deg) } 100% { transform: rotate(360deg) } }
-.dice-say { grid-area: say; min-height: 1.25em; margin: 0; color: var(--c-ink); font-size: var(--fs-xl); font-weight: var(--fw-heavy); line-height: 1.25; text-align: center; word-break: keep-all; }
-.dice-controls { grid-area: controls; display: grid; gap: var(--gap-s); }
-.dice-count { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
-.dice-count output { min-width: 2.4em; text-align: center; }
+.dice-player strong, .dice-seat strong { max-width: 100%; overflow: hidden; font-size: var(--fs-m); font-weight: var(--fw-heavy); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.dice-player--add { display: grid; grid-template-rows: 1fr; border-style: dashed; background: none; box-shadow: none; font-size: 36px; font-weight: var(--fw-heavy); }
+.dice-count { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); font-size: var(--fs-l); font-weight: var(--fw-heavy); }
+.dice-count output { min-width: 2.2em; text-align: center; }
 .dice-step { width: var(--touch); height: var(--touch); padding: 0; border: var(--border); border-radius: var(--r-s); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); font-size: var(--fs-xl); font-weight: var(--fw-heavy); line-height: 1; }
 .dice-step:disabled { background: var(--c-disabled); color: var(--c-disabled-ink); }
-.dice-roll { width: 100%; margin-top: 4px; }
+/* 놀이: 말은 위쪽 막대 줄 가운데, 그 아래 판 둘레에 친구들이 둘러앉는다. */
+.dice-say { position: absolute; top: calc(var(--safe-top) + var(--gap-s)); right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-m)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-m)); display: grid; place-content: center; height: var(--touch); margin: 0; color: var(--c-ink); font-size: var(--fs-l); font-weight: var(--fw-heavy); line-height: 1.15; text-align: center; word-break: keep-all; text-wrap: balance; }
+.app-shell:has(> .play-limit-status:not([hidden])) .dice-say { right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 2 * var(--gap-m)); }
+.dice-table { position: relative; width: 100%; height: 100%; max-width: 980px; }
+.dice-tray { position: absolute; inset: calc(var(--seat) + 6px); display: grid; place-items: center; padding: 0; border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: inset 0 4px 0 var(--c-line); color: inherit; }
+.dice-seats { position: absolute; inset: calc(var(--seat) / 2); pointer-events: none; }
+.dice-seat { position: absolute; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; box-sizing: border-box; width: var(--seat); height: var(--seat); padding: 2px; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); translate: -50% -50%; }
+.dice-seat img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.dice-seat strong { font-size: var(--fs-s); line-height: 1.15; }
+.dice-seat.active { background: var(--c-gold); box-shadow: 0 0 0 4px var(--c-surface), 0 0 0 7px var(--c-primary); animation: seat-turn .7s ease-in-out infinite alternate; }
+.is-rolling .dice-seat.active { animation: none; }
+@keyframes seat-turn { to { scale: 1.06; } }
+.dice-way { position: absolute; width: 24px; height: 24px; translate: -50% -50%; fill: none; stroke: var(--c-blue-press); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+/* 주사위: 눈 여섯 면이 있는 정육면체. 멈추면 나온 눈의 면이 앞을 본다. */
+.dice-row { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 14px; width: calc(var(--dice-columns) * (var(--dice-size) + 14px)); pointer-events: none; }
+.die { width: var(--dice-size); height: var(--dice-size); perspective: 700px; }
+.cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
+.die-side { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: var(--border); border-radius: 16%; background: var(--die); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.die-side svg { display: block; width: 100%; height: 100%; fill: var(--pip); }
+.die-side .die-one { fill: var(--c-surface); }
+.dice-name { display: grid; justify-items: center; gap: var(--gap-m); }
+.dice-name > img { width: 112px; height: 112px; object-fit: contain; }
+.dice-name .form-field { width: min(100%, 280px); }
+.dice-name .form-field input { box-sizing: border-box; text-align: center; }
+.dice-name .modal-actions { gap: var(--gap-m); margin: 0; }
 
 /* ---------- 양치하기 ---------- */
 .brush-screen {
@@ -124,6 +130,10 @@
 .brush-result small { color: var(--c-ink-soft); font-size: var(--fs-s); text-align: center; word-break: keep-all; }
 .brush-screen[data-phase="ready"] :is(.brush-play, .brush-done), .brush-screen:is([data-phase="opening"], [data-phase="running"], [data-phase="paused"]) :is(.brush-ready, .brush-done), .brush-screen[data-phase="done"] :is(.brush-ready, .brush-play) { display: none; }
 @media (min-width: 721px) and (min-height: 521px) {
+  .dice-screen { --seat: 112px; }
+  .dice-seat strong { font-size: var(--fs-m); }
+  .dice-say { font-size: var(--fs-xl); }
+  .dice-player { height: 140px; }
   .brush-play { --panel: 250px; --buddy: 250px; --germ: 96px; }
   .brush-captive { width: 130px; height: 130px; }
   .brush-germs { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 180px); }
@@ -137,21 +147,20 @@
 @media (orientation: portrait) and (max-height: 700px) {
   .brush-ready { gap: var(--gap-s); padding: var(--gap-m) var(--gap-s); }
   .brush-friends img { width: 56px; height: 56px; }
-  .dice-player { height: 72px; }
 }
 /* 가로: 왼쪽은 친구와 주사위, 오른쪽은 고르는 칸. */
 @media (orientation: landscape) {
-  .dice-screen { grid-template: "players controls" auto "tray controls" minmax(0, 1fr) "say controls" auto / minmax(0, 760px) 324px; }
-  .dice-controls { align-content: center; gap: var(--gap-m); }
 }
 @media (orientation: landscape) and (min-height: 521px) {
-  .dice-screen { grid-template-columns: minmax(0, 860px) 220px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .dice-screen { grid-template-columns: minmax(0, 1fr) 220px; gap: 6px var(--gap-m); padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
-  .dice-player { height: 62px; padding: 1px; }
-  .dice-say { font-size: var(--fs-l); }
-  .dice-controls { gap: var(--gap-s); }
+  .dice-ready { grid-template-columns: 1fr auto; gap: var(--gap-s) var(--gap-m); width: min(100%, 640px); padding: var(--gap-s) var(--gap-m); }
+  .dice-ready h2, .dice-players { grid-column: 1 / -1; font-size: var(--fs-l); }
+  .dice-players { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dice-player { height: 96px; }
+  .dice-screen { --seat: 60px; padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
+  .dice-name { grid-template-columns: auto 1fr; gap: var(--gap-s) var(--gap-m); }
+  .dice-name > img { grid-row: 1 / 3; width: 96px; height: 96px; }
   /* 제목 옆에 시간, 버튼 옆에 안내를 두어 스크롤 없이 한 화면에 넣는다. */
   .brush-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--gap-m); padding: 6px var(--gap-m) 10px; }
   .brush-ready h2 { font-size: var(--fs-l); }
@@ -181,7 +190,7 @@
   .brush-result p { font-size: var(--fs-m); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .is-rolling .die, .brush-buddy.is-cheering, .brush-germ svg, .brush-germ.is-target svg, .brush-zone.is-now, .brush-saved img { animation: none; }
+  .dice-seat.active, .brush-buddy.is-cheering, .brush-germ svg, .brush-germ.is-target svg, .brush-zone.is-now, .brush-saved img { animation: none; }
 }
 
 /* ---------- 오늘 할 일 ---------- */

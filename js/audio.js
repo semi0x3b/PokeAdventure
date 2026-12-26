@@ -87,6 +87,8 @@
       noise(t, 0.3, 0.06, 3000);
     },
     throw(t) { tone(1000, t, 0.5, 'sine', 0.18, 280); noise(t, 0.35, 0.05, 2500); },
+    // 주사위: 던지고, 판에 두 번 부딪히고, 멈춘다(js/dice.js throwDice 의 시점).
+    dice(t) { noise(t, 0.12, 0.05, 2500); [[.62, .22], [.7, .14], [.8, .12], [1.02, .16], [1.1, .1], [1.2, .08]].forEach(([at, vol], i) => { tone(520 - i * 30, t + at, 0.05, 'triangle', vol, 240); noise(t + at, 0.04, vol * .8, 1200); }); },
     hit(t) { tone(400, t, 0.15, 'square', 0.18, 90); noise(t, 0.12, 0.2, 800); },
     shake(t) { tone(320, t, 0.07, 'triangle', 0.25); tone(210, t + 0.06, 0.09, 'triangle', 0.2); },
     caught(t) {

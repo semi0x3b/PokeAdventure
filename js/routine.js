@@ -181,7 +181,7 @@
         if (on && finish()) return;
         store(); sound(on ? 'correct' : 'tap'); draw(`[data-routine-check="${id}"]`);
       }
-      else if ('routineEdit' in data) { editing = true; day = at.day; sound('tap'); root.scrollTop = 0; draw('[data-routine-done]'); }
+      else if ('routineEdit' in data) { editing = true; day = at.day; sound('tap'); root.scrollTop = 0; draw('[data-routine-done]'); options.onPhase?.(); }
       else if (data.routineDay) { day = Number(data.routineDay); sound('tap'); draw(`[data-routine-day="${day}"]`); }
       else if (data.routinePick) { const id = data.routinePick; setPlan(record, slot, day, id, !record.plan[slot][day].includes(id)); store(); sound('tap'); draw(`[data-routine-pick="${id}"]`); }
       else if (data.routineRemove) { removeCustom(record, data.routineRemove); store(); sound('tap'); draw(); }
@@ -202,7 +202,7 @@
     function back() {
       if (!editing) return false;
       editing = false; at = moment(); root.scrollTop = 0;
-      finish();
+      finish(); options.onPhase?.();
       return true;
     }
     const visible = () => { if (!document.hidden) refresh(); };
