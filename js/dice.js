@@ -23,7 +23,7 @@
   function setPlayer(game, slot, id) {
     if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PLAYERS || slot > game.players.length) return false;
     if (game.players.some((player, index) => player.id === id && index !== slot)) return false;
-    game.players[slot] = { id, score: game.players[slot]?.score ?? null };
+    game.players[slot] = { id };
     return true;
   }
   // 앞 사람이 빠져도 지금 차례인 친구는 그대로다. 차례인 친구가 빠지면 그 다음 친구 차례가 된다.
@@ -34,17 +34,12 @@
     if (game.turn >= game.players.length) game.turn = 0;
     return true;
   }
-  // 한 번 굴린다. 한 바퀴가 끝나고 첫 친구가 다시 굴리면 지난 바퀴의 수를 지운다.
+  // 한 번 굴리고 다음 친구 차례로 넘긴다. 나온 눈을 더한 수는 세지도 보이지도 않는다(아이가 직접 센다).
   function roll(game, byte = secureByte) {
     game.faces = Array.from({ length: game.count }, () => fairFace(byte));
-    const total = game.faces.reduce((sum, face) => sum + face, 0);
     const player = game.players[game.turn] || null;
-    if (player) {
-      if (game.turn === 0) for (const other of game.players) other.score = null;
-      player.score = total;
-      game.turn = (game.turn + 1) % game.players.length;
-    }
-    return { total, player: player?.id ?? null, next: game.players.length > 1 ? game.players[game.turn].id : null };
+    if (player) game.turn = (game.turn + 1) % game.players.length;
+    return { player: player?.id ?? null, next: game.players.length > 1 ? game.players[game.turn].id : null };
   }
   function choices(pokemon, caught, game, slot) {
     const used = game.players.filter((_, index) => index !== slot).map(player => player.id);
@@ -103,7 +98,7 @@
       root.classList.toggle('is-rolling', rolling);
       const slots = game.players.map((player, slot) => {
         const active = slot === game.turn;
-        return `<button type="button" class="dice-player${active ? ' active' : ''}" data-dice-slot="${slot}"${active ? ' aria-current="true"' : ''} aria-label="${escape(name(player.id))}${player.score === null ? '' : ', ' + player.score}${active ? ', 지금 차례' : ''}, 바꾸기"><img src="${image(player.id)}" alt=""><strong>${player.score ?? ''}</strong></button>`;
+        return `<button type="button" class="dice-player${active ? ' active' : ''}" data-dice-slot="${slot}"${active ? ' aria-current="true"' : ''} aria-label="${escape(name(player.id))}${active ? ', 지금 차례' : ''}, 바꾸기"><img src="${image(player.id)}" alt=""></button>`;
       });
       if (game.players.length < MAX_PLAYERS) slots.push(`<button type="button" class="dice-player dice-player--add" data-dice-slot="${game.players.length}" aria-label="친구 더하기"><span aria-hidden="true">+</span>${game.players.length ? '' : '<em>누가 굴릴까?</em>'}</button>`);
       root.querySelector('.dice-players').innerHTML = slots.join('');
@@ -119,11 +114,11 @@
       if (destroyed) return;
       const result = roll(game);
       rolling = false;
-      message = (result.player === null ? `${result.total}!` : `${name(result.player)} ${result.total}!`) + (result.next === null ? '' : ` 다음은 ${name(result.next)}`);
+      message = result.next === null ? '' : `다음은 ${name(result.next)}!`;
       drawFaces(game.faces);
       draw();
       sound('correct');
-      read(message);
+      if (message) read(message);
     }
     function startRoll() {
       if (rolling) return;

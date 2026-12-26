@@ -20,15 +20,14 @@ test('주사위: 0~251 은 여섯 면에 똑같이 나뉘고 252 이상은 다�
   assert.equal(D.fairFace(() => bytes.shift()), 4);
 });
 
-test('주사위: 개수는 1~8개만 받고, 굴린 합은 나온 눈의 합이다', () => {
+test('주사위: 개수는 1~8개만 받고, 나온 눈은 1~6이다', () => {
   const game = D.newGame();
   for (const wrong of [0, 9, 1.5, NaN]) assert.equal(D.setCount(game, wrong), false);
   for (let count = 1; count <= 8; count++) {
     assert.equal(D.setCount(game, count), true);
-    const { total, player, next } = D.roll(game);
+    const { player, next } = D.roll(game);
     assert.equal(game.faces.length, count);
     assert.ok(game.faces.every(face => face >= 1 && face <= 6));
-    assert.equal(total, game.faces.reduce((a, b) => a + b, 0));
     assert.equal(player, null, '고른 친구가 없어도 굴릴 수 있다'); assert.equal(next, null);
   }
 });
@@ -40,7 +39,6 @@ test('주사위: 여섯 명까지 고르고 고른 차례대로 돈다', () => {
   assert.equal(D.setPlayer(game, 0, 133), false, '같은 친구는 한 번만');
   const order = Array.from({ length: 7 }, () => D.roll(game).player);
   assert.deepEqual(order, [...ids, 25]);
-  assert.equal(game.players.filter(player => player.score !== null).length, 1, '새 바퀴가 시작되면 지난 수를 지운다');
 });
 
 test('주사위: 친구를 빼도 지금 차례가 어긋나지 않는다', () => {
