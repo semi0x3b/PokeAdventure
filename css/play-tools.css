@@ -80,21 +80,68 @@
 .brush-friends button.active { background: var(--c-gold); box-shadow: var(--press); }
 .brush-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--gap-m); }
 .brush-note { margin: 0; color: var(--c-ink-soft); font-size: var(--fs-s); text-align: center; word-break: keep-all; text-wrap: balance; }
+.brush-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--gap-s) var(--gap-m); }
+.brush-play { --panel: 176px; --buddy: 150px; --germ: 68px; position: absolute; inset: 0; pointer-events: none; }
 .brush-time {
-  position: absolute; z-index: 2; box-sizing: border-box; height: 34px; overflow: hidden;
+  position: absolute; box-sizing: border-box; height: 30px; overflow: hidden;
   top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s)); right: calc(var(--safe-right) + var(--gap-m)); left: calc(var(--safe-left) + var(--gap-m));
   border: var(--border-strong); border-radius: var(--r-pill); background: var(--c-surface);
 }
 .brush-time i { display: block; height: 100%; background: var(--c-green); transform: scaleX(var(--brush-left, 1)); transform-origin: left; }
-.brush-time.is-last i { background: var(--c-gold); }
-.brush-cheer { position: absolute; z-index: 2; right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); left: calc(var(--safe-left) + var(--gap-m)); display: flex; align-items: flex-end; justify-content: flex-end; gap: var(--gap-s); pointer-events: none; }
-.brush-cheer p { margin: 0 0 min(12vh, 90px); padding: var(--gap-s) var(--gap-m); border: var(--border); border-radius: var(--r-m); background: var(--c-surface); font-size: var(--fs-xl); font-weight: var(--fw-heavy); word-break: keep-all; }
-.brush-cheer p:empty { display: none; }
-.brush-cheer img { flex: none; width: min(38vw, 38vh, 280px); height: min(38vw, 38vh, 280px); object-fit: contain; }
-.brush-cheer img.is-cheering { animation: brush-cheer .5s ease-in-out 3; }
+/* 거품에 갇힌 친구: 세균 하나마다 거품 하나가 걷히고 그림자가 드러난다. */
+.brush-captive {
+  position: absolute; top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 38px); left: calc(var(--safe-left) + var(--gap-m));
+  box-sizing: border-box; width: 92px; height: 92px; overflow: hidden; border: var(--border); border-radius: var(--r-m); background: var(--c-sky);
+}
+.brush-captive img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) opacity(.75); }
+.brush-captive i { position: absolute; width: 34%; height: 34%; border: 2px solid var(--c-sky); border-radius: 50%; background: var(--c-surface); transform: translate(-50%, -50%); transition: transform .4s ease, opacity .4s ease; }
+.brush-captive i.is-gone { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+/* 세균 자리: 왼쪽 위 친구 칸과 아래 입 그림을 피한 거울 가운데. */
+.brush-germs { position: absolute; top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 140px); right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--panel) + 134px); left: calc(var(--safe-left) + var(--gap-m)); }
+.brush-germ { position: absolute; top: calc(var(--y) * (100% - var(--germ))); left: calc(var(--x) * (100% - var(--germ))); width: var(--germ); height: var(--germ); transition: transform .35s ease, opacity .35s ease; }
+.brush-germ svg { display: block; width: 100%; height: 100%; animation: germ-float 1.6s ease-in-out infinite alternate; }
+.brush-germ.is-target svg { animation: germ-hit .25s linear infinite alternate; }
+.brush-germ.is-gone { opacity: 0; transform: scale(1.7) rotate(40deg); }
+@keyframes germ-float { to { transform: translateY(-6px); } }
+@keyframes germ-hit { from { transform: rotate(-9deg) scale(1.08); } to { transform: rotate(9deg) scale(.96); } }
+.brush-shots { position: fixed; inset: 0; overflow: hidden; }
+.brush-shots i { position: absolute; top: -13px; left: -13px; width: 26px; height: 26px; border: 3px solid var(--c-blue); border-radius: 50%; background: var(--c-surface); }
+/* 입 그림: 아직 안 닦은 곳은 누런 줄, 지금 닦을 곳은 파란 줄, 닦은 곳은 깨끗하다. */
+.brush-guide { position: absolute; bottom: calc(var(--safe-bottom) + var(--gap-m)); left: calc(var(--safe-left) + var(--gap-m)); display: grid; justify-items: center; gap: 4px; width: var(--panel); }
+.brush-guide strong { padding: 2px 12px; border: var(--border); border-radius: var(--r-pill); background: var(--c-gold); font-size: var(--fs-m); font-weight: var(--fw-heavy); white-space: nowrap; }
+.brush-guide svg { display: block; width: 100%; overflow: visible; }
+.brush-zone { fill: none; stroke: #c99a3a; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 3 17; }
+.brush-zone.is-clean { opacity: 0; }
+.brush-zone.is-now { stroke: var(--c-blue); stroke-width: 12; stroke-dasharray: none; animation: zone-now .7s ease-in-out infinite alternate; }
+@keyframes zone-now { to { stroke: var(--c-gold); } }
+.brush-buddy { position: absolute; right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); width: var(--buddy); height: var(--buddy); object-fit: contain; }
+.brush-buddy.is-cheering { animation: brush-cheer .5s ease-in-out 3; }
 @keyframes brush-cheer { 50% { transform: translateY(-14px) scale(1.05); } }
-.brush-again { position: relative; z-index: 2; }
-.brush-screen[data-phase="ready"] :is(.brush-time, .brush-cheer), .brush-screen:not([data-phase="ready"]) .brush-ready, .brush-screen:not([data-phase="done"]) .brush-again { display: none; }
+.brush-line { position: absolute; right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--panel) + 72px); max-width: calc(100% - 2 * var(--gap-m)); box-sizing: border-box; margin: 0; padding: 6px var(--gap-m); border: var(--border); border-radius: var(--r-m); background: var(--c-surface); font-size: var(--fs-l); font-weight: var(--fw-heavy); word-break: keep-all; }
+.brush-line:empty { display: none; }
+/* 끝: 구한 친구와 이번 주 스티커. */
+.brush-done { position: relative; display: grid; justify-items: center; align-items: center; gap: var(--gap-m); box-sizing: border-box; width: min(100%, 640px); padding: var(--gap-m); border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: var(--press-strong); }
+.brush-saved { display: grid; justify-items: center; }
+.brush-saved img { width: min(44vw, 30vh, 220px); height: min(44vw, 30vh, 220px); object-fit: contain; animation: saved-in .6s ease-out; }
+@keyframes saved-in { from { transform: scale(.3) rotate(-12deg); } 70% { transform: scale(1.12); } }
+.brush-saved h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); text-align: center; word-break: keep-all; }
+.brush-result { display: grid; justify-items: center; gap: var(--gap-s); width: 100%; }
+.brush-result p, .brush-album p { margin: 0; font-size: var(--fs-l); font-weight: var(--fw-bold); }
+.brush-result small { color: var(--c-ink-soft); font-size: var(--fs-s); text-align: center; word-break: keep-all; }
+.brush-album { display: grid; justify-items: center; gap: var(--gap-m); }
+.brush-board { width: 100%; max-width: 480px; border-spacing: 4px; table-layout: fixed; }
+.brush-board th { font-size: var(--fs-s); font-weight: var(--fw-bold); white-space: nowrap; }
+.brush-board td { box-sizing: border-box; height: 44px; padding: 0; border: 2px solid var(--c-line); border-radius: var(--r-s); background: var(--c-surface); text-align: center; }
+.brush-board td.is-now { border-color: var(--c-gold-press); background: color-mix(in srgb, var(--c-gold) 35%, white); }
+.brush-board img { display: block; width: 100%; height: 38px; object-fit: contain; }
+.brush-board .is-fresh img { animation: saved-in .6s ease-out .4s backwards; }
+.brush-screen[data-phase="ready"] :is(.brush-play, .brush-done), .brush-screen:is([data-phase="opening"], [data-phase="running"], [data-phase="paused"]) :is(.brush-ready, .brush-done), .brush-screen[data-phase="done"] :is(.brush-ready, .brush-play) { display: none; }
+@media (min-width: 721px) and (min-height: 521px) {
+  .brush-play { --panel: 250px; --buddy: 250px; --germ: 96px; }
+  .brush-captive { width: 130px; height: 130px; }
+  .brush-germs { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 180px); }
+  .brush-line { font-size: var(--fs-xl); }
+}
 
 @media (orientation: portrait) and (max-width: 720px) {
   .brush-friends button { width: 96px; }
@@ -118,15 +165,37 @@
   .dice-controls { gap: var(--gap-s); }
   .dice-colors { gap: 5px; }
   /* 제목 옆에 시간, 버튼 옆에 안내를 두어 스크롤 없이 한 화면에 넣는다. */
-  .brush-ready { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px var(--gap-m); padding: 6px var(--gap-m) 10px; }
+  .brush-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--gap-m); padding: 6px var(--gap-m) 10px; }
   .brush-ready h2 { font-size: var(--fs-l); }
-  .brush-minutes { justify-self: end; }
-  .brush-friends { grid-row: 2; grid-column: 1 / -1; }
+  .brush-options, .brush-options .toggle-group { flex-wrap: nowrap; }
+  .brush-options .button { white-space: nowrap; }
   .brush-start { flex-wrap: nowrap; gap: var(--gap-s); }
-  .brush-friends { flex-wrap: nowrap; justify-self: center; }
+  .brush-friends { order: 1; flex: 0 0 100%; flex-wrap: nowrap; }
+  .brush-start, .brush-note { order: 2; }
+  .brush-note { flex: 1; }
   .brush-friends img { width: 52px; height: 52px; }
   .brush-friends button { padding: 2px; }
 }
+/* 가로에서는 입 그림과 포켓몬이 양옆, 세균이 그 사이에 온다. */
+@media (orientation: landscape) {
+  .brush-germs { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 46px); right: calc(var(--safe-right) + var(--buddy) + 2 * var(--gap-m)); bottom: calc(var(--safe-bottom) + 84px); left: calc(var(--safe-left) + var(--panel) + 2 * var(--gap-m)); }
+  .brush-line { right: calc(var(--safe-right) + var(--buddy) + 2 * var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); left: calc(var(--safe-left) + var(--panel) + 2 * var(--gap-m)); width: fit-content; margin-inline: auto; text-align: center; }
+  .brush-captive { right: calc(var(--safe-right) + var(--gap-m)); left: auto; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .brush-play { --panel: 164px; --buddy: 116px; --germ: 54px; }
+  .brush-time { top: calc(var(--safe-top) + 19px); right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-m)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-m)); }
+  .app-shell:has(> .play-limit-status:not([hidden])) .brush-time { right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 3 * var(--gap-m)); }
+  .brush-captive { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s)); }
+  .brush-germs { top: calc(var(--safe-top) + var(--touch) + var(--gap-m)); bottom: calc(var(--safe-bottom) + 70px); }
+  .brush-done { grid-template-columns: auto minmax(0, 1fr); padding: var(--gap-s) var(--gap-m); }
+  .brush-saved h2 { font-size: var(--fs-l); }
+  .brush-result { gap: 3px; }
+  .brush-result p { font-size: var(--fs-m); }
+  .brush-board { border-spacing: 3px; }
+  .brush-board td { height: 36px; }
+  .brush-board img { height: 30px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .is-rolling .die, .brush-cheer img.is-cheering { animation: none; }
+  .is-rolling .die, .brush-buddy.is-cheering, .brush-germ svg, .brush-germ.is-target svg, .brush-zone.is-now, .brush-saved img, .brush-board .is-fresh img { animation: none; }
 }

@@ -12,7 +12,10 @@ const MEASURE = selector => {
   const boxes = buttons.map(b => [b.getAttribute('aria-label') || b.textContent.trim(), b.getBoundingClientRect(), b]);
   const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   const top = [...document.querySelectorAll('.topbar button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map(b => b.getBoundingClientRect());
-  const cards = [...document.querySelectorAll('.brush-ready, .dice-controls, .dice-tray, .brush-cheer p')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.className || e.tagName);
+  const cards = [...document.querySelectorAll('.brush-ready, .brush-done, .brush-result, .dice-controls, .dice-tray, .brush-line')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.className || e.tagName);
+  // 양치 화면의 조각끼리 겹치지 않는다(움직이는 세균은 자리로 잰다).
+  const parts = ['.brush-time', '.brush-captive', '.brush-guide', '.brush-line', '.brush-buddy', '.brush-germ:nth-child(1)', '.brush-germ:nth-child(2)', '.brush-germ:nth-child(3)'].map(name => [name, document.querySelector(name + ':not(.is-gone)')?.getBoundingClientRect()]).filter(([, r]) => r?.width);
+  parts.forEach(([name, r], i) => { if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) cards.push('밖 ' + name); for (const [other, q] of parts.slice(i + 1)) if (hit(r, q)) cards.push('겹침 ' + name + other); if (top.some(q => hit(r, q))) cards.push('위쪽 막대 ' + name); });
   return {
     cards, page: Math.max(0, document.scrollingElement.scrollHeight - innerHeight),
     outside: boxes.filter(([, r]) => r.top < 0 || r.left < 0 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5).map(([n]) => n),
@@ -90,6 +93,19 @@ async function check(browser, size) {
   assert.deepEqual(await page.evaluate(() => qaTracks.map(t => t.kind)), ['video'], '소리는 받지 않는다');
   await page.waitForTimeout(2500);
   await shot('brush-run', '.brush-screen');
+  for (const [ms, name] of [[13000, 'brush-down'], [42000, 'brush-tongue']]) {
+    await page.evaluate(ms => { const now = performance.now.bind(performance); performance.now = () => now() + ms; }, ms);
+    await shot(name, '.brush-screen');
+  }
+  assert.equal(await page.evaluate(() => BrushTime.current().zone), 6);
+  await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 9000; });
+  await page.waitForFunction(() => BrushTime.current().phase === 'done');
+  await shot('brush-done', '.brush-screen');
+  assert.equal(await page.evaluate(() => BrushTime.stickers('시험수첩').length), 1);
+  await page.locator('[data-brush-again]').tap();
+  await page.locator('[data-brush-stickers]').tap();
+  await shot('brush-stickers', '.modal');
+  await page.locator('.modal [data-action=close-modal]').first().tap();
   await page.locator('#home-button').tap();
   await page.waitForFunction(() => document.body.dataset.screen === 'title');
   assert.deepEqual(await page.evaluate(() => qaTracks.map(t => t.readyState)), ['ended'], '나가면 카메라가 꺼진다');
@@ -113,8 +129,8 @@ async function flow(browser) {
   await skip(60000); await hide(false); await phase('running');
   const back = await page.evaluate(() => BrushTime.current());
   assert.ok(back.camera && paused[1] - back.left < 3000, '내린 동안에는 시간이 줄지 않고, 돌아오면 카메라가 다시 켜진다');
-  await skip(70000); await page.waitForFunction(() => document.querySelector('.brush-cheer p').textContent === BrushTime.HALF);
-  await skip(40000); await page.waitForFunction(() => document.querySelector('.brush-cheer p').textContent === BrushTime.LAST);
+  await skip(back.left - 59500); await page.waitForFunction(() => document.querySelector('.brush-line').textContent === BrushTime.HALF);
+  await skip(48000); await page.waitForFunction(() => document.querySelector('.brush-line').textContent === BrushTime.LAST);
   await skip(20000); await phase('done');
   assert.equal(await page.evaluate(() => BrushTime.current().camera), false, '다 닦으면 카메라가 꺼진다');
   await page.waitForTimeout(400); await page.screenshot({ path: `${out}/390x844-brush-done.png` });

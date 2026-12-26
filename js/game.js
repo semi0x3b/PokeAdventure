@@ -2761,6 +2761,7 @@
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
+    window.BrushTime?.forget?.(name);
     toast('수첩을 지웠어요.');
   }
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
@@ -2773,6 +2774,7 @@
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
+    window.BrushTime?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     encounterTargetId = null;
@@ -3272,7 +3274,8 @@
   }
   // 포켓몬과 양치하기(js/brush.js): 카메라는 이 화면에서 「양치 시작!」을 눌렀을 때만 켜고, 화면을 떠나면 끈다(setScreen·lock 이 destroy).
   function brushScreen() {
-    brushSession = BrushTime.mount(main, { pokemon: POKEMON, image: id => window.PokemonAssets.image(id), escape, sound, cry, notify: toast,
+    brushSession = BrushTime.mount(main, { owner: S.user.name, pokemon: POKEMON, image: id => window.PokemonAssets.image(id), thumb: id => pokemonImage({ id }, true), escape, sound, cry, notify: toast, showModal,
+      reduced: () => Boolean(motionPreference?.matches),
       read: text => readAloud('brush-' + text, text) });
   }
   function startDailyPractice() {
