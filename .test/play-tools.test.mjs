@@ -69,15 +69,11 @@ test('주사위: 잡은 친구와 늘 고를 수 있는 여섯 마리만 보인�
   assert.ok(shown.includes(10) && shown.includes(25) && !shown.includes(150));
 });
 
-test('주사위: 이름은 여섯 글자까지이고 포켓몬을 바꿔도 남으며, 다시 열면 망가진 기록만 버린다', () => {
+test('주사위: 이름은 여섯 글자까지이고 포켓몬을 바꿔도 남는다', () => {
   const game = D.newGame();
   assert.equal(D.setName(game, 0, '지우'), false, '빈 칸에는 이름이 없다');
   D.setPlayer(game, 0, 25); D.setName(game, 0, '  아주아주긴이름 '); assert.equal(game.players[0].name, '아주아주긴이');
   D.setName(game, 0, ' 지우 '); D.setPlayer(game, 0, 7); assert.deepEqual(plain(game.players[0]), { id: 7, name: '지우' });
-  const saved = { players: [{ id: 7, name: '지우' }, { id: 7, name: 3 }, { id: 150, name: '못 만남' }, null], count: 5 };
-  const back = D.restore(saved, [7, 25]);
-  assert.deepEqual(plain(back.players), [{ id: 7, name: '지우' }, { id: 7, name: '3' }]); assert.equal(back.count, 5); assert.equal(back.faces.length, 5);
-  assert.equal(D.restore({ players: 1, count: 99 }, [7]).count, 2);
 });
 
 test('주사위: 친구들은 판 둘레에 시계 방향으로 고르게 앉는다', () => {

@@ -2763,7 +2763,6 @@
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
     window.Routine?.forget?.(name);
-    window.DiceRoll?.forget?.(name);
     toast('수첩을 지웠어요.');
   }
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
@@ -2777,7 +2776,6 @@
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
     window.Routine?.forget?.(name);
-    window.DiceRoll?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     encounterTargetId = null;
@@ -3267,7 +3265,7 @@
   }
   // 주사위 굴리기(js/dice.js): 잡은 친구와 늘 고를 수 있는 여섯 마리 가운데 여섯 명까지 골라 차례대로 굴린다.
   function diceScreen() {
-    diceSession = DiceRoll.mount(main, { owner: S.user.name, pokemon: POKEMON, image: id => pokemonImage({ id }, true), escape, sound, cry,
+    diceSession = DiceRoll.mount(main, { pokemon: POKEMON, image: id => pokemonImage({ id }, true), escape, sound, cry,
       caught: () => S.state.caught, reduced: () => Boolean(motionPreference?.matches), read: text => readAloud('dice-' + text, text), onPick: diceFriendPicker, onPhase: updateHeader });
   }
   // 빈 칸은 포켓몬 고르기 → 이름 적기, 고른 칸은 이름 적기(포켓몬 바꾸기·빼기)가 열린다.

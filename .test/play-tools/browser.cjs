@@ -83,7 +83,8 @@ async function check(browser, size) {
   await page.locator('[data-action=dice-change]').tap();
   await page.locator('[data-dice-pick="25"]').tap();
   await page.locator('.dice-name .button').first().tap();
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('pokemon-adventure:dice:시험수첩')).players.filter(p => p.id === 25).length), 2);
+  // 그림 주소는 못 받으면 대체 주소로 바뀌므로 이름으로 본다: 첫 칸은 피카츄(지우), 마지막 칸은 이름 없는 피카츄.
+  assert.equal(await page.locator('[data-dice-slot="5"] strong').textContent(), '피카츄', '같은 포켓몬을 또 고른다');
   await shot('dice-ready', '.dice-screen');
   // 나오는 눈을 1·2·3·4·5·6 차례로 정해 멈춘 면이 맞는지 화면에서도 본다.
   await page.evaluate(() => { const real = crypto.getRandomValues.bind(crypto); let turn = 0; crypto.getRandomValues = list => { real(list); if (list.length === 1) list[0] = turn++ % 6; return list; }; });
@@ -115,6 +116,15 @@ async function check(browser, size) {
   // 「이전」은 준비로, 한 번 더 누르면 나간다.
   await page.locator('#home-button').tap();
   assert.equal(await page.locator('.dice-screen').getAttribute('data-phase'), 'ready');
+  assert.equal(await page.locator('.dice-player:not(.dice-player--add)').count(), 6, '준비로 돌아오면 그대로');
+  // 화면을 나가면 친구·이름·개수가 사라진다.
+  await page.locator('#home-button').tap();
+  await page.waitForFunction(() => document.body.dataset.screen !== 'dice' && !window.SceneFX?.active);
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('할아버지')), false, '이름을 저장하지 않는다');
+  if (await page.evaluate(() => document.body.dataset.screen) === 'title') await openTool(page, 'dice');
+  else { await page.locator('#menu-button').tap(); await page.locator('.menu-grid [data-action=dice]').tap(); }
+  await page.waitForFunction(() => document.body.dataset.screen === 'dice');
+  assert.equal(await page.locator('.dice-player:not(.dice-player--add)').count(), 0, '다시 열면 처음부터');
   await page.locator('#menu-button').tap();
   await shot('menu', '.modal--menu');
   report.menu.scroll = await page.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollHeight - m.clientHeight; });

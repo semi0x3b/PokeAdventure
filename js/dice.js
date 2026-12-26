@@ -1,5 +1,5 @@
 // 주사위 굴리기(1.20.0, lat.md/dice-and-brush-2026-12-26.md): 주사위 1~8개, 포켓몬을 고른 여섯 명까지 차례대로 굴린다.
-// 보상·기록은 없다. 고른 친구·적은 이름·개수는 수첩마다 이 기기에만 둔다(서버로 보내지 않는다).
+// 보상·기록은 없다. 고른 친구·적은 이름·개수는 이 화면에 있는 동안만 기억하고, 나가면 사라진다.
 (function (global) {
   'use strict';
   const MAX_DICE = 8, MAX_PLAYERS = 6, NAME_MAX = 6, NOBODY = 25, ROLL_MS = 1150;
@@ -34,16 +34,6 @@
     game.players[slot].name = cleanName(value);
     return true;
   }
-  const key = owner => `pokemon-adventure:dice:${owner}`;
-  // 못 만난 포켓몬이나 망가진 기록은 버린다.
-  function restore(saved, allowed) {
-    const game = newGame();
-    for (const player of Array.isArray(saved?.players) ? saved.players : []) if (allowed.includes(player?.id) && setPlayer(game, game.players.length, player.id)) setName(game, game.players.length - 1, player.name);
-    setCount(game, saved?.count);
-    return game;
-  }
-  function load(owner, allowed) { try { return restore(JSON.parse(global.localStorage?.getItem(key(owner)) || '{}'), allowed); } catch { return newGame(); } }
-  function save(owner, game) { try { global.localStorage?.setItem(key(owner), JSON.stringify({ players: game.players, count: game.count })); } catch { /* 저장이 막혀도 놀이는 계속한다 */ } }
   // 앞 사람이 빠져도 지금 차례인 친구는 그대로다. 차례인 친구가 빠지면 그 다음 친구 차례가 된다.
   function removePlayer(game, slot) {
     if (!game.players[slot]) return false;
@@ -90,14 +80,10 @@
   const FRONT = { 1: [0, 0], 6: [0, -180], 3: [0, -90], 4: [0, 90], 2: [-90, 0], 5: [90, 0] };
   const turned = (value, x = 0, y = 0) => `rotateX(${FRONT[value][0] + x}deg) rotateY(${FRONT[value][1] + y}deg)`;
 
-  // 앱을 켜 둔 동안 수첩마다 하나씩. 다른 수첩의 친구가 섞이지 않게 이름으로 나눈다.
-  const games = new Map();
-  function forget(owner) { games.delete(owner); try { global.localStorage?.removeItem(key(owner)); } catch { /* 저장소가 막혀 있으면 지울 것도 없다 */ } }
   // 두 단계: 준비(친구·이름·개수를 고르고 「시작!」) → 놀이(친구들이 둘러앉고, 주사위 판을 누르면 굴러간다).
   function mount(container, options) {
-    const { owner, pokemon, image, sound = () => {}, read = () => {}, escape = String, reduced = () => false } = options;
-    if (!games.has(owner)) games.set(owner, load(owner, choices(pokemon, options.caught()).map(p => p.id)));
-    const game = games.get(owner);
+    const { pokemon, image, sound = () => {}, read = () => {}, escape = String, reduced = () => false } = options;
+    const game = newGame();
     const species = id => pokemon.find(p => p.id === id)?.name || '';
     // 부르는 말: 적은 이름, 없으면 포켓몬 이름.
     const call = player => player.name || species(player.id);
@@ -212,17 +198,17 @@
     }
     function pick(slot, id) {
       if (destroyed || playing) return;
-      if (id === null ? removePlayer(game, slot) : setPlayer(game, slot, id)) { save(owner, game); draw(); if (id !== null) options.cry?.(id); }
+      if (id === null ? removePlayer(game, slot) : setPlayer(game, slot, id)) { draw(); if (id !== null) options.cry?.(id); }
     }
     function rename(slot, value) {
       if (destroyed || playing || !setName(game, slot, value)) return;
-      save(owner, game); draw();
+      draw();
       if (game.players[slot].name) read(`${game.players[slot].name}!`);
     }
     root.addEventListener('click', event => {
       const target = event.target.closest('button');
       if (!target || target.disabled) return;
-      if (target.dataset.diceStep && setCount(game, game.count + Number(target.dataset.diceStep))) { save(owner, game); draw(); sound('tap'); }
+      if (target.dataset.diceStep && setCount(game, game.count + Number(target.dataset.diceStep))) { draw(); sound('tap'); }
       else if (target.dataset.diceSlot) { const slot = Number(target.dataset.diceSlot); options.onPick?.(slot, choices(pokemon, options.caught()), game.players[slot] || null); }
       else if ('diceStart' in target.dataset) start();
       else if ('diceRoll' in target.dataset) startRoll();
@@ -232,5 +218,5 @@
     draw();
     return { back, pick, rename, player: slot => game.players[slot] || null, destroy() { destroyed = true; global.clearTimeout(timer); observer?.disconnect(); } };
   }
-  global.DiceRoll = Object.freeze({ MAX_DICE, MAX_PLAYERS, NAME_MAX, ALWAYS, colorOf, newGame, fairFace, setCount, setPlayer, setName, restore, forget, removePlayer, roll, choices, fit, face, seatPoint, mount });
+  global.DiceRoll = Object.freeze({ MAX_DICE, MAX_PLAYERS, NAME_MAX, ALWAYS, colorOf, newGame, fairFace, setCount, setPlayer, setName, removePlayer, roll, choices, fit, face, seatPoint, mount });
 })(window);
