@@ -1,0 +1,242 @@
+/* 주사위 굴리기(js/dice.js)·포켓몬과 양치하기(js/brush.js)·오늘 할 일(js/routine.js). 값은 tokens.css 만 쓴다. */
+
+/* ---------- 주사위 ---------- */
+.dice-screen, .brush-screen, .routine-page {
+  position: fixed; inset: 0; box-sizing: border-box;
+  height: 100vh; height: 100dvh; overflow: hidden;
+  padding: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s)) calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m));
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.dice-screen { --die: var(--c-primary); --pip: var(--c-surface); --seat: 66px; display: grid; place-items: center; background: var(--c-sky); }
+.dice-screen[data-phase="ready"] :is(.dice-table, .dice-say), .dice-screen[data-phase="play"] .dice-ready { display: none; }
+.dice-screen[data-color="blue"] { --die: var(--c-blue-press); }
+.dice-screen[data-color="green"] { --die: var(--c-green-press); }
+.dice-screen[data-color="yellow"] { --die: var(--c-gold); --pip: var(--c-ink); }
+.dice-screen[data-color="purple"] { --die: var(--c-purple-press); }
+.dice-screen[data-color="pink"] { --die: #faa2c1; --pip: var(--c-ink); }
+.dice-screen[data-color="brown"] { --die: #a9713f; }
+.dice-screen[data-color="gray"] { --die: #868e96; }
+.dice-screen[data-color="black"] { --die: #453d50; }
+.dice-screen[data-color="white"] { --die: var(--c-surface); --pip: var(--c-ink); }
+/* 준비: 친구·이름·개수를 고른다. */
+.dice-ready { display: grid; justify-items: center; gap: var(--gap-m); box-sizing: border-box; width: min(100%, 560px); padding: var(--gap-m); border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: var(--press-strong); }
+.dice-ready h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.dice-players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-s); width: 100%; }
+.dice-player { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; min-width: 0; height: 116px; padding: 6px 4px; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); }
+.dice-player b { position: absolute; top: 5px; left: 5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c-primary); color: var(--c-on-primary); font-size: var(--fs-s); }
+.dice-player img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.dice-player strong, .dice-seat strong { max-width: 100%; overflow: hidden; font-size: var(--fs-m); font-weight: var(--fw-heavy); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.dice-player--add { display: grid; grid-template-rows: 1fr; border-style: dashed; background: none; box-shadow: none; font-size: 36px; font-weight: var(--fw-heavy); }
+.dice-count { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); font-size: var(--fs-l); font-weight: var(--fw-heavy); }
+.dice-count output { min-width: 2.2em; text-align: center; }
+.dice-step { width: var(--touch); height: var(--touch); padding: 0; border: var(--border); border-radius: var(--r-s); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); font-size: var(--fs-xl); font-weight: var(--fw-heavy); line-height: 1; }
+.dice-step:disabled { background: var(--c-disabled); color: var(--c-disabled-ink); }
+/* 놀이: 말은 위쪽 막대 줄 가운데, 그 아래 판 둘레에 친구들이 둘러앉는다. */
+.dice-say { position: absolute; top: calc(var(--safe-top) + var(--gap-s)); right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-m)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-m)); display: grid; place-content: center; height: var(--touch); margin: 0; color: var(--c-ink); font-size: var(--fs-l); font-weight: var(--fw-heavy); line-height: 1.15; text-align: center; word-break: keep-all; text-wrap: balance; }
+.app-shell:has(> .play-limit-status:not([hidden])) .dice-say { right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 2 * var(--gap-m)); }
+.dice-table { position: relative; width: 100%; height: 100%; max-width: 980px; }
+.dice-tray { position: absolute; inset: calc(var(--seat) + 6px); display: grid; place-items: center; padding: 0; border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: inset 0 4px 0 var(--c-line); color: inherit; }
+.dice-seats { position: absolute; inset: calc(var(--seat) / 2); pointer-events: none; }
+.dice-seat { position: absolute; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; box-sizing: border-box; width: var(--seat); height: var(--seat); padding: 2px; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); translate: -50% -50%; }
+.dice-seat img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.dice-seat strong { font-size: var(--fs-s); line-height: 1.15; }
+.dice-seat.active { background: var(--c-gold); box-shadow: 0 0 0 4px var(--c-surface), 0 0 0 7px var(--c-primary); animation: seat-turn .7s ease-in-out infinite alternate; }
+.is-rolling .dice-seat.active { animation: none; }
+@keyframes seat-turn { to { scale: 1.06; } }
+.dice-way { position: absolute; width: 24px; height: 24px; translate: -50% -50%; fill: none; stroke: var(--c-blue-press); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+/* 주사위: 눈 여섯 면이 있는 정육면체. 멈추면 나온 눈의 면이 앞을 본다. */
+.dice-row { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 14px; width: calc(var(--dice-columns) * (var(--dice-size) + 14px)); pointer-events: none; }
+.die { width: var(--dice-size); height: var(--dice-size); perspective: 700px; }
+.cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
+.die-side { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: var(--border); border-radius: 16%; background: var(--die); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.die-side svg { display: block; width: 100%; height: 100%; fill: var(--pip); }
+.die-side .die-one { fill: var(--c-surface); }
+.dice-name { display: grid; justify-items: center; gap: var(--gap-m); }
+.dice-name > img { width: 112px; height: 112px; object-fit: contain; }
+.dice-name .form-field { width: min(100%, 280px); }
+.dice-name .form-field input { box-sizing: border-box; text-align: center; }
+.dice-name .modal-actions { gap: var(--gap-m); margin: 0; }
+
+/* ---------- 양치하기 ---------- */
+.brush-screen {
+  display: grid; place-items: center;
+  background-color: var(--c-sky);
+  background-image: linear-gradient(var(--c-glass) 3px, transparent 3px), linear-gradient(90deg, var(--c-glass) 3px, transparent 3px);
+  background-size: 64px 64px;
+}
+.brush-mirror { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.brush-mirror[hidden] { display: none; }
+.brush-ready {
+  position: relative; display: grid; justify-items: center; gap: var(--gap-m); box-sizing: border-box;
+  width: min(100%, 720px); padding: var(--gap-l) var(--gap-m);
+  border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: var(--press-strong);
+}
+.brush-ready h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.brush-friends { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap-s); }
+.brush-friends button {
+  display: grid; justify-items: center; width: 104px; padding: 6px 2px;
+  border: var(--border); border-radius: var(--r-m); background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-m); font-weight: var(--fw-heavy);
+}
+.brush-friends img { width: 76px; height: 76px; object-fit: contain; }
+.brush-friends button.active { background: var(--c-gold); box-shadow: var(--press); }
+.brush-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--gap-m); }
+.brush-note { margin: 0; color: var(--c-ink-soft); font-size: var(--fs-s); text-align: center; word-break: keep-all; text-wrap: balance; }
+.brush-play { --panel: 176px; --buddy: 150px; --germ: 68px; position: absolute; inset: 0; pointer-events: none; }
+.brush-time {
+  position: absolute; box-sizing: border-box; height: 30px; overflow: hidden;
+  top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s)); right: calc(var(--safe-right) + var(--gap-m)); left: calc(var(--safe-left) + var(--gap-m));
+  border: var(--border-strong); border-radius: var(--r-pill); background: var(--c-surface);
+}
+.brush-time i { display: block; height: 100%; background: var(--c-green); transform: scaleX(var(--brush-left, 1)); transform-origin: left; }
+/* 거품에 갇힌 친구: 세균 하나마다 거품 하나가 걷히고 그림자가 드러난다. */
+.brush-captive {
+  position: absolute; top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 38px); left: calc(var(--safe-left) + var(--gap-m));
+  box-sizing: border-box; width: 92px; height: 92px; overflow: hidden; border: var(--border); border-radius: var(--r-m); background: var(--c-sky);
+}
+.brush-captive img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) opacity(.75); }
+.brush-captive i { position: absolute; width: 34%; height: 34%; border: 2px solid var(--c-sky); border-radius: 50%; background: var(--c-surface); transform: translate(-50%, -50%); transition: transform .4s ease, opacity .4s ease; }
+.brush-captive i.is-gone { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+/* 세균 자리: 왼쪽 위 친구 칸과 아래 입 그림을 피한 거울 가운데. */
+.brush-germs { position: absolute; top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 140px); right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--panel) + 134px); left: calc(var(--safe-left) + var(--gap-m)); }
+.brush-germ { position: absolute; top: calc(var(--y) * (100% - var(--germ))); left: calc(var(--x) * (100% - var(--germ))); width: var(--germ); height: var(--germ); transition: transform .35s ease, opacity .35s ease; }
+.brush-germ svg { display: block; width: 100%; height: 100%; animation: germ-float 1.6s ease-in-out infinite alternate; }
+.brush-germ.is-target svg { animation: germ-hit .25s linear infinite alternate; }
+.brush-germ.is-gone { opacity: 0; transform: scale(1.7) rotate(40deg); }
+@keyframes germ-float { to { transform: translateY(-6px); } }
+@keyframes germ-hit { from { transform: rotate(-9deg) scale(1.08); } to { transform: rotate(9deg) scale(.96); } }
+.brush-shots { position: fixed; inset: 0; overflow: hidden; }
+.brush-shots i { position: absolute; top: -13px; left: -13px; width: 26px; height: 26px; border: 3px solid var(--c-blue); border-radius: 50%; background: var(--c-surface); }
+/* 입 그림: 아직 안 닦은 곳은 누런 줄, 지금 닦을 곳은 파란 줄, 닦은 곳은 깨끗하다. */
+.brush-guide { position: absolute; bottom: calc(var(--safe-bottom) + var(--gap-m)); left: calc(var(--safe-left) + var(--gap-m)); display: grid; justify-items: center; gap: 4px; width: var(--panel); }
+.brush-guide strong { padding: 2px 12px; border: var(--border); border-radius: var(--r-pill); background: var(--c-gold); font-size: var(--fs-m); font-weight: var(--fw-heavy); white-space: nowrap; }
+.brush-guide svg { display: block; width: 100%; overflow: visible; }
+.brush-zone { fill: none; stroke: #c99a3a; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 3 17; }
+.brush-zone.is-clean { opacity: 0; }
+.brush-zone.is-now { stroke: var(--c-blue); stroke-width: 12; stroke-dasharray: none; animation: zone-now .7s ease-in-out infinite alternate; }
+@keyframes zone-now { to { stroke: var(--c-gold); } }
+.brush-buddy { position: absolute; right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); width: var(--buddy); height: var(--buddy); object-fit: contain; }
+.brush-buddy.is-cheering { animation: brush-cheer .5s ease-in-out 3; }
+@keyframes brush-cheer { 50% { transform: translateY(-14px) scale(1.05); } }
+.brush-line { position: absolute; right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--panel) + 72px); max-width: calc(100% - 2 * var(--gap-m)); box-sizing: border-box; margin: 0; padding: 6px var(--gap-m); border: var(--border); border-radius: var(--r-m); background: var(--c-surface); font-size: var(--fs-l); font-weight: var(--fw-heavy); word-break: keep-all; }
+.brush-line:empty { display: none; }
+/* 끝: 구한 친구와 이번 주 스티커. */
+.brush-done { position: relative; display: grid; justify-items: center; align-items: center; gap: var(--gap-m); box-sizing: border-box; width: min(100%, 640px); padding: var(--gap-m); border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: var(--press-strong); }
+.brush-saved { display: grid; justify-items: center; }
+.brush-saved img { width: min(44vw, 30vh, 220px); height: min(44vw, 30vh, 220px); object-fit: contain; animation: saved-in .6s ease-out; }
+@keyframes saved-in { from { transform: scale(.3) rotate(-12deg); } 70% { transform: scale(1.12); } }
+.brush-saved h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); text-align: center; word-break: keep-all; }
+.brush-result { display: grid; justify-items: center; gap: var(--gap-s); width: 100%; }
+.brush-result p, .routine-prize p { margin: 0; font-size: var(--fs-l); font-weight: var(--fw-bold); }
+.brush-result small { color: var(--c-ink-soft); font-size: var(--fs-s); text-align: center; word-break: keep-all; }
+.brush-screen[data-phase="ready"] :is(.brush-play, .brush-done), .brush-screen:is([data-phase="opening"], [data-phase="running"], [data-phase="paused"]) :is(.brush-ready, .brush-done), .brush-screen[data-phase="done"] :is(.brush-ready, .brush-play) { display: none; }
+@media (min-width: 721px) and (min-height: 521px) {
+  .dice-screen { --seat: 112px; }
+  .dice-seat strong { font-size: var(--fs-m); }
+  .dice-say { font-size: var(--fs-xl); }
+  .dice-player { height: 140px; }
+  .brush-play { --panel: 250px; --buddy: 250px; --germ: 96px; }
+  .brush-captive { width: 130px; height: 130px; }
+  .brush-germs { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 180px); }
+  .brush-line { font-size: var(--fs-xl); }
+}
+
+@media (orientation: portrait) and (max-width: 720px) {
+  .brush-friends button { width: 96px; }
+  .brush-friends img { width: 68px; height: 68px; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .brush-ready { gap: var(--gap-s); padding: var(--gap-m) var(--gap-s); }
+  .brush-friends img { width: 56px; height: 56px; }
+}
+/* 가로: 왼쪽은 친구와 주사위, 오른쪽은 고르는 칸. */
+@media (orientation: landscape) {
+}
+@media (orientation: landscape) and (min-height: 521px) {
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .dice-ready { grid-template-columns: 1fr auto; gap: var(--gap-s) var(--gap-m); width: min(100%, 640px); padding: var(--gap-s) var(--gap-m); }
+  .dice-ready h2, .dice-players { grid-column: 1 / -1; font-size: var(--fs-l); }
+  .dice-players { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dice-player { height: 96px; }
+  .dice-screen { --seat: 60px; padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
+  .dice-name { grid-template-columns: auto 1fr; gap: var(--gap-s) var(--gap-m); }
+  .dice-name > img { grid-row: 1 / 3; width: 96px; height: 96px; }
+  /* 제목 옆에 시간, 버튼 옆에 안내를 두어 스크롤 없이 한 화면에 넣는다. */
+  .brush-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--gap-m); padding: 6px var(--gap-m) 10px; }
+  .brush-ready h2 { font-size: var(--fs-l); }
+  .brush-minutes { flex-wrap: nowrap; }
+  .brush-start { flex-wrap: nowrap; gap: var(--gap-s); }
+  .brush-friends { order: 1; flex: 0 0 100%; flex-wrap: nowrap; }
+  .brush-start, .brush-note { order: 2; }
+  .brush-note { flex: 1; }
+  .brush-friends img { width: 52px; height: 52px; }
+  .brush-friends button { padding: 2px; }
+}
+/* 가로에서는 입 그림과 포켓몬이 양옆, 세균이 그 사이에 온다. */
+@media (orientation: landscape) {
+  .brush-germs { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 46px); right: calc(var(--safe-right) + var(--buddy) + 2 * var(--gap-m)); bottom: calc(var(--safe-bottom) + 84px); left: calc(var(--safe-left) + var(--panel) + 2 * var(--gap-m)); }
+  .brush-line { right: calc(var(--safe-right) + var(--buddy) + 2 * var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); left: calc(var(--safe-left) + var(--panel) + 2 * var(--gap-m)); width: fit-content; margin-inline: auto; text-align: center; }
+  .brush-captive { right: calc(var(--safe-right) + var(--gap-m)); left: auto; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .brush-play { --panel: 164px; --buddy: 116px; --germ: 54px; }
+  .brush-time { top: calc(var(--safe-top) + 19px); right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-m)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-m)); }
+  .app-shell:has(> .play-limit-status:not([hidden])) .brush-time { right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 3 * var(--gap-m)); }
+  .brush-captive { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s)); }
+  .brush-germs { top: calc(var(--safe-top) + var(--touch) + var(--gap-m)); bottom: calc(var(--safe-bottom) + 70px); }
+  .brush-done { grid-template-columns: auto minmax(0, 1fr); padding: var(--gap-s) var(--gap-m); }
+  .brush-saved h2 { font-size: var(--fs-l); }
+  .brush-result { gap: 3px; }
+  .brush-result p { font-size: var(--fs-m); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dice-seat.active, .brush-buddy.is-cheering, .brush-germ svg, .brush-germ.is-target svg, .brush-zone.is-now, .brush-saved img { animation: none; }
+}
+
+/* ---------- 오늘 할 일 ---------- */
+/* 위쪽 막대는 그대로 있고 그 아래만 스크롤된다. 그림 자리(.routine-art)는 6:5. */
+
+.routine-page { padding-right: 0; padding-bottom: 0; padding-left: 0; background: color-mix(in srgb, var(--c-gold) 30%, white); }
+.routine-page[data-slot="evening"] { background: color-mix(in srgb, var(--c-purple) 34%, white); }
+.routine-screen { --cols: 3; display: flex; flex-direction: column; align-items: center; gap: var(--gap-m); box-sizing: border-box; height: 100%; padding: 4px calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.routine-screen > * { flex: none; box-sizing: border-box; width: 100%; max-width: 900px; }
+.routine-screen header { display: grid; justify-items: center; gap: var(--gap-s); }
+.routine-screen h1 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.routine-tabs button { min-width: 96px; }
+.routine-cards { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap-s); }
+.routine-card { position: relative; display: grid; grid-template-rows: 1fr; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); box-shadow: var(--press); overflow: hidden; }
+.routine-card > button:first-child { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; gap: 4px; width: 100%; padding: 6px 4px 8px; border: 0; background: none; color: var(--c-ink); font-size: var(--fs-m); font-weight: var(--fw-heavy); word-break: keep-all; }
+.routine-card b { position: absolute; top: 6px; left: 6px; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c-primary); color: var(--c-on-primary); font-size: var(--fs-s); }
+.routine-art { display: block; width: 100%; max-width: 168px; aspect-ratio: 6 / 5; border-radius: var(--r-s); background: color-mix(in srgb, var(--c-sky) 45%, white); }
+.routine-art :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.routine-heart { width: 40px; height: 38px; overflow: visible; }
+.routine-heart path { fill: color-mix(in srgb, var(--c-primary) 14%, white); stroke: var(--c-primary); stroke-width: 2.5; }
+.routine-card.is-done { background: color-mix(in srgb, var(--c-green) 24%, white); }
+.routine-card.is-done .routine-heart path { fill: var(--c-primary); }
+.routine-card.is-done .routine-heart { animation: saved-in .4s ease-out; }
+.routine-card > .button { justify-self: center; margin-bottom: 10px; white-space: nowrap; }
+.routine-choices { align-items: start; }
+.routine-choices .routine-card { opacity: .72; box-shadow: none; }
+.routine-choices .routine-card.is-chosen { opacity: 1; background: var(--c-gold); box-shadow: var(--press); }
+.routine-remove { min-height: var(--touch); border: 0; border-top: 2px solid var(--c-line); background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-s); font-weight: var(--fw-bold); }
+.routine-days { flex-wrap: nowrap; justify-content: center; gap: 4px; }
+.routine-days button { flex: 1; min-width: 0; max-width: 72px; padding: 0; }
+.routine-screen aside { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--gap-m); }
+.routine-empty { padding: var(--gap-l) 0; margin: 0; font-size: var(--fs-l); font-weight: var(--fw-bold); text-align: center; }
+.routine-add { display: flex; flex: 1 1 260px; max-width: min(100%, 420px); gap: var(--gap-s); }
+.routine-add input { flex: 1; min-width: 0; box-sizing: border-box; height: var(--touch); padding: 0 var(--gap-m); border: var(--border); border-radius: var(--r-m); background: var(--c-surface); font-size: var(--fs-m); user-select: text; -webkit-user-select: text; }
+.routine-add .button { flex: none; white-space: nowrap; }
+.routine-board { width: 100%; max-width: 480px; padding: var(--gap-s); border: var(--border); border-radius: var(--r-m); background: var(--c-paper); border-spacing: 4px; table-layout: fixed; }
+.routine-board th { font-size: var(--fs-s); font-weight: var(--fw-bold); white-space: nowrap; }
+.routine-board td { box-sizing: border-box; height: 44px; padding: 0; border: 2px solid var(--c-line); border-radius: var(--r-s); background: var(--c-surface); }
+.routine-board td.is-now { border-color: var(--c-gold-press); }
+.routine-board img { display: block; width: 100%; height: 38px; object-fit: contain; }
+.routine-prize { display: grid; justify-items: center; gap: var(--gap-s); text-align: center; }
+.routine-prize img { width: min(50vw, 40vh, 240px); height: min(50vw, 40vh, 240px); object-fit: contain; animation: saved-in .6s ease-out; }
+@media (min-width: 721px) { .routine-screen { --cols: 4; } }
+@media (orientation: landscape) { .routine-screen { --cols: 5; } .routine-screen > * { max-width: 1040px; } }
+/* 가로에서는 탭과 제목을 위쪽 막대 줄에 둔다. */
+@media (orientation: landscape) {
+  .routine-screen header { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); }
+}
+@media (prefers-reduced-motion: reduce) { .routine-card.is-done .routine-heart, .routine-prize img { animation: none; } }
