@@ -1,14 +1,16 @@
-// 주사위 굴리기(1.20.0, lat.md/dice-and-brush-2026-12-26.md): 주사위 1~8개, 색 여섯 가지, 포켓몬을 고른 여섯 명까지 차례대로 굴린다.
-// 보상·기록은 없다. 고른 친구·개수·색은 앱을 켜 둔 동안만 기억하고 어디에도 저장하지 않는다.
+// 주사위 굴리기(1.20.0, lat.md/dice-and-brush-2026-12-26.md): 주사위 1~8개, 포켓몬을 고른 여섯 명까지 차례대로 굴린다.
+// 보상·기록은 없다. 고른 친구와 개수는 앱을 켜 둔 동안만 기억하고 어디에도 저장하지 않는다.
 (function (global) {
   'use strict';
   const MAX_DICE = 8, MAX_PLAYERS = 6, ROLL_MS = 800, FACE_MS = 90;
   // 아직 몇 마리 못 잡은 아이도 여섯 명이 놀 수 있게 늘 고를 수 있는 친구: 이상해씨·파이리·꼬부기·피카츄·푸린·이브이.
   const ALWAYS = Object.freeze([1, 4, 7, 25, 39, 133]);
-  const COLORS = Object.freeze([['red', '빨강'], ['blue', '파랑'], ['green', '초록'], ['yellow', '노랑'], ['purple', '보라'], ['white', '하양']]);
+  const COLORS = Object.freeze({ r: 'red', b: 'blue', g: 'green', y: 'yellow', p: 'purple', k: 'pink', n: 'brown', a: 'gray', l: 'black', w: 'white' });
+  // 주사위는 굴리는 포켓몬의 색이다. 고른 친구가 없으면 빨강.
+  const colorOf = id => COLORS[global.POKEMON_COLORS?.[id - 1]] || 'red';
   const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
-  const newGame = () => ({ players: [], turn: 0, count: 2, color: 'red', faces: [1, 6] });
+  const newGame = () => ({ players: [], turn: 0, count: 2, faces: [1, 6] });
   // 0~255 를 6으로 나누면 앞 숫자가 조금 더 나온다. 252 이상은 버리고 다시 뽑아 여섯 면이 똑같이 나오게 한다.
   function fairFace(byte) {
     for (;;) { const value = byte(); if (value < 252) return value % 6 + 1; }
@@ -69,6 +71,8 @@
     const game = games.get(owner);
     const name = id => pokemon.find(p => p.id === id)?.name || '';
     let rolling = false, timer = null, faceTimer = null, destroyed = false, message = '';
+    // 지금 주사위 색의 주인. 굴린 뒤에는 다음 친구가 굴릴 때까지 굴린 친구의 색으로 둔다.
+    let shown = game.players[game.turn]?.id;
 
     container.innerHTML = `<section class="dice-screen" aria-label="주사위 굴리기">
       <div class="dice-players" role="group" aria-label="같이 굴릴 친구"></div>
@@ -76,7 +80,6 @@
       <p class="dice-say" role="status"></p>
       <div class="dice-controls">
         <div class="dice-count" role="group" aria-label="주사위 개수"><button type="button" class="dice-step" data-dice-step="-1" aria-label="주사위 하나 빼기">−</button><output></output><button type="button" class="dice-step" data-dice-step="1" aria-label="주사위 하나 더하기">+</button></div>
-        <div class="dice-colors" role="group" aria-label="주사위 색">${COLORS.map(([id, label]) => `<button type="button" class="dice-color" data-dice-color="${id}" aria-label="${label}"></button>`).join('')}</div>
         <button type="button" class="button dice-roll" data-dice-roll>굴리기!</button>
       </div></section>`;
     const root = container.querySelector('.dice-screen');
@@ -94,7 +97,7 @@
       row.setAttribute('aria-label', '주사위 ' + values.join(', '));
     }
     function draw() {
-      root.dataset.color = game.color;
+      root.dataset.color = colorOf(shown);
       root.classList.toggle('is-rolling', rolling);
       const slots = game.players.map((player, slot) => {
         const active = slot === game.turn;
@@ -104,8 +107,7 @@
       root.querySelector('.dice-players').innerHTML = slots.join('');
       root.querySelector('.dice-count output').textContent = game.count + '개';
       for (const step of root.querySelectorAll('[data-dice-step]')) step.disabled = rolling || !(game.count + Number(step.dataset.diceStep) >= 1 && game.count + Number(step.dataset.diceStep) <= MAX_DICE);
-      for (const color of root.querySelectorAll('[data-dice-color]')) color.setAttribute('aria-pressed', String(color.dataset.diceColor === game.color));
-      for (const locked of root.querySelectorAll('[data-dice-slot], [data-dice-color], [data-dice-roll]')) locked.disabled = rolling;
+      for (const locked of root.querySelectorAll('[data-dice-slot], [data-dice-roll]')) locked.disabled = rolling;
       say.textContent = message;
       layout();
     }
@@ -123,6 +125,7 @@
     function startRoll() {
       if (rolling) return;
       rolling = true;
+      shown = game.players[game.turn]?.id;
       message = '';
       sound('tap');
       draw();
@@ -133,13 +136,12 @@
     }
     function pick(slot, id) {
       if (destroyed || rolling) return;
-      if (id === null ? removePlayer(game, slot) : setPlayer(game, slot, id)) { message = turnText(); draw(); if (id !== null) options.cry?.(id); }
+      if (id === null ? removePlayer(game, slot) : setPlayer(game, slot, id)) { message = turnText(); shown = game.players[game.turn]?.id; draw(); if (id !== null) options.cry?.(id); }
     }
     root.addEventListener('click', event => {
       const target = event.target.closest('button');
       if (!target || target.disabled) return;
-      if (target.dataset.diceStep && setCount(game, game.count + Number(target.dataset.diceStep))) { message = turnText(); drawFaces(game.faces); draw(); sound('tap'); }
-      else if (target.dataset.diceColor) { game.color = target.dataset.diceColor; draw(); sound('tap'); }
+      if (target.dataset.diceStep && setCount(game, game.count + Number(target.dataset.diceStep))) { message = turnText(); shown = game.players[game.turn]?.id; drawFaces(game.faces); draw(); sound('tap'); }
       else if (target.dataset.diceSlot) { const slot = Number(target.dataset.diceSlot); options.onPick?.(slot, choices(pokemon, options.caught(), game, slot), game.players[slot]?.id ?? null); }
       else if ('diceRoll' in target.dataset) startRoll();
     });
@@ -150,5 +152,5 @@
     draw();
     return { pick, destroy() { destroyed = true; global.clearTimeout(timer); global.clearInterval(faceTimer); observer?.disconnect(); } };
   }
-  global.DiceRoll = Object.freeze({ MAX_DICE, MAX_PLAYERS, ALWAYS, COLORS, newGame, fairFace, setCount, setPlayer, removePlayer, roll, choices, fit, face, mount });
+  global.DiceRoll = Object.freeze({ MAX_DICE, MAX_PLAYERS, ALWAYS, colorOf, newGame, fairFace, setCount, setPlayer, removePlayer, roll, choices, fit, face, mount });
 })(window);

@@ -7,7 +7,7 @@ import { webcrypto } from 'node:crypto';
 // 주사위 굴리기·포켓몬과 양치하기(1.20.0, lat.md/dice-and-brush-2026-12-26.md)
 const context = { window: { crypto: webcrypto } };
 vm.createContext(context);
-for (const file of ['js/data/pokemon.js', 'js/dice.js', 'js/brush.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+for (const file of ['js/data/pokemon.js', 'js/data/pokemon-colors.js', 'js/dice.js', 'js/brush.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
 const { DiceRoll: D, BrushTime: B } = context.window;
 const POKEMON = vm.runInContext('typeof POKEMON === "undefined" ? window.POKEMON : POKEMON', context);
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -39,6 +39,14 @@ test('주사위: 여섯 명까지 고르고 고른 차례대로 돈다', () => {
   assert.equal(D.setPlayer(game, 0, 133), false, '같은 친구는 한 번만');
   const order = Array.from({ length: 7 }, () => D.roll(game).player);
   assert.deepEqual(order, [...ids, 25]);
+});
+
+test('주사위: 굴리는 포켓몬의 색이고, 493마리 모두 색이 있다', () => {
+  assert.deepEqual([25, 7, 4, 1, 133, 39, 143, 144].map(D.colorOf), ['yellow', 'blue', 'red', 'green', 'brown', 'pink', 'black', 'blue']);
+  assert.equal(D.colorOf(undefined), 'red', '친구가 없으면 빨강');
+  assert.match(context.window.POKEMON_COLORS, /^[rbgypknalw]{493}$/); assert.equal(POKEMON.length, 493);
+  const css = fs.readFileSync('css/play-tools.css', 'utf8');
+  for (const color of new Set(POKEMON.map(p => D.colorOf(p.id)))) assert.ok(color === 'red' || css.includes(`.dice-screen[data-color="${color}"]`), color);
 });
 
 test('주사위: 친구를 빼도 지금 차례가 어긋나지 않는다', () => {

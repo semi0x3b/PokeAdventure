@@ -1,0 +1,3 @@
+// 포켓몬 1~493번의 도감 색(주사위 색, js/dice.js). pokemon-showdown 0.11.11(MIT) 자료의 color 를 한 글자씩 옮겼다.
+// r 빨강 b 파랑 g 초록 y 노랑 p 보라 k 분홍 n 갈색 a 회색 l 검정 w 하양
+window.POKEMON_COLORS = 'gggrrrbbbggwnyynnnpnnnppyyyybbbpppkknykkppbbrrrppnnyyybnnnnbbbnnnaaagggbbnnnyykkaannnwwpppppppayyrrrrkynnnnkppaakbnbbrrnpkgryrnnrbbpnbyrkbbnnplbyybbnpkgggyyybbbnnnnrrgrpbbykkwwggwkygbbngkgbpyyrbbpllkalbyapypakparyblnnrrnnkarrpallbbarnwpnkyrkkynbgagwrggggrrrbbbaanwrwypggggnnnbbwywwwbbngnwnaynkbbynbakpplaaabrgyyyapggprbbbyrnlpnnggggbbwlyrabrrnlpgaankagllllgbwbaabbbbbkakbwbbbbnbarbbrgyrgggnnnbbbnnnnnrrbbbggbbaaggyyywnnkppppppnnplaayppggnkklpbbblbbnnppbbgbbbwwlakabyrwggbpnrwalwrykbwpnwlybblgw';

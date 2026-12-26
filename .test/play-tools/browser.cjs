@@ -74,15 +74,16 @@ async function check(browser, size) {
   for (let i = 0; i < 6; i++) await page.locator('[data-dice-step="1"]').tap();
   assert.equal(await page.locator('.dice-count output').textContent(), '8개');
   assert.equal(await page.locator('[data-dice-step="1"]').isDisabled(), true);
-  const turns = [];
+  const turns = [], colors = [];
   for (let i = 0; i < 7; i++) {
-    if (i === 2) await page.locator('[data-dice-color=purple]').tap();
-    if (i === 4) await page.locator('[data-dice-color=yellow]').tap();
     turns.push((await page.locator('.dice-player.active').getAttribute('aria-label')).split(',')[0]);
     await page.locator('[data-dice-roll]').tap();
     await page.waitForFunction(() => !document.querySelector('.is-rolling'));
+    colors.push(await page.locator('.dice-screen').getAttribute('data-color'));
     if (i === 5) await shot('dice-8', '.dice-screen');
+    if (i === 1) await shot('dice-brown', '.dice-screen');
   }
+  assert.deepEqual(colors, ['yellow', 'brown', 'blue', 'red', 'green', 'pink', 'yellow'], '굴린 친구의 색');
   assert.deepEqual(turns, ['피카츄', '이브이', '꼬부기', '파이리', '이상해씨', '푸린', '피카츄']);
   await page.locator('#menu-button').tap();
   await shot('menu', '.modal--menu');
