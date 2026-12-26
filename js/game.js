@@ -40,6 +40,7 @@
   let wordbookSession = null;
   let yardSession = null;
   let jumpSession = null;
+  let diceSession = null, brushSession = null, diceSlot = 0; // 주사위(js/dice.js)·양치하기(js/brush.js)
   let yardTheme = 'meadow';
   let yardMeals = null; // 지금 마당에서 더 줄 수 있는 먹이(js/yard.js mealsFor)
   let furnitureSession = null;
@@ -116,6 +117,8 @@
     ['dex', '도감', 'dex', '--c-primary', ['dex']],
     ['wordbook', '글자 쓰기', 'pencil', '--c-gold', ['wordbook']],
     ['practice', '오늘의 연습', 'play', '--c-gold', ['practice']],
+    ['dice', '주사위', 'dice', '--c-primary', ['dice']],
+    ['brush', '양치하기', 'brush', '--c-blue', ['brush']],
     ['settings', '설정', 'settings', '--c-purple', []]
   ];
   function menuModal() {
@@ -145,8 +148,8 @@
   }
   // 고르기 창 이름 찾기: 칸은 그대로 두고 맞지 않는 친구만 감춘다(그림을 다시 받지 않는다).
   function filterPartyPicker(query) {
-    const choices = Array.from(modalRoot.querySelectorAll('[data-party-pick], [data-jump-pick]'));
-    for (const choice of choices) choice.hidden = !R.nameMatches(POKEMON.find(p => p.id === Number(choice.dataset.partyPick ?? choice.dataset.jumpPick)).name, query);
+    const choices = Array.from(modalRoot.querySelectorAll('[data-party-pick], [data-jump-pick], [data-dice-pick]'));
+    for (const choice of choices) choice.hidden = !R.nameMatches(POKEMON.find(p => p.id === Number(choice.dataset.partyPick ?? choice.dataset.jumpPick ?? choice.dataset.dicePick)).name, query);
     const empty = modalRoot.querySelector('.name-search-empty');
     if (empty) empty.hidden = choices.some(choice => !choice.hidden);
   }
@@ -490,6 +493,8 @@
         (screen === 'practice' && dailyPractice?.questions[dailyPractice.index])) return;
     // 폴짝 달리기: 달리던 판은 도착 깃발까지 가고 결과를 읽은 뒤 쉰다(js/jump-run.js holdsRest).
     if (screen === 'jump' && jumpSession?.holdsRest()) return;
+    // 양치하기: 하던 양치는 끝까지 하고 쉰다(js/brush.js holdsRest).
+    if (screen === 'brush' && brushSession?.holdsRest()) return;
     enterPlayRest();
   }
   function setScreen(next) {
@@ -516,6 +521,7 @@
     wordbookSession?.destroy();wordbookSession=null;
     yardSession?.destroy();yardSession=null;
     jumpSession?.destroy(); jumpSession = null;
+    diceSession?.destroy(); diceSession = null; brushSession?.destroy(); brushSession = null;
     furnitureSession?.destroy(); furnitureSession = null;
     if (next !== 'practice') dailyPractice = null;
     answerMotionId++;
@@ -678,6 +684,7 @@
     wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;yardMeals=null;
     furnitureSession?.destroy(); furnitureSession = null; dailyPractice = null;
     jumpSession?.destroy(); jumpSession = null;
+    diceSession?.destroy(); diceSession = null; brushSession?.destroy(); brushSession = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
     // 다음에 여는 수첩이 다른 수첩일 수 있다: 만들어 둔 연결 코드·방금 잡은 친구·보던 도감 자리를 넘기지 않는다.
     syncCode = null; questions = []; nameOptions = []; lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
@@ -3190,7 +3197,7 @@
   }
   function yardUnlockCard() {
     if ((!yardUnlocks.length && !shopOpening) || !S.user || sessionLocked || screen === 'rest') return;
-    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'jump', 'practice'].includes(screen)) return;
+    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'jump', 'practice', 'dice', 'brush'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
     if (shopOpening) {
@@ -3252,6 +3259,21 @@
     const ordered = [...here.map(id => caught.find(p => p.id === id)).filter(Boolean), ...caught.filter(p => !here.includes(p.id))];
     const choices = ordered.map(p => `<button class="party-choice${p.id === current ? ' active' : ''}" data-jump-pick="${p.id}" aria-pressed="${p.id === current}"><img src="${pokemonImage(p, true)}" alt="" loading="lazy"><span>${escape(p.name)}</span></button>`).join('');
     showModal(`<h2 id="modal-title">누구랑 달릴까?</h2>${nameSearchField()}`, `<div class="party-picker">${choices}</div><p class="name-search-empty" role="status" hidden>${NAME_SEARCH_EMPTY}</p>`, 'modal--wide modal--pop');
+  }
+  // 주사위 굴리기(js/dice.js): 잡은 친구와 늘 고를 수 있는 여섯 마리 가운데 여섯 명까지 골라 차례대로 굴린다.
+  function diceScreen() {
+    diceSession = DiceRoll.mount(main, { owner: S.user.name, pokemon: POKEMON, image: id => pokemonImage({ id }, true), escape, sound, cry,
+      caught: () => S.state.caught, reduced: () => Boolean(motionPreference?.matches), read: text => readAloud('dice-' + text, text), onPick: diceFriendPicker });
+  }
+  function diceFriendPicker(slot, list, current) {
+    diceSlot = slot;
+    const choices = list.map(p => `<button class="party-choice${p.id === current ? ' active' : ''}" data-dice-pick="${p.id}" aria-pressed="${p.id === current}"><img src="${pokemonImage(p, true)}" alt="" loading="lazy"><span>${escape(p.name)}</span></button>`).join('');
+    showModal(`<h2 id="modal-title">누가 굴릴까?</h2>${nameSearchField()}`, `<div class="party-picker">${choices}</div><p class="name-search-empty" role="status" hidden>${NAME_SEARCH_EMPTY}</p>${current ? `<div class="modal-actions">${button('빼기', 'dice-remove', true)}</div>` : ''}`, 'modal--wide modal--pop');
+  }
+  // 포켓몬과 양치하기(js/brush.js): 카메라는 이 화면에서 「양치 시작!」을 눌렀을 때만 켜고, 화면을 떠나면 끈다(setScreen·lock 이 destroy).
+  function brushScreen() {
+    brushSession = BrushTime.mount(main, { pokemon: POKEMON, image: id => window.PokemonAssets.image(id), escape, sound, cry, notify: toast,
+      read: text => readAloud('brush-' + text, text) });
   }
   function startDailyPractice() {
     if (S.state.caught.length !== POKEMON.length || enterPlayRest()) return;
@@ -3518,7 +3540,7 @@
     if (tutorialFirst(screen)) { setScreen('tutorial'); return; }
     if (startLevelFirst(screen)) { setScreen(screen); return; }
     updateHeader();
-    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen, furniture:furnitureScreen, jump:jumpScreen, practice:practiceScreen }[screen] || title)();
+    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen, furniture:furnitureScreen, jump:jumpScreen, practice:practiceScreen, dice:diceScreen, brush:brushScreen }[screen] || title)();
     if(screen==='dex') highlightNewPokemon();
   }
   function goDex(caughtOnly = false) {
@@ -3553,7 +3575,7 @@
   let yardsReturn = 'title';
   // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
   function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
-  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', jump: 'yard', practice: 'title' }[screen]; }
+  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', jump: 'yard', practice: 'title', dice: 'title', brush: 'title' }[screen]; }
   function goBack() {
     if (enterPlayRest()) return;
     if (screen === 'furniture' && furnitureSession) { furnitureSession.back(); return; }
@@ -3577,6 +3599,7 @@
     if (screen === 'placement') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="placement-skip"], [data-action="tutorial-home"]'));
     if (screen === 'wordbook') return Boolean(target.closest('[data-action="nav-back"], [data-wordbook-action="complete"], [data-wordbook-action="read"], [data-wordbook-action="undo"], [data-wordbook-action="clear"], [data-wordbook-action="replay"]'));
     if (screen === 'practice') return Boolean(target.closest('[data-answer], [data-action="read-question"], [data-action="nav-back"]'));
+    if (screen === 'brush') return Boolean(target.closest('[data-action="nav-back"]'));
     return screen === 'battle' && Boolean(target.closest('[data-answer], [data-action="check-trace"], [data-action="undo-trace"], [data-action="clear-trace"], [data-jamo], [data-action="build-undo"], [data-action="read-question"], [data-action="run-away"]'));
   }
   // 이름 찾기 칸(도감·같이 다닐 친구 고르기 창). 한글은 조합 중에도 input 이 오므로 낱자를 누를 때마다 목록을 맞춘다.
@@ -3638,6 +3661,8 @@
     if (slotElement) { partyPicker(Number(slotElement.dataset.partySlot)); return; }
     const jumpPick = event.target.closest('[data-jump-pick]');
     if (jumpPick) { closeModal(); jumpSession?.setRunner(Number(jumpPick.dataset.jumpPick)); return; }
+    const dicePick = event.target.closest('[data-dice-pick]');
+    if (dicePick) { closeModal(); diceSession?.pick(diceSlot, Number(dicePick.dataset.dicePick)); return; }
     const pickElement = event.target.closest('[data-party-pick]');
     if (pickElement) {
       const id = Number(pickElement.dataset.partyPick);
@@ -3739,6 +3764,9 @@
       case 'play-limit-open': authModal(false, null, true); break;
       case 'wordbook': openWordbook(); break;
       case 'practice': startDailyPractice(); break;
+      case 'dice': void travelTo('dice', 'travel', '주사위를 굴리자!'); break;
+      case 'dice-remove': closeModal(); diceSession?.pick(diceSlot, null); break;
+      case 'brush': void travelTo('brush', 'travel', '치카치카 양치하자!'); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; void travelTo('yards','travel','마당으로 가자!'); break;
       case 'regions': void travelTo('regions','travel'); break;
       case 'dex': goDex(); break;

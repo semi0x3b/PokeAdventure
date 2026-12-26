@@ -1,0 +1,142 @@
+/* 주사위 굴리기(js/dice.js)와 포켓몬과 양치하기(js/brush.js), 처음 화면에서 두 화면으로 가는 버튼. 값은 tokens.css 만 쓴다. */
+
+/* ---------- 처음 화면 왼쪽 위 버튼 둘 ---------- */
+.title-tools {
+  position: absolute; z-index: 5;
+  top: calc(var(--safe-top) + var(--gap-s)); left: calc(var(--safe-left) + var(--gap-s));
+  display: flex; gap: var(--gap-s);
+}
+.title-tools .corner-button { --icon-size: 38px; }
+.title-tools [data-action="dice"] { background: var(--c-gold); }
+.title-tools [data-action="brush"] { background: var(--c-sky); }
+
+/* ---------- 주사위 ---------- */
+.dice-screen, .brush-screen {
+  position: fixed; inset: 0; box-sizing: border-box;
+  height: 100vh; height: 100dvh; overflow: hidden;
+  padding: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s)) calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m));
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.dice-screen {
+  --die: var(--c-primary); --pip: var(--c-surface);
+  display: grid; justify-content: center; gap: var(--gap-s) var(--gap-m);
+  grid-template: "players" auto "tray" minmax(0, 1fr) "say" auto "controls" auto / minmax(0, 760px);
+  background: var(--c-sky);
+}
+.dice-screen[data-color="blue"] { --die: var(--c-blue-press); }
+.dice-screen[data-color="green"] { --die: var(--c-green-press); }
+.dice-screen[data-color="yellow"] { --die: var(--c-gold); --pip: var(--c-ink); }
+.dice-screen[data-color="purple"] { --die: var(--c-purple-press); }
+.dice-screen[data-color="white"] { --die: var(--c-surface); --pip: var(--c-ink); }
+.dice-players { grid-area: players; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.dice-player {
+  position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center;
+  min-width: 0; height: 84px; padding: 4px 2px;
+  border: var(--border); border-radius: var(--r-s); background: var(--c-surface); color: var(--c-ink);
+}
+.dice-player img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.dice-player strong { min-height: 1.15em; font-size: var(--fs-l); font-weight: var(--fw-heavy); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.dice-player.active { background: var(--c-gold); box-shadow: var(--press); }
+.dice-player--add { display: flex; align-items: center; justify-content: center; gap: var(--gap-s); border-style: dashed; background: var(--c-glass); font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.dice-player--add em { font-size: var(--fs-l); font-style: normal; }
+.dice-player--add:first-child { grid-column: 1 / -1; }
+.dice-tray {
+  grid-area: tray; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden;
+  border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: inset 0 5px 0 var(--c-line);
+}
+.dice-row { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 14px; width: calc(var(--dice-columns) * (var(--dice-size) + 14px)); }
+.die { box-sizing: border-box; width: var(--dice-size); height: var(--dice-size); border: var(--border); border-radius: 22%; background: var(--die); box-shadow: var(--press); }
+.die svg { display: block; width: 100%; height: 100%; fill: var(--pip); }
+.is-rolling .die { animation: die-roll .4s linear infinite; }
+.is-rolling .die:nth-child(even) { animation-direction: reverse; animation-duration: .5s; }
+@keyframes die-roll { 0% { transform: rotate(0) } 25% { transform: translateY(-10px) rotate(90deg) } 50% { transform: rotate(180deg) } 75% { transform: translateY(-10px) rotate(270deg) } 100% { transform: rotate(360deg) } }
+.dice-say { grid-area: say; min-height: 1.25em; margin: 0; color: var(--c-ink); font-size: var(--fs-xl); font-weight: var(--fw-heavy); line-height: 1.25; text-align: center; word-break: keep-all; }
+.dice-controls { grid-area: controls; display: grid; gap: var(--gap-s); }
+.dice-count { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.dice-count output { min-width: 2.4em; text-align: center; }
+.dice-step { width: var(--touch); height: var(--touch); padding: 0; border: var(--border); border-radius: var(--r-s); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); font-size: var(--fs-xl); font-weight: var(--fw-heavy); line-height: 1; }
+.dice-step:disabled { background: var(--c-disabled); color: var(--c-disabled-ink); }
+.dice-colors { display: flex; justify-content: center; gap: var(--gap-s); }
+.dice-color { width: 46px; height: 46px; padding: 0; border: var(--border); border-radius: var(--r-pill); background: var(--c-primary); }
+.dice-color[data-dice-color="blue"] { background: var(--c-blue-press); }
+.dice-color[data-dice-color="green"] { background: var(--c-green-press); }
+.dice-color[data-dice-color="yellow"] { background: var(--c-gold); }
+.dice-color[data-dice-color="purple"] { background: var(--c-purple-press); }
+.dice-color[data-dice-color="white"] { background: var(--c-surface); }
+.dice-color[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--c-surface), 0 0 0 6px var(--c-ink); }
+.dice-roll { width: 100%; margin-top: 4px; }
+
+/* ---------- 양치하기 ---------- */
+.brush-screen {
+  display: grid; place-items: center;
+  background-color: var(--c-sky);
+  background-image: linear-gradient(var(--c-glass) 3px, transparent 3px), linear-gradient(90deg, var(--c-glass) 3px, transparent 3px);
+  background-size: 64px 64px;
+}
+.brush-mirror { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.brush-mirror[hidden] { display: none; }
+.brush-ready {
+  position: relative; display: grid; justify-items: center; gap: var(--gap-m); box-sizing: border-box;
+  width: min(100%, 720px); padding: var(--gap-l) var(--gap-m);
+  border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: var(--press-strong);
+}
+.brush-ready h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.brush-friends { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap-s); }
+.brush-friends button {
+  display: grid; justify-items: center; width: 104px; padding: 6px 2px;
+  border: var(--border); border-radius: var(--r-m); background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-m); font-weight: var(--fw-heavy);
+}
+.brush-friends img { width: 76px; height: 76px; object-fit: contain; }
+.brush-friends button.active { background: var(--c-gold); box-shadow: var(--press); }
+.brush-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--gap-m); }
+.brush-note { margin: 0; color: var(--c-ink-soft); font-size: var(--fs-s); text-align: center; word-break: keep-all; text-wrap: balance; }
+.brush-time {
+  position: absolute; z-index: 2; box-sizing: border-box; height: 34px; overflow: hidden;
+  top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s)); right: calc(var(--safe-right) + var(--gap-m)); left: calc(var(--safe-left) + var(--gap-m));
+  border: var(--border-strong); border-radius: var(--r-pill); background: var(--c-surface);
+}
+.brush-time i { display: block; height: 100%; background: var(--c-green); transform: scaleX(var(--brush-left, 1)); transform-origin: left; }
+.brush-time.is-last i { background: var(--c-gold); }
+.brush-cheer { position: absolute; z-index: 2; right: calc(var(--safe-right) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); left: calc(var(--safe-left) + var(--gap-m)); display: flex; align-items: flex-end; justify-content: flex-end; gap: var(--gap-s); pointer-events: none; }
+.brush-cheer p { margin: 0 0 min(12vh, 90px); padding: var(--gap-s) var(--gap-m); border: var(--border); border-radius: var(--r-m); background: var(--c-surface); font-size: var(--fs-xl); font-weight: var(--fw-heavy); word-break: keep-all; }
+.brush-cheer p:empty { display: none; }
+.brush-cheer img { flex: none; width: min(38vw, 38vh, 280px); height: min(38vw, 38vh, 280px); object-fit: contain; }
+.brush-cheer img.is-cheering { animation: brush-cheer .5s ease-in-out 3; }
+@keyframes brush-cheer { 50% { transform: translateY(-14px) scale(1.05); } }
+.brush-again { position: relative; z-index: 2; }
+.brush-screen[data-phase="ready"] :is(.brush-time, .brush-cheer), .brush-screen:not([data-phase="ready"]) .brush-ready, .brush-screen:not([data-phase="done"]) .brush-again { display: none; }
+
+@media (orientation: portrait) and (max-width: 720px) {
+  .brush-friends button { width: 96px; }
+  .brush-friends img { width: 68px; height: 68px; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .brush-ready { gap: var(--gap-s); padding: var(--gap-m) var(--gap-s); }
+  .brush-friends img { width: 56px; height: 56px; }
+  .dice-player { height: 72px; }
+}
+/* 가로: 왼쪽은 친구와 주사위, 오른쪽은 고르는 칸. */
+@media (orientation: landscape) {
+  .dice-screen { grid-template: "players controls" auto "tray controls" minmax(0, 1fr) "say controls" auto / minmax(0, 760px) 324px; }
+  .dice-controls { align-content: center; gap: var(--gap-m); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .dice-screen { grid-template-columns: minmax(0, 1fr) 304px; gap: 6px var(--gap-m); padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
+  .dice-player { height: 62px; padding: 1px; }
+  .dice-player strong { font-size: var(--fs-m); }
+  .dice-say { font-size: var(--fs-l); }
+  .dice-controls { gap: var(--gap-s); }
+  .dice-colors { gap: 5px; }
+  /* 제목 옆에 시간, 버튼 옆에 안내를 두어 스크롤 없이 한 화면에 넣는다. */
+  .brush-ready { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px var(--gap-m); padding: 6px var(--gap-m) 10px; }
+  .brush-ready h2 { font-size: var(--fs-l); }
+  .brush-minutes { justify-self: end; }
+  .brush-friends { grid-row: 2; grid-column: 1 / -1; }
+  .brush-start { flex-wrap: nowrap; gap: var(--gap-s); }
+  .brush-friends { flex-wrap: nowrap; justify-self: center; }
+  .brush-friends img { width: 52px; height: 52px; }
+  .brush-friends button { padding: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-rolling .die, .brush-cheer img.is-cheering { animation: none; }
+}

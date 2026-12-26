@@ -785,13 +785,13 @@ test('폰 세로 도감: 같이 다닐 친구 안내는 맨 위 친구 줄 칸 �
   h.game.setScreen('regions');
   h.click('[data-action]', { action: 'menu' });
   const regionTiles = [...modal.innerHTML.matchAll(/class="menu-tile"[^>]*data-action="([a-z]+)"/g)].map(match => match[1]);
-  assert.deepEqual(regionTiles, ['yard', 'dex', 'wordbook', 'settings'], '지도: 지금 화면(지도)·이전과 같은 곳(처음 화면) 칸은 뺀다');
+  assert.deepEqual(regionTiles, ['yard', 'dex', 'wordbook', 'dice', 'brush', 'settings'], '지도: 지금 화면(지도)·이전과 같은 곳(처음 화면) 칸은 뺀다');
   await h.click('[data-action]', { action: 'dex' });
   await h.advance(3000);
   assert.equal(h.game.screen, 'dex');
   h.click('[data-action]', { action: 'menu' });
   const dexTiles = [...modal.innerHTML.matchAll(/class="menu-tile"[^>]*data-action="([a-z]+)"/g)].map(match => match[1]);
-  assert.deepEqual(dexTiles, ['home', 'yard', 'wordbook', 'settings'], '지도에서 온 도감: 이전(지도)과 같은 지도 칸·지금 도감 칸은 빼고, 가는 곳이 없는 설정은 남는다');
+  assert.deepEqual(dexTiles, ['home', 'yard', 'wordbook', 'dice', 'brush', 'settings'], '지도에서 온 도감: 이전(지도)과 같은 지도 칸·지금 도감 칸은 빼고, 가는 곳이 없는 설정은 남는다');
 });
 
 test('아이패드·가로 도감도 폰과 같다: 같이 다닐 친구 안내는 맨 위 친구 줄 칸 하나만 반짝이고, 수첩 옆 「도감·친구」 색인·「친구」 쪽은 없다', async () => {

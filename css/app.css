@@ -43,6 +43,9 @@ noscript { display: block; padding: var(--gap-l); font-size: var(--fs-l); }
   -webkit-mask: none;
   mask: none;
 }
+/* 주사위·칫솔은 이 게임용으로 새로 그린 그림(tools/draw-tool-icons.cjs) */
+.icon-dice { background-image: url('../img/art/icons/dice.png'); }
+.icon-brush { background-image: url('../img/art/icons/brush.png'); }
 .icon-home { background-image: url('../img/art/icons/home.png'); }
 .icon-back { background-image: url('../img/art/icons/back.png'); }
 .icon-close { background-image: url('../img/art/icons/close.png'); }
@@ -283,7 +286,9 @@ body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
   transition: transform .08s ease, box-shadow .08s ease;
 }
 .menu-tile:active { transform: translateY(3px); box-shadow: var(--press-down); }
-.menu-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* 낮은 가로 폰: 칸이 여덟 개까지 늘어 두 줄 네 칸으로 스크롤 없이 보인다(1.20.0). */
+@media (orientation: portrait), (min-height: 521px) { .menu-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (orientation: landscape) and (max-height: 520px) { .menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .menu-tile { font-size: var(--fs-m); } }
 
 /* 화면 위쪽 가운데 제목: 양쪽 모서리 버튼 사이에 놓는다. */
 .screen-title, .dex-header, .wordbook-header {
