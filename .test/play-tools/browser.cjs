@@ -1,4 +1,4 @@
-// 주사위·양치하기·처음 화면 버튼을 Chromium 으로 찍고 잰다. 로컬 시험 수첩과 가짜 카메라만 쓴다.
+// 주사위·양치하기를 Chromium 으로 찍고 잰다. 로컬 시험 수첩과 가짜 카메라만 쓴다.
 // 사용: npm run build && SERVE_DIST=1 PORT=4510 npm start, 그다음 node .test/play-tools/browser.cjs <주소> <결과 폴더> [크기,크기…]
 const { chromium } = require('playwright');
 const fs = require('node:fs');
@@ -13,11 +13,6 @@ const MEASURE = selector => {
   const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   const top = [...document.querySelectorAll('.topbar button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map(b => b.getBoundingClientRect());
   const cards = [...document.querySelectorAll('.brush-ready, .dice-controls, .dice-tray, .brush-cheer p')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.className || e.tagName);
-  // 제목 그림은 상자 안에 비율대로 들어가 양옆이 빈다. 실제로 그려진 자리만 잰다.
-  const image = document.querySelector('.title-logo'), frame = image?.getBoundingClientRect();
-  const scale = frame ? Math.min(frame.width / image.naturalWidth, frame.height / image.naturalHeight) : 0;
-  const logo = frame && { left: frame.left + (frame.width - image.naturalWidth * scale) / 2, right: frame.right - (frame.width - image.naturalWidth * scale) / 2, top: frame.top + (frame.height - image.naturalHeight * scale) / 2, bottom: frame.bottom }, tools = document.querySelector('.title-tools')?.getBoundingClientRect();
-  if (logo && tools && hit({ left: tools.left, right: tools.right, top: tools.top, bottom: tools.bottom }, logo)) cards.push('제목 그림과 겹침 ' + Math.round(tools.right - logo.left) + ',' + Math.round(tools.bottom - logo.top));
   return {
     cards, page: Math.max(0, document.scrollingElement.scrollHeight - innerHeight),
     outside: boxes.filter(([, r]) => r.top < 0 || r.left < 0 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5).map(([n]) => n),
@@ -33,7 +28,6 @@ async function open(browser, size) {
   page.errors = []; page.on('pageerror', error => page.errors.push(String(error)));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.body.dataset.screen === 'locked');
-  assert.equal(await page.locator('.title-tools').count(), 0, '잠긴 처음 화면에는 버튼이 없다');
   await page.evaluate(async () => {
     const name = '시험수첩';
     await GameStorage.authenticate('register', name, '4827');
@@ -45,12 +39,22 @@ async function open(browser, size) {
   await page.waitForFunction(() => document.body.dataset.screen === 'title');
   return page;
 }
+// 두 화면은 ☰ 에서만 연다. 처음 화면에는 ☰ 가 없어 지도를 거친다.
+async function openTool(page, action) {
+  assert.equal(await page.locator('#main [data-action=dice], #main [data-action=brush]').count(), 0, '처음 화면에는 버튼이 없다');
+  await page.locator('.title-menu [data-action=start]').tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'regions');
+  await page.waitForFunction(() => !window.SceneFX?.active);
+  await page.locator('#menu-button').tap();
+  await page.locator(`.menu-grid [data-action=${action}]`).tap();
+  await page.waitForFunction(name => document.body.dataset.screen === name, action);
+}
 async function check(browser, size) {
   const page = await open(browser, size), report = {};
   const shot = async (name, selector) => { await page.waitForTimeout(700); await page.screenshot({ path: `${out}/${size}-${name}.png` }); if (selector) report[name] = await page.evaluate(MEASURE, selector); };
   await page.waitForTimeout(1500);
   await shot('title', '.title-scene');
-  await page.locator('.title-tools [data-action=dice]').tap();
+  await openTool(page, 'dice');
   await page.waitForFunction(() => document.body.dataset.screen === 'dice');
   await shot('dice-empty', '.dice-screen');
   for (const id of [25, 133, 7, 4, 1, 39]) {
@@ -99,7 +103,7 @@ async function flow(browser) {
   const phase = name => page.waitForFunction(name => BrushTime.current()?.phase === name, name);
   const hide = hidden => page.evaluate(hidden => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')); }, hidden);
   const skip = ms => page.evaluate(ms => { const now = performance.now.bind(performance); const more = (window.qaSkip = (window.qaSkip || 0) + ms); if (!window.qaNow) window.qaNow = now; performance.now = () => window.qaNow() + more; }, ms);
-  await page.locator('.title-tools [data-action=brush]').tap();
+  await openTool(page, 'brush');
   await page.locator('[data-brush-start=camera]').tap();
   await phase('running');
   await page.evaluate(() => { window.qaTracks = document.querySelector('.brush-mirror').srcObject.getTracks(); });
@@ -122,7 +126,7 @@ async function flow(browser) {
   // 허락 창이 떠 있을 때 나가면 늦게 온 카메라도 끈다.
   await page.evaluate(() => { window.qaLate = { stopped: false }; navigator.mediaDevices.getUserMedia = () => new Promise(resolve => setTimeout(() => resolve({ getTracks: () => [{ stop() { qaLate.stopped = true; } }] }), 1500)); });
   await page.locator('#home-button').tap(); await page.waitForFunction(() => document.body.dataset.screen === 'title');
-  await page.locator('.title-tools [data-action=brush]').tap(); await page.locator('[data-brush-start=camera]').tap();
+  await openTool(page, 'brush'); await page.locator('[data-brush-start=camera]').tap();
   await page.locator('#home-button').tap(); await page.waitForFunction(() => window.qaLate.stopped);
   assert.deepEqual(page.errors, []);
   await page.context().close();
@@ -132,7 +136,7 @@ async function flow(browser) {
 async function limit(browser) {
   const page = await open(browser, '390x844');
   await page.evaluate(async () => { (await GameStorage.confirmPlayLimit('4827')).start('time', 1); });
-  await page.locator('.title-tools [data-action=brush]').tap();
+  await openTool(page, 'brush');
   await page.locator('[data-brush-minutes="1"]').tap();
   await page.locator('[data-brush-start=plain]').tap();
   await page.waitForFunction(() => BrushTime.current()?.phase === 'running');

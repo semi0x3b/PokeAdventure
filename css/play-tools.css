@@ -1,14 +1,4 @@
-/* 주사위 굴리기(js/dice.js)와 포켓몬과 양치하기(js/brush.js), 처음 화면에서 두 화면으로 가는 버튼. 값은 tokens.css 만 쓴다. */
-
-/* ---------- 처음 화면 왼쪽 위 버튼 둘 ---------- */
-.title-tools {
-  position: absolute; z-index: 5;
-  top: calc(var(--safe-top) + var(--gap-s)); left: calc(var(--safe-left) + var(--gap-s));
-  display: flex; gap: var(--gap-s);
-}
-.title-tools .corner-button { --icon-size: 38px; }
-.title-tools [data-action="dice"] { background: var(--c-gold); }
-.title-tools [data-action="brush"] { background: var(--c-sky); }
+/* 주사위 굴리기(js/dice.js)와 포켓몬과 양치하기(js/brush.js). 값은 tokens.css 만 쓴다. */
 
 /* ---------- 주사위 ---------- */
 .dice-screen, .brush-screen {
