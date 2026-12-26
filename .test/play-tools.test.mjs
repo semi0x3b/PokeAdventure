@@ -99,36 +99,17 @@ test('양치: 앱이 오래 멈춰 여러 마리를 건너뛰어도 끝에서 �
   assert.deepEqual(plain(B.step(run, 999999)), { gone: 14, moved: false, line: null, finished: true });
 });
 
-test('양치 스티커: 한국 시간 아침·저녁 하나씩, 같은 때 또 닦으면 먼저 것을 둔다', () => {
-  assert.deepEqual(plain(B.moment(new Date('2026-12-26T22:30:00Z'))), { date: '2026-12-27', slot: 'morning' });
-  assert.deepEqual(plain(B.moment(new Date('2026-12-26T06:00:00Z'))), { date: '2026-12-26', slot: 'evening' });
-  assert.deepEqual(plain(B.moment(new Date('2026-12-26T05:59:00Z'))), { date: '2026-12-26', slot: 'morning' });
-  const store = new Map();
-  context.window.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) };
-  const at = { date: '2026-12-26', slot: 'morning' };
-  assert.equal(B.addSticker('가', 39, at).added, true);
-  assert.equal(B.addSticker('가', 54, at).added, false);
-  assert.equal(B.addSticker('가', 54, { ...at, slot: 'evening' }).added, true);
-  assert.deepEqual(plain(B.stickers('가')).map(item => item.id), [39, 54]);
-  assert.deepEqual(plain(B.stickers('나')), [], '수첩마다 따로');
-  B.forget('가'); assert.equal(store.size, 0);
-  store.set('pokemon-adventure:brush-stickers:가', '[{"date":"<b>","slot":"morning","id":1},null]');
-  assert.deepEqual(plain(B.stickers('가')), [], '망가진 기록은 버린다');
-  assert.deepEqual(plain(B.week('2026-12-27')), ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
-});
-
-test('양치: 구하는 친구는 1세대에서 전설·같이 닦는 친구·최근 스무 마리를 뺀다', () => {
-  const recent = Array.from({ length: 20 }, (_, index) => ({ id: 10 + index }));
+test('양치: 구하는 친구는 1세대에서 전설·같이 닦는 친구·바로 앞 친구를 뺀다', () => {
   for (let turn = 0; turn < 200; turn++) {
-    const picked = POKEMON.find(p => p.id === B.rescue(POKEMON, recent, () => turn / 200));
-    assert.ok(picked.gen === 1 && picked.tier !== 'legend' && !B.FRIENDS.includes(picked.id) && (picked.id < 10 || picked.id > 29));
+    const picked = POKEMON.find(p => p.id === B.rescue(POKEMON, 39, () => turn / 200));
+    assert.ok(picked.gen === 1 && picked.tier !== 'legend' && !B.FRIENDS.includes(picked.id) && picked.id !== 39);
   }
 });
 
 test('양치: 카메라는 영상만 요청하고, 담거나 보내는 코드가 없다', () => {
   const code = fs.readFileSync('js/brush.js', 'utf8').replace(/\/\/.*$/gm, '');
   assert.match(code, /getUserMedia\(\{ video: \{ facingMode: 'user' \}, audio: false \}\)/);
-  assert.doesNotMatch(code, /MediaRecorder|ImageCapture|canvas|drawImage|fetch|XMLHttpRequest|sendBeacon|toDataURL|toBlob/);
+  assert.doesNotMatch(code, /MediaRecorder|ImageCapture|canvas|drawImage|fetch|XMLHttpRequest|sendBeacon|localStorage|toDataURL|toBlob/);
   const policy = JSON.parse(fs.readFileSync('vercel.json', 'utf8')).headers[0].headers.find(header => header.key === 'Permissions-Policy').value;
   assert.equal(policy, 'camera=(self), microphone=(), geolocation=(), payment=()');
   assert.match(fs.readFileSync('privacy.html', 'utf8'), /카메라 화면은 .*저장하거나/);

@@ -11,13 +11,18 @@ const MEASURE = selector => {
   const buttons = [...document.querySelectorAll(selector + ' button')].filter(b => b.getClientRects().length);
   const boxes = buttons.map(b => [b.getAttribute('aria-label') || b.textContent.trim(), b.getBoundingClientRect(), b]);
   const hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  const page = document.querySelector('.routine-screen');
+  const wide = page && page.scrollWidth > page.clientWidth ? [...page.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right + page.scrollLeft > page.clientWidth + 1).map(e => '옆으로 넘침 ' + (e.className.baseVal ?? e.className) + ' ' + Math.round(e.getBoundingClientRect().width)).slice(0, 5) : [];
+  // 스크롤되는 할 일 화면은 스크롤로 닿으므로, 보이는 칸만 본다.
+  const view = document.querySelector('.routine-screen')?.getBoundingClientRect();
+  if (view && selector === '.routine-screen') boxes.splice(0, boxes.length, ...boxes.filter(([, r]) => r.top >= view.top && r.bottom <= view.bottom));
   const top = [...document.querySelectorAll('.topbar button')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map(b => b.getBoundingClientRect());
   const cards = [...document.querySelectorAll('.brush-ready, .brush-done, .brush-result, .dice-controls, .dice-tray, .brush-line')].filter(e => e.getClientRects().length).filter(e => { const r = e.getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight || e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1; }).map(e => e.className || e.tagName);
   // 양치 화면의 조각끼리 겹치지 않는다(움직이는 세균은 자리로 잰다).
   const parts = ['.brush-time', '.brush-captive', '.brush-guide', '.brush-line', '.brush-buddy', '.brush-germ:nth-child(1)', '.brush-germ:nth-child(2)', '.brush-germ:nth-child(3)'].map(name => [name, document.querySelector(name + ':not(.is-gone)')?.getBoundingClientRect()]).filter(([, r]) => r?.width);
   parts.forEach(([name, r], i) => { if (r.left < 0 || r.right > innerWidth || r.bottom > innerHeight) cards.push('밖 ' + name); for (const [other, q] of parts.slice(i + 1)) if (hit(r, q)) cards.push('겹침 ' + name + other); if (top.some(q => hit(r, q))) cards.push('위쪽 막대 ' + name); });
   return {
-    cards, page: Math.max(0, document.scrollingElement.scrollHeight - innerHeight),
+    cards: [...cards, ...wide], page: Math.max(0, document.scrollingElement.scrollHeight - innerHeight),
     outside: boxes.filter(([, r]) => r.top < 0 || r.left < 0 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5).map(([n]) => n),
     small: boxes.filter(([, r]) => Math.min(r.width, r.height) < 43.5).map(([n, r]) => n + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)),
     cut: boxes.filter(([, , b]) => !b.matches('.menu-card--start') && b.scrollWidth > b.clientWidth + 1).map(([n]) => n),
@@ -101,14 +106,31 @@ async function check(browser, size) {
   await page.evaluate(() => { const now = performance.now.bind(performance); performance.now = () => now() + 9000; });
   await page.waitForFunction(() => BrushTime.current().phase === 'done');
   await shot('brush-done', '.brush-screen');
-  assert.equal(await page.evaluate(() => BrushTime.stickers('시험수첩').length), 1);
-  await page.locator('[data-brush-again]').tap();
-  await page.locator('[data-brush-stickers]').tap();
-  await shot('brush-stickers', '.modal');
+  assert.equal(await page.evaluate(() => Routine.checked(Routine.load('시험수첩'), Routine.moment().slot, Routine.moment().date).includes('brush')), true, '양치를 마치면 할 일의 하트가 찬다');
+  assert.deepEqual(await page.evaluate(() => qaTracks.map(t => t.readyState)), ['ended'], '끝나면 카메라가 꺼진다');
+  await page.locator('.brush-done [data-action=routine]').tap();
+  await page.waitForFunction(() => document.body.dataset.screen === 'routine');
+  await shot('routine', '.routine-screen');
+  await page.locator('[data-routine-edit]').tap();
+  await page.locator('[data-routine-day="2"]').tap();
+  await page.locator('.routine-add input').fill('피아노 치기');
+  await page.locator('.routine-add button').tap();
+  await shot('routine-edit', '.routine-screen');
+  report['routine-edit'].small = report['routine-edit'].small.filter(Boolean);
+  await page.evaluate(() => { const box = document.querySelector('.routine-screen'); box.scrollTop = box.scrollHeight; });
+  await shot('routine-edit-end', '.routine-screen');
+  await page.locator('[data-routine-done]').tap();
+  for (const card of await page.locator('[data-routine-check][aria-pressed=false]').all()) assert.ok(card);
+  while (await page.locator('[data-routine-check][aria-pressed=false]').count()) await page.locator('[data-routine-check][aria-pressed=false]').first().tap();
+  await page.waitForSelector('.routine-prize');
+  await shot('routine-prize', '.modal');
   await page.locator('.modal [data-action=close-modal]').first().tap();
+  await page.evaluate(() => { const box = document.querySelector('.routine-screen'); box.scrollTop = box.scrollHeight; });
+  await shot('routine-end', '.routine-screen');
+  assert.equal(await page.evaluate(() => Routine.load('시험수첩').stickers.length), 1);
   await page.locator('#home-button').tap();
   await page.waitForFunction(() => document.body.dataset.screen === 'title');
-  assert.deepEqual(await page.evaluate(() => qaTracks.map(t => t.readyState)), ['ended'], '나가면 카메라가 꺼진다');
+  assert.deepEqual(await page.evaluate(() => qaTracks.map(t => t.readyState)), ['ended'], '나가도 꺼져 있다');
   report.errors = page.errors;
   await page.context().close();
   return report;

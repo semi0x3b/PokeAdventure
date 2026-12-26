@@ -1,5 +1,5 @@
 // 포켓몬과 양치하기(1.20.0, lat.md/dice-and-brush-2026-12-26.md): 앞 카메라를 거울처럼 보여 주고, 입 그림이 가리키는 곳을 차례로 닦는 동안
-// 고른 포켓몬이 거품으로 세균을 하나씩 없앤다. 다 없애면 거품에 갇힌 친구를 구하고 아침·저녁 스티커를 하나 붙인다.
+// 고른 포켓몬이 거품으로 세균을 하나씩 없앤다. 다 없애면 거품에 갇힌 친구를 구하고, 오늘 할 일(js/routine.js)에 양치가 있으면 하트를 채운다.
 // 세균은 시간에 맞춰 사라질 뿐이다. 카메라로 양치를 알아보거나 재지 않는다.
 // 카메라 화면은 이 화면의 <video> 에만 보인다. 사진·영상으로 담거나 저장하거나 보내지 않고, 소리(마이크)는 요청하지 않는다.
 // 양치가 끝나거나 화면을 떠나거나 앱을 내리면 카메라를 바로 끈다. 카메라가 없거나 허락하지 않아도 양치는 그대로 할 수 있다.
@@ -43,35 +43,9 @@
     return { gone, moved, line, finished: false };
   }
 
-  // ---- 스티커: 하루에 아침 하나·저녁 하나(한국 시간, 오후 3시부터 저녁). 수첩마다 이 기기에만 둔다. ----
-  const EVENING = 15, KEEP = 730;
-  const stickerKey = owner => `pokemon-adventure:brush-stickers:${owner}`;
-  function moment(now = new Date()) {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(part => [part.type, part.value]));
-    return { date: `${parts.year}-${parts.month}-${parts.day}`, slot: Number(parts.hour) >= EVENING ? 'evening' : 'morning' };
-  }
-  const validSticker = item => item && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && ['morning', 'evening'].includes(item.slot) && Number.isInteger(item.id);
-  function stickers(owner) {
-    try { const saved = JSON.parse(global.localStorage?.getItem(stickerKey(owner)) || '[]'); return Array.isArray(saved) ? saved.filter(validSticker) : []; } catch { return []; }
-  }
-  // 같은 때에 두 번 닦으면 먼저 붙인 스티커를 그대로 둔다.
-  function addSticker(owner, id, at = moment()) {
-    const list = stickers(owner);
-    if (list.some(item => item.date === at.date && item.slot === at.slot)) return { added: false, list };
-    const next = [...list, { ...at, id }].slice(-KEEP);
-    try { global.localStorage?.setItem(stickerKey(owner), JSON.stringify(next)); } catch { return { added: false, list }; }
-    return { added: true, list: next };
-  }
-  function forget(owner) { try { global.localStorage?.removeItem(stickerKey(owner)); } catch { /* 저장소가 막혀 있으면 지울 것도 없다 */ } }
-  // 오늘이 든 월요일~일요일.
-  function week(date) {
-    const day = new Date(date + 'T00:00:00Z'), monday = day.getTime() - (day.getUTCDay() + 6) % 7 * 86400000;
-    return Array.from({ length: 7 }, (_, index) => new Date(monday + index * 86400000).toISOString().slice(0, 10));
-  }
-  // 구할 친구: 1세대 가운데 전설과 같이 닦는 다섯 친구를 빼고, 최근에 구한 스무 마리는 피한다. 도감에는 넣지 않는다.
-  function rescue(pokemon, list, random = Math.random) {
-    const recent = new Set(list.slice(-20).map(item => item.id));
-    const pool = pokemon.filter(p => p.gen === 1 && p.tier !== 'legend' && !FRIENDS.includes(p.id) && !recent.has(p.id));
+  // 구할 친구: 1세대 가운데 전설과 같이 닦는 다섯 친구를 빼고, 바로 앞에 구한 친구는 피한다. 도감에는 넣지 않는다.
+  function rescue(pokemon, last = null, random = Math.random) {
+    const pool = pokemon.filter(p => p.gen === 1 && p.tier !== 'legend' && !FRIENDS.includes(p.id) && p.id !== last);
     return pool[Math.floor(random() * pool.length)].id;
   }
 
@@ -96,9 +70,9 @@
   const PLACES = { up: [[2, 30], [50, 0], [98, 30]], down: [[2, 70], [50, 100], [98, 70]], tongue: [[8, 60], [92, 60]] };
   const FOAM = Array.from({ length: GERMS }, (_, index) => [15 + index % 5 * 17.5, 14 + Math.floor(index / 5) * 24]);
 
-  let active = null;
+  let active = null, lastSaved = null;
   function mount(container, options) {
-    const { owner, pokemon, image, thumb = image, sound = () => {}, read = () => {}, cry = () => {}, escape = String, reduced = () => false } = options;
+    const { pokemon, image, sound = () => {}, read = () => {}, cry = () => {}, escape = String, reduced = () => false } = options;
     let friend = FRIENDS[0], minutes = DEFAULT_MINUTES, phase = 'ready', wantCamera = true;
     let run = null, saved = null, stream = null, asking = 0, timer = null, lastAt = 0, shotAt = 0, sweep = 0, doneUntil = 0, wakeLock = null, destroyed = false;
     const name = id => pokemon.find(p => p.id === id)?.name || '';
@@ -107,7 +81,7 @@
       <div class="brush-ready">
         <h2>누구랑 양치할까?</h2>
         <div class="brush-friends" role="group" aria-label="같이 양치할 친구">${FRIENDS.map(id => `<button type="button" data-brush-friend="${id}"><img src="${image(id)}" alt=""><span>${escape(name(id))}</span></button>`).join('')}</div>
-        <div class="brush-options"><div class="toggle-group" role="group" aria-label="양치 시간">${MINUTES.map(value => `<button type="button" data-brush-minutes="${value}">${value}분</button>`).join('')}</div><button type="button" class="button secondary small" data-brush-stickers>내 스티커</button></div>
+        <div class="toggle-group brush-minutes" role="group" aria-label="양치 시간">${MINUTES.map(value => `<button type="button" data-brush-minutes="${value}">${value}분</button>`).join('')}</div>
         <div class="brush-start"><button type="button" class="button" data-brush-start="camera">양치 시작!</button><button type="button" class="button secondary small" data-brush-start="plain">카메라 없이 시작</button></div>
         <p class="brush-note">카메라 화면은 거울로만 쓰고 저장하거나 보내지 않아요.</p>
       </div>
@@ -227,7 +201,7 @@
       wantCamera = camera;
       phase = 'opening';
       run = newRun(minutes);
-      saved = rescue(pokemon, stickers(owner));
+      saved = rescue(pokemon, lastSaved);
       buddy.src = image(friend);
       captive.querySelector('img').src = image(saved);
       line.textContent = camera ? '거울을 켜 줘!' : '';
@@ -241,25 +215,15 @@
       if (document.hidden) { stopCamera(); phase = 'paused'; draw(); return; }
       phase = 'running'; draw(); cheer(zoneLine(0)); resume();
     }
-    const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
-    function board(list, fresh = false) {
-      const today = moment(), dates = week(today.date);
-      const cell = (date, slot) => {
-        const item = list.find(entry => entry.date === date && entry.slot === slot), now = date === today.date && slot === today.slot;
-        return `<td class="${now ? 'is-now' : ''}${now && fresh ? ' is-fresh' : ''}">${item ? `<img src="${thumb(item.id)}" alt="${escape(name(item.id))}">` : ''}</td>`;
-      };
-      return `<table class="brush-board" aria-label="이번 주 양치 스티커"><tr><th></th>${DAYS.map(day => `<th scope="col">${day}</th>`).join('')}</tr>${[['morning', '아침'], ['evening', '저녁']].map(([slot, label]) => `<tr><th scope="row">${label}</th>${dates.map(date => cell(date, slot)).join('')}</tr>`).join('')}</table>`;
-    }
     function finish() {
       global.clearInterval(timer);
       phase = 'done';
       doneUntil = global.performance.now() + DONE_MS;
       stopCamera(); allowSleep();
       shots.replaceChildren();
-      const { added, list } = addSticker(owner, saved);
-      const today = moment(), had = !added && list.some(item => item.date === today.date && item.slot === today.slot), when = today.slot === 'morning' ? '아침' : '저녁';
-      const note = added ? `${when} 스티커를 붙였어!` : had ? `${when} 스티커는 벌써 있어!` : '';
-      done.innerHTML = `<div class="brush-saved"><img src="${image(saved)}" alt=""><h2>${escape(name(saved))} 구했다!</h2></div><div class="brush-result"><p>${note}</p>${board(list, added)}<small>마무리는 부모님이 한 번 더 닦아 주세요.</small><button type="button" class="button" data-brush-again>한 번 더!</button></div>`;
+      lastSaved = saved;
+      const { note = '', listed = false } = options.onDone?.(saved) || {};
+      done.innerHTML = `<div class="brush-saved"><img src="${image(saved)}" alt=""><h2>${escape(name(saved))} 구했다!</h2></div><div class="brush-result">${note ? `<p>${escape(note)}</p>` : ''}<small>마무리는 부모님이 한 번 더 닦아 주세요.</small><div class="brush-start">${listed ? '<button type="button" class="button" data-action="routine">할 일 보기</button>' : ''}<button type="button" class="button${listed ? ' secondary' : ''}" data-brush-again>한 번 더!</button></div></div>`;
       draw();
       sound('caught');
       read(`${name(saved)} 구했다! 반짝반짝해! ${note}`);
@@ -284,7 +248,6 @@
       if (target.dataset.brushFriend) { friend = Number(target.dataset.brushFriend); draw(); cry(friend); }
       else if (target.dataset.brushMinutes) { minutes = Number(target.dataset.brushMinutes); draw(); sound('tap'); }
       else if (target.dataset.brushStart) void start(target.dataset.brushStart === 'camera');
-      else if ('brushStickers' in target.dataset) { const list = stickers(owner); options.showModal?.('<h2 id="modal-title">양치 스티커</h2>', `<div class="brush-album">${board(list)}<p>모두 ${list.length}장 모았어!</p></div>`, 'modal--pop'); }
       else if ('brushAgain' in target.dataset && phase === 'done') { phase = 'ready'; run = null; done.replaceChildren(); draw(); }
     });
     document.addEventListener('visibilitychange', visibility);
@@ -303,5 +266,5 @@
     active = session;
     return session;
   }
-  global.BrushTime = Object.freeze({ FRIENDS, MINUTES, DEFAULT_MINUTES, ZONES, GERMS, CHEERS, HALF, LAST, zoneLine, newRun, step, moment, stickers, addSticker, forget, week, rescue, mount, busy: () => Boolean(active?.holdsRest()), current: () => active?.snapshot() || null });
+  global.BrushTime = Object.freeze({ FRIENDS, MINUTES, DEFAULT_MINUTES, ZONES, GERMS, CHEERS, HALF, LAST, zoneLine, newRun, step, rescue, mount, busy: () => Boolean(active?.holdsRest()), current: () => active?.snapshot() || null });
 })(window);

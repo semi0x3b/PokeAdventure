@@ -40,7 +40,7 @@
   let wordbookSession = null;
   let yardSession = null;
   let jumpSession = null;
-  let diceSession = null, brushSession = null, diceSlot = 0; // 주사위(js/dice.js)·양치하기(js/brush.js)
+  let diceSession = null, brushSession = null, routineSession = null, diceSlot = 0; // 주사위(js/dice.js)·양치하기(js/brush.js)·오늘 할 일(js/routine.js)
   let yardTheme = 'meadow';
   let yardMeals = null; // 지금 마당에서 더 줄 수 있는 먹이(js/yard.js mealsFor)
   let furnitureSession = null;
@@ -117,6 +117,7 @@
     ['dex', '도감', 'dex', '--c-primary', ['dex']],
     ['wordbook', '글자 쓰기', 'pencil', '--c-gold', ['wordbook']],
     ['practice', '오늘의 연습', 'play', '--c-gold', ['practice']],
+    ['routine', '오늘 할 일', 'done', '--c-green', ['routine']],
     ['dice', '주사위', 'dice', '--c-primary', ['dice']],
     ['brush', '양치하기', 'brush', '--c-blue', ['brush']],
     ['settings', '설정', 'settings', '--c-purple', []]
@@ -521,7 +522,7 @@
     wordbookSession?.destroy();wordbookSession=null;
     yardSession?.destroy();yardSession=null;
     jumpSession?.destroy(); jumpSession = null;
-    diceSession?.destroy(); diceSession = null; brushSession?.destroy(); brushSession = null;
+    diceSession?.destroy(); diceSession = null; brushSession?.destroy(); brushSession = null; routineSession?.destroy(); routineSession = null;
     furnitureSession?.destroy(); furnitureSession = null;
     if (next !== 'practice') dailyPractice = null;
     answerMotionId++;
@@ -684,7 +685,7 @@
     wordbookSession?.destroy();wordbookSession=null;yardSession?.destroy();yardSession=null;yardMeals=null;
     furnitureSession?.destroy(); furnitureSession = null; dailyPractice = null;
     jumpSession?.destroy(); jumpSession = null;
-    diceSession?.destroy(); diceSession = null; brushSession?.destroy(); brushSession = null;
+    diceSession?.destroy(); diceSession = null; brushSession?.destroy(); brushSession = null; routineSession?.destroy(); routineSession = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
     // 다음에 여는 수첩이 다른 수첩일 수 있다: 만들어 둔 연결 코드·방금 잡은 친구·보던 도감 자리를 넘기지 않는다.
     syncCode = null; questions = []; nameOptions = []; lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
@@ -2761,7 +2762,7 @@
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
-    window.BrushTime?.forget?.(name);
+    window.Routine?.forget?.(name);
     toast('수첩을 지웠어요.');
   }
   // 처음부터 다시 하기(js/storage.js 'progressreset' — 이 기기·다른 기기·관리자 스크립트로 이 계정을 초기화했다는 신호, 한 번):
@@ -2774,7 +2775,7 @@
     window.VoiceGuide?.forget?.(name);
     window.Wordbook?.forget?.(name);
     window.JumpRun?.forget?.(name);
-    window.BrushTime?.forget?.(name);
+    window.Routine?.forget?.(name);
     battle = null; field = null; questions = []; nameOptions = [];
     lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     encounterTargetId = null;
@@ -3199,7 +3200,7 @@
   }
   function yardUnlockCard() {
     if ((!yardUnlocks.length && !shopOpening) || !S.user || sessionLocked || screen === 'rest') return;
-    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'jump', 'practice', 'dice', 'brush'].includes(screen)) return;
+    if (['battle', 'tutorial', 'partyGuide', 'levelGuide', 'startLevel', 'placement', 'placementResult', 'furniture', 'jump', 'practice', 'dice', 'brush', 'routine'].includes(screen)) return;
     // 장면 전환·다른 창·선물 장면이 끝나면 다시 본다.
     if (modalRoot.firstChild || document.querySelector('.gift-scene') || window.SceneFX?.active) { setTimeout(yardUnlockCard, 700); return; }
     if (shopOpening) {
@@ -3274,9 +3275,18 @@
   }
   // 포켓몬과 양치하기(js/brush.js): 카메라는 이 화면에서 「양치 시작!」을 눌렀을 때만 켜고, 화면을 떠나면 끈다(setScreen·lock 이 destroy).
   function brushScreen() {
-    brushSession = BrushTime.mount(main, { owner: S.user.name, pokemon: POKEMON, image: id => window.PokemonAssets.image(id), thumb: id => pokemonImage({ id }, true), escape, sound, cry, notify: toast, showModal,
+    brushSession = BrushTime.mount(main, { pokemon: POKEMON, image: id => window.PokemonAssets.image(id), escape, sound, cry, notify: toast,
       reduced: () => Boolean(motionPreference?.matches),
+      onDone: saved => {
+        const { listed, sticker, slot } = Routine.brushed(S.user.name, saved);
+        return { listed, note: sticker ? `${Routine.SLOTS[slot]} 할 일 끝! 스티커를 붙였어!` : listed ? '오늘 할 일에 하트를 채웠어!' : '' };
+      },
       read: text => readAloud('brush-' + text, text) });
+  }
+  // 오늘 할 일(js/routine.js): 요일마다 고른 아침·저녁 할 일에 하트를 채운다. 「이전」은 고르기 → 할 일 → 처음 화면.
+  function routineScreen() {
+    routineSession = Routine.mount(main, { owner: S.user.name, pokemon: POKEMON, image: id => window.PokemonAssets.image(id), thumb: id => pokemonImage({ id }, true), escape, sound, notify: toast, showModal,
+      read: text => readAloud('routine-' + text, text) });
   }
   function startDailyPractice() {
     if (S.state.caught.length !== POKEMON.length || enterPlayRest()) return;
@@ -3543,7 +3553,7 @@
     if (tutorialFirst(screen)) { setScreen('tutorial'); return; }
     if (startLevelFirst(screen)) { setScreen(screen); return; }
     updateHeader();
-    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen, furniture:furnitureScreen, jump:jumpScreen, practice:practiceScreen, dice:diceScreen, brush:brushScreen }[screen] || title)();
+    ({ title, regions, tutorial:tutorialScreen, partyGuide:partyGuideScreen, levelGuide:levelGuideScreen, startLevel:startLevelScreen, placement:placementScreen, placementResult:() => placementResultScreen(), field:fieldScreen, battle:battleScreen, dex:() => dexScreen(), wordbook:wordbookScreen, yards:yardsScreen, yard:yardScreen, furniture:furnitureScreen, jump:jumpScreen, practice:practiceScreen, dice:diceScreen, brush:brushScreen, routine:routineScreen }[screen] || title)();
     if(screen==='dex') highlightNewPokemon();
   }
   function goDex(caughtOnly = false) {
@@ -3575,13 +3585,14 @@
   // 마당 목록의 「이전」은 들어온 화면(지도·필드·도감 등, ☰·지도의 「내 마당」)으로, 처음 화면에서 왔으면 처음 화면으로.
   // 「이전」으로 되돌아갈 수 있는 화면(안내·배틀 화면은 다시 그리면 처음부터라 뺀다).
   const RETURNABLE = ['title', 'regions', 'field', 'dex', 'wordbook', 'yards', 'yard'];
-  let yardsReturn = 'title';
+  let yardsReturn = 'title', brushReturn = 'title';
   // 「이전」이 지금 실제로 가는 화면. 글자 쓰기 낱말 목록에서는 쓰기 화면으로 돌아가니 바깥 화면이 아니다(null).
   function backDestination() { return screen === 'wordbook' && document.querySelector('.wordbook[data-view="list"]') ? null : backTarget(); }
-  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', jump: 'yard', practice: 'title', dice: 'title', brush: 'title' }[screen]; }
+  function backTarget() { return { regions: 'title', tutorial: 'title', partyGuide: returnScreen, levelGuide: levelGuideReturn, startLevel: 'title', placementResult: 'title', field: 'regions', dex: returnScreen, wordbook: 'title', yards: yardsReturn, yard: 'yards', jump: 'yard', practice: 'title', dice: 'title', brush: brushReturn, routine: 'title' }[screen]; }
   function goBack() {
     if (enterPlayRest()) return;
     if (screen === 'furniture' && furnitureSession) { furnitureSession.back(); return; }
+    if (screen === 'routine' && routineSession?.back()) return;
     if (screen === 'wordbook' && wordbookSession?.back()) return;
     if (screen === 'tutorial') { leaveTutorial(); return; }
     if (screen === 'startLevel' || screen === 'placementResult') { leaveAfterTutorial(); return; }
@@ -3769,7 +3780,8 @@
       case 'practice': startDailyPractice(); break;
       case 'dice': void travelTo('dice', 'travel', '주사위를 굴리자!'); break;
       case 'dice-remove': closeModal(); diceSession?.pick(diceSlot, null); break;
-      case 'brush': void travelTo('brush', 'travel', '치카치카 양치하자!'); break;
+      case 'routine': void travelTo('routine', 'travel', '오늘 할 일을 해 보자!'); break;
+      case 'brush': brushReturn = screen === 'routine' ? 'routine' : 'title'; void travelTo('brush', 'travel', '치카치카 양치하자!'); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; void travelTo('yards','travel','마당으로 가자!'); break;
       case 'regions': void travelTo('regions','travel'); break;
       case 'dex': goDex(); break;
