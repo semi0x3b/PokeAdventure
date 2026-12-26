@@ -44,6 +44,7 @@ noscript { display: block; padding: var(--gap-l); font-size: var(--fs-l); }
   mask: none;
 }
 /* 주사위·칫솔은 이 게임용으로 새로 그린 그림(tools/draw-tool-icons.cjs) */
+.icon-move { background-image: url('../img/art/icons/move.png'); }
 .icon-dice { background-image: url('../img/art/icons/dice.png'); }
 .icon-brush { background-image: url('../img/art/icons/brush.png'); }
 .icon-home { background-image: url('../img/art/icons/home.png'); }

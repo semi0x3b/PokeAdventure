@@ -4,7 +4,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   let registration=null;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
     // 양치하는 동안에는 새로 고치지 않는다(카메라와 남은 시간이 끊긴다). 새 버전은 다음에 열 때 쓴다.
-    if(controlled&&!window.GameStorage?.pending&&!window.BrushTime?.busy())window.location.reload();
+    if(controlled&&!window.GameStorage?.pending&&!window.BrushTime?.busy()&&!window.MovePlay?.busy())window.location.reload();
     controlled=true;
   });
   // 홈 화면 앱·사파리 탭은 다시 불러오지 않고 이어 열리면 새 배포를 확인하지 않는다(1.10.2). 화면으로 돌아올 때마다 확인한다.

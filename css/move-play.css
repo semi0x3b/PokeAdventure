@@ -1,0 +1,102 @@
+/* 몸 놀이(js/move-play.js). 거울·시간 막대·끝 그림은 양치하기(css/play-tools.css)의 것을 같이 쓴다. 값은 tokens.css 만 쓴다. */
+.move-screen {
+  --berry: 72px; --friend: 84px; --head: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s));
+  position: fixed; inset: 0; box-sizing: border-box; display: grid; place-items: center;
+  height: 100vh; height: 100dvh; overflow: hidden;
+  padding: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s)) calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m));
+  background: var(--c-sky);
+}
+.move-screen[data-phase="ready"] :is(.move-play, .move-done), .move-screen:is([data-phase="opening"], [data-phase="warm"], [data-phase="play"]) :is(.move-ready, .move-done), .move-screen[data-phase="done"] :is(.move-ready, .move-play) { display: none; }
+.move-ready, .move-done {
+  position: relative; display: grid; justify-items: center; gap: var(--gap-m); box-sizing: border-box; width: min(100%, 640px); padding: var(--gap-m);
+  border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: var(--press-strong);
+}
+.move-ready h2 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.move-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-s); width: 100%; }
+.move-games button {
+  display: grid; justify-items: center; align-content: space-between; gap: 4px; min-width: 0; padding: var(--gap-s) 4px;
+  border: var(--border); border-radius: var(--r-m); background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-m); font-weight: var(--fw-heavy); line-height: 1.2; word-break: keep-all;
+}
+.move-games :is(img, svg) { width: min(100%, 110px); aspect-ratio: 1; object-fit: contain; }
+.move-games button.active { background: var(--c-gold); box-shadow: var(--press); }
+.move-games span { display: grid; place-items: center; min-height: 2.4em; }
+
+.move-play { position: absolute; inset: 0; pointer-events: none; }
+.move-time { z-index: 2; }
+.move-top { position: absolute; z-index: 2; top: calc(var(--head) + 40px); right: var(--gap-m); left: var(--gap-m); display: grid; justify-items: center; gap: var(--gap-l); }
+.move-line {
+  box-sizing: border-box; max-width: 100%; margin: 0; padding: 6px var(--gap-m);
+  border: var(--border); border-radius: var(--r-m); background: var(--c-surface); font-size: var(--fs-l); font-weight: var(--fw-heavy); text-align: center; word-break: keep-all; text-wrap: balance;
+}
+.move-line:empty { display: none; }
+.move-areas { position: absolute; inset: 0; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
+.move-area { position: relative; }
+.move-area + .move-area { border-left: 4px dashed var(--c-surface); }
+.move-field { position: absolute; top: calc(var(--head) + 34px); right: var(--gap-s); bottom: calc(var(--safe-bottom) + var(--gap-m)); left: var(--gap-s); }
+.move-berry { position: fixed; top: 0; left: 0; width: var(--berry); height: var(--berry); }
+.move-berry svg, .move-sky svg, .move-track svg { display: block; width: 100%; height: 100%; }
+.move-berry.is-got { animation: berry-got .3s ease-out forwards; }
+@keyframes berry-got { to { opacity: 0; scale: 1.8; } }
+.move-score {
+  position: absolute; bottom: calc(var(--safe-bottom) + var(--gap-m)); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: var(--gap-s); padding: 2px var(--gap-m) 2px var(--gap-s);
+  border: var(--border-strong); border-radius: var(--r-pill); background: var(--c-surface); font-size: var(--fs-xl); font-weight: var(--fw-heavy);
+}
+.move-score img { width: 52px; height: 52px; object-fit: contain; }
+.move-score.is-up { animation: score-up .3s ease-out; }
+@keyframes score-up { 50% { scale: 1.2; } }
+/* 파닥파닥: 칸 옆 줄을 따라 별까지 오른다. 몸이 오는 가운데는 비운다. */
+.move-sky { --up: 0; position: absolute; top: calc(var(--head) + 128px); right: calc(var(--safe-right) + var(--gap-s)); bottom: calc(var(--safe-bottom) + 84px); width: var(--friend); }
+.move-sky::before { content: ''; position: absolute; inset: 24px 0; width: 8px; margin: auto; border-radius: var(--r-pill); background: var(--c-surface); opacity: .8; }
+.move-sky span { position: absolute; top: 0; left: 50%; width: 56px; height: 56px; translate: -50% 0; }
+.move-sky img { position: absolute; bottom: calc(var(--up) * (100% - var(--friend))); left: 0; width: var(--friend); height: var(--friend); object-fit: contain; }
+/* 얼음 땡: 잠만보가 자는 동안 아래 길을 달린다. 테두리 색이 움직여도 되는 때를 알린다. */
+.move-sleeper { position: relative; width: 150px; height: 150px; }
+.move-sleeper[hidden] { display: none; }
+.move-sleeper img { width: 100%; height: 100%; object-fit: contain; }
+.move-sleeper b { position: absolute; top: -6px; right: -18px; padding: 0 10px; border: var(--border); border-radius: var(--r-pill); background: var(--c-surface); font-size: var(--fs-l); }
+.move-screen[data-mode="sleep"] .move-sleeper img { filter: brightness(.7); }
+.move-screen[data-mode="warn"] .move-sleeper img { animation: sleeper-stir .15s linear infinite alternate; }
+@keyframes sleeper-stir { from { rotate: -3deg; } to { rotate: 3deg; } }
+.move-screen[data-mode="look"] .move-sleeper img { scale: 1.12; }
+.move-screen[data-mode]:is([data-phase="play"])::after { content: ''; position: absolute; inset: 0; border: 10px solid var(--c-green); pointer-events: none; }
+.move-screen[data-mode="warn"][data-phase="play"]::after { border-color: var(--c-gold); }
+.move-screen[data-mode="look"][data-phase="play"]::after { border-color: var(--c-primary); }
+.move-track { --run: 0; position: absolute; right: var(--gap-l); bottom: calc(var(--safe-bottom) + var(--gap-l)); left: var(--gap-l); height: var(--friend); }
+.move-track::before { content: ''; position: absolute; right: 0; bottom: 0; left: 0; height: 14px; border: var(--border); border-radius: var(--r-pill); background: var(--c-surface); }
+.move-track span { position: absolute; right: 0; bottom: 8px; width: 52px; height: 52px; }
+.move-track img { position: absolute; z-index: 1; bottom: 6px; left: calc(var(--run) * (100% - var(--friend))); width: var(--friend); height: var(--friend); object-fit: contain; transition: left .2s linear; }
+.move-area.is-caught .move-track img { animation: sleeper-stir .1s linear 6 alternate; }
+.move-warm { position: absolute; bottom: 34%; left: 50%; display: none; width: min(60%, 260px); height: 34px; box-sizing: border-box; overflow: hidden; translate: -50% 0; border: var(--border-strong); border-radius: var(--r-pill); background: var(--c-surface); }
+.move-warm i { display: block; height: 100%; background: var(--c-gold); transform: scaleX(var(--warm, 0)); transform-origin: left; }
+.move-screen[data-phase="warm"] .move-warm { display: block; }
+.move-screen[data-phase="warm"] :is(.move-sky, .move-sleeper), .move-screen[data-phase="opening"] :is(.move-sky, .move-sleeper, .move-areas) { display: none; }
+.move-winners { display: flex; justify-content: center; gap: var(--gap-m); }
+.move-done p { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
+.move-done .brush-saved .move-winners img:not(:only-child) { width: min(34vw, 24vh, 180px); height: min(34vw, 24vh, 180px); }
+
+@media (min-width: 721px) and (min-height: 521px) {
+  .move-screen { --berry: 112px; --friend: 130px; }
+  .move-line { font-size: var(--fs-xl); }
+  .move-sleeper { width: 210px; height: 210px; }
+  .move-ready { gap: var(--gap-l); padding: var(--gap-l); }
+}
+@media (orientation: portrait) and (max-width: 720px) { .move-screen[data-players="2"] { --berry: 62px; --friend: 66px; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .move-screen { --berry: 62px; --friend: 60px; }
+  .move-ready { grid-template-columns: 1fr auto; gap: var(--gap-s) var(--gap-m); padding: var(--gap-s) var(--gap-m) 10px; }
+  .move-ready :is(h2, .move-games, .brush-note) { grid-column: 1 / -1; }
+  .move-ready h2 { font-size: var(--fs-l); }
+  .move-games button { display: flex; align-items: center; justify-content: center; }
+  .move-games :is(img, svg) { width: 52px; flex: none; }
+  .move-games span { min-height: 0; }
+  .move-time { top: calc(var(--safe-top) + 19px); right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-m)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-m)); }
+  .app-shell:has(> .play-limit-status:not([hidden])) .move-time { right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 3 * var(--gap-m)); }
+  .move-top { top: calc(var(--safe-top) + 56px); gap: var(--gap-m); }
+  .move-line { font-size: var(--fs-m); padding-block: 2px; }
+  .move-field { top: calc(var(--safe-top) + 56px); }
+  .move-sky { top: calc(var(--safe-top) + var(--touch) + var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); }
+  .move-sleeper { width: 104px; height: 104px; }
+  .move-score img { width: 40px; height: 40px; }
+  .move-done { gap: var(--gap-s); }
+}
+@media (prefers-reduced-motion: reduce) { .move-score.is-up, .move-screen[data-mode="warn"] .move-sleeper img, .move-area.is-caught .move-track img { animation: none; } }

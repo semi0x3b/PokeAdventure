@@ -7,7 +7,7 @@ import { webcrypto } from 'node:crypto';
 // 주사위 굴리기·포켓몬과 양치하기(1.20.0, lat.md/dice-and-brush-2026-12-26.md)
 const context = { window: { crypto: webcrypto } };
 vm.createContext(context);
-for (const file of ['js/data/pokemon.js', 'js/data/pokemon-colors.js', 'js/dice.js', 'js/brush.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+for (const file of ['js/data/pokemon.js', 'js/data/pokemon-colors.js', 'js/dice.js', 'js/mirror-camera.js', 'js/brush.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), context);
 const { DiceRoll: D, BrushTime: B } = context.window;
 const POKEMON = vm.runInContext('typeof POKEMON === "undefined" ? window.POKEMON : POKEMON', context);
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -134,7 +134,7 @@ test('양치: 구하는 친구는 1세대에서 전설·같이 닦는 친구·�
 });
 
 test('양치: 카메라는 영상만 요청하고, 담거나 보내는 코드가 없다', () => {
-  const code = fs.readFileSync('js/brush.js', 'utf8').replace(/\/\/.*$/gm, '');
+  const code = ['js/mirror-camera.js', 'js/brush.js'].map(file => fs.readFileSync(file, 'utf8')).join('\n').replace(/\/\/.*$/gm, '');
   assert.match(code, /getUserMedia\(\{ video: \{ facingMode: 'user' \}, audio: false \}\)/);
   assert.doesNotMatch(code, /MediaRecorder|ImageCapture|canvas|drawImage|fetch|XMLHttpRequest|sendBeacon|localStorage|toDataURL|toBlob/);
   const policy = JSON.parse(fs.readFileSync('vercel.json', 'utf8')).headers[0].headers.find(header => header.key === 'Permissions-Policy').value;

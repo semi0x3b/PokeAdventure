@@ -26,6 +26,13 @@ const brush = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><g 
 <path d="M94 44 q6 -20 20 -12 q8 -14 20 -2 q18 -4 16 14Z" fill="#8ce99a"/>
 <rect x="6" y="74" width="148" height="24" rx="12" fill="#ff6b6b"/></g>
 <g fill="#fff" stroke="${INK}" stroke-width="6"><circle cx="34" cy="42" r="15"/><circle cx="60" cy="22" r="9"/></g></svg>`;
+// 몸 놀이: 두 팔을 번쩍 든 아이와 움직임 줄.
+const move = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="${INK}" stroke-width="30"><path d="M58 88 L30 52 M102 88 L130 52"/><path d="M68 118 L56 144 M92 118 L104 144"/></g>
+<g stroke-width="15"><path d="M58 88 L30 52 M102 88 L130 52" stroke="#ffd43b"/><path d="M68 118 L56 144 M92 118 L104 144" stroke="#4dabf7"/></g></g>
+<g stroke="${INK}" stroke-width="8" stroke-linejoin="round"><rect x="52" y="74" width="56" height="52" rx="18" fill="#ffd43b"/><circle cx="80" cy="44" r="27" fill="#ffe3c2"/><path d="M53 42 Q56 15 80 15 Q104 15 107 42 Q92 30 80 32 Q66 30 53 42Z" fill="#8a5a3c"/></g>
+<g fill="${INK}"><circle cx="71" cy="48" r="4"/><circle cx="89" cy="48" r="4"/></g>
+<g fill="none" stroke="#ff6b6b" stroke-width="8" stroke-linecap="round"><path d="M10 72 Q4 56 10 40 M150 72 Q156 56 150 40"/></g></svg>`;
 (async () => {
   const browser = await chromium.launch();
   const save = async (svg, size, file) => {
@@ -38,5 +45,6 @@ const brush = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><g 
   await save(app, 192, 'img/ui-art/app-icon-192.png');
   await save(dice, 160, 'img/art/icons/dice.png');
   await save(brush, 160, 'img/art/icons/brush.png');
+  await save(move, 160, 'img/art/icons/move.png');
   await browser.close();
 })();

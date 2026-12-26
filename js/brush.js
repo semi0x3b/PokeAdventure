@@ -74,7 +74,7 @@
   function mount(container, options) {
     const { pokemon, image, sound = () => {}, read = () => {}, cry = () => {}, escape = String, reduced = () => false } = options;
     let friend = FRIENDS[0], minutes = DEFAULT_MINUTES, phase = 'ready', wantCamera = true;
-    let run = null, saved = null, stream = null, asking = 0, timer = null, lastAt = 0, shotAt = 0, sweep = 0, doneUntil = 0, wakeLock = null, destroyed = false;
+    let run = null, saved = null, timer = null, lastAt = 0, shotAt = 0, sweep = 0, doneUntil = 0, wakeLock = null, destroyed = false;
     const name = id => pokemon.find(p => p.id === id)?.name || '';
     container.innerHTML = `<section class="brush-screen" data-phase="ready">
       <video class="brush-mirror" muted autoplay playsinline aria-label="거울" hidden></video>
@@ -98,6 +98,7 @@
     </section>`;
     const root = container.querySelector('.brush-screen'), find = selector => root.querySelector(selector);
     const video = find('video'), bar = find('.brush-time'), line = find('.brush-line'), buddy = find('.brush-buddy'), germs = find('.brush-germs'), shots = find('.brush-shots'), tool = find('.brush-tool');
+    const camera = global.MirrorCamera.create(video);
     const captive = find('.brush-captive'), done = find('.brush-done');
 
     function draw() {
@@ -151,26 +152,6 @@
       buddy.classList.remove('is-cheering'); void buddy.offsetWidth; buddy.classList.add('is-cheering');
       read(text);
     }
-    function stopCamera() {
-      asking++;
-      for (const track of stream?.getTracks() || []) track.stop();
-      stream = null;
-      video.srcObject = null;
-      video.hidden = true;
-    }
-    // 허락 창이 떠 있는 사이 화면을 떠났으면 늦게 온 카메라도 바로 끈다.
-    async function startCamera() {
-      const request = ++asking;
-      let opened = null;
-      try { opened = await global.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); }
-      catch { return request === asking ? 'refused' : 'stale'; }
-      if (request !== asking || destroyed) { for (const track of opened.getTracks()) track.stop(); return 'stale'; }
-      stream = opened;
-      video.srcObject = opened;
-      video.hidden = false;
-      video.play?.()?.catch?.(() => {});
-      return 'on';
-    }
     // 양치하는 동안에는 화면을 만지지 않는다. 화면이 저절로 꺼지지 않게 부탁하고, 안 되는 기기에서는 그냥 둔다.
     async function keepAwake() {
       try { const lock = await global.navigator.wakeLock?.request('screen'); if (phase === 'running' && !destroyed) wakeLock = lock; else lock?.release(); } catch { /* 지원하지 않는 기기 */ }
@@ -196,30 +177,30 @@
       tick();
       void keepAwake();
     }
-    async function start(camera) {
+    async function start(mirror) {
       if (phase !== 'ready') return;
-      wantCamera = camera;
+      wantCamera = mirror;
       phase = 'opening';
       run = newRun(minutes);
       saved = rescue(pokemon, lastSaved);
       buddy.src = image(friend);
       captive.querySelector('img').src = image(saved);
-      line.textContent = camera ? '거울을 켜 줘!' : '';
+      line.textContent = mirror ? '거울을 켜 줘!' : '';
       sound('tap');
       draw(); drawTime(); drawZone(); moveBrush(0);
-      if (camera) {
-        const result = await startCamera();
+      if (mirror) {
+        const result = await camera.start();
         if (result === 'stale' || destroyed) return;
         if (result === 'refused') { wantCamera = false; options.notify?.('카메라를 켤 수 없어 거울 없이 시작해요.'); }
       }
-      if (document.hidden) { stopCamera(); phase = 'paused'; draw(); return; }
+      if (document.hidden) { camera.stop(); phase = 'paused'; draw(); return; }
       phase = 'running'; draw(); cheer(zoneLine(0)); resume();
     }
     function finish() {
       global.clearInterval(timer);
       phase = 'done';
       doneUntil = global.performance.now() + DONE_MS;
-      stopCamera(); allowSleep();
+      camera.stop(); allowSleep();
       shots.replaceChildren();
       lastSaved = saved;
       const { note = '', listed = false } = options.onDone?.(saved) || {};
@@ -234,11 +215,11 @@
         if (phase !== 'running') return;
         tick();
         if (phase !== 'running') return;
-        global.clearInterval(timer); stopCamera(); allowSleep(); phase = 'paused'; draw();
+        global.clearInterval(timer); camera.stop(); allowSleep(); phase = 'paused'; draw();
       } else if (phase === 'paused') {
         phase = 'opening'; draw();
-        if (wantCamera) { const result = await startCamera(); if (result === 'stale' || destroyed) return; if (result === 'refused') wantCamera = false; }
-        if (document.hidden) { stopCamera(); phase = 'paused'; draw(); return; }
+        if (wantCamera) { const result = await camera.start(); if (result === 'stale' || destroyed) return; if (result === 'refused') wantCamera = false; }
+        if (document.hidden) { camera.stop(); phase = 'paused'; draw(); return; }
         phase = 'running'; draw(); resume();
       }
     }
@@ -255,11 +236,11 @@
     const session = {
       // 놀이 시간이 끝나도 하던 양치는 마치고, 구한 친구를 본 뒤 쉰다(game.js enforcePlayLimit).
       holdsRest: () => ['opening', 'running', 'paused'].includes(phase) || phase === 'done' && global.performance.now() < doneUntil,
-      snapshot: () => ({ phase, friend, minutes, saved, left: run?.left ?? null, popped: run?.popped ?? null, zone: run?.zone ?? null, camera: Boolean(stream) }),
+      snapshot: () => ({ phase, friend, minutes, saved, left: run?.left ?? null, popped: run?.popped ?? null, zone: run?.zone ?? null, camera: camera.on() }),
       destroy() {
         destroyed = true;
         if (active === session) active = null;
-        global.clearInterval(timer); stopCamera(); allowSleep();
+        global.clearInterval(timer); camera.stop(); allowSleep();
         document.removeEventListener('visibilitychange', visibility);
       }
     };
