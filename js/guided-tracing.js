@@ -434,10 +434,18 @@
       ink.ctx.stroke();
     }
 
-    function arrow(ctx, marker) {
+    // 화살표 방향은 바로 앞 마디가 아니라 조금 앞까지 보고 정한다. 중심선 끝의 짧은 꺾임(ㄷ 첫 가로획 시작) 때문에 가로획 화살표가 비스듬히 서지 않게.
+    function heading(path, walked) {
+      const reach = Math.min(path.length, scale * 8);
+      const from = clamp(walked, 0, path.length - reach);
+      const a = at(path, from), b = at(path, from + reach);
+      return Math.atan2(b.y - a.y, b.x - a.x);
+    }
+
+    function arrow(ctx, marker, angle) {
       ctx.save();
       ctx.translate(marker.x, marker.y);
-      ctx.rotate(marker.angle);
+      ctx.rotate(angle);
       // 꺾쇠 대신 몸통이 있는 통화살표. 회전해도 체크 표시처럼 보이지 않는다.
       const size = 9;
       ctx.fillStyle = '#fff';
@@ -542,7 +550,8 @@
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 2.5;
         ctx.stroke();
-        arrow(ctx, marker);
+        const path = paths[progress.strokeIndex];
+        arrow(ctx, marker, heading(path, path.length * progress.progress));
       }
     }
 

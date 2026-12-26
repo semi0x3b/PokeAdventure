@@ -207,13 +207,13 @@
     }
   }
 
-  // 수 순서: 바로 뒤의 수·바로 앞의 수·두 수 사이의 수. 20까지는 주어진 수만큼 그림을 그린다.
+  // 수 순서: 하나 큰 수·하나 작은 수·두 수 사이의 수(「바로 앞·뒤의 수」는 아이에게 어려워 2026-12-25 에 바꿈). 20까지는 주어진 수만큼 그림을 그린다.
   for (let number = 1; number <= 99; number++) {
     const next = number + 1;
-    add('math', mathDifficulty(next), `${number} 바로 뒤의 수는 뭘까요?`, next, rankedDistractors(next, number, 1 + number % 3), {
+    add('math', mathDifficulty(next), `${number}보다 하나 큰 수는 뭘까요?`, next, rankedDistractors(next, number, 1 + number % 3), {
       kind: 'order', pattern: 'after', level: mathLevel(next), ...(number <= 20 ? ballPicture(number) : {}), hint: '하나 더 많은 수야. 하나 더 세어 보자!'
     });
-    add('math', mathDifficulty(next), `${next} 바로 앞의 수는 뭘까요?`, number, rankedDistractors(number, next, (number + 1) % 3), {
+    add('math', mathDifficulty(next), `${next}보다 하나 작은 수는 뭘까요?`, number, rankedDistractors(number, next, (number + 1) % 3), {
       kind: 'order', pattern: 'before', level: mathLevel(next), ...(next <= 20 ? ballPicture(next) : {}), hint: '하나 더 적은 수야. 하나 빼고 세어 보자!'
     });
     if (number + 2 <= 100) {
@@ -729,11 +729,11 @@
     [2, '시와 치에서 똑같이 쓰인 모음은 무엇일까요?', 'ㅣ', 'ㅡ', 'ㅏ', 'ㅓ', '두 글자에서 자음 옆이나 아래의 선을 비교해 보자!', '', 1],
     [2, '느와 스에 함께 들어 있는 모음은 무엇일까요?', 'ㅡ', 'ㅣ', 'ㅗ', 'ㅜ', '두 글자에서 자음 옆이나 아래의 선을 비교해 보자!', '', 1],
     [2, '거와 서의 모음은 무엇일까요?', 'ㅓ', 'ㅏ', 'ㅕ', 'ㅑ', '두 글자에서 자음 옆이나 아래의 선을 비교해 보자!', '', 1],
-    [3, '고의 모음을 아 모음으로 바꾸면 어느 글자일까요?', '가', '거', '구', '나', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
-    [3, '나의 모음을 오 모음으로 바꾸면 어느 글자일까요?', '노', '누', '너', '모', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
-    [3, '두의 모음을 이 모음으로 바꾸면 어느 글자일까요?', '디', '다', '두', '기', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
-    [3, '머의 모음을 우 모음으로 바꾸면 어느 글자일까요?', '무', '머', '모', '누', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
-    [3, '시의 모음을 아 모음으로 바꾸면 어느 글자일까요?', '사', '서', '소', '자', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
+    [3, '고의 모음을 ‘ㅏ’로 바꾸면 어느 글자일까요?', '가', '거', '구', '나', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
+    [3, '나의 모음을 ‘ㅗ’로 바꾸면 어느 글자일까요?', '노', '누', '너', '모', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
+    [3, '두의 모음을 ‘ㅣ’로 바꾸면 어느 글자일까요?', '디', '다', '두', '기', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
+    [3, '머의 모음을 ‘ㅜ’로 바꾸면 어느 글자일까요?', '무', '머', '모', '누', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
+    [3, '시의 모음을 ‘ㅏ’로 바꾸면 어느 글자일까요?', '사', '서', '소', '자', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
     [3, '가의 자음을 니은으로 바꾸면 어느 글자일까요?', '나', '다', '가', '노', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
     [3, '모의 자음을 비읍으로 바꾸면 어느 글자일까요?', '보', '부', '모', '포', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
     [3, '주의 자음을 치읓으로 바꾸면 어느 글자일까요?', '추', '주', '차', '쿠', '바꾸는 부분만 달라지고 나머지는 그대로인지 살펴보자!', '', 1],
@@ -1047,6 +1047,8 @@
       // 낱말 하나뿐인 visual 은 글자로 보이므로(js/learning-art.js sequenceHtml) learn: 그림 값으로 넘겨 그림만 보이게 한다(이름이 답의 실마리).
       if (visual) extra.visual = `learn:${visual}`;
       if (silentOptions) extra.silentOptions = true;
+      // 화면의 모음 글자(‘ㅣ’로)는 이름(이로)으로 읽는다.
+      if (/‘[ㅏㅗㅜㅣ]’로/.test(prompt)) extra.spoken = prompt.replace(/‘([ㅏㅗㅜㅣ])’로/, (_, vowel) => `${{ ㅏ: '아', ㅗ: '오', ㅜ: '우', ㅣ: '이' }[vowel]}로`);
       if (area === 'creative') {
         add(area, step, prompt, answer, [first, second, third], extra);
         return;
@@ -1984,7 +1986,7 @@
     for (let step = 2; others.length < 3; step++) {
       for (const value of [number - step, number + step]) if (value >= 1 && value <= 99 && others.length < 3 && !others.includes(value)) others.push(value);
     }
-    add('math', mathDifficulty(number), `${numberWithJosa(number, '은', '는')} 어떻게 읽을까요?`, nativeNumber(number), others.map(nativeNumber), {
+    add('math', mathDifficulty(number), `${numberWithJosa(number, '은', '는')} 다르게 어떻게 읽을까요?`, nativeNumber(number), others.map(nativeNumber), {
       kind: 'read', pattern: 'number-to-word', level, hint: number > 10 ? '열, 스물, 서른… 몇십부터 읽고 낱개를 붙여 보자!' : '하나, 둘, 셋… 세어 보자!'
     });
   }
@@ -2828,6 +2830,13 @@
   const NOW_SHARE = .75;
   // 3단계까지는 절반을 「그 단계에서 새로 나온 틀」에서, 4단계(20까지)부터는 전처럼 셈에서 고른다.
   const CALCULATION_STEP = 4;
+  // 창의력 낱말 문제는 틀이 달라도 같은 것을 묻는 짝이 있다(「매애 우는 동물」·「털이 복슬복슬한 동물」→ 양, 2026-12-25 「중복 문제가 꽤 나오네」).
+  // 최근 ANSWER_GAP 문제에 나온 정답은 고른 틀 안에서 피한다. 틀의 문제가 모두 걸리면 평소대로 고른다.
+  const SAME_ANSWER_PATTERNS = new Set(['riddle', 'more', 'harder', 'newer']);
+  const ANSWER_GAP = 100;
+  const answerKey = question => question && question.area === 'creative' && SAME_ANSWER_PATTERNS.has(question.pattern) ? question.answer : null;
+  let answersById = null;
+
   function pick({ area, difficulty, levels = {}, mathStep = null, count = 2, exclude = [], recentPatterns = [], review = [], random = Math.random, allowTrace = true, canListen = () => true } = {}) {
     const seenAt = new Map(exclude.map((id, index) => [id, index]));
     const oldest = list => list.reduce((best, question) => (seenAt.get(question.id) ?? -1) < (seenAt.get(best.id) ?? -1) ? question : best);
@@ -2844,8 +2853,11 @@
     const picked = [];
     const usedPatterns = new Set();
     let lastPattern = recentPatterns.at(-1);
+    answersById ||= new Map(questions.filter(answerKey).map(question => [question.id, question.answer]));
+    const answered = new Set(exclude.slice(-ANSWER_GAP).map(id => answersById.get(id)).filter(Boolean));
     const remember = question => {
       picked.push(question);
+      if (answerKey(question)) answered.add(answerKey(question));
       lastPattern = patternKey(question);
       usedPatterns.add(lastPattern);
       patternSeenAt.set(lastPattern, recentPatterns.length + picked.length - 1);
@@ -2885,7 +2897,9 @@
       const samePattern = !now.length || now.length === wholePattern.length ? wholePattern
         : random() < NOW_SHARE ? now : wholePattern.filter(question => question.step && !isNow(question));
       const fresh = samePattern.filter(question => !seenAt.has(question.id));
-      remember(fresh.length ? choose(fresh) : oldest(samePattern));
+      const unasked = fresh.filter(question => !answered.has(answerKey(question)));
+      const other = samePattern.filter(question => !answered.has(answerKey(question)));
+      remember(unasked.length ? choose(unasked) : other.length ? oldest(other) : fresh.length ? choose(fresh) : oldest(samePattern));
     }
     return picked.map(question => ({ ...question, ...(question === due ? { review: true } : {}),
       ...(borrowing && borrowedAlphabet(question) ? { borrowed: true } : {}), options: shuffle(question.options, random) }));

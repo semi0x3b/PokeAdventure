@@ -21,7 +21,15 @@ const pair = text => text.match(/\d+/g).map(Number);
 const at = step => plain(R.mathStepSettings(step));
 
 // 6세 이하 빈칸 셈에 더한 이야기·힌트 줄과 21~30 의 그림 값은 .test/math-picture-hints.test.mjs 가 본다.
-test('1.18.1 까지의 문제는 번호·글·보기·답·그림이 하나도 바뀌지 않았다', t => {
+// 아이에게 어렵거나 어색하다고 해 일부러 바꾼 문제 글(2026-12-25). 이것 말고는 그대로여야 한다.
+const reworded = text => text
+  .replace(/바로 뒤의 수는/g, '보다 하나 큰 수는').replace(/바로 앞의 수는/g, '보다 하나 작은 수는').replace(/(\d) 보다 하나/g, '$1보다 하나')
+  .replace(/([은는]) 어떻게 읽을까요/g, '$1 다르게 어떻게 읽을까요')
+  // 「모음을 이 모음으로」→ 화면은 「모음을 ‘ㅣ’로」, 읽는 말은 「모음을 이로」.
+  .replace(/("prompt":"[^"]*모음을 )([아오우이]) 모음으로/g, (_, head, name) => `${head}‘${{ 아: 'ㅏ', 오: 'ㅗ', 우: 'ㅜ', 이: 'ㅣ' }[name]}’로`)
+  .replace(/(모음을 [아오우이]) 모음으로/g, '$1로');
+
+test('1.18.1 까지의 문제는 번호·보기·답·그림이 바뀌지 않고, 글은 일부러 바꾼 것만 다르다', t => {
   let old;
   try { old = load(file => execFileSync('git', ['show', `29b5e22:${file}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })).QUESTIONS; } catch { return t.skip('git 기록 없음'); }
   const now = new Map(QUESTIONS.map(question => [question.id, question]));
@@ -29,7 +37,7 @@ test('1.18.1 까지의 문제는 번호·글·보기·답·그림이 하나도 �
     const { step, story, ...rest } = now.get(question.id);
     const before = { ...question };
     if (story) { delete rest.sumHint; delete before.sumHint; }
-    assert.equal(JSON.stringify(rest), JSON.stringify(before), question.id);
+    assert.equal(JSON.stringify(rest), reworded(JSON.stringify(before)), question.id);
   }
   const known = new Set(old.map(question => question.id));
   const added = QUESTIONS.filter(question => !known.has(question.id));
