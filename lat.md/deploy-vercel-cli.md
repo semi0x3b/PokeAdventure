@@ -1,6 +1,14 @@
-# 운영 배포 절차 (Vercel CLI, 2026-11-30 정리)
+# 운영 배포 절차 (자동 배포 2026-12-27, Vercel CLI 2026-11-30)
 
-main 에 머지해도 운영(pokemon-quiz-bay.vercel.app, Vercel 프로젝트 `pokemon-quiz`)은 자동으로 바뀌지 않는다. GitHub 에 배포 상태도 붙지 않는다. 1.4.4 부터 작업자가 머지 커밋을 Vercel CLI 로 직접 운영에 낸다.
+2026-12-27 에 Vercel 프로젝트 `pokemon-quiz` 를 GitHub `semi0x3b/PokeAdventure` 에 연결했다. **main 에 머지하면 바로 운영(pokemon-quiz-bay.vercel.app)에 나간다.** 머지가 곧 배포이므로 사용자 승인을 받고 머지한다. 다른 브랜치에 올리면 미리보기만 만들어진다.
+
+머지한 뒤 확인:
+
+1. 머지 커밋에 Vercel 상태가 성공으로 붙었는지 본다(`gh api repos/semi0x3b/PokeAdventure/commits/<커밋>/status`).
+2. 운영 `/precache-manifest.js` 의 `APP_REVISION`·`APP_VERSION` 이 그 커밋을 `node tools/build.mjs` 로 빌드한 값과 같은지 본다. 로그인하거나 기록을 만들지 않는다.
+3. 다르면 배포가 실패했거나 연결이 풀린 것이다. Vercel 의 배포 기록을 보고, 급하면 아래 CLI 로 낸다. 되돌릴 때는 Vercel 의 이전 배포로 되돌리거나 되돌리는 PR 을 머지한다.
+
+## 손으로 내기 (자동 배포가 안 될 때, Vercel 로그인 필요)
 
 1. 머지 직전 `git fetch` 로 main 을 다시 받는다. 운영의 `/precache-manifest.js` `APP_REVISION` 이 지금 main 을 `node tools/build.mjs` 로 빌드한 값과 같은지 대조한다. 다르면 아직 운영에 안 나간 머지가 있다는 뜻이니 멈추고 확인한다.
 2. PR 을 머지한다(merge commit).
