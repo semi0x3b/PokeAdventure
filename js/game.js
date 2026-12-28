@@ -616,6 +616,15 @@
   // 잠긴 처음 화면(1.13.0, 2026-12-13 세미 님 「잠금 화면은 모험 시작 누를 때 나오게, 처음 말고」): 앱을 열거나 잠기면 수첩 기록 없는 처음 화면을
   // 먼저 보여 주고, 「모험 시작」(또는 메뉴 카드)을 누를 때 수첩 고르기·비밀번호가 나온다(openNotebooks). 유휴 잠금·로그아웃·수첩 지운 뒤도 여기로 온다.
   // 화면 이름은 그대로 'locked'(위쪽 막대 숨김, css/parent-lock.css).
+  // 안드로이드 카카오톡 안 화면에는 글을 읽어 주는 기능(speechSynthesis)이 없어 문제를 읽지 못한다(1.21.2). 처음 화면에서 이 기기에 한 번만 알린다.
+  const KAKAO_NOTICE_KEY = 'poke-adventure:kakao-notice:v1';
+  function kakaoNotice() {
+    const agent = window.navigator?.userAgent || '';
+    if (!booted || window.speechSynthesis || !/KAKAOTALK/i.test(agent) || !/Android/i.test(agent) || modalRoot.firstChild || readLocal(KAKAO_NOTICE_KEY)) return;
+    writeLocal(KAKAO_NOTICE_KEY, '1');
+    const move = S.hasAccount ? '<p>여기서 만든 수첩은 설정의 「다른 기기와 같이 하기」로 옮겨 주세요.</p>' : '';
+    showModal('<h2 id="modal-title">크롬으로 열면 문제를 읽어 줘요</h2>', `<div class="parent-notes"><p>카카오톡 안에서는 문제를 소리로 읽어 주지 못해요.</p><p>카카오톡 화면 아래 점 세 개를 누르고 「다른 브라우저로 열기」를 눌러 주세요.</p>${move}</div><div class="modal-actions">${button('알겠어요', 'close-modal')}</div>`);
+  }
   function lockedScreen() {
     document.body.dataset.screen = 'locked';
     updateHeader();
@@ -625,6 +634,7 @@
     main.innerHTML = TitlePoster.render({ locked: true, entering, ambient: window.AmbientScene?.html('forest') || '' });
     placeTitleToast();
     if (!booted) main.querySelector?.('.title-scene')?.setAttribute('data-waiting', 'true');
+    kakaoNotice();
     window.Narration?.cancel();window.VoiceGuide?.cancel();window.Sfx?.setOn(false);
     document.querySelector('.gift-scene')?.remove();
     document.querySelector('#battle-speech')?.remove();
@@ -737,6 +747,7 @@
     // 메뉴 반짝 표시와 한 번만 보는 기능 소개. 소개는 아래 오늘 도장판·선물 장면이 닫히고 안내 말이 끝난 뒤에 시작한다.
     // 처음부터 다시 한 바로 뒤(잡은 포켓몬 0마리)의 처음 화면에서는 소개·오늘 도장판을 띄우지 않는다. 새 계정처럼 튜토리얼 뒤 처음 화면에서 본다.
     const beforeTutorial = Boolean(window.Tutorial?.needed(S));
+    kakaoNotice();
     window.FeatureTour?.title(booted && !beforeTutorial);
     if (!S.user || beforeTutorial || modalRoot.firstChild || document.querySelector('.gift-scene')) return;
     // 도장판은 그날 처음 도장이 찍힐 때만 저절로 띄운다(기기마다 하루 한 번). 그 밖에는 출석 카드를 눌러야 연다(2026-11-13 사용자).
