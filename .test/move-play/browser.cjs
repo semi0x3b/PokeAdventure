@@ -77,10 +77,8 @@ async function open(browser, size) {
   return page;
 }
 async function openMove(page) {
-  await page.locator('.title-menu [data-action=start]').tap();
-  await page.waitForFunction(() => document.body.dataset.screen === 'regions' && !window.SceneFX?.active);
-  await page.locator('#menu-button').tap();
-  await page.locator('.menu-grid [data-action=move]').tap();
+  // 메뉴에서 빼 두어(2026-12-28) 시험용 버튼으로 연다.
+  await page.evaluate(() => { const button = document.createElement('button'); button.dataset.action = 'move'; document.querySelector('#main').append(button); button.click(); });
   await page.waitForFunction(() => document.body.dataset.screen === 'move' && !window.SceneFX?.active);
 }
 const phase = (page, name) => page.waitForFunction(name => MovePlay.current()?.phase === name, name, { timeout: name === 'play' ? 6000 : 20000 });
@@ -164,7 +162,7 @@ async function limit(browser) {
   page = await open(browser, '390x844');
   await page.evaluate(async () => { (await GameStorage.confirmPlayLimit('4827')).start('catches', 3); });
   await page.locator('.title-menu [data-action=start]').tap(); await page.waitForFunction(() => document.body.dataset.screen === 'regions' && !window.SceneFX?.active);
-  await page.locator('#menu-button').tap(); await page.locator('.menu-grid [data-action=move]').tap();
+  await page.evaluate(() => { const button = document.createElement('button'); button.dataset.action = 'move'; document.querySelector('#main').append(button); button.click(); });
   await page.waitForFunction(() => /쉬는 날/.test(document.querySelector('#toast').textContent)); assert.equal(await page.evaluate(() => document.body.dataset.screen), 'regions');
   await page.context().close();
   return '한도 통과';

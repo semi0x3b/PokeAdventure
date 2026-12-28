@@ -65,8 +65,8 @@ body[data-screen=battle] .page-footer { display: none; }
 .go-battle *::before,
 .go-battle *::after { box-sizing: border-box; }
 :where(.go-battle) img { display: block; max-width: none; -webkit-user-drag: none; }
-@media (orientation: portrait) and (max-width: 720px) { .go-battle { --gb-ball: 150px; } }
-@media (orientation: landscape) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) { .go-battle { --gb-ball: 150px; } }
+@media (orientation: landscape) and (min-width: 500px) {
   .go-battle {
     --gb-enemy-x: 68%;
     --gb-enemy-y: 60%;
@@ -78,19 +78,19 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 /* 우리 편 포켓몬 뒷모습: 1:1 칸, 아래 22%만 잘라 머리·등이 보이게(맞힘 장면은 카메라가 당겨 더 잘리므로 트레이너보다 조금만). */
 .go-battle:has(.gb-own-pokemon) { --gb-own-h: calc(min(46%, 66vw) * var(--gb-own-near)); --gb-own-ratio: 1; --gb-own-cut: .22; }
-@media (orientation: landscape) { .go-battle:has(.gb-own-pokemon) { --gb-own-h: calc(min(70%, 40vw) * var(--gb-own-near)); } }
-@media (orientation: landscape) and (max-height: 600px) { .go-battle { --gb-ball: 120px; --gb-bar: 10px; } }
+@media (orientation: landscape) and (min-width: 500px) { .go-battle:has(.gb-own-pokemon) { --gb-own-h: calc(min(70%, 40vw) * var(--gb-own-near)); } }
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 500px) { .go-battle { --gb-ball: 120px; --gb-bar: 10px; } }
 /* HP 칸 높이(테두리·안쪽 여백·이름 한 줄·HP 한 줄·깔린 그림자). 말풍선을 HP 칸과 겹치지 않게 놓는 데 쓴다. */
 .go-battle,
 .gb-speech { --gb-status-h: calc(6px + var(--gap-s) * 2.5 + var(--fs-m) * 1.2 + var(--fs-s) * 1.2 + 4px); }
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 499px) {
   .go-battle { --gb-speech-band: calc(var(--gb-status-h) + var(--gap-s) + var(--fs-l) * 1.3 + var(--gap-s) * 4); }
 }
-@media (orientation: portrait) and (max-height: 700px) { .go-battle .gb-trace-box { min-height: 112px; } }
+@media (orientation: portrait) and (max-height: 700px), (max-width: 499px) and (max-height: 700px) { .go-battle .gb-trace-box { min-height: 112px; } }
 /* 등장(공개) 순간: HP 칸 없이 포켓몬을 화면 가운데 크게(가장 큰 포켓몬이 세로는 폭의 70%, 가로는 높이의 58%, 큰 화면은 최대치).
    여기에도 키 배율을 곱해 디그다·피카츄는 롱스톤보다 작게 나온다. */
 .go-battle[data-phase=reveal] { --gb-enemy-x: 50%; --gb-enemy-y: 72%; --gb-enemy-w: calc(min(70%, 460px) * var(--gb-enemy-size)); --gb-enemy-h: calc(48% * var(--gb-enemy-size)); }
-@media (orientation: landscape) { .go-battle[data-phase=reveal] { --gb-enemy-x: 50%; --gb-enemy-y: 88%; --gb-enemy-w: calc(64% * var(--gb-enemy-size)); --gb-enemy-h: calc(min(58%, 460px) * var(--gb-enemy-size)); } }
+@media (orientation: landscape) and (min-width: 500px) { .go-battle[data-phase=reveal] { --gb-enemy-x: 50%; --gb-enemy-y: 88%; --gb-enemy-w: calc(64% * var(--gb-enemy-size)); --gb-enemy-h: calc(min(58%, 460px) * var(--gb-enemy-size)); } }
 
 /* ── 장면과 카메라 ──
    카메라는 장면 래퍼(.gb-stage)의 transform 하나로 확대·축소한다. 초점(--cam-x/y)을 배율 --cam-s 로 키우면서
@@ -120,7 +120,7 @@ body[data-screen=battle] .page-footer { display: none; }
 .go-battle[data-region=city] .gb-stage { background-image: url('../img/battle/bg-city-landscape.webp'); }
 .go-battle[data-region=desert] .gb-stage { background-image: url('../img/battle/bg-desert-landscape.webp'); }
 .go-battle[data-region=sea] .gb-stage { background-image: url('../img/battle/bg-sea-landscape.webp'); }
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 499px) {
   .go-battle[data-region=forest] .gb-stage { background-image: url('../img/battle/bg-forest-portrait.webp'); }
   .go-battle[data-region=city] .gb-stage { background-image: url('../img/battle/bg-city-portrait.webp'); }
   .go-battle[data-region=desert] .gb-stage { background-image: url('../img/battle/bg-desert-portrait.webp'); }
@@ -193,7 +193,7 @@ body[data-screen=battle] .page-footer { display: none; }
 .go-battle[data-phase=reveal] .gb-own { opacity: 0; }
 /* 도망 화면(세로): 아래 버튼 둘이 내 쪽 자리를 덮어 귀·모자 끝만 삐져나와 보여서 내 쪽은 흐려 없앤다. 가로는 버튼 옆이라 그대로.
    버튼이 있는 끝 화면만(피격 장면도 phase 는 fled 라 :has(.gb-dock) 로 가른다). */
-@media (orientation: portrait) { .go-battle:has(> .gb-dock) .gb-own { opacity: 0; } }
+@media (orientation: portrait), (max-width: 499px) { .go-battle:has(> .gb-dock) .gb-own { opacity: 0; } }
 .go-battle:is([data-phase=capture], [data-phase=throwing], [data-phase=caught]) .gb-own { display: none; }
 
 /* ── HP 칸 ── 상대는 왼쪽 위, 우리 편은 오른쪽 아래. 등장·던지기·잡았다·도망 화면에는 없다. */
@@ -212,7 +212,7 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 .gb-status--enemy { top: calc(var(--safe-top) + var(--gap-s)); left: calc(var(--safe-left) + var(--gap-s)); }
 .gb-status--own { right: calc(var(--safe-right) + var(--gap-s)); bottom: calc(var(--safe-bottom) + var(--gap-s) + 4px); }
-@media (orientation: portrait) { .gb-status--own { width: min(300px, 44%); } }
+@media (orientation: portrait), (max-width: 499px) { .gb-status--own { width: min(300px, 44%); } }
 .go-battle:is([data-phase=reveal], [data-phase=fled]) .gb-status { opacity: 0; visibility: hidden; }
 .go-battle:is([data-phase=capture], [data-phase=throwing], [data-phase=caught]) .gb-status { display: none; }
 .gb-name {
@@ -361,14 +361,14 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 .gb-story > span { display: inline-block; }
 /* 낮은 가로 폰은 다시 듣기 버튼 오른쪽에 두어 그림 칸 높이를 지킨다. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .gb-ask-head:has(> .gb-story) { grid-template-columns: auto minmax(0, 1fr); }
   .gb-ask-head:has(> .gb-story) > .gb-area { grid-column: 1; }
   .gb-ask-head > .gb-story { grid-area: 1 / 2; text-align: left; }
   .gb-art:has(.gb-slots) { --gb-art-min: 40px; }
 }
 /* 낮은 세로 폰에서 틀린 뒤 힌트가 뜨면 이야기 글을 접는다(다시 듣기로는 그대로 들린다). */
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 499px) {
   @container gb-popup (max-height: 540px) { .gb-ask:has(.gb-hint) .gb-story { display: none; } }
 }
 /* 질문 칸은 듣기 줄을 뺀 나머지 높이를 받는다. 내용이 길면 이 칸만 스크롤한다. */
@@ -450,7 +450,7 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 .gb-card.is-trace .gb-art { --gb-art-height: clamp(72px, 42cqh, 180px); }
 /* 셈 그림은 세로 화면에서 칸을 조금 더 크게(보기는 숫자라 낮다). 큰 수 비교도 낱개가 작아지지 않게. */
-@media (orientation: portrait) { .gb-art:has(.gb-count) { --gb-art-height: clamp(110px, 78cqh, 360px); } }
+@media (orientation: portrait), (max-width: 499px) { .gb-art:has(.gb-count) { --gb-art-height: clamp(110px, 78cqh, 360px); } }
 .gb-hint {
   display: flex;
   align-items: center;
@@ -893,7 +893,7 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-build-key.is-locked { border-color: var(--c-wrong-ink); background: var(--c-wrong-bg); color: var(--c-wrong-ink); animation: gb-shake .45s ease-in-out; }
 .gb-build-key:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 3px; }
 
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .gb-card { flex-direction: row; max-width: 980px; height: 100%; max-height: 620px; }
   .gb-ask { flex: 1 1 0; }
   .gb-art { max-height: 360px; }
@@ -901,10 +901,10 @@ body[data-screen=battle] .page-footer { display: none; }
   .gb-card.is-trace .gb-choices { flex: 1.1 1 0; }
 }
 /* PC·아이패드 가로: 같은 흐름, 팝업 최대 크기만 줄여 장면과 위아래 HP 칸이 보이게. */
-@media (orientation: landscape) and (min-height: 601px) {
+@media (orientation: landscape) and (min-height: 601px) and (min-width: 500px) {
   .gb-card { max-width: 860px; max-height: min(620px, 62vh); max-height: min(620px, 62dvh); }
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 500px) {
   .gb-card { gap: var(--gap-s); padding: var(--gap-s); }
   .gb-area { width: 34px; height: 34px; }
   .gb-trace-box { min-height: 0; }
@@ -1088,7 +1088,7 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-caught-star--left { left: -22px; top: -22px; }
 .gb-caught-star--right { right: -22px; bottom: -22px; animation-delay: -.8s; }
 /* 가로 화면: 카드 왼쪽에 큰 포켓몬(높이 거의 꽉), 오른쪽에 한 줄·이름·버튼. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .gb-result-card {
     display: grid;
     /* 왼쪽 6 : 오른쪽 4. 왼쪽 칸 정가운데에 포켓몬, 오른쪽에 이름 → 멘트 → 버튼을 넉넉한 간격으로(2026-11-13 사용자). */
@@ -1107,21 +1107,21 @@ body[data-screen=battle] .page-footer { display: none; }
   /* 별은 포켓몬 쪽(왼쪽)을 피해 오른쪽 모서리 두 곳에. */
   .gb-caught-star--left { left: auto; right: -22px; top: -22px; }
 }
-@media (orientation: landscape) and (max-height: 600px) {
+@media (orientation: landscape) and (max-height: 600px) and (min-width: 500px) {
   .gb-result-card { --gb-band: 12px; row-gap: var(--gap-m); padding-top: calc(var(--gb-band) + var(--gap-s)); padding-bottom: calc(var(--gb-band) + var(--gap-s) + 4px); }
   .gb-caught-star { width: 48px; height: 48px; }
 }
 
 /* ── 폰 다듬기(2026-11-13 모바일 최적화). 세로 폰(폭 720 이하)·가로 폰(키 520 이하)만 — 태블릿·PC 는 읽지 않는다. ── */
 /* 잡았다·도망 화면의 버튼 하나는 이 화면에서 할 일 전부라 손가락이 편하게 크게(56px 이상). */
-@media (orientation: portrait) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .gb-result-actions .gb-button,
   .gb-dock .gb-button { min-width: 220px; min-height: calc(var(--touch) + var(--gap-s)); font-size: var(--fs-l); }
   .gb-result-actions .gb-button .ui-icon,
   .gb-dock .gb-button .ui-icon { width: 30px; height: 30px; }
 }
 /* 세로 잡았다 카드: 카드 안 여백에 비해 글자가 작아 보였다 → 이름은 1.6배, 「○○의 포켓몬」·축하 줄은 한 단계 크게(둘은 같은 크기·색 유지). */
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   .gb-result-card { gap: var(--gap-s); padding-left: var(--gap-m); padding-right: var(--gap-m); }
   .gb-result-name { margin: calc(var(--fs-question) * .36 + 2px) 0 calc(var(--fs-question) * .36 + var(--gap-s)); scale: 1.6; }
   .gb-result-grade,
@@ -1129,17 +1129,17 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 /* 문제창이 떠 있는 동안 내 HP 칸은 숨긴다. 가로 폰·키 작은 세로 폰은 창이 그 자리를 덮는데, 창이 페이드로 나타나는 0.5초 동안
    HP 칸이 비쳐 넷째 보기 위에 겹쳐 보였다(2026-11-13 Aside QA). 창이 닫히고 장면이 다시 그려지면 바로 보인다. */
-@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) and (max-height: 660px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px), (orientation: portrait) and (max-height: 660px), (max-width: 499px) and (max-height: 660px) {
   .go-battle:has(> .gb-popup) .gb-status--own { visibility: hidden; opacity: 0; transition: none; }
 }
 /* 글자 그림(ㄱ·가 등): 그림 칸에 자리가 남는 화면에서는 글자를 더 크게(자음·모음 하나는 글꼴에서 작게 그려진다). */
-@media (orientation: portrait) and (max-width: 720px) and (min-height: 680px) {
+@media (orientation: portrait) and (max-width: 720px) and (min-height: 680px), (max-width: 499px) and (max-width: 720px) and (min-height: 680px) {
   .gb-art { --gb-letter-size: calc(var(--fs-question) * 3.4); }
 }
 
 /* ── 태블릿·PC 다듬기(2026-11-13). 폰은 위 블록이 맡고 여기는 읽지 않는다. ── */
 /* 잡았다·도망의 「계속」 버튼이 큰 화면에서 52px·좁은 알약이라 카드·장면에 비해 너무 작았다 → 폰과 같은 크기 이상으로. */
-@media (orientation: portrait) and (min-width: 721px), (orientation: landscape) and (min-height: 521px) {
+@media (orientation: portrait) and (min-width: 721px), (orientation: landscape) and (min-height: 521px) and (min-width: 500px) {
   .gb-result-actions .gb-button,
   .gb-dock .gb-button { min-width: 240px; min-height: calc(var(--touch) + var(--gap-m)); font-size: var(--fs-xl); }
   .gb-result-actions .gb-button .ui-icon,
@@ -1158,7 +1158,7 @@ body[data-screen=battle] .page-footer { display: none; }
   /* 창이 화면 높이를 다 쓰면 아래 내 HP 칸이 창 뒤에 걸려, 창이 나타나는 동안 비쳐 보인다 → 창이 떠 있는 동안 숨긴다(폰 가로와 같은 방식). */
   .go-battle:has(> .gb-popup .gb-card.is-trace) .gb-status--own { visibility: hidden; opacity: 0; transition: none; }
 }
-@media (orientation: landscape) and (min-height: 601px) {
+@media (orientation: landscape) and (min-height: 601px) and (min-width: 500px) {
   .gb-card.is-trace { max-width: 1100px; max-height: min(760px, 86vh); max-height: min(760px, 86dvh); }
   .gb-card.is-trace .gb-choices { flex: 1.8 1 0; }
   .go-battle:has(> .gb-popup .gb-card.is-trace) .gb-status--own { visibility: hidden; opacity: 0; transition: none; }
@@ -1192,7 +1192,7 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-run-away:focus-visible { outline: 3px solid var(--c-blue); outline-offset: 2px; border-radius: 6px; }
 /* 가로 화면은 문제 칸(왼쪽)이 가운데 정렬이라 맨 위 줄이 창 가운데쯤 떠 있었다(1024×700 「어떻게 잡을까?」 y 325) → 맨 위 줄은 창 위에 붙이고,
    남는 높이는 그 아래와 마지막 줄 아래가 반씩 나눠 문제·그림은 남은 칸 가운데에 둔다. 넘치면 자동 여백이 0 이 되어 위에서부터 스크롤된다. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .gb-method-card .gb-ask > .gb-ask-head { margin-top: 0; margin-bottom: auto; }
   .gb-method-card .gb-ask > :last-child { margin-bottom: auto; }
   /* 도망가기는 왼쪽(문제) 칸 아래 모서리. 그 칸 아래에 글씨 한 줄 자리를 비워 둔다. */
@@ -1229,8 +1229,8 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-speech.info { color: var(--c-blue-press); }
 /* 말풍선은 상대 HP 칸(왼쪽 위)과 겹치지 않는다. 세로 화면은 HP 칸 바로 아래, 가로 화면은 HP 칸 오른쪽 같은 높이.
    팝업이 열려 있어도 같은 자리이고, 팝업은 그만큼 위를 비워 둔다(--gb-speech-band). */
-@media (orientation: portrait) { .gb-speech { top: calc(var(--safe-top) + var(--gap-s) * 2 + var(--gb-status-h)); } }
-@media (orientation: landscape) {
+@media (orientation: portrait), (max-width: 499px) { .gb-speech { top: calc(var(--safe-top) + var(--gap-s) * 2 + var(--gb-status-h)); } }
+@media (orientation: landscape) and (min-width: 500px) {
   .gb-speech {
     top: calc(var(--safe-top) + var(--gap-s));
     left: calc(var(--safe-left) + var(--gap-s) * 2 + min(300px, 46%));
@@ -1344,7 +1344,7 @@ body[data-screen=battle] .page-footer { display: none; }
 .gb-method-picture.is-berry { padding: 10%; }
 .gb-method-picture.is-hit { padding: 4%; }
 .gb-method-label { white-space: nowrap; }
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   /* 가로: 문제 카드처럼 왼쪽 제목·오른쪽 버튼. 버튼 둘뿐이라 카드는 내용 높이만큼(장면이 더 보이게). */
   .gb-card.gb-method-card { height: auto; }
   .gb-method-picture { width: min(100%, clamp(64px, 40cqh, 230px)); }
@@ -1360,10 +1360,10 @@ body[data-screen=battle] .page-footer { display: none; }
 /* 키 배율 눌러 쓰기: core.js bodySize(0.5~1)를 0.7~1 로(--gb-enemy-k). 키 차이는 남기되 작은 포켓몬도 크게 보인다.
    디그다 0.5 → 0.7, 피카츄 0.60 → 0.76, 1m 0.77 → 0.86, 잠만보 0.90 → 0.94, 3.5m 이상 1 그대로.
    core.js 는 배틀·내 마당이 같이 쓰므로 바꾸지 않고 여기서만 누른다. */
-@media (orientation: portrait) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .go-battle { --gb-enemy-k: calc(.7 + (var(--gb-enemy-size) - .5) * .6); }
 }
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   /* 세로 폰 상대 칸 높이 = min(화면 높이 30%, 화면 폭 50%) × 배율(393×659 피카츄 80 → 150px, 가장 큰 포켓몬 197px), 땅 58% → 62%.
      폭 50% 상한은 키 큰 폰(393×852)에서 가장 큰 포켓몬 머리가 장면 말풍선(위에서 26dvh)에 닿지 않게. 땅을 내려 큰 포켓몬도 위 HP 칸·도망치자·
      말풍선과 떨어지고, 발밑은 내 쪽 뒷모습(트레이너 모자·동료 머리)보다 위다. 공개(가운데 크게) 순간도 같은 배율. */
@@ -1375,13 +1375,13 @@ body[data-screen=battle] .page-footer { display: none; }
   .go-battle { --gb-own-near: min(1, (.7 + (var(--gb-own-size) - .5) * .6) * 1.3); }
 }
 /* 가로 폰: 상대 칸 높이 34% → 38% × 눌린 배율(734×343 피카츄 70 → 99px). 가장 큰 포켓몬도 도망치자 아래·HP 칸 오른쪽에 들어온다. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .go-battle { --gb-enemy-w: calc(32% * var(--gb-enemy-k)); --gb-enemy-h: calc(38% * var(--gb-enemy-k)); }
   .go-battle[data-phase=reveal] { --gb-enemy-w: calc(64% * var(--gb-enemy-k)); --gb-enemy-h: calc(min(58%, 460px) * var(--gb-enemy-k)); }
 }
 
 /* 가로 폰은 창을 화면 아래쪽에 두어 위쪽 상태와 말풍선 자리를 비운다. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .go-battle { --gb-speech-band: var(--gb-status-h); }
   .gb-popup { align-items: flex-end; }
   .gb-card { height: auto; max-height: 100%; }
@@ -1420,7 +1420,7 @@ body[data-screen=battle] .page-footer { display: none; }
 }
 .gb-prompt { gap: clamp(4px, calc(var(--gb-space-ratio) * min(100cqw, 100cqh)), var(--gap-m)); }
 .gb-question-card > .gb-run-away { margin: 0; padding-inline: 0; }
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 499px) {
   .go-battle:not(.gb-placement):has(.gb-question-card) {
     --gb-speech-band: calc(var(--gb-status-h) + var(--fs-l) * 1.3 + clamp(2 * var(--gap-s), 8dvh - 35px, 4 * var(--gap-s)));
   }
@@ -1442,10 +1442,10 @@ body[data-screen=battle] .page-footer { display: none; }
     .gb-art { --gb-art-min: var(--touch); }
   }
 }
-@media (orientation: portrait) and (max-height: 640px) {
+@media (orientation: portrait) and (max-height: 640px), (max-width: 499px) and (max-height: 640px) {
   .gb-speech:not(.gb-speech--scene) { font-size: var(--fs-l); }
 }
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .go-battle:not(.gb-placement):has(.gb-question-card) { --gb-speech-band: var(--gb-status-h); }
   .gb-question-card {
     max-width: clamp(860px, 80cqw, 1040px);
@@ -1458,17 +1458,17 @@ body[data-screen=battle] .page-footer { display: none; }
    「다른 마을 가기」가 아래 빨강 띠에 걸렸다(734×343 도 2px). 줄 사이 14px 칸(위아래 빈 줄 포함 넷)을 축하 줄 위아래 6px 로, 카드 위아래 안쪽 여백을
    띠 + 4px 로, 버튼은 56px(폰 기준 「56px 이상」 그대로). 포켓몬 칸은 그대로 카드 높이의 82%.
    모서리 별은 카드 밖으로 22px 나가되 화면 끝(안전 영역 + 카드 둘레 여백)까지만(안전 영역이 없는 734×343 에서 화면 모서리에 잘렸다). */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .gb-result-card { row-gap: 0; padding-top: calc(var(--gb-band) + var(--gap-s) / 2); padding-bottom: calc(var(--gb-band) + var(--gap-s)); }
   .gb-result-title { margin-block: 6px; }
   .gb-result-actions .gb-button { min-height: calc(var(--touch) + var(--gap-s) / 2); }
   .gb-caught-star--left { top: calc(min(22px, var(--safe-top) + var(--gap-s)) * -1); right: calc(min(22px, var(--safe-right) + var(--gap-s)) * -1); }
   .gb-caught-star--right { right: calc(min(22px, var(--safe-right) + var(--gap-s)) * -1); bottom: calc(min(22px, var(--safe-bottom) + var(--gap-m)) * -1); }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .gb-speech:not(.gb-speech--scene) { font-size: var(--fs-l); }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   @container gb-popup (max-height: 245px) {
     .gb-art { --gb-art-min: calc(var(--touch) - var(--gap-s) / 2); }
     .gb-art:has(.gb-count):not(:has(.gb-count-part)) { --gb-art-min: var(--touch); }

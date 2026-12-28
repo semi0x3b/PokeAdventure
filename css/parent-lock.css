@@ -10,7 +10,7 @@
 .policy-page h1 { font-size: 30px; margin: 28px 0; }
 .policy-page h2 { font-size: 23px; margin: 30px 0 12px; }
 .policy-page p, .policy-page a { font-size: 18px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; color: inherit; }
-body:is([data-screen="locked"], [data-screen="rest"]) .topbar { display: none; }
+body[data-screen="rest"] .topbar { display: none; }
 
 .play-rest {
   display: grid;
@@ -54,11 +54,11 @@ body:is([data-screen="locked"], [data-screen="rest"]) .topbar { display: none; }
 .play-rest-actions .button { padding-inline: var(--gap-s); white-space: nowrap; }
 .play-rest-form .form-error { min-height: 1.4em; color: var(--c-primary-press); }
 .play-rest-logout { justify-self: center; }
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   .play-rest-card { padding: var(--gap-m); gap: var(--gap-m); }
   .play-rest-sticker { width: calc(var(--touch) + var(--gap-m)); }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .play-rest-card {
     width: min(100%, 680px);
     grid-template-columns: repeat(2, minmax(0, 1fr));

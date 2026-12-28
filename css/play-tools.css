@@ -140,20 +140,20 @@
   .brush-line { font-size: var(--fs-xl); }
 }
 
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   .brush-friends button { width: 96px; }
   .brush-friends img { width: 68px; height: 68px; }
 }
-@media (orientation: portrait) and (max-height: 700px) {
+@media (orientation: portrait) and (max-height: 700px), (max-width: 499px) and (max-height: 700px) {
   .brush-ready { gap: var(--gap-s); padding: var(--gap-m) var(--gap-s); }
   .brush-friends img { width: 56px; height: 56px; }
 }
 /* 가로: 왼쪽은 친구와 주사위, 오른쪽은 고르는 칸. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
 }
-@media (orientation: landscape) and (min-height: 521px) {
+@media (orientation: landscape) and (min-height: 521px) and (min-width: 500px) {
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .dice-ready { grid-template-columns: 1fr auto; gap: var(--gap-s) var(--gap-m); width: min(100%, 640px); padding: var(--gap-s) var(--gap-m); }
   .dice-ready h2, .dice-players { grid-column: 1 / -1; font-size: var(--fs-l); }
   .dice-players { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -173,12 +173,12 @@
   .brush-friends button { padding: 2px; }
 }
 /* 가로에서는 입 그림과 포켓몬이 양옆, 세균이 그 사이에 온다. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .brush-germs { top: calc(var(--safe-top) + var(--touch) + 3 * var(--gap-s) + 46px); right: calc(var(--safe-right) + var(--buddy) + 2 * var(--gap-m)); bottom: calc(var(--safe-bottom) + 84px); left: calc(var(--safe-left) + var(--panel) + 2 * var(--gap-m)); }
   .brush-line { right: calc(var(--safe-right) + var(--buddy) + 2 * var(--gap-m)); bottom: calc(var(--safe-bottom) + var(--gap-m)); left: calc(var(--safe-left) + var(--panel) + 2 * var(--gap-m)); width: fit-content; margin-inline: auto; text-align: center; }
   .brush-captive { right: calc(var(--safe-right) + var(--gap-m)); left: auto; }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .brush-play { --panel: 164px; --buddy: 116px; --germ: 54px; }
   .brush-time { top: calc(var(--safe-top) + 19px); right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-m)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-m)); }
   .app-shell:has(> .play-limit-status:not([hidden])) .brush-time { right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 3 * var(--gap-m)); }
@@ -234,9 +234,9 @@
 .routine-prize { display: grid; justify-items: center; gap: var(--gap-s); text-align: center; }
 .routine-prize img { width: min(50vw, 40vh, 240px); height: min(50vw, 40vh, 240px); object-fit: contain; animation: saved-in .6s ease-out; }
 @media (min-width: 721px) { .routine-screen { --cols: 4; } }
-@media (orientation: landscape) { .routine-screen { --cols: 5; } .routine-screen > * { max-width: 1040px; } }
+@media (orientation: landscape) and (min-width: 500px) { .routine-screen { --cols: 5; } .routine-screen > * { max-width: 1040px; } }
 /* 가로에서는 탭과 제목을 위쪽 막대 줄에 둔다. */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .routine-screen header { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); }
 }
 @media (prefers-reduced-motion: reduce) { .routine-card.is-done .routine-heart, .routine-prize img { animation: none; } }

@@ -8,7 +8,7 @@
 /* 튜토리얼 화면의 알림(「제한 없음으로 새 수첩을 만들었어요!」, 1.12.3): 아래 가운데에 두면 「다음」을 가려서
    세로는 위쪽 막대 바로 아래, 가로는 피카츄가 선 왼쪽 반의 아래에 둔다. */
 body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + var(--touch) + var(--gap-l)); }
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   body[data-screen="tutorial"] #toast { top: auto; bottom: calc(var(--safe-bottom) + var(--gap-l)); left: 25%; max-width: calc(50% - 2 * var(--gap-l)); }
   /* 그림자 띠도 왼쪽 반 안에만 깔아 오른쪽 카드·「다음」을 어둡게 하지 않는다. */
   body[data-screen="tutorial"] #toast::before { width: 50vw; }
@@ -105,22 +105,22 @@ body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + 
 .tutorial-next:active { box-shadow: var(--press-down); }
 
 /* 몸통 가운데를 기준으로 투명 여백을 맞춘 그림을 칸 안에 전부 넣는다. 꼬리도 화면 안에 둔다. */
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 499px) {
   .tutorial-pikachu::after { left: 25%; width: 50%; }
 }
 /* 세로 폰: 화면 높이를 꼭 맞춰(넘치지 않게) 남는 높이만 피카츄가 쓴다. 키 작은 폰(360×640·393×695)에서
    피카츄 그림 높이만큼 칸이 늘어나 「다음」 버튼이 화면 아래로 밀려 잘리던 것(2026-11-13 모바일 점검). */
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   .tutorial-layout { height: 100vh; height: 100dvh; grid-template-rows: minmax(0, 1fr) auto auto; }
   .tutorial-pikachu, .tutorial-trio { min-height: 0; }
 }
-@media (orientation: portrait) and (max-height: 720px) {
+@media (orientation: portrait) and (max-height: 720px), (max-width: 499px) and (max-height: 720px) {
   .tutorial-layout { gap: var(--gap-m); padding-top: calc(var(--safe-top) + var(--touch) + var(--gap-s)); }
   .tutorial-card { gap: 4px; padding: var(--gap-s) var(--gap-m); }
   .tutorial-art { --icon-size: 40px; }
 }
 /* 가로 화면: 왼쪽 피카츄, 오른쪽 카드와 버튼 */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .tutorial-layout {
     max-width: 1000px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -133,7 +133,7 @@ body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + 
   .tutorial-trio { align-self: center; height: min(52vh, 400px); height: min(52dvh, 400px); max-height: none; }
 }
 /* 짧은 가로 폰(667×375 등): 위쪽 여백·그림·카드를 줄여 한 화면에 담는다. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .tutorial-layout { padding-top: calc(var(--safe-top) + var(--touch) + var(--gap-s)); padding-bottom: calc(var(--safe-bottom) + var(--gap-m)); row-gap: var(--gap-s); }
   .tutorial-pikachu { height: 64vh; height: 64dvh; }
   .tutorial-trio { height: 50vh; height: 50dvh; }
@@ -143,7 +143,7 @@ body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + 
 }
 /* 키 360px 이하 가로(사파리 가로 734×343, 2026-11-14): 카드 글씨를 한 단계씩 줄이고 위·아래 빈 줄 사이 간격을 없애 「다음」·「지금이 좋아」가
    홈 막대 위에 온전히 보인다(전에는 페이지가 17~21px 넘쳐 스크롤되고 버튼 아래 끝이 홈 막대에 닿았다). */
-@media (orientation: landscape) and (max-height: 360px) {
+@media (orientation: landscape) and (max-height: 360px) and (min-width: 500px) {
   .tutorial-layout { row-gap: 0; padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
   .tutorial-layout > .tutorial-next, .tutorial-layout > .tutorial-actions { margin-top: var(--gap-s); }
   .tutorial-art { --icon-size: 30px; }
@@ -242,7 +242,7 @@ body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + 
   font-weight: var(--fw-heavy);
 }
 /* 짧은 가로 폰: 위 여백과 사이를 줄여 그림을 조금이라도 크게. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .tutorial-pick { gap: var(--gap-s); padding-top: calc(var(--safe-top) + var(--gap-s)); padding-bottom: calc(var(--safe-bottom) + var(--gap-m)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -270,7 +270,7 @@ body[data-screen="tutorial"] #toast { bottom: auto; top: calc(var(--safe-top) + 
 }
 .tutorial-age small { font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-ink-soft); }
 .tutorial-age:active { transform: translateY(3px); box-shadow: var(--press-down); }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .tutorial-ages { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(100%, 860px, 150vh); width: min(100%, 860px, 150dvh); }
 }
 /* 시작 단계·진단 결과는 왼쪽 위 「처음 화면」만 둔다(1.12.3). ☰ 칸은 눌러도 이 화면으로 돌아오니 두지 않는다. */
@@ -330,10 +330,10 @@ body[data-screen="placement"] .topbar, body[data-screen="placementResult"]:not(:
 .placement-ages .subject-age button { width: var(--touch); height: var(--touch); }
 .placement-ages .subject-age output { font-size: var(--fs-xl); }
 .placement-ages .subject-age-name { font-size: var(--fs-m); }
-@media (orientation: landscape) { .placement-ages { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 640px); } }
+@media (orientation: landscape) and (min-width: 500px) { .placement-ages { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 640px); } }
 /* 세로 화면(폰·아이패드)은 한 줄에 과목 하나(두 칸이면 폰에서 「창의력」 이름이 + 에 겹치고, 아이패드 세로는 설정 창 규칙이 네 칸으로 누른다). */
-@media (orientation: portrait) { .placement-ages { grid-template-columns: minmax(0, 1fr); width: min(100%, 340px); } }
+@media (orientation: portrait), (max-width: 499px) { .placement-ages { grid-template-columns: minmax(0, 1fr); width: min(100%, 340px); } }
 /* 낮은 가로 폰(667×331·734×343): 두 버튼을 세로로 쌓으면 제목과 「바꾸지 않기」가 화면 밖으로 잘린다. 나란히 둔다(1.19.0). */
-@media (orientation: landscape) and (max-height: 360px) {
+@media (orientation: landscape) and (max-height: 360px) and (min-width: 500px) {
   [data-guide="placement"] .tutorial-actions:has(> :nth-child(2)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-m); width: min(100%, 560px); max-width: none; }
 }

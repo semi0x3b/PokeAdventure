@@ -91,7 +91,8 @@ def toast_flow(browser, url, size, shots, tag, fixed):
     long_open = toast_check(page, size, '열린 처음 화면·두 줄 알림', fixed) if fixed else page.evaluate(TOAST_OVERLAP)
     shots[tag + 'title-long'] = toast_shot(page)
     # 설정 창이 떠 있을 때의 알림(너무 큰 백업 파일을 고르면 뜨는 글)은 포켓몬 자리가 창에 가려 있으니 이전과 같은 자리여야 한다.
-    page.locator('.settings-button').click()
+    page.locator('#menu-button').click()
+    page.locator('.menu-grid [data-action=settings]').click()
     with page.expect_file_chooser() as chooser:
         page.locator('[data-action=backup-import]').click()
     chooser.value.set_files({'name': 'big.json', 'mimeType': 'application/json', 'buffer': b' ' * (1024 * 1024 + 1)})
@@ -100,7 +101,8 @@ def toast_flow(browser, url, size, shots, tag, fixed):
     over_modal = page.evaluate(TOAST_OVERLAP)['box']
     page.locator('.modal [data-action=close-modal]').first.click()
     # 처음부터 다시 하기 → 「처음부터 다시 시작해요!」
-    page.locator('.settings-button').click()
+    page.locator('#menu-button').click()
+    page.locator('.menu-grid [data-action=settings]').click()
     page.locator('.modal--settings details[data-group=notebook] summary').click()
     page.locator('[data-action=reset-open]').click()
     page.locator('#reset-form [name=pin]').fill(mn.PIN)
@@ -156,7 +158,8 @@ def icon_sources(browser, url, size):
     found['수첩을 연 뒤 화면'] = page.evaluate(ICON_SOURCES)
     mn.home(page)
     found['열린 처음 화면'] = page.evaluate(ICON_SOURCES)
-    page.locator('.settings-button').click()
+    page.locator('#menu-button').click()
+    page.locator('.menu-grid [data-action=settings]').click()
     page.locator('.modal--settings').wait_for()
     page.evaluate("() => document.querySelectorAll('.modal--settings details').forEach(group => { group.open = true; })")
     found['설정(모두 펼침)'] = page.evaluate(ICON_SOURCES)

@@ -281,7 +281,7 @@ body[data-screen="dex"] { background: var(--c-sky); }
   .dex-tools .name-search { flex-basis: 100%; }
 }
 /* 짧은 가로 폰(844×390 등): 제목 자리를 줄이고 수첩을 화면 높이에 맞춘다. 친구 칸도 낮게. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .dex-screen { --book-top: calc(var(--safe-top) + var(--gap-s) + var(--touch) - 8px); }
   .dex-book-title { visibility: hidden; min-height: calc(var(--touch) - 8px); }
   .dex-book { margin-top: 0; padding: 56px 8px 8px; }
@@ -299,7 +299,7 @@ body[data-screen="dex"] { background: var(--c-sky); }
 
 /* ---------- 폰 세로(주 화면): 위쪽을 스프링으로 묶은 수첩을 한 쪽씩 본다. 목록 쪽(data-page=list)에서 칸을 누르면 오른쪽 쪽으로 넘기고,
    엄지 닿는 아래 「목록으로」로 돌아온다. 색인 탭은 표지 위로 꽂힌다. ---------- */
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   .dex-screen { padding-left: calc(var(--safe-left) + 12px); padding-right: calc(var(--safe-right) + 12px); }
   /* 폰: 세대 인덱스 탭은 위(수첩 밖), 스프링은 왼쪽. 「도감·친구」 색인은 없다(친구는 맨 위 친구 줄, 잡은 것은 「친구들만」, 2026-11-29 사용자 「아래 탭 없애도될거같음」).
      닫기(X)도 없다 — 왼쪽 위 「이전」과 같은 일(2026-11-29 사용자 「엑스는 왜 있어?」). 수첩 위 여백에 탭 자리(46)를 더한다. */
@@ -428,7 +428,7 @@ body[data-screen="dex"] { background: var(--c-sky); }
    찾는 동안에는 창을 위쪽에 붙인다 — 결과가 줄어 창이 낮아져도 찾기 칸이 제자리에 있고, 키보드가 올라오면 그 위 공간만 쓴다. */
 .modal-backdrop:has(.party-picker) { padding-bottom: calc(var(--safe-bottom) + var(--gap-m) + var(--keyboard, 0px)); }
 .modal-backdrop:has(.name-search input:focus), .modal-backdrop:has(.name-search input:not(:placeholder-shown)) { align-items: start; }
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   .modal-header:has(.name-search) { flex-wrap: wrap; row-gap: var(--gap-s); }
   .modal-header .name-search { order: 1; flex-basis: 100%; }
 }
@@ -482,7 +482,7 @@ body[data-screen="dex"] { background: var(--c-sky); }
 .dex-hint-ball small { display: block; font-size: var(--fs-s); color: var(--c-ink-soft); }
 .dex-hint > .dex-hint-go { grid-column: 1 / -1; width: 100%; }
 /* 낮은 가로 폰(667×331): 「모험하러 가기」가 창 아래로 잘리지 않게 그림과 간격을 줄인다. */
-@media (orientation: landscape) and (max-height: 360px) {
+@media (orientation: landscape) and (max-height: 360px) and (min-width: 500px) {
   .dex-hint { row-gap: var(--gap-s); }
   .dex-hint-silhouette { height: 72px; }
   .dex-hint-region img { height: 36px; }

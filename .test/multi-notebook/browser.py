@@ -130,7 +130,8 @@ def home(page):
 
 
 def open_settings_notebook(page):
-    page.locator('.settings-button').click()
+    page.locator('#menu-button').click()
+    page.locator('.menu-grid [data-action=settings]').click()
     page.locator('.modal--settings details[data-group=notebook] summary').click()
     page.locator('[data-action=notebook-remove-open]').wait_for()
 
@@ -311,7 +312,8 @@ def old_record_flow(browser, old, new, size, shots):
     page.locator('#auth-form [type=submit]').click()
     choose_limit(page)
     page.locator('.title-menu').wait_for()
-    page.locator('.settings-button').click()
+    page.locator('#menu-button').click()
+    page.locator('.menu-grid [data-action=settings]').click()
     page.locator('.modal--settings details[data-group=notebook] summary').click()
     page.wait_for_timeout(300)
     shots['old-settings'] = shot(page)
@@ -466,7 +468,8 @@ def lock_flow(browser, new, size, shots):
     home(page)
     # 날짜가 바뀌어 저절로 뜬 오늘 도장판.
     page.locator('.modal--stamps [data-action=close-modal]').click()
-    page.locator('.settings-button').click()
+    page.locator('#menu-button').click()
+    page.locator('.menu-grid [data-action=settings]').click()
     page.locator('.modal--settings details[data-group=notebook] summary').click()
     page.locator('.modal--settings [data-action=logout]').click()
     locked(page)

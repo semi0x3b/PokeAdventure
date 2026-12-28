@@ -181,9 +181,7 @@ noscript { display: block; padding: var(--gap-l); font-size: var(--fs-l); }
 /* 위쪽 막대는 모든 화면에서 같다(2026-11-29 사용자 「왼쪽은 이전, 오른쪽에는 햄버거로 각 기능으로」): 왼쪽 「이전」, 오른쪽 「☰」 하나.
    처음 화면은 이전이 없어 왼쪽 자리를 비운다(자리는 남겨 ☰ 가 움직이지 않게). 버튼은 네모에 가까운 둥근 사각(사용자 기준). */
 :root { --corner-pill: var(--touch); }
-body[data-screen="title"] .home-button { visibility: hidden; }
-/* 처음 화면 오른쪽 위는 ☰ 대신 「설정」 하나(같은 자리·크기). 다른 화면은 ☰. */
-body[data-screen="title"] .menu-button, body:not([data-screen="title"]) .settings-button { display: none; }
+body:is([data-screen="title"], [data-screen="locked"]) .home-button { visibility: hidden; }
 body[data-screen="battle"] .topbar { display: none; }
 .menu-bars { display: grid; gap: 5px; width: 26px; }
 .menu-bars i { display: block; height: 4px; border-radius: 2px; background: var(--c-surface); box-shadow: 0 0 0 1.5px var(--c-ink); }
@@ -288,8 +286,8 @@ body[data-screen="battle"] .play-limit-status:not([hidden]) ~ .tutorial-skip {
 }
 .menu-tile:active { transform: translateY(3px); box-shadow: var(--press-down); }
 /* 낮은 가로 폰: 칸이 여덟 개까지 늘어 두 줄 네 칸으로 스크롤 없이 보인다(1.20.0). */
-@media (orientation: portrait), (min-height: 521px) { .menu-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
-@media (orientation: landscape) and (max-height: 520px) { .menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .menu-tile { font-size: var(--fs-m); } }
+@media (orientation: portrait), (max-width: 499px), (min-height: 521px) { .menu-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) { .menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .menu-tile { font-size: var(--fs-m); } }
 
 /* 화면 위쪽 가운데 제목: 양쪽 모서리 버튼 사이에 놓는다. */
 .screen-title, .dex-header, .wordbook-header {
@@ -365,7 +363,7 @@ body:is([data-screen="title"], [data-screen="locked"]) #toast {
   pointer-events: none;
 }
 /* 가로 처음 화면은 포켓몬이 오른쪽 칸이라 그림자 띠도 그 칸 폭만(왼쪽 메뉴를 어둡게 덮지 않게). */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   body:is([data-screen="title"], [data-screen="locked"]) #toast::before { width: var(--title-toast-width, 100vw); }
 }
 
@@ -515,7 +513,7 @@ body:is([data-screen="title"], [data-screen="locked"]) #toast {
 .sync-help, .sync-privacy { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--c-ink-soft); line-height: 1.45; }
 .sync-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s); }
 .reset-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-s); margin-top: var(--gap-s); }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .reset-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -557,7 +555,7 @@ body:is([data-screen="title"], [data-screen="locked"]) #toast {
 .record-actions .button { --icon-size: 24px; min-width: 0; padding: 4px var(--gap-s); font-size: var(--fs-m); border-radius: var(--r-s); }
 /* 가로 화면과 아이패드 세로(폭 721 이상): 설정 창을 넓히고 항목을 두 열로 놓아 내리지 않아도 되게 한다. 제목과 계정·출처 줄은 두 열을 가로지른다.
    과목별 나이 칸은 네 칸을 한 줄에. */
-@media (orientation: landscape), (orientation: portrait) and (min-width: 721px) {
+@media (orientation: landscape) and (min-width: 500px), (orientation: portrait) and (min-width: 721px) {
   .subject-ages { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .modal--settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--gap-l); align-items: start; width: min(100%, 760px); }
   .modal--settings > .modal-header, .modal--settings > .setting-footer { grid-column: 1 / -1; }
@@ -936,7 +934,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 
 /* ---------- 타이틀·지역·창의 화면 크기별 배치 ---------- */
 /* 작은 세로 폰(360×640 등) */
-@media (orientation: portrait) and (max-height: 720px) {
+@media (orientation: portrait) and (max-height: 720px), (max-width: 499px) and (max-height: 720px) {
   .title-layout { gap: var(--gap-s); }
   .title-logo { max-height: 15vh; max-height: 15dvh; }
   .title-layout { grid-template-rows: auto minmax(100px, 1fr) auto auto; }
@@ -950,11 +948,11 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .modal-header { margin-bottom: var(--gap-s); }
   .modal--form .form-help { display: none; }
 }
-@media (orientation: portrait) and (max-width: 480px) {
+@media (orientation: portrait) and (max-width: 480px), (max-width: 499px) and (max-width: 480px) {
   .screen-title { font-size: var(--fs-l); }
 }
 /* 가로 화면: 왼쪽에 로고·메뉴·출석, 오른쪽 넓은 땅에 포켓몬 */
-@media (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 500px) {
   .title-layout {
     max-width: 1180px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
@@ -974,14 +972,14 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .region-pokemon { bottom: 30%; height: 34%; }
 }
 /* 넓은 가로 화면(태블릿·컴퓨터): 땅이 넓어 포켓몬이 너무 커지지 않게 줄이고, 앞줄을 바닥에서 띄운다. 줄 간격은 앞뒤 같게. */
-@media (orientation: landscape) and (min-height: 600px) {
+@media (orientation: landscape) and (min-height: 600px) and (min-width: 500px) {
   .title-pokemon--squirtle { --x: 33%; --ground: 31%; --size: 37%; }
   .title-pokemon--charmander { --x: 67%; --ground: 31%; --size: 37%; }
   .title-pokemon--pikachu { --x: 26%; --ground: 9%; --size: 43%; }
   .title-pokemon--bulbasaur { --x: 62%; --ground: 9%; --size: 39%; }
 }
 /* 짧은 가로 폰(667×375, 844×390): 메뉴 넷을 한 줄로, 도장판은 한 줄로, 로그인은 숫자판을 오른쪽에 */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .title-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); row-gap: var(--gap-s); padding-top: calc(var(--safe-top) + var(--gap-s)); padding-bottom: calc(var(--safe-bottom) + var(--gap-m)); }
   .title-logo { max-height: 32vh; max-height: 32dvh; }
   /* 로그인해서 이름 칸이 생기면 로고를 조금 줄여 한 화면에 담는다. */
@@ -1044,13 +1042,13 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 
 /* ---------- 화면 크기별 ---------- */
 /* 작은 세로 폰(360×640 등): 간격을 줄인다. */
-@media (orientation: portrait) and (max-height: 720px) {
+@media (orientation: portrait) and (max-height: 720px), (max-width: 499px) and (max-height: 720px) {
   .title-layout { gap: var(--gap-s); }
   .title-logo { max-height: 19vh; max-height: 19dvh; }
 }
 
 /* 짧은 가로 폰: 도장판 창·지역·글자 쓰기. 타이틀·로그인 배치는 위 블록 한 곳에서 정한다. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .stamp-badges { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   .stamp-badge img { max-width: 64px; }
   .regions { grid-auto-rows: minmax(0, 1fr); }
@@ -1059,7 +1057,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 }
 
 /* ---------- 폰 세로 다듬기(2026-11-13 모바일 최적화). PC(가로)는 이 블록을 읽지 않는다. ---------- */
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   /* 설정: 창 여백을 줄이고, 켜기·끄기·쉬움·도전처럼 둘 중 하나인 줄은 제목 옆에 버튼을 둔다.
      여럿 중 고르는 줄은 버튼 안 여백을 줄여 한 줄에 셋~넷씩 채운다(덜 내려가도 되게). */
   .modal--settings { padding: var(--gap-m); }
@@ -1078,7 +1076,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .gift-scene.revealed .gift-pokemon { width: min(80vw, 42vh, 340px); width: min(80vw, 42dvh, 340px); }
 }
 /* ---------- 폰 설정 창(세로 390×844·가로 844×390) ---------- */
-@media (orientation: portrait) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   /* 과목별 나이 화면(2026-12-02): 폰(세로·가로) 한 화면에 다 들어가게 — 나이 칩은 제목 옆, 문제 종류·기록 지키기는 그림 위 글자 칸 한 줄씩,
      과목별 칸은 두 칸씩(이름 위, − 나이 + 아래). 펼치면 요약 줄은 칸과 같은 말이라 숨긴다. */
   .modal--settings .setting-row--age { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--gap-m); }
@@ -1092,16 +1090,16 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .subject-ages { padding: 6px 0 8px; }
 }
 /* 키 작은 세로 폰(360×640·393×695): 가장 큰 「모험 시작」은 손가락이 편한 56px 이상으로 둔다. */
-@media (orientation: portrait) and (max-height: 720px) {
+@media (orientation: portrait) and (max-height: 720px), (max-width: 499px) and (max-height: 720px) {
   .menu-card--start { min-height: calc(var(--touch) + var(--gap-s)); }
 }
 /* 폭 좁은 세로 폰(360)·작은 가로 폰(667): 지역 카드 「새 포켓몬 N마리」가 두 줄로 갈리지 않게 한 단계 작은 글씨. */
-@media (orientation: portrait) and (max-width: 380px), (orientation: landscape) and (max-height: 520px) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 380px), (max-width: 499px) and (max-width: 380px), (orientation: landscape) and (max-height: 520px) and (max-width: 720px) and (min-width: 500px) {
   .region-label span { font-size: var(--fs-s); }
 }
 
 /* ---------- 폰 가로 다듬기(667×375·844×390·932×430). 키가 520px 이하인 가로 화면만 — 태블릿·PC 는 읽지 않는다. ---------- */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   /* 처음 화면: 왼쪽 칸을 넓혀 「모험 시작」을 한 줄 전체 큰 버튼으로, 도감·글자 쓰기·내 마당은 그 아래 세 칸(글씨 한 단계 크게).
      트레이너 이름 칸은 한 단계 작은 글씨로 줄여 로고 크기를 지킨다. */
   .title-layout { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
@@ -1115,10 +1113,10 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .menu-card--start .ui-icon { --icon-size: 34px; }
 }
 /* 가장 낮은 가로 폰(667×375 등): 이름 칸이 있는 처음 화면이 11px 넘쳐 로고만 조금 줄인다. */
-@media (orientation: landscape) and (max-height: 400px) {
+@media (orientation: landscape) and (max-height: 400px) and (min-width: 500px) {
   .title-heading:has(.title-trainer) .title-logo { max-height: 20vh; max-height: 20dvh; }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   /* 가로 폰은 창 안쪽 여백이 --gap-m 이라(위 블록) 위에 붙는 제목 줄(.modal-header 음수 여백)도 같은 값으로 맞춘다. */
   .modal-header { top: calc(var(--gap-m) * -1); margin: calc(var(--gap-m) * -1) calc(var(--gap-m) * -1) var(--gap-s); padding: var(--gap-m) var(--gap-m) var(--gap-s); }
   /* 설정: 두 열은 그대로 두고, 둘 중 하나인 줄(켜기·끄기, 쉬움·도전)은 제목 옆에 버튼을 둔다.
@@ -1161,7 +1159,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 }
 /* 작은 가로 폰(667×331, 아이폰 SE): 제목 줄에 캐릭터·소리까지 넣으면 이름이 버튼에 가리고 문제 종류 글자가 칸을 넘쳤다(1.19.0 에서 고침).
    첫 줄 제목·소리·닫기, 둘째 줄 캐릭터·나이, 셋째 줄 문제 종류 다섯 칸을 창 폭 전체에. 나이 안내 한 줄은 자리가 없어 숨긴다. */
-@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) and (min-width: 500px) {
   .modal--settings { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto; }
   .modal--settings .settings-heading { justify-self: start; }
   .modal--settings > .modal-header > .close-button { grid-area: 1 / 3; }
@@ -1176,7 +1174,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 }
 /* 가로 아이패드(미니 1024×768, 사파리 1024×708): 문제 종류가 두 줄이면 아래 묶음을 펼쳤을 때 창이 스크롤된다. 폰처럼 그림 위·글자 아래 다섯 칸
    한 줄로 하고 줄 사이를 줄여, 과목별이나 수첩·안내를 하나씩 펼쳐도 한 화면에 들게 한다. */
-@media (orientation: landscape) and (min-height: 521px) and (max-height: 840px) {
+@media (orientation: landscape) and (min-height: 521px) and (max-height: 840px) and (min-width: 500px) {
   .modal--settings { padding-block: var(--gap-m); }
   .modal--settings > .modal-header { top: calc(var(--gap-m) * -1); margin-top: calc(var(--gap-m) * -1); padding-top: var(--gap-m); }
   .modal--settings .setting-row { padding: var(--gap-s) 0; }
@@ -1192,7 +1190,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
    패드에서 좋은 배치는 그대로 두고 키(343~393px)에 맞게 줄이기만 한다. 키 520px 이하 가로 폰 전체:
    - 처음 화면: 위·아래 빈 줄 사이의 줄 간격을 없애(위 블록 row-gap 이 빈 줄에도 붙어 16px 를 더 먹었다) 가운데로 모은다 — 852×393·844×390 에서 2~5px 넘쳐 스크롤되던 것.
    - 창: 위아래 바깥 여백을 --gap-s 로(852×393 가입 창이 13px 스크롤되던 것), 가입 창 줄 사이를 6px 로. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .title-layout { row-gap: 0; }
   .title-layout > .title-menu, .title-layout > .stamp-card { margin-top: var(--gap-s); }
   .modal-backdrop { padding-top: calc(var(--safe-top) + var(--gap-s)); padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
@@ -1203,7 +1201,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
    - 창: 안쪽 위 여백을 --gap-s 로(붙는 제목 줄 음수 여백도 같은 값).
    - 가입·로그인: 탭·이름 칸 44px, 숫자판 칸 46px(「이름」·칸·「저장」 한 줄은 모든 크기 공통) — 「내 수첩 만들기」가 스크롤 없이 보인다(전에는 창을 내려야 보였다).
    - 처음부터 다시 하기 확인 창: 줄 사이 6px(13px 스크롤되던 것). */
-@media (orientation: landscape) and (max-height: 360px) {
+@media (orientation: landscape) and (max-height: 360px) and (min-width: 500px) {
   .title-layout { padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
   .title-heading { gap: 4px; }
   .title-heading:has(.title-trainer) .title-logo { max-height: 21vh; max-height: 21dvh; }
@@ -1256,7 +1254,7 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .region-label span { font-size: var(--fs-l); }
 }
 /* 태블릿·PC 선물 장면: 「신난다!」 버튼이 화면 폭 절반(최대 960px)으로 얇고 길게 늘어나 있었다 → 넉넉한 크기로 고정, 포켓몬은 화면에 맞춰 더 크게. */
-@media (orientation: portrait) and (min-width: 721px), (orientation: landscape) and (min-height: 521px) {
+@media (orientation: portrait) and (min-width: 721px), (orientation: landscape) and (min-height: 521px) and (min-width: 500px) {
   .gift-scene.revealed > .button { min-width: min(100%, 360px); min-height: calc(var(--touch) + var(--gap-m)); font-size: var(--fs-xl); }
   .gift-scene.revealed .gift-pokemon, .gift-scene::after { width: min(52vmin, 460px); }
 }
@@ -1265,4 +1263,4 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 .corner-pill { padding: 0; gap: 0; }
 .corner-pill-label { display: none; }
 .home-button { background: var(--c-blue); }
-.menu-button, .settings-button { background: var(--c-purple); }
+.menu-button { background: var(--c-purple); }

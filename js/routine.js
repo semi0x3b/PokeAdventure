@@ -125,7 +125,7 @@
       const list = planned(record, slot, at.day), done = checked(record, slot, at.date);
       const cards = list.map((task, index) => {
         const on = done.includes(task.id);
-        return `<div class="routine-card${on ? ' is-done' : ''}"><button type="button" data-routine-check="${task.id}" aria-pressed="${on}"><b>${index + 1}</b>${picture(task)}<span>${escape(task.name)}</span>${heart}</button>${task.id === 'brush' && !on ? '<button type="button" class="button small" data-action="brush">포켓몬이랑</button>' : ''}</div>`;
+        return `<div class="routine-card${on ? ' is-done' : ''}"><button type="button" data-routine-check="${task.id}" aria-pressed="${on}"><b>${index + 1}</b>${picture(task)}<span>${escape(task.name)}</span>${heart}</button></div>`;
       }).join('');
       root.innerHTML = `<header>${tabs()}<h1>${DAYS[at.day]}요일 ${SLOTS[slot]} 할 일</h1></header>
         ${list.length ? `<div class="routine-cards">${cards}</div>` : `<p class="routine-empty">${SLOTS[slot]} 할 일이 없어요.</p>`}

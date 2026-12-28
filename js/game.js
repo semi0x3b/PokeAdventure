@@ -119,12 +119,17 @@
     ['practice', '오늘의 연습', 'play', '--c-gold', ['practice']],
     ['routine', '오늘 할 일', 'done', '--c-green', ['routine']],
     ['dice', '주사위', 'dice', '--c-primary', ['dice']],
-    ['brush', '양치하기', 'brush', '--c-blue', ['brush']],
-    ['move', '몸 놀이', 'move', '--c-green', ['move']],
+    // 양치하기('brush')·몸 놀이('move')는 메뉴에서 빼 두었다(2026-12-28 사용자 「일단 빼놔 메뉴에서」). 화면 코드는 남아 있다.
     ['settings', '설정', 'settings', '--c-purple', []]
   ];
+  function openDice() { void travelTo('dice', 'travel', '주사위를 굴리자!'); }
+  function openRoutine() { void travelTo('routine', 'travel', '오늘 할 일을 해 보자!'); }
   function menuModal() {
+    const locked = sessionLocked || !S.user;
+    // 처음 화면: 카드로 이미 있는 곳은 뺀다. 수첩을 열기 전에는 설정도 없다.
+    const onTitle = action => screen === 'title' && Boolean(main.querySelector(`.title-menu [data-action="${action === 'regions' ? 'start' : action}"]`));
     const tiles = MENU_ITEMS
+      .filter(([action]) => !onTitle(action) && !(locked && ['regions', 'practice', 'settings'].includes(action)))
       .filter(([action]) => (action !== 'practice' || S.state.caught.length === POKEMON.length) &&
         !(action === 'regions' && screen === 'yard' && main.querySelector('.yard-empty:not([hidden]) [data-action="regions"]')))
       .filter(([, , , , screens]) => !screens.includes(screen) && !(screens.length && screens[0] === backDestination()))
@@ -255,7 +260,7 @@
   // 소리·음악·계정·저장 상태는 모두 ☰ 안 설정 창에서 바꾸고 본다.
   function updateHeader() {
     const topbar = document.querySelector('.topbar');
-    if (topbar) topbar.hidden = sessionLocked || !S.user || screen === 'rest';
+    if (topbar) topbar.hidden = screen === 'rest';
     const skip = document.querySelector('#tutorial-skip');
     if (skip) skip.hidden = !canSkipTutorial();
     // 왼쪽 위 버튼: 처음 화면으로 가면 집 아이콘, 한 단계 뒤로 가면 화살표(몬스터볼은 뒤로 가기로 알아보기 어려웠다, 2026-11-13 사용자).
@@ -2082,7 +2087,7 @@
       const found = caught.has(p.id);
       const badge = found && p.id === newBadgeId ? '<span class="dex-new">NEW</span>' : '';
       const selected = found && p.id === dexSelected;
-      return `<button class="dex-entry${found ? '' : ' unknown'}${selected ? ' is-selected' : ''}" style="--i:${index}" data-grade="${R.grade(p)}" data-pokemon="${p.id}" aria-label="${found ? `${escape(p.name)} 자세히 보기` : `${p.id}번 아직 만나지 못한 포켓몬`}"${found ? ` aria-pressed="${selected}"` : ''}><span class="dex-number" aria-hidden="true">${String(p.id).padStart(3,'0')}</span><img class="${found ? '' : 'silhouette'}" src="${pokemonImage(p,true)}" srcset="${pokemonImage(p,true)} 128w, ${pokemonImage(p)} 360w" sizes="140px" alt="" loading="lazy" draggable="false"><strong aria-hidden="true">${found ? escape(p.name) : '???'}</strong>${badge}</button>`;
+      return `<button class="dex-entry${found ? '' : ' unknown'}${selected ? ' is-selected' : ''}" style="--i:${index}" data-grade="${R.grade(p)}" data-pokemon="${p.id}" aria-label="${found ? `${escape(p.name)} 자세히 보기` : `${p.id}번 아직 만나지 못한 포켓몬`}"${found ? ` aria-pressed="${selected}"` : ''}><span class="dex-number" aria-hidden="true">${String(p.id).padStart(3,'0')}</span><img class="${found ? '' : 'silhouette'}" src="${pokemonImage(p,true)}" alt="" loading="lazy" draggable="false"><strong aria-hidden="true">${found ? escape(p.name) : '???'}</strong>${badge}</button>`;
     }).join('');
   }
   // 이름을 치는 동안: 찾기 칸은 건드리지 않고 목록과 세대 탭 표시만 맞춘다.
@@ -3686,7 +3691,7 @@
   }, true);
   document.addEventListener('click', async event => {
     if (sessionLocked || !S.user) {
-      const allowed = ['start','dex','wordbook','yard','account','notebook-open','notebook-typed','notebook-new','close-modal','legal','install-help'];
+      const allowed = ['menu','routine','dice','start','dex','wordbook','yard','account','notebook-open','notebook-typed','notebook-new','close-modal','legal','install-help'];
       if (!allowed.includes(event.target.closest('[data-action]')?.dataset.action)) return;
     }
     document.querySelector('#toast').classList.remove('visible');
@@ -3791,7 +3796,7 @@
     if (actionElement.closest('.menu-grid')) closeModal();
     // 잠긴 처음 화면: 「모험 시작」과 메뉴 카드는 수첩 고르기·비밀번호를 거친 뒤 누른 곳으로 간다(수첩을 열기 전에는 어느 메뉴도 열리지 않는다).
     if (sessionLocked || !S.user) {
-      const afterOpen = { start: startAdventure, dex: () => goDex(), wordbook: openWordbook, yard: () => { yardsReturn = 'title'; void travelTo('yards','travel','마당으로 가자!'); } }[action];
+      const afterOpen = { start: startAdventure, dex: () => goDex(), wordbook: openWordbook, yard: () => { yardsReturn = 'title'; void travelTo('yards','travel','마당으로 가자!'); }, routine: openRoutine, dice: openDice }[action];
       if (afterOpen) { openNotebooks(afterOpen); return; }
     }
     switch(action) {
@@ -3805,10 +3810,10 @@
       case 'play-limit-open': authModal(false, null, true); break;
       case 'wordbook': openWordbook(); break;
       case 'practice': startDailyPractice(); break;
-      case 'dice': void travelTo('dice', 'travel', '주사위를 굴리자!'); break;
+      case 'dice': openDice(); break;
       case 'dice-change': dicePokemonPicker(diceSession?.player(diceSlot)?.id); break;
       case 'dice-remove': closeModal(); diceSession?.pick(diceSlot, null); break;
-      case 'routine': void travelTo('routine', 'travel', '오늘 할 일을 해 보자!'); break;
+      case 'routine': openRoutine(); break;
       case 'move': if (R.jumpRunLocked(S.state.playLimit)) { closeModal(); toast('몸 놀이는 쉬는 날이야. 포켓몬을 만나러 가자!'); } else void travelTo('move', 'travel', '몸으로 놀자!'); break;
       case 'brush': brushReturn = screen === 'routine' ? 'routine' : 'title'; void travelTo('brush', 'travel', '치카치카 양치하자!'); break;
       case 'yard': if (!['yards', 'yard'].includes(screen)) yardsReturn = RETURNABLE.includes(screen) ? screen : 'title'; void travelTo('yards','travel','마당으로 가자!'); break;

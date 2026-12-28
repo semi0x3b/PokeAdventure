@@ -57,12 +57,12 @@
 }
 /* 폰(세로 폭 720 이하·가로 키 520 이하): 오른쪽 위에 「도감」 알약(--corner-pill)이 생겨 가운데 이름과 부딪히고(세로), 키 낮은 가로 화면에서는
    트레이너 머리 위 말풍선이 가운데 이름까지 올라왔다 → 이름을 왼쪽 「뒤로」 버튼 바로 옆에 둔다(「← 초록 숲」). 태블릿·PC 는 가운데 그대로. */
-@media (orientation: portrait) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .field-place { left: calc(var(--safe-left) + var(--gap-s) + var(--touch) + 4px); transform: none; }
 }
 
 /* 아주 좁은 세로 화면은 지역 이름만 버튼 줄 아래로 내려 온전히 보이게 한다. */
-@media (orientation: portrait) and (max-width: 350px) {
+@media (orientation: portrait) and (max-width: 350px), (max-width: 499px) and (max-width: 350px) {
   .field-place { top: calc(var(--safe-top) + var(--gap-s) * 2 + var(--touch)); left: calc(var(--safe-left) + var(--gap-s)); }
 }
 

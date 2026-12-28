@@ -125,13 +125,13 @@
 .jump-start { font-size: var(--fs-xl); box-shadow: var(--press-strong); }
 /* 자리는 그대로 둔다: 바닥 그림이 버튼 자리를 재서(js/jump-run.js coveredBoxes) 비운다. */
 .jump-screen[data-phase="running"] .jump-actions { visibility: hidden; }
-@media (orientation: portrait) and (max-width: 720px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
   .jump-actions { grid-template-columns: minmax(0, 1fr); }
   .jump-screen[data-phase="running"] .jump-count { font-size: 56px; }
   .jump-level { top: calc(var(--jump-top) + 56px + var(--gap-s)); }
 }
 /* 높이가 짧은 폰 가로: 두 줄이면 길을 가려, 단계 셋과 두 버튼을 한 줄에 놓는다. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 500px) {
   .jump-actions { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.3fr) minmax(0, 1fr); width: min(calc(100% - 2 * var(--gap-l) - var(--safe-left) - var(--safe-right)), 780px); }
   .jump-levels { grid-column: auto; gap: var(--gap-s); }
   .jump-levels button { min-height: calc(var(--touch) + var(--gap-m)); }
