@@ -45,7 +45,7 @@
 .encounter-intro[data-region=city]::before { background-image: url('../img/battle/bg-city-landscape.webp'); }
 .encounter-intro[data-region=desert]::before { background-image: url('../img/battle/bg-desert-landscape.webp'); }
 .encounter-intro[data-region=sea]::before { background-image: url('../img/battle/bg-sea-landscape.webp'); }
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 499px) {
   .encounter-intro[data-region=forest]::before { background-image: url('../img/battle/bg-forest-portrait.webp'); }
   .encounter-intro[data-region=city]::before { background-image: url('../img/battle/bg-city-portrait.webp'); }
   .encounter-intro[data-region=desert]::before { background-image: url('../img/battle/bg-desert-portrait.webp'); }

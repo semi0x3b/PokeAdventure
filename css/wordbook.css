@@ -290,14 +290,14 @@
 @keyframes wordbook-spark { 0% { opacity: 1; transform: translate(0, 0) scale(.3); } 65% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(var(--s, 1)) rotate(140deg); } }
 
 /* 가로에서는 그림·낱말이 왼쪽, 쓰기 칸이 오른쪽을 채운다. */
-@media (min-width: 720px), (orientation: landscape) {
+@media (min-width: 720px), (orientation: landscape) and (min-width: 500px) {
   .wordbook { max-width: 1400px; }
   .wordbook-workspace { grid-template-columns: minmax(132px, 24%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .wordbook-sample { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; justify-items: center; gap: var(--gap-s); }
   .wordbook-sample .wordbook-picture { --learning-picture-size: min(17vw, 190px); grid-row: auto; align-self: center; }
   .wordbook-sample .wordbook-word { padding: var(--gap-s) 0; }
 }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .wordbook { gap: var(--gap-s); padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
   .wordbook-header { padding-left: calc(var(--touch) + var(--gap-s)); padding-right: calc(var(--touch) + var(--gap-s)); }
   .wordbook-content { gap: var(--gap-s); padding-bottom: 0; }

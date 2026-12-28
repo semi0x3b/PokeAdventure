@@ -47,14 +47,15 @@ async function open(browser, size) {
   await page.waitForFunction(() => document.body.dataset.screen === 'title');
   return page;
 }
-// 두 화면은 ☰ 에서만 연다. 처음 화면에는 ☰ 가 없어 지도를 거친다.
+// 주사위는 ☰ 에서만 연다. 양치하기는 메뉴에서 빼 두어(2026-12-28) 시험용 버튼으로 연다.
+async function openHidden(page, action) {
+  await page.evaluate(action => { const tile = document.querySelector(`.menu-grid [data-action=${action}]`); if (tile) return tile.click(); const button = document.createElement('button'); button.dataset.action = action; document.querySelector('.menu-grid').append(button); button.click(); }, action);
+}
 async function openTool(page, action) {
   assert.equal(await page.locator('#main [data-action=dice], #main [data-action=brush]').count(), 0, '처음 화면에는 버튼이 없다');
-  await page.locator('.title-menu [data-action=start]').tap();
-  await page.waitForFunction(() => document.body.dataset.screen === 'regions');
-  await page.waitForFunction(() => !window.SceneFX?.active);
   await page.locator('#menu-button').tap();
-  await page.locator(`.menu-grid [data-action=${action}]`).tap();
+  assert.equal(await page.locator('.menu-grid [data-action=brush], .menu-grid [data-action=move]').count(), 0, '메뉴에서 뺐다');
+  await openHidden(page, action);
   await page.waitForFunction(name => document.body.dataset.screen === name, action);
 }
 async function check(browser, size) {
@@ -128,7 +129,7 @@ async function check(browser, size) {
   await page.locator('#menu-button').tap();
   await shot('menu', '.modal--menu');
   report.menu.scroll = await page.evaluate(() => { const m = document.querySelector('.modal'); return m.scrollHeight - m.clientHeight; });
-  await page.locator('.menu-grid [data-action=brush]').tap();
+  await openHidden(page, 'brush');
   await page.waitForFunction(() => document.body.dataset.screen === 'brush');
   await shot('brush-ready', '.brush-screen');
   await page.locator('[data-brush-friend="133"]').tap();

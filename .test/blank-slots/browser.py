@@ -145,7 +145,8 @@ def places(playwright, url, out, size):
       const bank = QuestionBank;
       window.QuestionBank = { ...bank, placement: options => options.area === 'math' ? { ...QUESTIONS.find(question => question.prompt === '8 + □ = 15') } : bank.placement(options) };
     }""")
-    page.locator('#settings-button').tap()
+    page.locator('#menu-button').tap()
+    page.locator('.menu-grid [data-action=settings]').tap()
     page.locator('details[data-group=subjects] summary').tap()
     page.locator('[data-action=placement-open]').tap()
     screen(page, 'placement')

@@ -62,7 +62,7 @@
     return best;
   }
   function face(value, picture = '') {
-    if (value === 1 && picture) return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="die-one" cx="50" cy="50" r="42"/><image href="${picture}" x="14" y="14" width="72" height="72"/></svg>`;
+    if (value === 1 && picture) return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="die-one" cx="50" cy="50" r="28"/><image href="${picture}" x="28" y="28" width="44" height="44"/></svg>`;
     const dots = PIPS[value].map(cell => `<circle cx="${26 + cell % 3 * 24}" cy="${26 + Math.floor(cell / 3) * 24}" r="${value === 1 ? 12 : 8.5}"/>`).join('');
     return `<svg viewBox="0 0 100 100" aria-hidden="true">${dots}</svg>`;
   }

@@ -57,7 +57,8 @@
     if (!w || !h || w*h>4096*4096) throw Error('그림 크기 확인 실패');
     const sample=document.createElement('canvas');sample.width=w;sample.height=h;
     const context=sample.getContext('2d',{willReadFrequently:true});
-    context.drawImage(image,0,0);
+    // 그릴 크기를 꼭 적는다: srcset 으로 받은 그림은 naturalWidth 가 실제 화소보다 작아, 크기 없이 그리면 크롬에서 왼쪽 위 일부만 남는다(1.21.1 딱충이·꼬렛).
+    context.drawImage(image,0,0,w,h);
     const rgba=context.getImageData(0,0,w,h).data;
     let left=w,top=h,right=0,bottom=0;
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(rgba[(y*w+x)*4+3]>10){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+1);bottom=Math.max(bottom,y+1);}

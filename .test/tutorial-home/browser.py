@@ -40,7 +40,7 @@ INFO = '''() => {
     step: document.querySelector('.tutorial-screen')?.dataset.step || null,
     home: visible(home) ? home.getAttribute('aria-label') : null,
     menu: visible(document.querySelector('#menu-button')),
-    settings: visible(document.querySelector('#settings-button')),
+    settings: visible(document.querySelector('#menu-button')),
     skip: visible(document.querySelector('#tutorial-skip')),
     link: visible(link) ? link.textContent.trim() : null,
     linkBox,
@@ -285,7 +285,8 @@ def lock_screen_after_logout(browser, url, size, out):
     register(page, url)
     cards(page, 1)
     press_home(page)
-    page.locator('#settings-button').tap()
+    page.locator('#menu-button').tap()
+    page.locator('.menu-grid [data-action=settings]').tap()
     page.locator('.modal').wait_for()
     logout = page.locator('.modal [data-action=logout]')
     if not logout.is_visible():

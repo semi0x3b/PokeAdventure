@@ -185,7 +185,7 @@
   font-size: var(--fs-l);
 }
 
-@media (max-width: 600px) and (orientation: portrait) {
+@media (max-width: 600px) and (orientation: portrait), (max-width: 600px) and (max-width: 499px) {
   .furniture-screen { --cell: clamp(47px, 15vw, 70px); gap: var(--gap-s); }
   .furniture-workspace { flex-direction: column; gap: var(--gap-m); }
   .furniture-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: var(--gap-s); }
@@ -194,7 +194,7 @@
   .furniture-tools.furniture-price { grid-template-columns: 1fr; justify-items: center; }
   .furniture-catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s); }
 }
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 500px) {
   .furniture-screen { --cell: clamp(40px, 12vmin, 54px); gap: var(--gap-s); }
   .furniture-catalog { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap-s); }
   .furniture-card { padding-inline: 4px; }

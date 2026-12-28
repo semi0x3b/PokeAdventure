@@ -83,7 +83,8 @@ def shot(page, out, size, name, report, measure=MEASURE):
 
 
 def open_settings(page):
-    page.locator('#settings-button').tap()
+    page.locator('#menu-button').tap()
+    page.locator('.menu-grid [data-action=settings]').tap()
     page.locator('.modal--settings').wait_for()
     page.wait_for_timeout(400)
 

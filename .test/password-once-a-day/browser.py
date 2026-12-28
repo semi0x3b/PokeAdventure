@@ -147,7 +147,8 @@ SPEND = "minutes => GameStorage.addPlayTime(GameStorage.state.playLimit.id, minu
 
 def asks(page, action, group):
     """설정에서 누르면 비밀번호를 묻는 창이 뜨는지."""
-    page.locator('.settings-button').click()
+    page.locator('#menu-button').click()
+    page.locator('.menu-grid [data-action=settings]').click()
     for summary in page.locator(f'.modal--settings details[data-group={group}]:not([open]) > summary').all():
         summary.click()
     page.locator(f'.modal--settings [data-action={action}]').click()
@@ -214,7 +215,8 @@ def flow(browser, url, size):
     check(label + '「다시 놀기」: 비밀번호 뒤 같은 한도를 처음부터', page.evaluate(LEFT) == 1)
     other = tab(made, url)
     check(label + '둘째 탭도 열림', who(other) == NAME)
-    other.locator('.settings-button').click()
+    other.locator('#menu-button').click()
+    other.locator('.menu-grid [data-action=settings]').click()
     other.locator('.modal--settings details[data-group=notebook] summary').click()
     other.locator('.modal--settings [data-action=logout]').click()
     page.wait_for_function('() => !GameStorage.user')

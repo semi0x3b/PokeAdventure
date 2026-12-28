@@ -20,7 +20,7 @@
     { id: 'stamps', target: '.title-scene [data-action="stamps"]' },
     { id: 'wordbook', target: '.title-menu [data-action="wordbook"]' },
     { id: 'yard', target: '.title-menu [data-action="yard"]' },
-    { id: 'settings', target: '#settings-button', flip: true }
+    { id: 'settings', target: '#menu-button', flip: true }
   ]);
   const START_AFTER_MS = 2400; // 처음 화면 톡톡 등장(출석 카드가 마지막, 약 2.2초)이 끝난 뒤
   const STEP_MS = 3200; // 한 차례 최소 시간. 말이 더 길면 끝날 때까지 기다린다.

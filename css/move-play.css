@@ -80,8 +80,8 @@
   .move-sleeper { width: 210px; height: 210px; }
   .move-ready { gap: var(--gap-l); padding: var(--gap-l); }
 }
-@media (orientation: portrait) and (max-width: 720px) { .move-screen[data-players="2"] { --berry: 62px; --friend: 66px; } }
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) { .move-screen[data-players="2"] { --berry: 62px; --friend: 66px; } }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .move-screen { --berry: 62px; --friend: 60px; }
   .move-ready { grid-template-columns: 1fr auto; gap: var(--gap-s) var(--gap-m); padding: var(--gap-s) var(--gap-m) 10px; }
   .move-ready :is(h2, .move-games, .brush-note) { grid-column: 1 / -1; }
