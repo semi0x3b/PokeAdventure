@@ -20,9 +20,21 @@
     try { voices = hasSpeech() && root.speechSynthesis.getVoices ? root.speechSynthesis.getVoices() : []; }
     catch { voices = []; }
   }
+  // 맥·아이폰·아이패드에는 옛 기계음(Eloquence: Eddy·Flo·Reed 등)도 ko-KR·en-* 로 들어 있고 이름순으로 유나보다 앞이다. 다른 목소리가 없을 때만 쓴다(1.21.3).
+  const ROBOT_VOICES = /^(Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
+  const robotic = voice => /eloquence/i.test(voice.voiceURI || '') || ROBOT_VOICES.test(voice.name || '');
+  // 부모가 기기에 받아 둔 좋은 목소리(프리미엄 → 고품질)를 브라우저가 알려 주면 먼저 쓴다. 나머지 차례는 기기가 준 그대로.
+  function quality(voice) {
+    const label = `${voice.name || ''} ${voice.voiceURI || ''}`;
+    return robotic(voice) ? -1 : /premium|프리미엄/i.test(label) ? 2 : /enhanced|향상|고품질/i.test(label) ? 1 : 0;
+  }
+  function best(list) {
+    const top = Math.max(...list.map(quality));
+    return list.filter(voice => quality(voice) === top);
+  }
   function koreanVoice() {
     refreshVoices();
-    const korean = voices.filter(voice => /^ko(?:-|$)/i.test(voice.lang || ''));
+    const korean = best(voices.filter(voice => /^ko(?:-|$)/i.test(voice.lang || '')));
     return korean.find(voice => voice.localService && /^ko-KR$/i.test(voice.lang)) ||
       korean.find(voice => voice.localService) || korean.find(voice => /^ko-KR$/i.test(voice.lang)) || korean[0] || null;
   }
@@ -34,8 +46,8 @@
   const PREFERRED_ENGLISH = ['Samantha', 'Google US English', 'Microsoft Aria', 'Microsoft Jenny', 'Microsoft Zira', 'Karen', 'Daniel', 'Moira', 'Tessa'];
   function englishVoice() {
     refreshVoices();
-    const english = voices.filter(voice => /^en(?:-|$)/i.test(voice.lang || '') && !NOVELTY_VOICES.test(voice.name || ''));
-    const preferred = PREFERRED_ENGLISH.map(name => english.find(voice => String(voice.name || '').startsWith(name))).find(Boolean);
+    const english = voices.filter(voice => /^en(?:-|$)/i.test(voice.lang || '') && !NOVELTY_VOICES.test(voice.name || '') && !robotic(voice));
+    const preferred = PREFERRED_ENGLISH.map(name => best(english.filter(voice => String(voice.name || '').startsWith(name)))[0]).find(Boolean);
     return preferred || english.find(voice => voice.localService && /^en-US$/i.test(voice.lang)) ||
       english.find(voice => /^en-US$/i.test(voice.lang)) || english.find(voice => voice.localService) || english[0] || null;
   }
