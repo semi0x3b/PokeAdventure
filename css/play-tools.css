@@ -7,8 +7,8 @@
   padding: calc(var(--safe-top) + var(--touch) + 2 * var(--gap-s)) calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m));
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
-.dice-screen { --die: var(--c-primary); --pip: var(--c-surface); --seat: 66px; display: grid; place-items: center; background: var(--c-sky); }
-.dice-screen[data-phase="ready"] :is(.dice-table, .dice-say), .dice-screen[data-phase="play"] .dice-ready { display: none; }
+.dice-screen { --die: var(--c-primary); --pip: var(--c-surface); display: grid; place-items: center; background: var(--c-sky); }
+.dice-screen[data-phase="ready"] .dice-play, .dice-screen[data-phase="play"] .dice-ready { display: none; }
 .dice-screen[data-color="blue"] { --die: var(--c-blue-press); }
 .dice-screen[data-color="green"] { --die: var(--c-green-press); }
 .dice-screen[data-color="yellow"] { --die: var(--c-gold); --pip: var(--c-ink); }
@@ -25,32 +25,40 @@
 .dice-player { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; align-items: center; min-width: 0; height: 116px; padding: 6px 4px; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); }
 .dice-player b { position: absolute; top: 5px; left: 5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c-primary); color: var(--c-on-primary); font-size: var(--fs-s); }
 .dice-player img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.dice-player strong, .dice-seat strong { max-width: 100%; overflow: hidden; font-size: var(--fs-m); font-weight: var(--fw-heavy); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.dice-player strong { max-width: 100%; overflow: hidden; font-size: var(--fs-m); font-weight: var(--fw-heavy); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .dice-player--add { display: grid; grid-template-rows: 1fr; border-style: dashed; background: none; box-shadow: none; font-size: 36px; font-weight: var(--fw-heavy); }
 .dice-count { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); font-size: var(--fs-l); font-weight: var(--fw-heavy); }
 .dice-count output { min-width: 2.2em; text-align: center; }
 .dice-step { width: var(--touch); height: var(--touch); padding: 0; border: var(--border); border-radius: var(--r-s); background: var(--c-surface); box-shadow: var(--press); color: var(--c-ink); font-size: var(--fs-xl); font-weight: var(--fw-heavy); line-height: 1; }
 .dice-step:disabled { background: var(--c-disabled); color: var(--c-disabled-ink); }
-/* 놀이: 말은 위쪽 막대 줄 가운데, 그 아래 판 둘레에 친구들이 둘러앉는다. */
-.dice-say { position: absolute; top: calc(var(--safe-top) + var(--gap-s)); right: calc(var(--safe-right) + var(--touch) + 2 * var(--gap-m)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-m)); display: grid; place-content: center; height: var(--touch); margin: 0; color: var(--c-ink); font-size: var(--fs-l); font-weight: var(--fw-heavy); line-height: 1.15; text-align: center; word-break: keep-all; text-wrap: balance; }
-.app-shell:has(> .play-limit-status:not([hidden])) .dice-say { right: calc(var(--safe-right) + var(--touch) + var(--play-limit-width) + 2 * var(--gap-m)); }
-.dice-table { position: relative; width: 100%; height: 100%; max-width: 980px; }
-.dice-tray { position: absolute; inset: calc(var(--seat) + 6px); display: grid; place-items: center; padding: 0; border: var(--border-strong); border-radius: var(--r-l); background: var(--c-paper); box-shadow: inset 0 4px 0 var(--c-line); color: inherit; }
-.dice-seats { position: absolute; inset: calc(var(--seat) / 2); pointer-events: none; }
-.dice-seat { position: absolute; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; box-sizing: border-box; width: var(--seat); height: var(--seat); padding: 2px; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); translate: -50% -50%; }
-.dice-seat img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.dice-seat strong { font-size: var(--fs-s); line-height: 1.15; }
-.dice-seat.active { background: var(--c-gold); box-shadow: 0 0 0 4px var(--c-surface), 0 0 0 7px var(--c-primary); animation: seat-turn .7s ease-in-out infinite alternate; }
-.is-rolling .dice-seat.active { animation: none; }
-@keyframes seat-turn { to { scale: 1.06; } }
-.dice-way { position: absolute; width: 24px; height: 24px; translate: -50% -50%; fill: none; stroke: var(--c-blue-press); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-/* 주사위: 눈 여섯 면이 있는 정육면체. 멈추면 나온 눈의 면이 앞을 본다. */
-.dice-row { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 14px; width: calc(var(--dice-columns) * (var(--dice-size) + 14px)); pointer-events: none; }
-.die { width: var(--dice-size); height: var(--dice-size); perspective: 700px; }
-.cube { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
-.die-side { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden; border: var(--border); border-radius: 16%; background: var(--die); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.die-side svg { display: block; width: 100%; height: 100%; fill: var(--pip); }
-.die-side .die-one { fill: var(--c-surface); }
+/* 놀이: 캔버스에 판과 주사위, 아래 줄에 이전·지금·다음 사람과 「다음」. 자리와 크기는 js/dice.js arrange 가 재서 넘긴다. */
+.dice-screen[data-phase="play"] { display: block; padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); background: radial-gradient(ellipse at 50% 38%, var(--c-surface) 0, var(--c-sky) 70%); }
+.dice-play [hidden] { display: none; }
+.dice-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.dice-tray { position: absolute; padding: 0; border: 0; border-radius: var(--r-l); background: none; touch-action: none; }
+.dice-line { position: absolute; inset: 0; pointer-events: none; }
+.dice-stand { --stand-top: var(--c-surface); --stand-side: #d8d4e8; --stand-lit: var(--c-surface); position: absolute; top: 0; left: 0; width: var(--dice-stand); height: var(--dice-row); }
+.dice-stand.is-now { --stand-top: #ffe680; --stand-side: var(--c-gold); --stand-lit: #ffe680; z-index: 1; }
+.dice-stand > div { position: absolute; inset: 0; transform-origin: 50% 100%; }
+/* 둥근 받침: ::before 윗면, ::after 옆면 */
+.dice-stand > div::before { content: ''; position: absolute; z-index: 1; bottom: var(--dice-base); left: 0; box-sizing: border-box; width: 100%; height: var(--dice-disc); border: var(--border); border-radius: 50%; background: var(--stand-top); }
+.dice-stand > div::after { content: ''; position: absolute; bottom: 0; left: 0; box-sizing: border-box; width: 100%; height: calc(var(--dice-base) + var(--dice-disc) * .5); border: var(--border); border-top: 0; border-radius: 0 0 50% 50% / 0 0 calc(var(--dice-disc) * .5) calc(var(--dice-disc) * .5); background: linear-gradient(90deg, var(--stand-side), var(--stand-lit) 35%, var(--stand-side)); }
+.dice-stand i { position: absolute; z-index: 1; bottom: calc(var(--dice-base) + var(--dice-disc) * .38); left: 50%; width: calc(var(--dice-art) * .7); height: calc(var(--dice-disc) * .5); border-radius: 50%; background: rgba(43, 32, 54, .28); translate: -50% 0; }
+.dice-stand img { position: absolute; z-index: 2; bottom: calc(var(--dice-base) + var(--dice-disc) * .42); left: 50%; width: var(--dice-art); height: var(--dice-art); object-fit: contain; transform-origin: 50% 100%; translate: -50% 0; }
+/* 이름은 받침과 같이 줄이지 않는다: 이전·다음도 15px 이상(js/dice.js sizes) */
+.dice-stand strong { position: absolute; z-index: 3; bottom: 0; left: 50%; display: grid; place-items: end center; padding-bottom: 2px; box-sizing: border-box; color: var(--c-ink-soft); font-weight: var(--fw-bold); line-height: 1.25; white-space: nowrap; translate: -50% 0; paint-order: stroke fill; -webkit-text-stroke: 3px var(--stand-lit); }
+.dice-stand.is-now strong { color: var(--c-ink); font-weight: var(--fw-heavy); }
+.dice-next { position: absolute; z-index: 2; display: grid; place-content: center; justify-items: center; min-height: 0; padding: 0; }
+.dice-next svg { width: 38%; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.dice-next:not(:disabled) { animation: dice-next .7s ease-in-out infinite alternate; }
+@keyframes dice-next { to { transform: translateY(-5px); } }
+.dice-next:not(:disabled):active { animation: none; }
+/* 차례 표시: 판 가운데에 크게 떴다가 아래 줄로 들어간다. */
+.dice-turn { position: absolute; z-index: 3; top: 0; left: 0; width: var(--dice-banner); height: var(--dice-banner); pointer-events: none; }
+.dice-turn i { position: absolute; top: 42%; left: 50%; width: 150%; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--c-gold) 0 12deg, #fff3b0 12deg 24deg); translate: -50% -50%; -webkit-mask: radial-gradient(circle, #000 38%, transparent 68%); mask: radial-gradient(circle, #000 38%, transparent 68%); }
+.dice-turn img { position: absolute; top: 0; left: 0; width: 100%; height: 78%; object-fit: contain; filter: drop-shadow(0 calc(var(--dice-banner) * .035) 0 rgba(43, 32, 54, .3)); }
+.dice-turn strong { position: absolute; bottom: 0; left: 50%; color: var(--c-surface); font-size: calc(var(--dice-banner) * .2); font-weight: var(--fw-heavy); line-height: 1; white-space: nowrap; translate: -50% 0; paint-order: stroke fill; -webkit-text-stroke: .18em var(--c-ink); filter: drop-shadow(0 .11em 0 var(--c-ink)); }
+.dice-hand { position: absolute; z-index: 4; top: 0; left: 0; max-width: none; pointer-events: none; }
 .dice-name { display: grid; justify-items: center; gap: var(--gap-m); }
 .dice-name > img { width: 112px; height: 112px; object-fit: contain; }
 .dice-name .form-field { width: min(100%, 280px); }
@@ -130,9 +138,7 @@
 .brush-result small { color: var(--c-ink-soft); font-size: var(--fs-s); text-align: center; word-break: keep-all; }
 .brush-screen[data-phase="ready"] :is(.brush-play, .brush-done), .brush-screen:is([data-phase="opening"], [data-phase="running"], [data-phase="paused"]) :is(.brush-ready, .brush-done), .brush-screen[data-phase="done"] :is(.brush-ready, .brush-play) { display: none; }
 @media (min-width: 721px) and (min-height: 521px) {
-  .dice-screen { --seat: 112px; }
-  .dice-seat strong { font-size: var(--fs-m); }
-  .dice-say { font-size: var(--fs-xl); }
+  .dice-next { font-size: var(--fs-xl); }
   .dice-player { height: 140px; }
   .brush-play { --panel: 250px; --buddy: 250px; --germ: 96px; }
   .brush-captive { width: 130px; height: 130px; }
@@ -158,7 +164,7 @@
   .dice-ready h2, .dice-players { grid-column: 1 / -1; font-size: var(--fs-l); }
   .dice-players { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .dice-player { height: 96px; }
-  .dice-screen { --seat: 60px; padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
+  .dice-screen[data-phase="ready"] { padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
   .dice-name { grid-template-columns: auto 1fr; gap: var(--gap-s) var(--gap-m); }
   .dice-name > img { grid-row: 1 / 3; width: 96px; height: 96px; }
   /* 제목 옆에 시간, 버튼 옆에 안내를 두어 스크롤 없이 한 화면에 넣는다. */
@@ -190,7 +196,7 @@
   .brush-result p { font-size: var(--fs-m); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dice-seat.active, .brush-buddy.is-cheering, .brush-germ svg, .brush-germ.is-target svg, .brush-zone.is-now, .brush-saved img { animation: none; }
+  .dice-next:not(:disabled), .brush-buddy.is-cheering, .brush-germ svg, .brush-germ.is-target svg, .brush-zone.is-now, .brush-saved img { animation: none; }
 }
 
 /* ---------- 오늘 할 일 ---------- */

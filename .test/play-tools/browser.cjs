@@ -90,27 +90,20 @@ async function check(browser, size) {
   // 나오는 눈을 1·2·3·4·5·6 차례로 정해 멈춘 면이 맞는지 화면에서도 본다.
   await page.evaluate(() => { const real = crypto.getRandomValues.bind(crypto); let turn = 0; crypto.getRandomValues = list => { real(list); if (list.length === 1) list[0] = turn++ % 6; return list; }; });
   await page.locator('[data-dice-start]').tap();
-  const turns = [], colors = [], stopped = () => page.waitForFunction(() => !document.querySelector('.is-rolling'));
+  // 던지고 「다음」을 누르기를 되풀이한다. 굴러가는 모습은 .test/dice-board/browser.py 가 본다.
+  const turns = [], colors = [], moment = name => page.waitForSelector(`.dice-screen[data-moment=${name}]`);
   for (let i = 0; i < 7; i++) {
-    turns.push(await page.locator('.dice-seat.active strong').textContent());
-    if (i === 1) await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await moment('ready');
+    turns.push(await page.locator('.dice-stand.is-now strong').textContent());
+    assert.equal(await page.locator('.dice-next').isDisabled(), true, '던지기 전에는 다음으로 못 넘어간다');
     await page.locator('.dice-tray').tap();
-    // 구르는 동작은 시점마다 멈춰 놓고 찍는다.
-    if (i === 1) {
-      const frames = await page.evaluate(() => { const all = document.querySelector('.dice-row').getAnimations({ subtree: true }); all.forEach(a => a.pause()); return all.length; });
-      assert.equal(frames, 16, '주사위마다 날아오기와 돌기');
-      for (const at of [120, 420, 750]) { await page.evaluate(at => document.querySelector('.dice-row').getAnimations({ subtree: true }).forEach(a => { a.currentTime = at; }), at); await page.screenshot({ path: `${out}/${size}-dice-roll${at === 420 ? '' : '-' + at}.png` }); }
-      await page.evaluate(() => document.querySelector('.dice-row').getAnimations({ subtree: true }).forEach(a => a.play()));
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-    }
-    await stopped();
+    await moment('result');
     colors.push(await page.locator('.dice-screen').getAttribute('data-color'));
     if (i === 0) {
+      assert.equal(await page.locator('.dice-tray').getAttribute('aria-label'), '주사위 굴리기, 지금 1, 2, 3, 4, 5, 6, 1, 2');
       await shot('dice-play', '.dice-screen');
-      // 앞을 보는 면(화면에서 누르는 자리의 면)이 뽑힌 눈과 같다.
-      const front = await page.evaluate(() => [...document.querySelectorAll('.cube')].map(cube => { const m = side => new DOMMatrix(getComputedStyle(cube).transform).multiply(new DOMMatrix(getComputedStyle(side).transform)).m33; return [...cube.children].findIndex(side => m(side) > .99) + 1; }));
-      assert.deepEqual(front, [1, 2, 3, 4, 5, 6, 1, 2]);
     }
+    await page.locator('.dice-next:not(:disabled)').tap();
   }
   assert.deepEqual(colors, ['yellow', 'brown', 'blue', 'red', 'green', 'yellow', 'yellow'], '굴린 친구의 색');
   assert.deepEqual(turns, ['지우', '할아버지', '엄마', '아빠', '이상해씨', '피카츄', '지우']);
