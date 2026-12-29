@@ -95,3 +95,25 @@ test('할 일 그림: ART_READY 와 img/routine 의 파일이 같다', () => {
   assert.deepEqual(plain(R.ART_READY).sort(), files.sort());
   for (const id of files) assert.ok(known.has(id), id);
 });
+
+test('할 일 카드: 한 화면에 들어가고, 누르는 곳은 44px·그림은 24px 이상이다', () => {
+  // [카드 자리의 폭, 높이] — 폰 세로·가로, 아이패드 세로·가로
+  for (const [width, height] of [[362, 316], [362, 496], [816, 191], [639, 136], [736, 650], [996, 420]]) {
+    for (let count = 1; count <= 12; count++) for (const own of [0, 1]) for (const hearts of [true, false]) {
+      const fit = R.fitCards(count, own, width, height, hearts), label = `${width}×${height} ${count}+${own} ${JSON.stringify(fit)}`;
+      if (own && hearts) continue; // 「지우기」는 고르는 화면에만 있다
+      assert.equal(fit.scroll, false, label);
+      const beside = fit.split && count % fit.columns ? Math.floor((fit.columns - count % fit.columns) / 2) : 0;
+      const rows = fit.split ? Math.ceil(count / fit.columns) + (own > beside ? 1 : 0) : Math.ceil((count + own) / fit.columns);
+      assert.ok(rows * fit.height + (rows - 1) * 8 <= height, '높이 ' + label);
+      assert.ok((width - 8 * (fit.columns - 1)) / fit.columns >= 64 && fit.height >= 50, '누르는 곳 ' + label);
+      assert.ok(fit.picture >= 24, '그림 ' + label);
+    }
+  }
+});
+
+test('할 일 카드: 직접 쓴 할 일이 많아 못 들어가면 줄이지 않고 카드 자리만 스크롤한다', () => {
+  const fit = R.fitCards(12, 8, 639, 136, false);
+  assert.equal(fit.scroll, true);
+  assert.ok(fit.height >= 100);
+});

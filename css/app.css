@@ -1193,6 +1193,8 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
   .title-layout { row-gap: 0; }
   .title-layout > .title-menu, .title-layout > .stamp-card { margin-top: var(--gap-s); }
+  /* 수첩을 열기 전 작은 버튼 둘(css/parent-lock.css): 위 카드의 그림자(4px)를 빼고도 8px 넘게 띄운다. */
+  .title-layout > .title-links { margin-top: var(--gap-m); }
   .modal-backdrop { padding-top: calc(var(--safe-top) + var(--gap-s)); padding-bottom: calc(var(--safe-bottom) + var(--gap-s)); }
   .auth-form { row-gap: 6px; }
 }

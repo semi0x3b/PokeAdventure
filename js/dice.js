@@ -72,8 +72,11 @@
   const SIDE_SCALE = .7; // 이전·다음 사람은 이만큼 작게
   // 판·아래 줄·「다음」의 자리. 판은 「다음」 때문에 줄지 않는다: 버튼은 아래 줄의 오른쪽 끝에 있고, 좁으면 아래 줄이 왼쪽으로 비킨다.
   // free: 기기 가장자리(노치 등)를 뺀 네모, limitLeft: 놀이 한도 표시의 왼쪽 끝(없으면 화면 폭)
-  function arrange(width, height, free, total, limitLeft = width) {
-    const size = sizes(width, height), row = total ? size.base + size.disc * .42 + size.art : 0;
+  // long: 두 줄로 쓰는 이름이 있으면 받침대를 그만큼 높인다.
+  function arrange(width, height, free, total, limitLeft = width, long = false) {
+    const size = sizes(width, height);
+    if (long) size.base += size.flat ? 18 : 14;
+    const row = total ? size.base + size.disc * .42 + size.art : 0;
     const left = free.left + size.side, right = Math.min(free.right - size.side, size.flat ? limitLeft - 10 : width);
     const top = free.top + size.top, bottom = free.bottom - size.bottom - (row ? row + (size.flat ? 4 : 6) : 0);
     // 네모에 가깝게: 세로로 1.4배, 가로로 1.45배(낮은 폰 가로는 2.1배)까지만
@@ -95,6 +98,15 @@
     const species = id => pokemon.find(p => p.id === id)?.name || '';
     // 부르는 말: 적은 이름, 없으면 포켓몬 이름.
     const call = player => player.name || species(player.id);
+    // 다섯 글자부터는 좁은 칸에서 한 줄에 다 안 들어가 두 줄로 쓴다(css .is-long). 띄어쓰기가 없으면 가운데에서 나눈다.
+    const isLong = player => [...call(player)].length > 4;
+    const label = player => {
+      const name = call(player);
+      if (!isLong(player)) return `<strong>${escape(name)}</strong>`;
+      const letters = [...name], half = Math.ceil(letters.length / 2);
+      const lines = name.includes(' ') ? escape(name) : `${escape(letters.slice(0, half).join(''))}<wbr>${escape(letters.slice(half).join(''))}`;
+      return `<strong class="is-long"><span>${lines}</span></strong>`;
+    };
     let playing = false, destroyed = false, frame = 0;
     // 놀이의 네 때: turn(차례가 크게 뜸) → ready(던지기를 기다림) → roll(굴러감) → result(멈춘 주사위가 폴짝 뜀)
     let phase = 'ready', phaseAt = 0, turnNo = 0, touchedAt = 0;
@@ -123,7 +135,7 @@
     const view = global.DiceView.create(find('.dice-canvas'), { ink: color('--c-ink'), floor: color('--c-paper'), wall: color('--c-purple'), wallDark: color('--c-purple-press') });
 
     function drawReady() {
-      const slots = game.players.map((player, slot) => `<button type="button" class="dice-player" data-dice-slot="${slot}" aria-label="${escape(call(player))}, 바꾸기"><b>${slot + 1}</b><img src="${image(player.id)}" alt=""><strong>${escape(call(player))}</strong></button>`);
+      const slots = game.players.map((player, slot) => `<button type="button" class="dice-player" data-dice-slot="${slot}" aria-label="${escape(call(player))}, 바꾸기"><b>${slot + 1}</b><img src="${image(player.id)}" alt="">${label(player)}</button>`);
       if (game.players.length < MAX_PLAYERS) slots.push(`<button type="button" class="dice-player dice-player--add" data-dice-slot="${game.players.length}" aria-label="친구 더하기"><span aria-hidden="true">+</span></button>`);
       find('.dice-players').innerHTML = slots.join('');
       find('.dice-count output').textContent = game.count + '개';
@@ -144,7 +156,7 @@
       const width = root.clientWidth, height = root.clientHeight, edge = side => parseFloat(colors.getPropertyValue('padding-' + side)) || 0;
       const limit = global.document.querySelector('.play-limit-status:not([hidden])')?.getBoundingClientRect();
       const free = { left: edge('left'), right: width - edge('right'), top: edge('top'), bottom: height - edge('bottom') };
-      size = arrange(width, height, free, game.players.length, limit?.width ? limit.left : width);
+      size = arrange(width, height, free, game.players.length, limit?.width ? limit.left : width, game.players.some(isLong));
       const { board } = size, before = room && `${room.w} ${room.d}`;
       room = view.resize({ width, height }, board, game.count);
       // 화면을 돌리면 판 모양이 달라져 굴러가던 길을 쓸 수 없다. 나온 눈을 그대로 놓는다.
@@ -272,7 +284,7 @@
         if (!stand) {
           const player = playerAt(turn), box = global.document.createElement('div');
           box.className = 'dice-stand';
-          box.innerHTML = `<div><i></i><img src="${escape(image(player.id))}" alt=""></div><strong>${escape(call(player))}</strong>`;
+          box.innerHTML = `<div><i></i><img src="${escape(image(player.id))}" alt=""></div>${label(player)}`;
           line.append(box);
           stand = { box, body: box.firstChild, picture: box.querySelector('img'), shadow: box.querySelector('i'), name: box.lastChild };
           stands.set(turn, stand);
@@ -284,6 +296,7 @@
         stand.box.style.transform = `translate(${size.center + spot * size.gap - size.stand / 2}px, ${size.floor - size.row}px)`;
         stand.body.style.transform = `scale(${scale})`; stand.body.style.opacity = mix(1, .72, far);
         stand.name.style.fontSize = mix(size.name, size.sideName, far) + 'px';
+        stand.name.style.width = size.stand * scale * .8 + 'px';
         stand.name.style.height = (size.base + size.disc * .5) * scale + 'px';
         const inBanner = far < .5 && phase === 'turn' && !banner.hidden && !still, bob = far < .5 && !still ? phase === 'result' && t < 1500 ? Math.abs(Math.sin(t / 160)) : phase === 'ready' ? Math.max(0, Math.sin(now / 420)) * .35 : 0 : 0;
         stand.picture.style.visibility = stand.shadow.style.visibility = inBanner ? 'hidden' : '';
