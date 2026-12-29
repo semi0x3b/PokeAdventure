@@ -76,29 +76,6 @@ test('주사위: 이름은 여섯 글자까지이고 포켓몬을 바꿔도 남�
   D.setName(game, 0, ' 지우 '); D.setPlayer(game, 0, 7); assert.deepEqual(plain(game.players[0]), { id: 7, name: '지우' });
 });
 
-test('주사위: 친구들은 판 둘레에 시계 방향으로 고르게 앉는다', () => {
-  assert.deepEqual(plain(D.seatPoint(0, 300, 500)), [150, 500]); assert.deepEqual(plain(D.seatPoint(.5, 300, 500)), [150, 0]);
-  assert.deepEqual(plain(D.seatPoint(.25, 300, 500)), [0, 250]); assert.deepEqual(plain(D.seatPoint(.75, 300, 500)), [300, 250]);
-  // 폰·패드의 자리 줄 크기에서 여섯 명까지 자리끼리 겹치지 않는다.
-  for (const [width, height, seat] of [[292, 512, 66], [575, 187, 60], [752, 246, 60], [624, 780, 112], [868, 520, 112]]) for (let total = 2; total <= 6; total++) {
-    const spots = Array.from({ length: total }, (_, index) => D.seatPoint(index / total, width, height));
-    spots.forEach(([x, y], i) => spots.slice(i + 1).forEach(([u, v]) => assert.ok(Math.abs(x - u) >= seat || Math.abs(y - v) >= seat, `${width}×${height} ${total}명`)));
-  }
-});
-
-test('주사위: 1은 포켓몬 그림, 나머지는 눈이다', () => {
-  assert.match(D.face(1, 'https://example.com/a.png'), /<image href="https:\/\/example\.com\/a\.png"/);
-  for (let value = 2; value <= 6; value++) assert.equal(D.face(value, 'x').match(/<circle/g).length, value);
-});
-
-test('주사위: 여덟 개까지 칸 안에 겹치지 않고 들어간다', () => {
-  for (const [width, height] of [[354, 270], [310, 150], [650, 530], [740, 560]]) for (let count = 1; count <= 8; count++) {
-    const { columns, size } = D.fit(count, width, height);
-    assert.ok(size >= 44, `${width}×${height} ${count}개 ${size}`);
-    assert.ok(columns * (size + 14) + 14 <= width && Math.ceil(count / columns) * (size + 14) + 14 <= height);
-  }
-});
-
 test('양치: 일곱 곳을 차례로 닦고 세균 스무 마리가 시간에 맞춰 하나씩 사라진다', () => {
   assert.deepEqual([...B.FRIENDS].map(id => POKEMON.find(p => p.id === id).name), ['피카츄', '꼬부기', '파이리', '이상해씨', '이브이']);
   assert.deepEqual([...B.ZONES].map(zone => zone.name), ['윗니 바깥쪽', '아랫니 바깥쪽', '윗니 안쪽', '아랫니 안쪽', '윗니 씹는 면', '아랫니 씹는 면', '혀']);

@@ -237,11 +237,11 @@
     window.Sfx?.setOn(on);
     if (!on) { window.Narration?.cancel(); window.VoiceGuide?.cancel(); }
   }
-  function sound(kind) {
+  function sound(kind, ...details) {
     syncAudio();
     if (kind === 'throw' && window.Sfx?.capture) { if(!motionPreference?.matches)Sfx.capture();return; }
     const names = { encounter: 'battle' };
-    window.Sfx?.play(names[kind] || kind);
+    window.Sfx?.play(names[kind] || kind, ...details);
   }
   // 징글(js/audio.js, Ninja Adventure): 'caught' 잡은 순간 Success3, 'gift' 선물 상자가 열릴 때 Secret1. 못 받았으면 합성 「잡았다」 효과음.
   function jingle(name) {
