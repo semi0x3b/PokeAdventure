@@ -157,10 +157,11 @@
       ctx.closePath(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, radius * .16); ctx.strokeStyle = paint.ink; ctx.fillStyle = fill; ctx.stroke(); ctx.fill();
     }
     // 멈춘 주사위에서 별이 퍼진다. k 는 0~1
-    function drawStars(x, y, k) {
+    function drawStars(x, y, k, burst) {
       if (k <= 0 || k >= 1) return;
-      const [left, top, px] = at(x, y, S.HALF), far = px * (.65 + .5 * (1 - (1 - k) ** 3));
-      for (let i = 0; i < 5; i++) { const angle = i / 5 * 2 * Math.PI + x; star(left + Math.cos(angle) * far, top + Math.sin(angle) * far * .86 - px * .2 * Math.sin(k * Math.PI), px * .24 * (1 - k * .8), angle + k * 3, i % 2 ? '#ffffff' : '#ffd43b'); }
+      const [left, top, px] = at(x, y, S.HALF), far = px * (.65 + (burst ? 1.05 : .5) * (1 - (1 - k) ** 3)), many = burst ? 7 : 5;
+      if (burst) faded(1 - k, () => { ctx.beginPath(); ctx.ellipse(left, top + px * .3, far, far * .8, 0, 0, 7); ctx.lineWidth = px * .1 * (1 - k); ctx.strokeStyle = '#ffffff'; ctx.stroke(); });
+      for (let i = 0; i < many; i++) { const angle = i / many * 2 * Math.PI + x; star(left + Math.cos(angle) * far, top + Math.sin(angle) * far * .86 - px * .2 * Math.sin(k * Math.PI), px * .24 * (1 - k * .8), angle + k * 3, i % 2 ? '#ffffff' : '#ffd43b'); }
     }
     // dice: [{ p, q, big }], hits: 부딪힌 자리와 지금 시각, stars: [{ x, y, k }]
     function draw({ dice, look, hits = [], ms = 0, stars = [] }) {
@@ -171,7 +172,7 @@
       // 뒤에 있는 것부터. 높이 뜬 것은 나중에.
       for (const die of dice.slice().sort((a, b) => b.p[1] - a.p[1] - (b.p[2] - a.p[2]) * .5)) drawDie(die, look);
       drawFrontWall();
-      for (const { x, y, k } of stars) drawStars(x, y, k);
+      for (const { x, y, k, burst } of stars) drawStars(x, y, k, burst);
     }
     // 멈춘 주사위를 크게 보일 때 서로·벽에 겹치지 않는 자리와 크기
     function spread(dice) {

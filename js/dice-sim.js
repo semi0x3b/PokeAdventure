@@ -156,5 +156,10 @@
   }
   // 낮고 길게 굴러가 벽에 튕긴다. min·max 는 멈출 때까지 걸리는 시간(ms).
   const STYLE = Object.freeze({ speed: 14, lift: 3, spin: 1.8, bounce: .25, wall: .8, drag: .3, min: 1500, max: 3000 });
-  global.DiceSim = Object.freeze({ HALF, ROUND, CORNERS, NORMAL, UP, STYLE, dot, multiply, around, rotate, blend, topFace, toss, pose });
+  // [고르기용, 머지 전에 지움] B 는 높이 통통, C 는 사방으로 흩어진다.
+  const TRIAL = Object.freeze({
+    b: { speed: 8, lift: 9, spin: 1.9, bounce: .52, wall: .7, drag: .6, min: 1500, max: 3000 },
+    c: { speed: 9, lift: 5, spin: 1.7, bounce: .4, wall: .7, drag: .6, min: 1200, max: 2600, spread: true }
+  });
+  global.DiceSim = Object.freeze({ TRIAL, HALF, ROUND, CORNERS, NORMAL, UP, STYLE, dot, multiply, around, rotate, blend, topFace, toss, pose });
 })(typeof window === 'undefined' ? globalThis : window);

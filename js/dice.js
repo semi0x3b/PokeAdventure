@@ -89,6 +89,8 @@
   // 두 단계: 준비(친구·이름·개수를 고르고 「시작!」) → 놀이(판을 누르거나 밀면 굴러가고, 「다음」을 누르면 차례가 넘어간다).
   function mount(container, options) {
     const { pokemon, image, sound = () => {}, read = () => {}, escape = String, reduced = () => false } = options;
+    // [고르기용, 머지 전에 지움] 주소 뒤 ?dice=b·c 로 다른 느낌을 해 본다. B: 높이 통통 튀고 멈추면 별이 크게 터짐, C: 사방으로 흩어지고 멈추면 하나씩 콩콩. 없으면 A.
+    const trial = ['b', 'c'].find(name => name === new global.URLSearchParams(global.location?.search).get('dice')) || '';
     const game = newGame();
     const species = id => pokemon.find(p => p.id === id)?.name || '';
     // 부르는 말: 적은 이름, 없으면 포켓몬 이름.
@@ -216,7 +218,7 @@
       const player = game.players[game.turn];
       roll(game); wear(player?.id ?? NOBODY);
       enlarged = wasEnlarged = null; heardHits = 0;
-      path = reduced() ? null : global.DiceSim.toss({ room, starts: dice, values: game.faces, style: global.DiceSim.STYLE, aim, power, seed: global.crypto.getRandomValues(new Uint32Array(1))[0] });
+      path = reduced() ? null : global.DiceSim.toss({ room, starts: dice, values: game.faces, style: global.DiceSim.TRIAL[trial] || global.DiceSim.STYLE, aim, power, seed: global.crypto.getRandomValues(new Uint32Array(1))[0] });
       enter('roll', now);
       sound('tap');
       if (!path) { dice = dice.map((die, i) => ({ ...die, value: game.faces[i], end: global.DiceSim.multiply(global.DiceSim.around([0, 0, 1], die.yaw), global.DiceSim.UP[game.faces[i]]) })); showResult(now); }
@@ -224,10 +226,10 @@
     function stopRolling() { path = null; showResult(global.performance.now()); }
     function showResult(now) {
       if (path) dice = path.dice;
-      path = null; enlarged = view.spread(dice);
+      path = null; enlarged = trial ? null : view.spread(dice); trialRang = 0;
       enter('result', now);
       tray.setAttribute('aria-label', `주사위 굴리기, 지금 ${game.faces.join(', ')}`);
-      sound('gold');
+      if (trial !== 'c') sound('gold');
     }
     function passTurn() {
       if (phase !== 'result' || next.disabled) return;
@@ -237,6 +239,8 @@
     }
 
     // ---------- 그리기 ----------
+    let trialRang = 0;
+    const trialAt = i => trial === 'c' ? 120 + i * Math.min(260, 1200 / game.count) : 40;
     const resting = die => ({ p: [die.x, die.y, global.DiceSim.HALF], q: die.end, big: 1 });
     // 나온 면이 앞을 보며 커진 모습. k 0 은 바닥에 놓인 그대로, 1 은 다 커진 것
     function facingUs(die, i, plan, k) {
@@ -255,6 +259,7 @@
       if (enlarged) { const k = still ? 1 : t < 60 ? 0 : overshoot(clamp((t - 60) / 380)); return dice.map((die, i) => facingUs(die, i, enlarged, k)); }
       if (wasEnlarged && t < 250 && !still) { const k = 1 - smooth(t / 250); return dice.map((die, i) => facingUs(die, i, wasEnlarged, k)); }
       const poses = dice.map(resting);
+      if (trial && phase === 'result' && !still) poses.forEach((pose, i) => { const hop = Math.sin(clamp((t - trialAt(i)) / 360) * Math.PI); pose.p[2] += .4 * hop; pose.big = 1 + .18 * hop; });
       // 기다리는 동안 하나씩 살짝 들썩인다.
       if (!still && phase === 'ready') poses[Math.floor(now / 2417) % poses.length].p[2] += .28 * Math.max(0, Math.sin(now / 385)) ** 6;
       return poses;
@@ -320,11 +325,12 @@
       let t = now - phaseAt;
       if (phase === 'turn' && t >= TURN.pop + TURN.hold + TURN.shrink) { enter('ready', now); banner.hidden = true; wasEnlarged = null; t = 0; }
       if (phase === 'roll' && path && t - LEAD_MS >= path.ms) { showResult(now); t = 0; }
-      if (phase === 'result' && !alone() && next.disabled && t >= RESULT_MS) next.disabled = false;
+      if (phase === 'result' && !alone() && next.disabled && t >= (trial === 'c' ? trialAt(game.count) + 200 : RESULT_MS)) next.disabled = false;
+      if (trial === 'c' && phase === 'result' && !still && trialRang < game.count && t >= trialAt(trialRang)) { trialRang++; sound('tap'); }
       const ms = t - LEAD_MS;
       // 부딪힌 순간마다 그 세기로 소리를 낸다.
       if (path) for (; heardHits < path.hits.length && path.hits[heardHits].ms <= ms; heardHits++) { const hit = path.hits[heardHits]; sound('dice', hit.hard, hit.wall); }
-      view.draw({ dice: posesAt(now, still), look, hits: path?.hits, ms, stars: enlarged && !still ? dice.map(die => ({ x: die.x, y: die.y, k: (t - 80) / 620 })) : [] });
+      view.draw({ dice: posesAt(now, still), look, hits: path?.hits, ms, stars: trial && phase === 'result' && !still ? dice.map((die, i) => ({ x: die.x, y: die.y, k: (t - trialAt(i) - (trial === 'c' ? 300 : 40)) / 620, burst: trial === 'b' })) : enlarged && !still ? dice.map(die => ({ x: die.x, y: die.y, k: (t - 80) / 620 })) : [] });
       drawLine(now, still); drawBanner(now, still); drawHand(now, still);
     }
     function loop() {
