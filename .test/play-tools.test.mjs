@@ -74,6 +74,10 @@ test('주사위: 이름은 여섯 글자까지이고 포켓몬을 바꿔도 남�
   assert.equal(D.setName(game, 0, '지우'), false, '빈 칸에는 이름이 없다');
   D.setPlayer(game, 0, 25); D.setName(game, 0, '  아주아주긴이름 '); assert.equal(game.players[0].name, '아주아주긴이');
   D.setName(game, 0, ' 지우 '); D.setPlayer(game, 0, 7); assert.deepEqual(plain(game.players[0]), { id: 7, name: '지우' });
+  // 이름 칸에 미리 넣어 둔 포켓몬 이름을 그대로 두면 적은 이름이 아니다. 비워도 같다.
+  D.setName(game, 0, '꼬부기', '꼬부기'); assert.equal(game.players[0].name, '');
+  D.setName(game, 0, '피카츄', '꼬부기'); assert.equal(game.players[0].name, '피카츄');
+  D.setName(game, 0, ' ', '꼬부기'); assert.equal(game.players[0].name, '');
 });
 
 test('양치: 일곱 곳을 차례로 닦고 세균 스무 마리가 시간에 맞춰 하나씩 사라진다', () => {

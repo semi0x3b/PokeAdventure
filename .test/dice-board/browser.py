@@ -37,6 +37,24 @@ def ready(page, family, count):
         page.locator('[data-dice-step="1"]' if count > 2 else '[data-dice-step="-1"]').tap()
     page.wait_for_timeout(900)
 
+# 이름 칸: 포켓몬 이름이 처음부터 들어 있고 모두 골라져 있다. 그대로 두면 포켓몬을 바꿀 때 따라 바뀌고, 고친 이름은 남는다.
+def names(page, path):
+    field, okay, first = page.locator('.dice-name input'), page.locator('.dice-name .button').first, page.locator('[data-dice-slot="0"]')
+    chosen = lambda: field.evaluate('e => [e.value, e.value.slice(e.selectionStart, e.selectionEnd)]')
+    def change(number): first.tap(); page.locator('[data-action=dice-change]').tap(); page.locator(f'[data-dice-pick="{number}"]').tap()
+    page.locator('.dice-player--add').tap(); page.locator('[data-dice-pick="133"]').tap(); page.wait_for_timeout(700)
+    assert chosen() == ['이브이', '이브이'], chosen()
+    page.screenshot(path=path + '-n-name.png')
+    outside = field.evaluate("() => { const m = document.querySelector('.modal').getBoundingClientRect(); return m.top < 0 || m.bottom > innerHeight || [...document.querySelectorAll('.dice-name input, .dice-name button')].some(e => { const r = e.getBoundingClientRect(); return r.left < m.left || r.right > m.right || r.top < m.top || r.bottom > m.bottom; }); }")
+    assert not outside, '이름 창이 넘친다'
+    field.tap(); page.wait_for_timeout(150); assert chosen() == ['이브이', '이브이'], '누르면 모두 골라진다'
+    field.tap(); page.wait_for_timeout(150); assert chosen() == ['이브이', ''], '한 번 더 누르면 커서만 놓인다'
+    okay.tap(); assert first.locator('strong').text_content() == '이브이'
+    change(7); assert chosen()[0] == '꼬부기', '적지 않은 이름은 포켓몬을 따라 바뀐다'
+    field.tap(); page.wait_for_timeout(150); page.keyboard.type('엄마'); assert chosen()[0] == '엄마', '바로 덮어쓴다'
+    okay.tap(); change(25); assert chosen() == ['엄마', '엄마'], '고친 이름은 남는다'
+    page.locator('[data-action=dice-remove]').tap(); page.wait_for_selector('.dice-name', state='detached')
+
 # 나오는 눈을 2·5·1·4·3·6 차례로 정하고 시계를 멈춘다.
 def freeze(page):
     page.evaluate("""() => { const real = crypto.getRandomValues.bind(crypto), values = [1, 4, 0, 3, 2, 5]; let turn = 0;
@@ -65,7 +83,7 @@ MEASURE = """() => {
 def shoot(size):
     with sync_playwright() as p:
         browser = p.webkit.launch(); report = {}
-        page = notebook(browser, size); ready(page, FAMILY, 2)
+        page = notebook(browser, size); names(page, f'{OUT}/{size}'); ready(page, FAMILY, 2)
         freeze(page)
         go = page.clock.run_for
         shot = lambda name: page.screenshot(path=f'{OUT}/{size}-{name}.png')

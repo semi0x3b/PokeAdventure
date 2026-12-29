@@ -132,8 +132,8 @@
     for (let attempt = 0; attempt < TRIES; attempt++) {
       // 여럿이 부딪혀 길이 자꾸 버려지면 조금씩 살살 던져 계산이 길어지지 않게 한다.
       const random = seeded(seed + attempt * 977), softer = Math.max(.6, 1 - attempt * .03);
-      const bodies = starts.map((start, i) => {
-        const way = (style.spread ? i / starts.length * 2 * Math.PI + aim : aim) + (random() - .5) * (style.spread ? .7 : .5);
+      const bodies = starts.map(start => {
+        const way = aim + (random() - .5) * .5;
         const speed = style.speed * power * softer * (.9 + random() * .2), dir = [Math.cos(way), Math.sin(way), 0];
         const spin = cross([0, 0, 1], dir).map(value => value * speed * style.spin + (random() - .5) * 5);
         return { p: [start.x, start.y, HALF + .02], q: around([0, 0, 1], start.yaw), v: [dir[0] * speed, dir[1] * speed, style.lift * softer * (.9 + random() * .2)], w: spin };
@@ -154,12 +154,7 @@
     const a = die.frames[i], b = die.frames[Math.min(last, i + 1)];
     return { p: [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * k), q: multiply(blend(a.slice(3), b.slice(3), k), die.label) };
   }
-  // 낮고 길게 굴러가 벽에 튕긴다. min·max 는 멈출 때까지 걸리는 시간(ms).
-  const STYLE = Object.freeze({ speed: 14, lift: 3, spin: 1.8, bounce: .25, wall: .8, drag: .3, min: 1500, max: 3000 });
-  // [고르기용, 머지 전에 지움] B 는 높이 통통, C 는 사방으로 흩어진다.
-  const TRIAL = Object.freeze({
-    b: { speed: 8, lift: 9, spin: 1.9, bounce: .52, wall: .7, drag: .6, min: 1500, max: 3000 },
-    c: { speed: 9, lift: 5, spin: 1.7, bounce: .4, wall: .7, drag: .6, min: 1200, max: 2600, spread: true }
-  });
-  global.DiceSim = Object.freeze({ TRIAL, HALF, ROUND, CORNERS, NORMAL, UP, STYLE, dot, multiply, around, rotate, blend, topFace, toss, pose });
+  // 높이 떠서 통통 튀다 멈춘다. min·max 는 멈출 때까지 걸리는 시간(ms).
+  const STYLE = Object.freeze({ speed: 8, lift: 9, spin: 1.9, bounce: .52, wall: .7, drag: .6, min: 1500, max: 3000 });
+  global.DiceSim = Object.freeze({ HALF, ROUND, CORNERS, NORMAL, UP, STYLE, dot, multiply, around, rotate, blend, topFace, toss, pose });
 })(typeof window === 'undefined' ? globalThis : window);

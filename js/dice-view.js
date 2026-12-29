@@ -151,20 +151,8 @@
         }
       });
     }
-    function star(x, y, radius, turn, fill) {
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) { const angle = turn + i * Math.PI / 5, far = i % 2 ? radius * .45 : radius; ctx.lineTo(x + Math.cos(angle) * far, y + Math.sin(angle) * far); }
-      ctx.closePath(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, radius * .16); ctx.strokeStyle = paint.ink; ctx.fillStyle = fill; ctx.stroke(); ctx.fill();
-    }
-    // 멈춘 주사위에서 별이 퍼진다. k 는 0~1
-    function drawStars(x, y, k, burst) {
-      if (k <= 0 || k >= 1) return;
-      const [left, top, px] = at(x, y, S.HALF), far = px * (.65 + (burst ? 1.05 : .5) * (1 - (1 - k) ** 3)), many = burst ? 7 : 5;
-      if (burst) faded(1 - k, () => { ctx.beginPath(); ctx.ellipse(left, top + px * .3, far, far * .8, 0, 0, 7); ctx.lineWidth = px * .1 * (1 - k); ctx.strokeStyle = '#ffffff'; ctx.stroke(); });
-      for (let i = 0; i < many; i++) { const angle = i / many * 2 * Math.PI + x; star(left + Math.cos(angle) * far, top + Math.sin(angle) * far * .86 - px * .2 * Math.sin(k * Math.PI), px * .24 * (1 - k * .8), angle + k * 3, i % 2 ? '#ffffff' : '#ffd43b'); }
-    }
-    // dice: [{ p, q, big }], hits: 부딪힌 자리와 지금 시각, stars: [{ x, y, k }]
-    function draw({ dice, look, hits = [], ms = 0, stars = [] }) {
+    // dice: [{ p, q, big }], hits: 부딪힌 자리와 지금 시각
+    function draw({ dice, look, hits = [], ms = 0 }) {
       ctx.clearRect(0, 0, width, height);
       drawTray();
       dice.forEach(drawShadow);
@@ -172,31 +160,8 @@
       // 뒤에 있는 것부터. 높이 뜬 것은 나중에.
       for (const die of dice.slice().sort((a, b) => b.p[1] - a.p[1] - (b.p[2] - a.p[2]) * .5)) drawDie(die, look);
       drawFrontWall();
-      for (const { x, y, k, burst } of stars) drawStars(x, y, k, burst);
     }
-    // 멈춘 주사위를 크게 보일 때 서로·벽에 겹치지 않는 자리와 크기
-    function spread(dice) {
-      for (let big = 1.4; big > 1; big -= .05) {
-        const spots = dice.map(die => [die.x, die.y]), apart = big * 1.08, sideways = room.w / 2 - big * .5 - .18, deep = room.d / 2 - big * .5;
-        for (let turn = 0; turn < 200; turn++) {
-          let moved = false;
-          spots.forEach((spot, i) => {
-            spot[0] = clamp(spot[0], -sideways, sideways); spot[1] = clamp(spot[1], -deep + .1, deep - .85);
-            for (const other of spots.slice(0, i)) {
-              const dx = spot[0] - other[0], dy = spot[1] - other[1], overX = apart - Math.abs(dx), overY = apart / SIN - Math.abs(dy);
-              if (overX <= .005 || overY <= .005) continue;
-              const axis = overX < overY ? 0 : 1, shift = (axis ? overY : overX) / 2 * ((axis ? dy : dx) < 0 ? -1 : 1);
-              spot[axis] += shift; other[axis] -= shift; moved = true;
-            }
-          });
-          if (!moved) return { big, spots };
-        }
-      }
-      return { big: 1, spots: dice.map(die => [die.x, die.y]) };
-    }
-    return { resize, at, draw, spread };
+    return { resize, at, draw };
   }
-  // 나온 눈이 화면 정면을 보는 자세
-  const facing = value => S.multiply(S.around([1, 0, 0], Math.PI / 2 - TILT), S.UP[value]);
-  global.DiceView = Object.freeze({ create, facing });
+  global.DiceView = Object.freeze({ create });
 })(window);
