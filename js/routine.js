@@ -94,6 +94,25 @@
     const pool = pokemon.filter(p => p.gen === 1 && p.tier !== 'legend' && !recent.has(p.id));
     return pool[Math.floor(random() * pool.length)].id;
   }
+  // 카드가 스크롤 없이 가장 크게 들어가는 칸 수와 높이(px). own 은 「지우기」가 붙는 직접 쓴 할 일의 수다.
+  // 칸이 낮으면 「지우기」를 아래가 아니라 옆에 붙이고(split) 두 칸을 쓴다. 누르는 곳은 테두리를 빼고도 44px 이상, 그림은 24px 이상이다.
+  const TOUCH = 44, CARD = Object.freeze({ gap: 8, least: TOUCH + 6, slim: 64, wide: 200, high: 215, big: 104, line: 84, heart: 150, picture: 24, spare: 112 });
+  function fitCards(count, own, width, height, hearts, long = own > 0) {
+    const { gap, least, slim } = CARD, total = count + own;
+    let best = null;
+    for (const split of own ? [false, true] : [false]) for (let columns = split ? 2 : 1; columns <= Math.max(2, total); columns++) {
+      const pairs = Math.floor(columns / 2), beside = count % columns ? Math.floor((columns - count % columns) / 2) : 0;
+      const rows = split ? Math.ceil(count / columns) + Math.ceil(Math.max(0, own - beside) / pairs) : Math.ceil(total / columns);
+      const cellWidth = Math.min(CARD.wide, (width - gap * (columns - 1)) / columns), cellHeight = Math.min(CARD.high, Math.floor((height - gap * (rows - 1)) / rows));
+      if (cellWidth < slim || cellHeight < least || own && !split && cellHeight < TOUCH * 2 + 32) continue;
+      // 글씨 자리: 넓은 칸 18px 한 줄, 84px 부터 15px 한 줄, 더 좁으면 15px 두 줄(직접 쓴 이름은 길어서 세 줄).
+      const text = cellWidth >= CARD.big ? 26 : cellWidth >= CARD.line ? 22 : long ? 58 : 40, heart = hearts && cellHeight >= CARD.heart ? 42 : 0;
+      const picture = Math.min(cellWidth - 14, cellHeight - text - heart - 14 - (own && !split ? TOUCH + 4 : 0));
+      if (picture >= CARD.picture && (!best || picture > best.picture)) best = { columns, height: cellHeight, split, picture, narrow: cellWidth < CARD.big, low: cellHeight < CARD.heart, scroll: false };
+    }
+    // 직접 쓴 할 일이 아주 많거나 화면 키보드가 올라와 다 못 들어가면 카드만 그 자리에서 스크롤된다.
+    return best || { columns: Math.max(2, Math.floor((width + gap) / (CARD.line + gap))), height: CARD.spare, split: false, picture: CARD.picture, narrow: true, low: true, scroll: true };
+  }
   // 양치하기를 마쳤을 때(js/brush.js): 지금 시간대에 양치가 있으면 하트를 채운다. 구한 친구가 스티커가 된다.
   function brushed(owner, savedId, at = moment()) {
     const record = load(owner);
@@ -107,8 +126,8 @@
   function mount(container, options) {
     const { owner, pokemon, image, thumb = image, escape = String, sound = () => {}, read = () => {} } = options;
     let record = load(owner), at = moment(), slot = at.slot, editing = false, day = at.day;
-    container.innerHTML = '<section class="routine-page"><div class="routine-screen"></div></section>';
-    const root = container.querySelector('.routine-screen');
+    container.innerHTML = '<section class="routine-page"><div class="routine-screen"></div><div class="routine-next" hidden></div></section>';
+    const root = container.querySelector('.routine-screen'), waiting = container.querySelector('.routine-next');
     const name = id => pokemon.find(p => p.id === id)?.name || '';
     const picture = task => `<span class="routine-art" data-art="${task.custom ? 'custom' : task.id}">${ART_READY.includes(task.id) ? `<img src="img/routine/${task.id}.webp" alt="">` : global.RoutineArt?.picture(task.id) || ''}</span>`;
     const heart = '<svg class="routine-heart" viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27C-6 13 5-2 16 7C27-2 38 13 16 27Z"/></svg>';
@@ -120,6 +139,20 @@
       };
       const dates = week(at.date);
       return `<table class="routine-board" aria-label="이번 주 스티커"><tr><th></th>${DAYS.map(label => `<th scope="col">${label}</th>`).join('')}</tr>${Object.entries(SLOTS).map(([row, label]) => `<tr><th scope="row">${label}</th>${dates.map(date => cell(date, row)).join('')}</tr>`).join('')}</table>`;
+    }
+    // 다음에 붙일 스티커를 미리 정하고 그림을 받아 둔다. 다 했을 때 이 <img> 를 그대로 창에 넣어 빈칸이 없다.
+    let coming = null;
+    function prepareSticker() {
+      if (coming !== null || Object.keys(SLOTS).every(row => record.stickers.some(item => item.date === at.date && item.slot === row))) return;
+      coming = friend(pokemon, record.stickers);
+      waiting.innerHTML = `<img src="${image(coming)}" alt=""><img src="${thumb(coming)}" alt="">`;
+    }
+    // 아직 못 받았으면 올 때까지 물음표를 보인다.
+    function putPicture(place, picture) {
+      if (!place || !picture) return;
+      const show = () => { if (picture.naturalWidth) place.classList.add('is-ready'); };
+      picture.addEventListener('load', show);
+      place.append(picture); show();
     }
     function drawToday() {
       const list = planned(record, slot, at.day), done = checked(record, slot, at.date);
@@ -140,7 +173,20 @@
           return `<div class="routine-card${on ? ' is-chosen' : ''}"><button type="button" data-routine-pick="${task.id}" aria-pressed="${on}">${picture(task)}<span>${escape(task.name)}</span></button>${task.custom ? `<button type="button" class="routine-remove" data-routine-remove="${task.id}" aria-label="${escape(task.name)} 지우기">지우기</button>` : ''}</div>`;
         }).join('')}</div>
         <aside><form class="routine-add"><input name="task" maxlength="${NAME_MAX}" autocomplete="off" enterkeyhint="done" aria-label="새 할 일" placeholder="새 할 일 쓰기"><button class="button secondary small">더하기</button></form>
-        <button type="button" class="button secondary small" data-routine-copy>모든 요일에 똑같이</button><button type="button" class="button" data-routine-done>다 골랐어요</button></aside>`;
+        <button type="button" class="button secondary small" data-routine-copy>모든 요일에 똑같이</button></aside>`;
+    }
+    // 카드 말고 다른 줄이 쓰고 남은 높이에 카드를 맞춘다. 가로 폰의 탭 줄은 위쪽 막대 줄에 있어(css) 빼고 센다.
+    function layout() {
+      const cards = root.querySelector('.routine-cards');
+      if (!cards || !root.clientWidth) return;
+      const style = global.getComputedStyle(root), gap = parseFloat(style.rowGap);
+      const rows = [...root.children].filter(child => child !== cards && global.getComputedStyle(child).position !== 'absolute');
+      const free = root.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) - rows.reduce((sum, child) => sum + child.offsetHeight + gap, 0);
+      const written = cards.querySelectorAll('[data-art=custom]').length, own = editing ? written : 0;
+      const fit = fitCards(cards.children.length - own, own, cards.clientWidth, free, !editing, written > 0);
+      cards.style.setProperty('--cols', fit.columns); cards.style.setProperty('--row', fit.height + 'px');
+      cards.classList.toggle('is-narrow', fit.narrow); cards.classList.toggle('is-low', fit.low); cards.classList.toggle('is-split', fit.split);
+      cards.classList.toggle('is-tight', fit.picture < 48); cards.style.maxHeight = fit.scroll ? Math.max(free, fit.height) + 'px' : '';
     }
     // 다시 그려도 보던 자리와 누른 버튼을 지킨다.
     function draw(focus) {
@@ -148,17 +194,21 @@
       if (editing) drawEdit(); else drawToday();
       root.classList.toggle('is-editing', editing);
       root.parentElement.dataset.slot = slot;
+      layout(); prepareSticker();
       root.scrollTop = top;
       if (focus) root.querySelector(focus)?.focus({ preventScroll: true });
     }
     const store = () => { if (!save(owner, record)) options.notify?.('저장 공간이 없어 할 일을 남기지 못했어요.'); };
     function finish() {
-      const sticker = settle(record, slot, at, () => friend(pokemon, record.stickers));
+      const sticker = settle(record, slot, at, () => coming ?? friend(pokemon, record.stickers));
+      const picture = sticker && waiting.querySelector('img');
+      if (sticker) coming = null;
       store(); draw(`[data-routine-slot="${slot}"]`);
       if (!sticker) return false;
       sound('caught');
       const title = `${SLOTS[slot]} 할 일 끝!`, note = `${name(sticker.id)} 스티커를 붙였어!`;
-      options.showModal?.(`<h2 id="modal-title">${title}</h2>`, `<div class="routine-prize"><img src="${image(sticker.id)}" alt=""><p>${escape(note)}</p></div>`, 'modal--pop');
+      options.showModal?.(`<h2 id="modal-title">${title}</h2>`, `<div class="routine-prize"><div class="routine-prize-art"><b aria-hidden="true">?</b></div><p>${escape(note)}</p></div>`, 'modal--pop');
+      putPicture(document.querySelector('.routine-prize-art'), picture);
       read(`${title} ${note}`);
       return true;
     }
@@ -181,12 +231,11 @@
         if (on && finish()) return;
         store(); sound(on ? 'correct' : 'tap'); draw(`[data-routine-check="${id}"]`);
       }
-      else if ('routineEdit' in data) { editing = true; day = at.day; sound('tap'); root.scrollTop = 0; draw('[data-routine-done]'); options.onPhase?.(); }
+      else if ('routineEdit' in data) { editing = true; day = at.day; sound('tap'); root.scrollTop = 0; draw(`[data-routine-slot="${slot}"]`); options.onPhase?.(); }
       else if (data.routineDay) { day = Number(data.routineDay); sound('tap'); draw(`[data-routine-day="${day}"]`); }
       else if (data.routinePick) { const id = data.routinePick; setPlan(record, slot, day, id, !record.plan[slot][day].includes(id)); store(); sound('tap'); draw(`[data-routine-pick="${id}"]`); }
       else if (data.routineRemove) { removeCustom(record, data.routineRemove); store(); sound('tap'); draw(); }
       else if ('routineCopy' in data) { copyToAll(record, slot, day); store(); sound('correct'); options.notify?.(`모든 요일 ${SLOTS[slot]} 할 일을 똑같이 맞췄어요.`); }
-      else if ('routineDone' in data) back();
     });
     root.addEventListener('submit', event => {
       event.preventDefault();
@@ -207,8 +256,11 @@
     }
     const visible = () => { if (!document.hidden) refresh(); };
     document.addEventListener('visibilitychange', visible);
+    const observer = global.ResizeObserver ? new global.ResizeObserver(layout) : null;
+    observer?.observe(root);
+    document.fonts?.ready.then(layout);
     draw();
-    return { back, snapshot: () => ({ slot, day, editing }), destroy() { document.removeEventListener('visibilitychange', visible); } };
+    return { back, snapshot: () => ({ slot, day, editing }), destroy() { observer?.disconnect(); document.removeEventListener('visibilitychange', visible); } };
   }
-  global.Routine = Object.freeze({ SLOTS, DAYS, TASKS, ART_READY, CUSTOM_MAX, NAME_MAX, moment, normalize, load, save, forget, tasks, planned, checked, mark, settle, setPlan, copyToAll, addCustom, removeCustom, week, friend, brushed, mount });
+  global.Routine = Object.freeze({ SLOTS, DAYS, TASKS, ART_READY, CUSTOM_MAX, NAME_MAX, moment, normalize, load, save, forget, tasks, planned, checked, mark, settle, setPlan, copyToAll, addCustom, removeCustom, week, friend, fitCards, brushed, mount });
 })(window);

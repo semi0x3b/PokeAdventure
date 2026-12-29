@@ -26,6 +26,8 @@
 .dice-player b { position: absolute; top: 5px; left: 5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c-primary); color: var(--c-on-primary); font-size: var(--fs-s); }
 .dice-player img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .dice-player strong { max-width: 100%; overflow: hidden; font-size: var(--fs-m); font-weight: var(--fw-heavy); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+/* 다섯 글자부터는 15px 로 두 줄까지 다 보인다(js/dice.js 가 is-long 을 붙인다). */
+:is(.dice-player, .dice-stand) strong.is-long { font-size: var(--fs-s); line-height: 1.15; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: center; }
 .dice-player--add { display: grid; grid-template-rows: 1fr; border-style: dashed; background: none; box-shadow: none; font-size: 36px; font-weight: var(--fw-heavy); }
 .dice-count { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); font-size: var(--fs-l); font-weight: var(--fw-heavy); }
 .dice-count output { min-width: 2.2em; text-align: center; }
@@ -45,9 +47,10 @@
 .dice-stand > div::after { content: ''; position: absolute; bottom: 0; left: 0; box-sizing: border-box; width: 100%; height: calc(var(--dice-base) + var(--dice-disc) * .5); border: var(--border); border-top: 0; border-radius: 0 0 50% 50% / 0 0 calc(var(--dice-disc) * .5) calc(var(--dice-disc) * .5); background: linear-gradient(90deg, var(--stand-side), var(--stand-lit) 35%, var(--stand-side)); }
 .dice-stand i { position: absolute; z-index: 1; bottom: calc(var(--dice-base) + var(--dice-disc) * .38); left: 50%; width: calc(var(--dice-art) * .7); height: calc(var(--dice-disc) * .5); border-radius: 50%; background: rgba(43, 32, 54, .28); translate: -50% 0; }
 .dice-stand img { position: absolute; z-index: 2; bottom: calc(var(--dice-base) + var(--dice-disc) * .42); left: 50%; width: var(--dice-art); height: var(--dice-art); object-fit: contain; transform-origin: 50% 100%; translate: -50% 0; }
-/* 이름은 받침과 같이 줄이지 않는다: 이전·다음도 15px 이상(js/dice.js sizes) */
+/* 이름은 받침과 같이 줄이지 않는다: 이전·다음도 15px 이상(js/dice.js sizes). 폭은 받침 안쪽까지. */
 .dice-stand strong { position: absolute; z-index: 3; bottom: 0; left: 50%; display: grid; place-items: end center; padding-bottom: 2px; box-sizing: border-box; color: var(--c-ink-soft); font-weight: var(--fw-bold); line-height: 1.25; white-space: nowrap; translate: -50% 0; paint-order: stroke fill; -webkit-text-stroke: 3px var(--stand-lit); }
 .dice-stand.is-now strong { color: var(--c-ink); font-weight: var(--fw-heavy); }
+.dice-stand.is-now strong.is-long { padding-bottom: calc((var(--dice-base) - 36px) / 2); }
 .dice-next { position: absolute; z-index: 2; display: grid; place-content: center; justify-items: center; min-height: 0; padding: 0; }
 .dice-next svg { width: 38%; fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
 .dice-next:not(:disabled) { animation: dice-next .7s ease-in-out infinite alternate; }
@@ -200,31 +203,40 @@
 }
 
 /* ---------- 오늘 할 일 ---------- */
-/* 위쪽 막대는 그대로 있고 그 아래만 스크롤된다. 그림 자리(.routine-art)는 6:5. */
+/* 한 화면에 스크롤 없이 들어간다: 칸 수(--cols)와 높이(--row)는 js/routine.js fitCards 가 남은 자리를 재서 정한다. 그림은 6:5. */
 
 .routine-page { padding-right: 0; padding-bottom: 0; padding-left: 0; background: color-mix(in srgb, var(--c-gold) 30%, white); }
 .routine-page[data-slot="evening"] { background: color-mix(in srgb, var(--c-purple) 34%, white); }
-.routine-screen { --cols: 3; display: flex; flex-direction: column; align-items: center; gap: var(--gap-m); box-sizing: border-box; height: 100%; padding: 4px calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.routine-screen { display: flex; flex-direction: column; align-items: center; gap: var(--gap-m); box-sizing: border-box; height: 100%; padding: 4px calc(var(--safe-right) + var(--gap-m)) calc(var(--safe-bottom) + var(--gap-m)) calc(var(--safe-left) + var(--gap-m)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .routine-screen > * { flex: none; box-sizing: border-box; width: 100%; max-width: 900px; }
 .routine-screen header { display: grid; justify-items: center; gap: var(--gap-s); }
 .routine-screen h1 { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-heavy); }
 .routine-tabs button { min-width: 96px; }
-.routine-cards { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap-s); }
+.routine-cards { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 200px)); grid-auto-rows: var(--row, 160px); justify-content: center; gap: 8px; }
 .routine-card { position: relative; display: grid; grid-template-rows: 1fr; border: var(--border); border-radius: var(--r-m); background: var(--c-surface); box-shadow: var(--press); overflow: hidden; }
-.routine-card > button:first-child { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; align-items: center; gap: 4px; width: 100%; padding: 6px 4px 8px; border: 0; background: none; color: var(--c-ink); font-size: var(--fs-m); font-weight: var(--fw-heavy); word-break: keep-all; }
+.routine-card > button:first-child { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; min-width: 0; min-height: 0; justify-items: center; align-items: center; gap: 4px; width: 100%; padding: 6px 4px 8px; border: 0; background: none; color: var(--c-ink); font-size: var(--fs-m); font-weight: var(--fw-heavy); word-break: keep-all; }
 .routine-card b { position: absolute; top: 6px; left: 6px; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c-primary); color: var(--c-on-primary); font-size: var(--fs-s); }
-.routine-art { display: block; width: 100%; max-width: 168px; aspect-ratio: 6 / 5; border-radius: var(--r-s); background: color-mix(in srgb, var(--c-sky) 45%, white); }
+.routine-art { display: block; box-sizing: border-box; width: 100%; height: 100%; min-height: 0; max-width: 168px; border-radius: var(--r-s); background: color-mix(in srgb, var(--c-sky) 45%, white); }
 .routine-art :is(img, svg) { display: block; width: 100%; height: 100%; object-fit: contain; }
 .routine-heart { width: 40px; height: 38px; overflow: visible; }
 .routine-heart path { fill: color-mix(in srgb, var(--c-primary) 14%, white); stroke: var(--c-primary); stroke-width: 2.5; }
 .routine-card.is-done { background: color-mix(in srgb, var(--c-green) 24%, white); }
 .routine-card.is-done .routine-heart path { fill: var(--c-primary); }
 .routine-card.is-done .routine-heart { animation: saved-in .4s ease-out; }
-.routine-card > .button { justify-self: center; margin-bottom: 10px; white-space: nowrap; }
-.routine-choices { align-items: start; }
+/* 낮은 칸은 하트를 오른쪽 위 모서리로 올린다. 좁은 칸은 글씨 15px 에 두 줄까지. */
+.routine-cards.is-low .routine-heart { position: absolute; top: 5px; right: 5px; width: 26px; height: 25px; }
+.routine-cards.is-narrow .routine-card > button:first-child { padding: 4px 2px; font-size: var(--fs-s); line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.routine-cards.is-narrow .routine-card b { top: 4px; left: 4px; width: 24px; height: 24px; }
+/* 직접 쓴 할 일의 별 그림은 모두 같다. 자리가 좁으면 그림 대신 글씨를 다 보인다. */
+.routine-cards.is-tight .routine-art[data-art="custom"] { display: none; }
+.routine-cards.is-tight .routine-card > button:has([data-art="custom"]) { grid-template-rows: auto; align-content: center; }
+.routine-cards[style*="max-height"] { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 4px; }
+.routine-choices .routine-card:has(.routine-remove) { grid-template-rows: minmax(0, 1fr) auto; }
+.routine-choices.is-split .routine-card:has(.routine-remove) { grid-column: span 2; grid-template-rows: minmax(0, 1fr); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.routine-choices.is-split .routine-remove { min-height: 0; padding: 0; border-top: 0; border-left: 2px solid var(--c-line); }
 .routine-choices .routine-card { opacity: .72; box-shadow: none; }
 .routine-choices .routine-card.is-chosen { opacity: 1; background: var(--c-gold); box-shadow: var(--press); }
-.routine-remove { min-height: var(--touch); border: 0; border-top: 2px solid var(--c-line); background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-s); font-weight: var(--fw-bold); }
+.routine-remove { min-height: 44px; border: 0; border-top: 2px solid var(--c-line); background: var(--c-surface); color: var(--c-ink); font-size: var(--fs-s); font-weight: var(--fw-bold); }
 .routine-days { flex-wrap: nowrap; justify-content: center; gap: 4px; }
 .routine-days button { flex: 1; min-width: 0; max-width: 72px; padding: 0; }
 .routine-screen aside { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--gap-m); }
@@ -238,11 +250,37 @@
 .routine-board td.is-now { border-color: var(--c-gold-press); }
 .routine-board img { display: block; width: 100%; height: 38px; object-fit: contain; }
 .routine-prize { display: grid; justify-items: center; gap: var(--gap-s); text-align: center; }
-.routine-prize img { width: min(50vw, 40vh, 240px); height: min(50vw, 40vh, 240px); object-fit: contain; animation: saved-in .6s ease-out; }
-@media (min-width: 721px) { .routine-screen { --cols: 4; } }
-@media (orientation: landscape) and (min-width: 500px) { .routine-screen { --cols: 5; } .routine-screen > * { max-width: 1040px; } }
-/* 가로에서는 탭과 제목을 위쪽 막대 줄에 둔다. */
+.routine-prize-art { display: grid; grid-template: 100% / 100%; place-items: center; width: min(50vw, 40vh, 240px); height: min(50vw, 40vh, 240px); }
+.routine-prize-art > * { grid-area: 1 / 1; }
+.routine-prize-art b { color: var(--c-disabled-ink); font-size: 96px; font-weight: var(--fw-heavy); line-height: 1; }
+.routine-prize-art.is-ready b, .routine-prize-art:not(.is-ready) img { visibility: hidden; }
+.routine-prize-art img { width: 100%; height: 100%; object-fit: contain; }
+.routine-prize-art.is-ready img { animation: saved-in .6s ease-out; }
+@media (orientation: landscape) and (min-width: 500px) { .routine-screen > * { max-width: 1040px; } }
+/* 폰 세로: 탭과 제목을 한 줄에 둔다. */
+@media (orientation: portrait) and (max-width: 720px), (max-width: 499px) and (max-width: 720px) {
+  .routine-screen { gap: 10px; }
+  .routine-screen header { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); }
+  .routine-screen h1 { font-size: var(--fs-l); white-space: nowrap; }
+  .routine-tabs button { min-width: 68px; padding-inline: 0; }
+  .routine-screen aside { gap: 10px; }
+  .routine-board td { height: 36px; }
+  .routine-board img { height: 30px; }
+}
+/* 가로에서는 탭과 제목을 한 줄에 둔다. */
 @media (orientation: landscape) and (min-width: 500px) {
   .routine-screen header { display: flex; align-items: center; justify-content: center; gap: var(--gap-m); }
 }
-@media (prefers-reduced-motion: reduce) { .routine-card.is-done .routine-heart, .routine-prize img { animation: none; } }
+/* 폰 가로: 탭과 제목은 위쪽 막대 줄, 왼쪽 「이전」과 오른쪽 놀이 한도·☰ 사이에 둔다. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
+  .routine-screen { gap: var(--gap-s); padding-bottom: calc(var(--safe-bottom) + var(--gap-m)); }
+  .routine-screen header { position: absolute; top: calc(var(--safe-top) + var(--gap-s)); left: calc(var(--safe-left) + var(--touch) + 2 * var(--gap-s)); width: auto; justify-content: start; }
+  .routine-screen h1 { font-size: var(--fs-l); white-space: nowrap; }
+  .routine-tabs button { min-width: 72px; padding-inline: 0; }
+  .routine-screen aside, .routine-add { flex-wrap: nowrap; }
+  .routine-board { padding: 4px 8px; border-spacing: 4px 2px; }
+  .routine-board td { height: 30px; }
+  .routine-board img { height: 24px; }
+  .routine-days button, .routine-screen aside :is(.button, input) { min-height: 46px; height: 46px; }
+}
+@media (prefers-reduced-motion: reduce) { .routine-card.is-done .routine-heart, .routine-prize-art.is-ready img { animation: none; } }

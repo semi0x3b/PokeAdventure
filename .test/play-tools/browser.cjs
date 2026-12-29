@@ -154,7 +154,7 @@ async function check(browser, size) {
   report['routine-edit'].small = report['routine-edit'].small.filter(Boolean);
   await page.evaluate(() => { const box = document.querySelector('.routine-screen'); box.scrollTop = box.scrollHeight; });
   await shot('routine-edit-end', '.routine-screen');
-  await page.locator('[data-routine-done]').tap();
+  await page.locator('#home-button').tap();
   for (const card of await page.locator('[data-routine-check][aria-pressed=false]').all()) assert.ok(card);
   while (await page.locator('[data-routine-check][aria-pressed=false]').count()) await page.locator('[data-routine-check][aria-pressed=false]').first().tap();
   await page.waitForSelector('.routine-prize');

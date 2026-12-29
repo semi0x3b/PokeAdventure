@@ -624,6 +624,9 @@
     writeLocal(KAKAO_NOTICE_KEY, '1');
     const move = S.hasAccount ? '<p>여기서 만든 수첩은 설정의 「다른 기기와 같이 하기」로 옮겨 주세요.</p>' : '';
     showModal('<h2 id="modal-title">크롬으로 열면 문제를 읽어 줘요</h2>', `<div class="parent-notes"><p>카카오톡 안에서는 문제를 소리로 읽어 주지 못해요.</p><p>카카오톡 화면 아래 점 세 개를 누르고 「다른 브라우저로 열기」를 눌러 주세요.</p>${move}</div><div class="modal-actions">${button('알겠어요', 'close-modal')}</div>`);
+    // 머리의 X 는 「알겠어요」와 같은 일이라 뺀다(confirmModal 과 같은 방식).
+    modalRoot.querySelector('.modal-header .close-button')?.remove();
+    modalRoot.querySelector('.modal-actions .button')?.focus({ preventScroll: true });
   }
   function lockedScreen() {
     document.body.dataset.screen = 'locked';
