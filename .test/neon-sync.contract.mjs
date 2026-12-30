@@ -49,7 +49,8 @@ step('새 코드는 앞 코드를 무효로', async () => { const first = (await
 step('이 기기 빼기', async () => { assert.equal((await call('DELETE', { scope: 'device' }, keyB)).status, 200); assert.equal((await call('GET', undefined, keyB)).status, 401); assert.equal((await call('GET', undefined, keyA)).status, 200); });
 step('서버 기록 지우기', async () => { assert.equal((await call('DELETE', { scope: 'all' }, keyA)).status, 200); assert.equal((await call('GET', undefined, keyA)).status, 401); });
 // ---- 1.24.0 표 셋(sync_codes·sync_names·sync_tries) ----
-const proof = pin => String(pin).padStart(64, '0'), name = '시험' + run, keys = [];
+// 이름이 숫자로 끝나면 다음 번호가 그 숫자에서 이어지므로 글자로 끝낸다.
+const proof = pin => String(pin).padStart(64, '0'), name = '시험' + run + '별', keys = [];
 const register = (label, pin, extra) => call('POST', { action: 'register', name: label, proof: proof(pin), state: state(extra) });
 const login = (label, pin, from) => call('POST', { action: 'login', name: label, proof: proof(pin) }, undefined, from);
 let one, two;
