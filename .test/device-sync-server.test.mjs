@@ -122,7 +122,7 @@ test('옛 앱의 조회와 409에는 아는 마을만 내려 주고 교차 저�
   assert.deepEqual(now.body.state.yardKeySpent, { cloud: 3, gem: 1, space: 3 });
   assert.deepEqual(now.body.state.yards, { cloud: [7], gem: [4], space: [25] });
   assert.equal(now.body.state.settings.mathAge, 7);
-  const reset = await s.call('PUT', { baseRevision: now.body.revision, state: state({ resetAt: START + 1 }) }, key, undefined, 'yard-keys');
+  const reset = await s.call('POST', { action: 'reset', baseRevision: now.body.revision, state: state({ caught: [], resetAt: START + 1 }) }, key, undefined, 'yard-keys');
   assert.equal(reset.status, 200);
   assert.equal(reset.body.state.yardKeySpent, undefined);
   const delayed = await s.call('PUT', { baseRevision: reset.body.revision, state: legacy }, key, undefined, 'play-limit');
@@ -146,6 +146,27 @@ test('이름·비밀번호·모르는 필드·잘못된 기록·64KB 넘는 요�
   assert.equal((await s.call('GET')).status, 401);
   assert.equal((await s.call('PATCH', {})).status, 405);
   assert.equal(s.store.records.size, 1, '거절한 요청은 기록을 만들지 않음');
+});
+
+test('처음부터 다시는 reset 요청으로만 되고, 옛 번호·잡은 것이 든 기록은 거절한다', async () => {
+  const s = server();
+  const key = await linked(s, state({ caught: [1, 25], yard: [25], wordsWritten: 5, wordRewards: 1 }));
+  const empty = extra => state({ caught: [], stamps: ['2026-11-29'], resetAt: START - 500, ...extra });
+  const late = await s.call('PUT', { baseRevision: 1, state: empty({ caught: [7], stamps: ['2026-11-28'] }) }, key, undefined, 'math-step');
+  assert.equal(late.status, 200);
+  assert.deepEqual([late.body.state.caught, late.body.state.stamps, late.body.state.yard, late.body.state.resetAt, late.body.state.wordRewards], [[1, 7, 25], ['2026-11-28', '2026-11-29'], [25], 0, 1]);
+  for (const body of [{ baseRevision: 2, state: empty({ caught: [7] }) }, { baseRevision: 0, state: empty() }, { baseRevision: 2, state: empty(), name: '별이' }]) {
+    assert.equal((await s.call('POST', { action: 'reset', ...body }, key)).status, 400);
+  }
+  const stale = await s.call('POST', { action: 'reset', baseRevision: 1, state: empty() }, key);
+  assert.equal(stale.status, 409); assert.deepEqual(stale.body.state.caught, [1, 7, 25]);
+  assert.equal((await s.call('POST', { action: 'reset', baseRevision: 2, state: empty() })).status, 401);
+  const done = await s.call('POST', { action: 'reset', baseRevision: 2, state: empty({ resetAt: 0 }) }, key);
+  assert.equal(done.status, 200); assert.equal(done.body.revision, 3);
+  assert.deepEqual(done.body.state.caught, []); assert.ok(done.body.state.resetAt > 0, '초기화 시각은 앞 기록보다 늘 나중');
+  // 같은 번호로 올려도 앞서 올라간 도장은 줄지 않는다.
+  const stamps = await s.call('PUT', { baseRevision: 3, state: empty({ resetAt: done.body.state.resetAt, stamps: ['2026-11-27'] }) }, key, undefined, 'math-step');
+  assert.deepEqual(stamps.body.state.stamps, ['2026-11-27', '2026-11-29']);
 });
 
 test('이 기기 빼기는 그 열쇠만, 서버 기록 지우기는 기록과 모든 기기를 지운다', async () => {

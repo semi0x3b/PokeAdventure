@@ -87,6 +87,8 @@ async function pair(server, a, b) {
   await b.sync.join(code);
   await a.sync.syncNow();
 }
+// 화면처럼: 묶인 수첩의 「처음부터 다시」는 서버가 먼저 받는다(game.js resetModal).
+const startAgain = d => d.storage.reset(PIN, d.sync.linked ? d.sync.resetServer : undefined);
 async function setPlayLimit(device, mode, amount) {
   const choice = await device.storage.authenticate('login', NAME, PIN, true);
   choice.start(mode, amount);
@@ -151,8 +153,10 @@ test('한 기기에서 처음부터 다시 하면 다른 기기도 새 기록으
   const phone = await opened(server, { caught: [25] });
   const pad = await opened(server, { caught: [7] });
   await pair(server, phone, pad);
-  await phone.storage.reset(PIN);
-  await phone.sync.syncNow(); await pad.sync.syncNow();
+  await startAgain(phone);
+  assert.deepEqual(phone.caught(), []);
+  assert.equal(phone.events.filter(event => event.type === 'progressreset').length, 1);
+  await pad.sync.syncNow();
   assert.deepEqual(pad.caught(), []);
   assert.equal(pad.events.filter(event => event.type === 'progressreset').length, 1);
 });
@@ -314,9 +318,74 @@ test('묶기 전에 한쪽에서 「처음부터 다시」 한 적이 있어도 
   assert.deepEqual(padWindow.caught(), [...range(1, 40), 150, 151]);
   assert.deepEqual(JSON.parse(pad.values.get('poke-adventure:device-save:v1')).state.caught, [...range(1, 40), 150, 151]);
   // 묶은 뒤의 「처음부터 다시」는 지금처럼 다른 기기도 새 기록으로 바꾼다.
-  await pad.storage.reset(PIN);
-  await pad.runTimers(); await phone.sync.syncNow();
+  await startAgain(pad);
+  await phone.sync.syncNow();
   assert.deepEqual(phone.caught(), []);
+});
+
+test('옛 앱(1.22.1)이 로그아웃 전·오프라인에서 한 초기화가 늦게 와도 그사이 잡은 포켓몬이 남는다', async t => {
+  let old;
+  try { old = ['js/data/pokemon.js', 'js/core.js', 'js/storage.js', 'js/device-sync.js'].map(file => execFileSync('git', ['show', 'd7cce89:' + file], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
+  catch { t.skip('d7cce89 이 없는 얕은 체크아웃'); return; }
+  for (const code of [old, sources]) for (const away of ['로그아웃', '오프라인']) {
+    const server = backend();
+    const phone = await opened(server, { caught: range(1, 40) }, undefined, code), pad = await opened(server, {}, undefined, old);
+    await pair(server, phone, pad);
+    phone.storage.update({ yard: [3, 4], companion: 7, companions: [7] }, true);
+    await phone.sync.syncNow(); await pad.sync.syncNow();
+    pad.setOffline(away === '오프라인');
+    await pad.storage.reset(PIN);
+    if (away === '로그아웃') await pad.storage.logout();
+    phone.storage.update({ caught: range(1, 88) }); await phone.sync.syncNow();
+    // 아이폰이 오프라인에서 잡아 아직 못 올린 두 마리도 남아야 한다.
+    phone.setOffline(true); phone.storage.update({ caught: range(1, 90) });
+    pad.setOffline(false);
+    if (away === '로그아웃') await pad.storage.authenticate('login', NAME, PIN);
+    pad.storage.update({ caught: [150] });
+    await pad.sync.syncNow(); await pad.sync.syncNow();
+    phone.setOffline(false);
+    await phone.sync.syncNow();
+    assert.deepEqual(phone.caught(), [...range(1, 90), 150], away);
+    assert.deepEqual(plain(phone.storage.state.yard), [3, 4]); assert.equal(phone.storage.state.companion, 7);
+    const row = [...server.store.records.values()][0], revision = row.revision;
+    assert.deepEqual(row.state.caught, [...range(1, 90), 150]);
+    await pad.sync.syncNow(); await pad.sync.syncNow(); await pad.sync.syncNow();
+    assert.equal(row.revision, revision, '초기화한 옛 앱이 되풀이해 올려도 기록 번호가 오르지 않음');
+    // 비워 둔 기기가 새 앱을 받으면 서버 기록으로 돌아온다.
+    const updated = await opened(server, {}, pad.values);
+    assert.deepEqual(updated.caught(), [...range(1, 90), 150]);
+    assert.deepEqual(plain(updated.storage.state.yard), [3, 4]);
+  }
+});
+
+test('처음부터 다시: 연결이 없거나 서버가 못 받으면 아무것도 지우지 않고, 받으면 두 기기가 새로 시작한다', async () => {
+  const server = backend();
+  const phone = await opened(server, { caught: [25] }), pad = await opened(server, { caught: [7] });
+  await pair(server, phone, pad);
+  phone.setOffline(true);
+  await assert.rejects(startAgain(phone), /인터넷에 연결/);
+  assert.deepEqual(phone.caught(), [7, 25]);
+  phone.setOffline(false);
+  server.setEnabled(false);
+  await assert.rejects(startAgain(phone), /지금은 서버 맞추기를 쓸 수 없어요/);
+  server.setEnabled(true);
+  assert.deepEqual(phone.caught(), [7, 25]);
+  // 답이 끊기면 실패로 알리고, 서버가 받았던 초기화는 다음 맞추기에서 따라간다.
+  const lost = server.pauseNext('POST', true), resetting = startAgain(phone);
+  await lost.ready; lost.respond();
+  await assert.rejects(resetting, /인터넷에 연결/);
+  await phone.sync.syncNow();
+  assert.deepEqual(phone.caught(), []);
+  // 다른 기기가 그사이 올렸어도(번호 어긋남) 받아서 다시 보낸다.
+  await pad.sync.syncNow();
+  pad.storage.update({ caught: [1, 2] }); await pad.sync.syncNow();
+  await startAgain(phone); await pad.sync.syncNow();
+  for (const d of [phone, pad]) assert.deepEqual(d.caught(), []);
+  server.store.devices.clear();
+  phone.storage.update({ caught: [9] });
+  await assert.rejects(startAgain(phone), /지우지 못했어요/);
+  assert.deepEqual(phone.caught(), [9]);
+  assert.equal(phone.sync.linked, false);
 });
 
 test('같은 열쇠로 두 기기가 다른 마을을 열었어도 묶은 뒤 어느 마을도 닫히지 않고 맞추기가 멈춘다', async () => {
