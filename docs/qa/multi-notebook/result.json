@@ -28,7 +28,7 @@
     },
     {
       "size": "1024x768",
-      "check": "연우: 새 수첩은 튜토리얼 첫 카드부터",
+      "check": "별이: 새 수첩은 튜토리얼 첫 카드부터",
       "ok": true,
       "detail": ""
     },
@@ -160,7 +160,7 @@
     },
     {
       "size": "1024x768",
-      "check": "기록이 섞이지 않음: 연우는 자기 포켓몬만",
+      "check": "기록이 섞이지 않음: 별이는 자기 포켓몬만",
       "ok": true,
       "detail": "[1, 25]"
     },
@@ -228,7 +228,7 @@
       "size": "1024x768",
       "check": "둘째 뒤 수첩을 지우면 처음 화면으로, 그 수첩 칸만 사라짐",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla0jvxad10ff0', 'poke-adventure:device-save:v1:0mxla0klva81f6c9', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla0jvxad10ff0', 'poke-adventure:device-save:v1:0mxla0klva81f6c9', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:별이', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:별이', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
     },
     {
       "size": "1024x768",
@@ -346,19 +346,19 @@
     },
     {
       "size": "1024x768",
-      "check": "묶음: 열쇠는 서아 수첩 칸에만(연우 칸 없음)",
+      "check": "묶음: 열쇠는 서아 수첩 칸에만(별이 칸 없음)",
       "ok": true,
       "detail": "['poke-adventure:sync-link:v1:0mxla107w4020439']"
     },
     {
       "size": "1024x768",
-      "check": "묶음: 안 묶인 연우 수첩은 서버에 아무것도 보내지 않음",
+      "check": "묶음: 안 묶인 별이 수첩은 서버에 아무것도 보내지 않음",
       "ok": true,
       "detail": "[]"
     },
     {
       "size": "1024x768",
-      "check": "묶음: 연우가 잡은 것은 기기 B 로 가지 않음",
+      "check": "묶음: 별이가 잡은 것은 기기 B 로 가지 않음",
       "ok": true,
       "detail": ""
     },
@@ -514,7 +514,7 @@
     },
     {
       "size": "390x844",
-      "check": "연우: 새 수첩은 튜토리얼 첫 카드부터",
+      "check": "별이: 새 수첩은 튜토리얼 첫 카드부터",
       "ok": true,
       "detail": ""
     },
@@ -646,7 +646,7 @@
     },
     {
       "size": "390x844",
-      "check": "기록이 섞이지 않음: 연우는 자기 포켓몬만",
+      "check": "기록이 섞이지 않음: 별이는 자기 포켓몬만",
       "ok": true,
       "detail": "[1, 25]"
     },
@@ -714,7 +714,7 @@
       "size": "390x844",
       "check": "둘째 뒤 수첩을 지우면 처음 화면으로, 그 수첩 칸만 사라짐",
       "ok": true,
-      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla236g24771d9', 'poke-adventure:device-save:v1:0mxla23vh2e634ca', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:연우', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:연우', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
+      "detail": "['poke-adventure:device-save:v1', 'poke-adventure:device-save:v1:0mxla236g24771d9', 'poke-adventure:device-save:v1:0mxla23vh2e634ca', 'pokemon-adventure:party-guide:서아', 'pokemon-adventure:party-guide:별이', 'pokemon-adventure:party-guide:하준', 'pokemon-adventure:recent-questions:서아', 'pokemon-adventure:stamp-board:서아', 'pokemon-adventure:stamp-board:별이', 'pokemon-adventure:stamp-board:하준', 'pokemon-adventure:voice-guide:guest']"
     },
     {
       "size": "390x844",
@@ -832,19 +832,19 @@
     },
     {
       "size": "390x844",
-      "check": "묶음: 열쇠는 서아 수첩 칸에만(연우 칸 없음)",
+      "check": "묶음: 열쇠는 서아 수첩 칸에만(별이 칸 없음)",
       "ok": true,
       "detail": "['poke-adventure:sync-link:v1:0mxla2jb12f1fd6f']"
     },
     {
       "size": "390x844",
-      "check": "묶음: 안 묶인 연우 수첩은 서버에 아무것도 보내지 않음",
+      "check": "묶음: 안 묶인 별이 수첩은 서버에 아무것도 보내지 않음",
       "ok": true,
       "detail": "[]"
     },
     {
       "size": "390x844",
-      "check": "묶음: 연우가 잡은 것은 기기 B 로 가지 않음",
+      "check": "묶음: 별이가 잡은 것은 기기 B 로 가지 않음",
       "ok": true,
       "detail": ""
     },

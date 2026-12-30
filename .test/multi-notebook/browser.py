@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 SIZES = ((1024, 768), (390, 844))
 PIN = '2468'
-NAMES = ('연우', '서아', '하준', '지호')
+NAMES = ('별이', '서아', '하준', '지호')
 SAVE = 'poke-adventure:device-save:v1'
 LINK = 'poke-adventure:sync-link:v1'
 PRODUCTION = 'pokemon-quiz-bay.vercel.app'
@@ -205,10 +205,10 @@ def notebooks_flow(browser, new, size, shots):
     page.evaluate("GameStorage.update({ caught: [...GameStorage.state.caught, 7, 4] })")
     page.evaluate("localStorage.setItem('pokemon-adventure:recent-questions:' + GameStorage.user.name, JSON.stringify(['seoa']))")
     logout(page)
-    open_notebook(page, '연우')
+    open_notebook(page, '별이')
     caught = page.evaluate('GameStorage.state.caught')
-    check(size, '기록이 섞이지 않음: 연우는 자기 포켓몬만', caught == [1, 25], str(caught))
-    check(size, '기록이 섞이지 않음: 최근 낸 문제 칸도 이름별', page.evaluate("localStorage.getItem('pokemon-adventure:recent-questions:연우')") is None)
+    check(size, '기록이 섞이지 않음: 별이는 자기 포켓몬만', caught == [1, 25], str(caught))
+    check(size, '기록이 섞이지 않음: 최근 낸 문제 칸도 이름별', page.evaluate("localStorage.getItem('pokemon-adventure:recent-questions:별이')") is None)
     logout(page)
     open_notebook(page, '서아')
     caught = page.evaluate('GameStorage.state.caught')
@@ -256,7 +256,7 @@ def notebooks_flow(browser, new, size, shots):
     check(size, '지운 뒤: 이름 버튼 3개, 「+ 새 수첩 만들기」 다시 보임', page.locator('.modal--notebooks [data-action=notebook-open]').count() == 3 and page.locator('[data-action=notebook-new]').count() == 1)
     page.locator('.modal [data-action=close-modal]').click()
     # 첫 수첩(옛 칸) 지우기.
-    open_notebook(page, '연우')
+    open_notebook(page, '별이')
     home(page)
     open_settings_notebook(page)
     page.locator('[data-action=notebook-remove-open]').click()
@@ -381,7 +381,7 @@ def sync_flow(browser, new, size, shots):
     for page in (a, b):
         page.goto(new, wait_until='domcontentloaded')
         locked(page)
-    make(a, '연우', [25, 1])
+    make(a, '별이', [25, 1])
     logout(a)
     make(a, '서아', [25, 2])
     make(b, '패드', [25, 3])
@@ -394,10 +394,10 @@ def sync_flow(browser, new, size, shots):
     b.evaluate('code => DeviceSync.join(code)', code)
     check(size, '묶음: 기기 B 는 서아 수첩 기록만 받음', b.evaluate('GameStorage.state.caught') == [2, 3, 25], str(b.evaluate('GameStorage.state.caught')))
     links = sorted(storage_dump(a, LINK))
-    check(size, '묶음: 열쇠는 서아 수첩 칸에만(연우 칸 없음)', len(links) == 1 and links[0].startswith(LINK + ':'), str(links))
-    # 연우(안 묶인 수첩)로 바꾸면 서버와 주고받지 않는다.
+    check(size, '묶음: 열쇠는 서아 수첩 칸에만(별이 칸 없음)', len(links) == 1 and links[0].startswith(LINK + ':'), str(links))
+    # 별이(안 묶인 수첩)로 바꾸면 서버와 주고받지 않는다.
     logout(a)
-    open_notebook(a, '연우')
+    open_notebook(a, '별이')
     sent = []
     a.on('request', lambda request: sent.append(request.method) if '/api/sync' in request.url else None)
     a.evaluate("GameStorage.update({ caught: [...GameStorage.state.caught, 9] })")
@@ -405,8 +405,8 @@ def sync_flow(browser, new, size, shots):
     a.evaluate('DeviceSync.syncNow()')
     a.wait_for_timeout(800)
     b.evaluate('DeviceSync.syncNow()')
-    check(size, '묶음: 안 묶인 연우 수첩은 서버에 아무것도 보내지 않음', a.evaluate('DeviceSync.linked') is False and not sent, str(sent))
-    check(size, '묶음: 연우가 잡은 것은 기기 B 로 가지 않음', 9 not in b.evaluate('GameStorage.state.caught'))
+    check(size, '묶음: 안 묶인 별이 수첩은 서버에 아무것도 보내지 않음', a.evaluate('DeviceSync.linked') is False and not sent, str(sent))
+    check(size, '묶음: 별이가 잡은 것은 기기 B 로 가지 않음', 9 not in b.evaluate('GameStorage.state.caught'))
     # 서아로 돌아오면 다시 맞춘다.
     logout(a)
     open_notebook(a, '서아')
@@ -452,10 +452,10 @@ def lock_flow(browser, new, size, shots):
     made, page = context(browser, size, clock=True)
     page.goto(new, wait_until='domcontentloaded')
     locked(page)
-    make(page, '연우', [25, 1])
+    make(page, '별이', [25, 1])
     page.reload(wait_until='domcontentloaded')
     page.locator('.title-scene:not(.is-locked) .title-trainer').wait_for()
-    check(size, '같은 날 다시 불러오면 잠금 없이 열린 처음 화면', page.evaluate('GameStorage.user?.name') == '연우')
+    check(size, '같은 날 다시 불러오면 잠금 없이 열린 처음 화면', page.evaluate('GameStorage.user?.name') == '별이')
     page.clock.fast_forward('25:00:00')
     locked(page)
     check(size, '다음 날까지 안 쓰면 잠긴 처음 화면(잠금 카드 없음)', page.evaluate('GameStorage.user') is None and page.locator('.parent-lock, .modal').count() == 0)
@@ -464,7 +464,7 @@ def lock_flow(browser, new, size, shots):
     check(size, '유휴 잠금 뒤 「모험 시작」 → 「누구 수첩을 열까요?」', page.locator('#modal-title').text_content() == '누구 수첩을 열까요?')
     page.locator('.modal [data-action=close-modal]').click()
     # 로그아웃(설정).
-    open_notebook(page, '연우')
+    open_notebook(page, '별이')
     home(page)
     # 날짜가 바뀌어 저절로 뜬 오늘 도장판.
     page.locator('.modal--stamps [data-action=close-modal]').click()
@@ -476,7 +476,7 @@ def lock_flow(browser, new, size, shots):
     check(size, '설정에서 로그아웃하면 잠긴 처음 화면', page.locator('.modal').count() == 0)
     press_start(page)
     page.locator('.modal--notebooks').wait_for()
-    check(size, '로그아웃 뒤 「모험 시작」 → 「누구 수첩을 열까요?」', page.locator('[data-action=notebook-open]').all_text_contents() == ['연우'])
+    check(size, '로그아웃 뒤 「모험 시작」 → 「누구 수첩을 열까요?」', page.locator('[data-action=notebook-open]').all_text_contents() == ['별이'])
     page.locator('.modal [data-action=close-modal]').click()
     # 비밀번호 창을 닫으면 잠긴 처음 화면 그대로. 「도감」 카드로 열면 연 뒤 도감으로 간다.
     page.locator('.title-menu [data-action=dex]').click()
@@ -493,7 +493,7 @@ def lock_flow(browser, new, size, shots):
     check(size, '잠긴 처음 화면의 「도감」 카드로 열면 연 뒤 도감으로', True)
     logout(page)
     # 놀이 한도: 한 마리 한도로 열고 한 마리를 잡으면 쉼 화면. 거기서 로그아웃.
-    open_notebook(page, '연우', 'catches')
+    open_notebook(page, '별이', 'catches')
     page.evaluate('GameStorage.completeCapture(4)')
     page.wait_for_function("() => document.body.dataset.screen === 'rest'")
     check(size, '놀이 한도에 닿으면 쉼 화면(그대로)', page.locator('.play-rest-form').count() == 1)
