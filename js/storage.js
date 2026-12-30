@@ -722,7 +722,8 @@
     save(nextRecord(latest, { lockVersion: latest.lockVersion + 1 }));
     locked();
   }
-  async function reset(pin) {
+  // send: 다른 기기와 묶인 수첩이면 서버가 먼저 새 기록을 받아야 한다(js/device-sync.js resetServer). 못 받으면 오류가 나고 이 기기 기록도 그대로다.
+  async function reset(pin, send) {
     needLogin();
     const epoch = accountEpoch, latest = await verified(pin, user.name, epoch), next = emptyState();
     next.settings = { ...latest.state.settings }; delete next.settings.trainerLook;
@@ -730,6 +731,7 @@
     if (limit) next.playLimit = limit;
     next.resetAt = Math.max(Date.now(), latest.state.resetAt + 1);
     next.updatedAt = next.resetAt; next.preferencesUpdatedAt = next.resetAt; next.stamps = [today()];
+    if (send) { await send(validatedState(next)); setStatus('기록을 새로 시작했어요'); return data(); }
     save(nextRecord(latest, { state: next }));
     const name = user.name; state = copy(next); pending = false; setStatus('이 기기의 기록을 새로 시작했어요'); resetEvent(name); return data();
   }
@@ -790,11 +792,12 @@
     const incoming = validatedState(remote, false), latest = freshRecord();
     if (noticeReset(latest)) return true;
     const before = JSON.stringify(state), local = mergeState(latest.state, state);
-    if (joining) {
+    // 서버의 초기화 시각이 앞이면 서버가 받지 않은 초기화다(1.22.1 까지의 앱이 이 기기만 비운 것). 서버 기록에 맞춰 되돌린다.
+    if (joining || incoming.resetAt < local.resetAt) {
       local.resetAt = incoming.resetAt;
       local.preferencesUpdatedAt = 0;
-      if (incoming.playLimit) local.playLimit = incoming.playLimit;
     }
+    if (joining && incoming.playLimit) local.playLimit = incoming.playLimit;
     const resetting = incoming.resetAt > local.resetAt;
     state = mergeState(incoming, local);
     const changed = JSON.stringify(state) !== before;

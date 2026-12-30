@@ -2705,7 +2705,8 @@
     showModal('<h2 id="modal-title">처음부터 다시 할까요?</h2>', `<form id="reset-form" class="reset-form" novalidate><p class="reset-note">잡은 포켓몬 ${S.state.caught.length}마리, 출석 도장, 기분 스티커, 글자 쓰기 기록이 지워져요.</p><p class="reset-note">학습 단계와 소리 설정은 그대로 남아요.</p><p class="reset-warning">되돌릴 수 없어요.</p><label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="reset-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${submitLabel('지우고 처음부터')}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
     const owner = S.user?.name;
     pinConfirmForm(modalRoot.querySelector('#reset-form'), submitLabel('지우고 처음부터'), submitLabel('지우고 있어요…'), async (value, form) => {
-      await S.reset(value);
+      const sync = window.DeviceSync;
+      await S.reset(value, sync?.linked ? sync.resetServer : undefined);
       // 보통은 'progressreset' 이 이미 창을 닫고 처음 화면으로 갔다. 신호가 없었던 경우에도 같은 정리를 한다.
       if (form.isConnected && owner && owner === S.user?.name) startOver(owner);
     });

@@ -124,7 +124,7 @@ test('연결 기기 두 곳에서 같은 별로 주문해도 잔액과 구매 �
   assert.deepEqual(R.stars(short.state), { balance: 0, earned: 6, spent: 6 });
   const bad = await buy(phone, 'bad-id', order('d'), 2);
   assert.equal(bad.status, 400);
-  const reset = await req('PUT', { baseRevision: 2, state: { resetAt: 5 } }, phone);
+  const reset = await req('POST', { action: 'reset', baseRevision: 2, state: { resetAt: 5 } }, phone);
   assert.equal(reset.state.furniture, undefined);
   assert.equal((await buy(tablet, items[winner], orders[winner], 3)).status, 409);
 });

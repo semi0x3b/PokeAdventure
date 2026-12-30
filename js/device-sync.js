@@ -183,6 +183,25 @@
       if (status.state !== 'error') setStatus('synced');
     });
   }
+  // 처음부터 다시: 서버가 새 기록을 받은 뒤에야 이 기기도 새로 시작한다. 연결이 없으면 아무것도 지우지 않는다.
+  function resetServer(state) {
+    return once('reset', async () => {
+      const at = linkKey();
+      for (let attempt = 0; attempt < 4; attempt++) {
+        sameNotebook(at);
+        const link = readLink();
+        if (!link) break;
+        const result = await request('POST', { action: 'reset', baseRevision: link.revision, state }, link.key);
+        sameNotebook(at);
+        if (!currentResponse(link, result)) continue;
+        if (result.status !== 200 && result.status !== 409) { failed(result); break; }
+        S().applyRemote(result.data.state);
+        writeLink({ ...link, revision: result.data.revision });
+        if (result.status === 200) { lastSynced = stable(S().validState(result.data.state)); setStatus('synced'); return; }
+      }
+      throw new Error('기록을 지우지 못했어요. 잠시 뒤 다시 해 주세요.');
+    });
+  }
   // 이 기기만 빼기(서버 기록과 다른 기기는 그대로) / 서버 기록 지우기(모든 기기 연결이 끊김, 기기 기록은 남음).
   function unlink(scope) {
     return once('unlink', async () => {
@@ -255,7 +274,7 @@
   root.setInterval?.(() => { if (!root.document?.hidden && readLink() && S()?.user) void syncNow(); }, PULL_EVERY);
 
   root.DeviceSync = {
-    createCode, join, syncNow, flush, shopAvailable, purchase,
+    createCode, join, resetServer, syncNow, flush, shopAvailable, purchase,
     unlinkDevice: () => unlink('device'),
     eraseServer: () => unlink('all'),
     get linked() { return Boolean(readLink()); },
