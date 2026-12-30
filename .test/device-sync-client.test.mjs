@@ -1,92 +1,10 @@
 // 두 기기(아이폰·아이패드)와 같은 기기 두 창을 vm 으로 띄워 실제 서버 핸들러(메모리 저장소)와 맞춰 본다.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import vm from 'node:vm';
-import { webcrypto } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { createHandler } from '../api/sync.mjs';
-import { memoryStore } from '../lib/sync-store.mjs';
+import { NAME, PIN, backend, codeOf, device, joinBy, opened, pair, plain, sources, swapYards, yardScene } from './sync-devices.mjs';
 
-const read = file => fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-const sources = ['js/data/pokemon.js', 'js/core.js', 'js/storage.js', 'js/device-sync.js'].map(read);
-const yardScene = vm.createContext({ window: {} });
-for (const file of ['js/core.js', 'js/yard.js']) vm.runInContext(read(file), yardScene);
-const { swapYards } = yardScene.window.YardScene;
-const plain = value => JSON.parse(JSON.stringify(value));
-const NAME = '부모수첩', PIN = '2468';
-
-function backend() {
-  const store = memoryStore();
-  let enabled = true, requests = 0;
-  let paused = null;
-  const handler = createHandler(() => store, () => enabled);
-  async function fetch(url, options = {}) {
-    requests++;
-    const headers = Object.fromEntries(Object.entries(options.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
-    if (options.body) headers['content-length'] = String(Buffer.byteLength(options.body));
-    const response = { headers: {}, setHeader() {}, end(value) { this.body = JSON.parse(value); } };
-    await handler({ method: options.method || 'GET', headers, body: options.body }, response);
-    if (paused && paused.method === options.method) {
-      const wait = paused;
-      paused = null;
-      wait.arrived();
-      await wait.release;
-      if (wait.disconnect) throw new TypeError('응답을 받지 못했어요');
-    }
-    return { status: response.statusCode, json: async () => response.body };
-  }
-  return { store, fetch, setEnabled(value) { enabled = value; }, get requests() { return requests; },
-    pauseNext(method, disconnect = false) {
-      let arrived, respond;
-      const ready = new Promise(resolve => { arrived = resolve; });
-      const release = new Promise(resolve => { respond = resolve; });
-      paused = { method, arrived, release, disconnect };
-      return { ready, respond };
-    }
-  };
-}
-
-// values: 기기 하나의 localStorage(같은 기기의 두 창은 같은 Map 을 쓴다).
-// code: 앱 소스(기본은 지금 소스, 옛 앱 시험은 그 버전 소스).
-function device(server, values = new Map(), code = sources) {
-  const listeners = new Map(), events = [], timers = [];
-  let offline = false;
-  const on = (name, fn) => { if (!listeners.has(name)) listeners.set(name, []); listeners.get(name).push(fn); };
-  const window = {
-    crypto: webcrypto,
-    addEventListener: on,
-    dispatchEvent(event) { events.push(event); for (const fn of listeners.get(event.type) || []) fn(event); },
-    fetch: async (url, options) => { if (offline) throw new TypeError('Failed to fetch'); return server.fetch(url, options); },
-    setInterval() {},
-    document: { hidden: false, addEventListener: on }
-  };
-  const localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key), get length() { return values.size; }, key: index => [...values.keys()][index] ?? null };
-  const context = vm.createContext({ window, localStorage, crypto: webcrypto, TextEncoder, Intl, CustomEvent: class { constructor(type, options = {}) { this.type = type; this.detail = options.detail; } }, setTimeout: fn => timers.push(fn), clearTimeout() {} });
-  for (const source of code) vm.runInContext(source, context);
-  return {
-    values, events,
-    storage: window.GameStorage, sync: window.DeviceSync,
-    setOffline(value) { offline = value; },
-    fire(name) { for (const fn of listeners.get(name) || []) fn({}); },
-    async runTimers() { while (timers.length) timers.shift()(); await window.DeviceSync.syncNow(); },
-    caught() { return plain(window.GameStorage.state.caught); }
-  };
-}
-async function opened(server, setup = {}, values, code) {
-  const d = device(server, values, code);
-  await d.storage.init();
-  await d.storage.authenticate(values?.size ? 'login' : 'register', NAME, PIN);
-  if (Object.keys(setup).length) d.storage.update(setup, Boolean(setup.companions));
-  await d.sync.syncNow();
-  return d;
-}
-async function pair(server, a, b) {
-  const { code, expiresAt } = await a.sync.createCode();
-  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/); assert.ok(expiresAt > Date.now());
-  await b.sync.join(code);
-  await a.sync.syncNow();
-}
 // 화면처럼: 묶인 수첩의 「처음부터 다시」는 서버가 먼저 받는다(game.js resetModal).
 const startAgain = d => d.storage.reset(PIN, d.sync.linked ? d.sync.resetServer : undefined);
 async function setPlayLimit(device, mode, amount) {
@@ -94,7 +12,7 @@ async function setPlayLimit(device, mode, amount) {
   choice.start(mode, amount);
 }
 
-test('따로 하던 두 기기를 코드로 묶으면 잡은 포켓몬·도장은 합치고 쓴 낱말 수는 더한다', async () => {
+test('따로 하던 두 기기를 수첩 코드로 이으면 잡은 포켓몬·도장은 합치고 쓴 낱말 수는 더한다', async () => {
   const server = backend();
   const phone = await opened(server, { caught: [25], wordsWritten: 15, wordRewards: 3 });
   const pad = await opened(server, { caught: [7], wordsWritten: 7, wordRewards: 1 });
@@ -102,7 +20,7 @@ test('따로 하던 두 기기를 코드로 묶으면 잡은 포켓몬·도장�
   await pair(server, phone, pad);
   for (const d of [phone, pad]) { assert.deepEqual(d.caught(), [7, 25]); assert.equal(d.storage.state.wordsWritten, 22); assert.equal(d.sync.status.state, 'synced'); }
   const sent = [...server.store.records.values()][0].state;
-  assert.equal(JSON.stringify(sent).includes(NAME), false, '서버에 부모 이름 없음');
+  assert.equal(JSON.stringify([...server.store.names, ...server.store.codes, sent]).includes(PIN), false, '서버에 비밀번호 원문 없음');
   assert.equal(Object.hasOwn(sent, 'credential') || Object.hasOwn(sent, 'user'), false);
 });
 
@@ -135,17 +53,17 @@ test('같은 기기 두 창과 코드 두 번 누르기에도 기록·연결이 
   const server = backend();
   const phone = await opened(server, { caught: [25] });
   const tab = await opened(server, {}, phone.values);
-  const [first, second] = await Promise.all([phone.sync.createCode(), phone.sync.createCode()]);
-  assert.equal(first.code, second.code, '두 번 눌러도 코드 하나');
+  await Promise.all([phone.sync.enroll(PIN), phone.sync.enroll(PIN)]);
+  await tab.sync.enroll(PIN);
+  assert.equal(server.store.codes.size, 1, '두 번 눌러도 코드 하나');
   assert.equal(server.store.records.size, 1);
   assert.equal(tab.sync.linked, true, '같은 기기의 다른 창도 연결을 봄');
   tab.storage.update({ caught: [...tab.storage.state.caught, 9] });
   await tab.runTimers(); await phone.sync.syncNow();
   const pad = await opened(server);
-  await Promise.all([pad.sync.join(first.code), pad.sync.join(first.code)]);
+  await pair(server, phone, pad);
   assert.equal(server.store.devices.size, 2, '새 기기 열쇠는 하나');
   assert.deepEqual(pad.caught(), [9, 25]);
-  await assert.rejects(pad.sync.join(first.code), /이미/);
 });
 
 test('한 기기에서 처음부터 다시 하면 다른 기기도 새 기록으로 바뀐다', async () => {
@@ -178,11 +96,12 @@ test('서버가 꺼지면 기기에만 저장하고, 서버 기록을 지우면 
   assert.equal(pad.sync.status.state, 'unlinked'); assert.equal(pad.sync.linked, false); assert.deepEqual(pad.caught(), [3, 25], '기기 기록은 남음');
 });
 
-test('잘못되거나 시간이 지난 코드는 기록을 바꾸지 않는다', async () => {
+test('틀린 코드는 기록을 바꾸지 않는다', async () => {
   const server = backend();
   const pad = await opened(server, { caught: [7] });
-  await assert.rejects(pad.sync.join('ABCD-EFGH'), /코드가 맞지 않거나/);
-  await assert.rejects(pad.sync.join('12'), /8글자/);
+  await assert.rejects(pad.sync.join('ABCD-EFGH', PIN), /코드가 맞지 않아요/);
+  await assert.rejects(pad.sync.look('ABCD-EFGH'), /코드가 맞지 않아요/);
+  await assert.rejects(pad.sync.join('12', PIN), /8글자/);
   assert.deepEqual(pad.caught(), [7]); assert.equal(pad.sync.linked, false);
 });
 
@@ -383,6 +302,10 @@ test('처음부터 다시: 연결이 없거나 서버가 못 받으면 아무것
   for (const d of [phone, pad]) assert.deepEqual(d.caught(), []);
   server.store.devices.clear();
   phone.storage.update({ caught: [9] });
+  await startAgain(phone);
+  assert.deepEqual(phone.caught(), [], '서버가 이 기기를 잊었으면 가진 코드로 다시 잇고 이어서 한다');
+  await server.store.deleteRecord([...server.store.records.keys()][0]);
+  phone.storage.update({ caught: [9] });
   await assert.rejects(startAgain(phone), /지우지 못했어요/);
   assert.deepEqual(phone.caught(), [9]);
   assert.equal(phone.sync.linked, false);
@@ -524,9 +447,10 @@ test('새 기기가 연결하면 먼저 연결된 수첩의 놀이를 받고, �
   const server = backend();
   const phone = await opened(server, { caught: [25] });
   const pad = await opened(server);
+  await setPlayLimit(pad, 'none', 0);
+  await new Promise(resolve => setTimeout(resolve, 2));
   await setPlayLimit(phone, 'catches', 1);
   phone.storage.completeCapture(4);
-  await setPlayLimit(pad, 'none', 0);
   await pair(server, phone, pad);
   assert.deepEqual(plain(pad.storage.state.playLimit), plain(phone.storage.state.playLimit));
   assert.deepEqual(plain(pad.storage.state.playLimit.caught), [4]);
@@ -641,7 +565,7 @@ async function second(d, name = '둘째수첩', settle = true) {
 test('수첩마다 따로 묶는다: 묶인 수첩을 닫고 다른 수첩을 열면 서버와 주고받지 않고, 그 수첩은 자기 열쇠로 따로 묶인다', async () => {
   const server = backend();
   const phone = await opened(server, { caught: [25] });
-  await phone.sync.createCode();
+  await phone.sync.enroll(PIN);
   const firstLink = phone.values.get(LINK);
   const id = await second(phone);
   assert.equal(phone.sync.linked, false); assert.equal(phone.sync.status.state, 'idle');
@@ -651,13 +575,13 @@ test('수첩마다 따로 묶는다: 묶인 수첩을 닫고 다른 수첩을 �
   await phone.sync.syncNow();
   assert.equal(server.requests, before, '안 묶인 수첩은 서버에 아무것도 보내지 않음');
   assert.equal(phone.values.get(LINK), firstLink);
-  const code = await phone.sync.createCode();
+  const code = await codeOf(phone);
   const secondLink = JSON.parse(phone.values.get(LINK + ':' + id));
   assert.notEqual(secondLink.key, JSON.parse(firstLink).key);
   assert.equal(phone.values.get(LINK), firstLink, '첫 수첩의 열쇠 칸은 그대로');
   // 둘째 수첩 코드로 묶은 다른 기기는 둘째 수첩 기록만 받는다.
   const pad = await opened(server);
-  await pad.sync.join(code.code);
+  await joinBy(server, pad, code);
   assert.deepEqual(pad.caught(), [7]);
   // 첫 수첩으로 돌아오면 첫 수첩 열쇠로 다시 맞춘다.
   await phone.storage.logout();
@@ -669,9 +593,8 @@ test('수첩마다 따로 묶는다: 묶인 수첩을 닫고 다른 수첩을 �
 test('올리는 중에 수첩을 바꾸면 늦게 온 답을 새 수첩에 쓰지 않는다', async () => {
   const server = backend();
   const phone = await opened(server, { caught: [25] });
-  await phone.sync.createCode();
   const pad = await opened(server);
-  await pad.sync.join((await phone.sync.createCode()).code);
+  await joinBy(server, pad, await codeOf(phone));
   pad.storage.update({ caught: [25, 4] });
   await pad.sync.syncNow();
   // 폰이 올리는 동안(서버는 409 로 패드 기록을 돌려준다) 부모가 로그아웃하고 다른 수첩을 연다.
@@ -696,7 +619,7 @@ test('코드를 만드는 중에 수첩을 바꾸면 받은 열쇠를 새 수첩
   const server = backend();
   const phone = await opened(server, { caught: [25] });
   const post = server.pauseNext('POST');
-  const creating = phone.sync.createCode();
+  const creating = phone.sync.enroll(PIN);
   await post.ready;
   const id = await second(phone, '둘째수첩', false);
   post.respond();

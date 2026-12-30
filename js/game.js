@@ -622,7 +622,7 @@
     const agent = window.navigator?.userAgent || '';
     if (!booted || window.speechSynthesis || !/KAKAOTALK/i.test(agent) || !/Android/i.test(agent) || modalRoot.firstChild || readLocal(KAKAO_NOTICE_KEY)) return;
     writeLocal(KAKAO_NOTICE_KEY, '1');
-    const move = S.hasAccount ? '<p>여기서 만든 수첩은 설정의 「다른 기기와 같이 하기」로 옮겨 주세요.</p>' : '';
+    const move = S.hasAccount ? '<p>여기서 만든 수첩은 크롬에서도 같은 이름과 비밀번호로 열려요.</p>' : '';
     showModal('<h2 id="modal-title">크롬으로 열면 문제를 읽어 줘요</h2>', `<div class="parent-notes"><p>카카오톡 안에서는 문제를 소리로 읽어 주지 못해요.</p><p>카카오톡 화면 아래 점 세 개를 누르고 「다른 브라우저로 열기」를 눌러 주세요.</p>${move}</div><div class="modal-actions">${button('알겠어요', 'close-modal')}</div>`);
     // 머리의 X 는 「알겠어요」와 같은 일이라 뺀다(confirmModal 과 같은 방식).
     modalRoot.querySelector('.modal-header .close-button')?.remove();
@@ -696,6 +696,8 @@
       }
     });
   }
+  // 로그아웃·잠금 전에 서버에 올리는 것을 기다리는 시간. 넘으면 다음에 열 때 올린다.
+  const LOGOUT_SYNC_MS = 1000;
   async function lockSession() {
     checkpointPlayTime(true);
     sessionLocked = true;
@@ -709,9 +711,10 @@
     diceSession?.destroy(); diceSession = null; brushSession?.destroy(); brushSession = null; routineSession?.destroy(); routineSession = null; moveSession?.destroy(); moveSession = null;
     tracingPad?.destroy();tracingPad=null;field=null;battle=null;busy=false;
     // 다음에 여는 수첩이 다른 수첩일 수 있다: 만들어 둔 연결 코드·방금 잡은 친구·보던 도감 자리를 넘기지 않는다.
-    syncCode = null; questions = []; nameOptions = []; lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
+    questions = []; nameOptions = []; lastCaughtId = null; newBadgeId = null; partyGuideSlot = null; levelGuideSlot = null;
     dexFilter = 'all'; dexGen = 1; dexSelected = null; dexPage = 'list'; for (const key in dexScroll) delete dexScroll[key];
     closeModal();screen='title';lockedScreen();
+    await window.DeviceSync?.settle(LOGOUT_SYNC_MS);
     try { await S.logout(); } catch (error) { toast(error.message); }
     lockedScreen();
   }
@@ -2350,17 +2353,19 @@
     for (const step of afterModal.splice(0)) step();
     if (screen === 'battle' && battle && battlePopup && !battleChoosing && !busy && ['silhouette', 'question'].includes(battle.phase) && document.querySelector('.go-battle .gb-popup:not(.is-closing)')) readBattle();
   }
-  // 로그인·가입: 이름은 키보드로, 숫자 4자리 비밀번호는 화면 숫자판(또는 실물 키보드 숫자)으로 누른다. 4자리가 차면 확인 버튼이 켜지고 Enter 로도 연다.
+  // 로그인 창(1.24.0, lat.md/shared-login-2026-12-30.md): 이름은 키보드로, 숫자 4자리 비밀번호는 화면 숫자판(또는 실물 키보드 숫자)으로 누른다.
+  // 한 창에서 「새로 만들기」·「수첩 열기」·「코드로 시작」을 모두 한다. 4자리가 차면 만들기·열기가 켜지고 Enter 는 「수첩 열기」다.
   // 비밀번호 칸 자체는 보이지 않게 남겨 두어 키보드·화면 읽기·비밀번호 자동 입력도 그대로 된다(휴대폰 키보드는 띄우지 않음).
-  // notebook: 고르기 창에서 누른 수첩({ id, name }) — 이름 칸 없이 비밀번호만 묻는다. 없으면 이름 칸이 있는 창(새 수첩, 또는 이름을 직접 적어 열기).
+  // notebook: 고르기 창에서 누른 이 기기의 수첩({ id, name }) / code: 코드로 찾은 서버 수첩({ name, code }) — 둘 다 비밀번호만 묻는다.
+  // confirm: 부모 확인({ heading, run }). run 은 비밀번호를 확인하고 다음에 할 일(함수)을 돌려준다.
   const REMEMBER_KEY = 'poke-adventure:remember-parent-name:v1';
-  // 「모험 시작」·메뉴 카드를 눌렀을 때: 이 기기에 수첩이 없으면 바로 새 수첩 만들기, 있으면 누구 수첩인지부터 고른다.
+  // 「모험 시작」·메뉴 카드를 눌렀을 때: 이 기기에 수첩이 없으면 바로 로그인 창, 있으면 누구 수첩인지부터 고른다.
   function startAdventure() { if (S.state.caught.length === POKEMON.length) startDailyPractice(); else void travelTo('regions', 'travel'); }
   function openNotebooks(next = null) {
     if (!booted) return;
-    if (S.hasAccount) notebookModal(next); else authModal(true, next);
+    if (S.hasAccount) notebookModal(next); else authModal({ next });
   }
-  // 「누구 수첩을 열까요?」(1.13.0 여러 수첩): 수첩마다 이름 버튼 하나, 아래에 「+ 새 수첩 만들기」(네 개가 차면 감춘다).
+  // 「누구 수첩을 열까요?」(1.13.0 여러 수첩): 수첩마다 이름 버튼 하나, 아래에 로그인 창을 여는 「+ 다른 수첩」(네 개가 차면 감춘다).
   // 이름 저장을 끈 기기는 이름을 보이지 않고 「수첩 열기」(이름을 직접 적는 창)로 연다. 읽지 못한 칸은 누를 수 없는 버튼으로만 알린다.
   function notebookModal(next = null) {
     const list = S.notebooks;
@@ -2369,38 +2374,66 @@
       : list.map((item, index) => item.name
         ? `<button class="button" data-action="notebook-open" data-notebook="${index}">${escape(item.name)}</button>`
         : '<button class="button" disabled>읽지 못한 수첩</button>').join('');
-    const add = S.canAddNotebook ? '<button class="button secondary notebook-new" data-action="notebook-new">+ 새 수첩 만들기</button>' : '';
+    const add = S.canAddNotebook ? '<button class="button secondary notebook-new" data-action="notebook-new">+ 다른 수첩</button>' : '';
     showModal('<h2 id="modal-title">누구 수첩을 열까요?</h2>', `<div class="notebook-list">${names}${add}</div>`, 'modal--form modal--notebooks');
     modalRoot.authNext = next;
     modalRoot.notebooks = list;
   }
-  function authModal(register = false, next = null, confirmParent = false, notebook = null) {
-    const typed = !confirmParent && !notebook;
-    const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
-    const submitLabel = confirmParent ? '확인' : icon('play') + (register ? '내 수첩 만들기' : '수첩 열기');
+  const uiIcon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
+  const STORE_NOTICE = '<p class="auth-notice">이름과 게임 기록을 서버에 보관해요. 실명은 쓰지 마세요.</p>';
+  // 창 제목 왼쪽의 뒤로 버튼(그림만).
+  function modalBack(onBack) {
+    modalRoot.querySelector('.modal-header').insertAdjacentHTML('afterbegin', `<button type="button" class="close-button" data-modal-back aria-label="이전">${uiIcon('back')}</button>`);
+    modalRoot.querySelector('[data-modal-back]').addEventListener('click', event => { event.stopPropagation(); onBack(); });
+  }
+  // 이미 있는 이름이면 만들기 버튼이 비어 있는 다음 이름으로 바뀐다. 긴 이름은 앞을 줄여도 번호와 「만들기」는 보인다.
+  function makeLabel(nextName) {
+    if (!nextName) return '새로 만들기';
+    const [, stem, number] = /^(.*?)(\d+)$/su.exec(nextName);
+    return `<span>${escape(stem)}</span><span>${number}${/[036]$/.test(number) ? '으로' : '로'} 만들기</span>`;
+  }
+  function authModal({ next = null, notebook = null, code = null, confirm = null, error = '' } = {}) {
+    const typed = !confirm && !notebook && !code;
+    const openLabel = confirm ? '확인' : uiIcon('play') + '수첩 열기';
     const padKeys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => `<button type="button" data-pin-key="${digit}">${digit}</button>`).join('')
-      + `<button type="button" class="pin-erase" data-pin-key="erase" aria-label="한 글자 지우기">${icon('eraser')}</button><button type="button" class="pin-zero" data-pin-key="0">0</button>`;
+      + `<button type="button" class="pin-erase" data-pin-key="erase" aria-label="한 글자 지우기">${uiIcon('eraser')}</button><button type="button" class="pin-zero" data-pin-key="0">0</button>`;
     const nameField = '<div class="form-field auth-name-row"><label for="auth-name">이름</label><input id="auth-name" name="name" required minlength="2" maxlength="16" autocomplete="username" enterkeyhint="done" placeholder="예: 별이탐험가"><label class="auth-remember"><input type="checkbox" name="rememberName" aria-label="이름 저장" checked>저장</label></div>';
-    const help = '<p class="form-help">비밀번호는 부모님만 알아 두세요. 기록은 이 기기에 저장되고, 다른 기기와 같이 하기는 설정에서 해요.</p>';
-    const autocomplete = confirmParent ? 'off' : register ? 'new-password' : 'current-password';
-    const heading = confirmParent ? '부모님 확인' : notebook ? escape(notebook.name) + '의 모험 수첩' : '나의 모험 수첩';
-    showModal(`<h2 id="modal-title">${heading}</h2>`, `<form id="auth-form" class="auth-form">${typed ? nameField : ''}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${autocomplete}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${confirmParent ? '' : help}<div class="form-error" id="auth-error" role="alert"></div><button class="button full" type="submit" disabled>${submitLabel}</button></form>`, 'modal--form');
-    if (!confirmParent) window.VoiceGuide?.say('auth');
+    const heading = confirm ? confirm.heading : notebook ? escape(notebook.name) + '의 모험 수첩' : code ? escape(code.name) + ' 수첩' : '나의 모험 수첩';
+    const errorLine = '<div class="form-error" id="auth-error" role="alert"></div>';
+    const actions = typed
+      ? `<div class="auth-actions"><button class="button secondary" type="button" data-auth-make disabled>${makeLabel()}</button><button class="button" type="submit" disabled>수첩 열기</button></div><button class="button full secondary" type="button" data-auth-code>코드로 시작</button>${STORE_NOTICE}`
+      : `<button class="button full" type="submit" disabled>${openLabel}</button>${notebook ? STORE_NOTICE : ''}`;
+    showModal(`<h2 id="modal-title">${heading}</h2>`, `<form id="auth-form" class="auth-form" novalidate>${typed ? nameField : ''}<div class="form-field pin-field"><label for="auth-pin">숫자 4자리 비밀번호</label><input id="auth-pin" class="pin-input" name="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" required autocomplete="${confirm ? 'off' : 'current-password'}"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>${errorLine}<div class="pin-pad" role="group" aria-label="비밀번호 숫자판">${padKeys}</div>${actions}</form>`, 'modal--form');
+    if (!confirm) window.VoiceGuide?.say('auth');
+    if (code) modalBack(() => codeStart(next, code.code));
     modalRoot.authNext = next;
     const form = modalRoot.querySelector('#auth-form');
+    const errorText = modalRoot.querySelector('#auth-error');
     const pin = form.elements.pin;
     const rememberName = form.elements.rememberName;
     const submit = form.querySelector('[type=submit]');
+    const makeButton = typed ? form.querySelector('[data-auth-make]') : null;
+    const codeButton = typed ? form.querySelector('[data-auth-code]') : null;
     const nameInput = form.elements.name;
+    errorText.textContent = error;
     if (rememberName) {
       rememberName.checked = readLocal(REMEMBER_KEY) !== 'false';
       nameInput.value = '';
     }
     let checking = false;
+    // nextName: 적은 이름이 이미 있을 때 권하는 이름. nameLocked: 많이 틀려 이름으로는 열 수 없음. 이름을 고쳐 쓰면 둘 다 풀린다.
+    let nextName = '', nameLocked = false, judgedName = '';
     const refresh = () => {
       pin.value = pin.value.replace(/\D/g, '').slice(0, 4);
       form.querySelectorAll('.pin-dots i').forEach((dot, index) => dot.classList.toggle('on', index < pin.value.length));
-      submit.disabled = checking || pin.value.length !== 4 || Boolean(nameInput && nameInput.value.trim().length < 2);
+      if (typed && (nextName || nameLocked) && nameInput.value.trim() !== judgedName) {
+        nextName = ''; nameLocked = false; errorText.textContent = '';
+        makeButton.innerHTML = makeLabel();
+        codeButton.classList.add('secondary');
+      }
+      const ready = !checking && pin.value.length === 4 && !(nameInput && nameInput.value.trim().length < 2);
+      submit.disabled = !ready || nameLocked;
+      if (typed) { makeButton.disabled = !ready; codeButton.disabled = checking; }
     };
     refresh();
     form.addEventListener('input', refresh);
@@ -2412,14 +2445,14 @@
       const key = event.target.closest('[data-pin-key]')?.dataset.pinKey;
       if (key) pressPin(key);
     });
-    // 엔터(2026-11-30 사용자 「엔터로도 로그인」): 4자리가 차 있으면 어디서 눌러도 만들기·열기(두 번 눌러도 submit 이 한 번만 처리),
+    // 엔터(2026-11-30 사용자 「엔터로도 로그인」): 4자리가 차 있으면 어디서 눌러도 열기(두 번 눌러도 submit 이 한 번만 처리),
     // 아니면 이름 칸에서는 키보드를 닫고 비밀번호 칸으로(inputmode="none" 이라 화면 키보드 없이 숫자판이 보인다).
     // 실물 키보드: 비밀번호 칸 밖(닫기·숫자판 버튼 등)에서도 숫자·백스페이스를 숫자판처럼 받는다. 이름 칸 글자는 그대로 둔다.
     modalRoot.querySelector('.modal').addEventListener('keydown', event => {
       if (event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
       if (event.key === 'Enter') {
-        if (target === submit || target?.closest?.('[data-action=close-modal]')) return;
+        if (target === submit || target?.closest?.('[data-action=close-modal], [data-modal-back], [data-auth-make], [data-auth-code]')) return;
         // 숫자판 버튼에 초점이 있어도 Enter 로 그 숫자를 또 넣지 않는다(마우스로 누른 뒤 Enter 를 치면 마지막 숫자가 한 번 더 들어가던 것).
         event.preventDefault();
         if (pin.value.length === 4) { form.requestSubmit(); return; }
@@ -2430,52 +2463,187 @@
       if (/^[0-9]$/.test(event.key)) { event.preventDefault(); pressPin(event.key); }
       else if (event.key === 'Backspace') { event.preventDefault(); pressPin('erase'); }
     });
+    // work 는 비밀번호를 확인하고 { go, cancel } 을 돌려준다. go: 다음 창 열기, cancel: 그사이 창이 닫혔을 때 서버에서 받은 것을 돌려놓기.
+    async function check(pressed, work) {
+      if (pressed.disabled) return;
+      const label = pressed.innerHTML;
+      checking = true;
+      refresh();
+      errorText.textContent = '';
+      pressed.textContent = '확인하고 있어요…';
+      const restore = () => { checking = false; pressed.innerHTML = label; };
+      try {
+        const step = await work(pin.value, nameInput?.value.trim());
+        pin.value = '';
+        if (!form.isConnected) { step.cancel?.(); return; }
+        if (document.hidden) { step.cancel?.(); restore(); refresh(); return; }
+        step.go();
+      } catch (failure) {
+        if (!form.isConnected) return;
+        restore();
+        errorText.textContent = failure.message;
+        if (typed) {
+          judgedName = nameInput.value.trim();
+          nextName = failure.next || '';
+          nameLocked = Boolean(failure.locked);
+          makeButton.innerHTML = makeLabel(nextName);
+          codeButton.classList.toggle('secondary', !nameLocked);
+        } else pin.value = '';
+        refresh();
+      }
+    }
+    // 이름 저장은 이름 칸이 있는 창에서만 바꾼다(비밀번호만 묻는 창에는 체크가 없다).
+    const chosen = opening => {
+      const remember = rememberName ? rememberName.checked : null;
+      return { go: () => chooseLimit(opening, next, remember), cancel: () => opening.discard?.() };
+    };
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      return check(submit, async (value, name) => {
+        if (confirm) return { go: await confirm.run(value) };
+        if (code) return openByCode(code, value, next);
+        return chosen(notebook ? await openHere(notebook, value) : await openByName(name, value));
+      });
+    });
+    makeButton?.addEventListener('click', () => check(makeButton, async (value, name) => chosen(await makeNotebook(nextName || name, value))));
+    codeButton?.addEventListener('click', () => codeStart(next));
+  }
+  // ---------- 수첩 열기: 이 기기 → 서버 순서로 찾는다. 모두 { choice(놀이 한도), message, pin, server?, made? } 를 돌려준다. ----------
+  const OPENED = '수첩을 불러왔어요!';
+  async function openHere(notebook, pin) {
+    return { choice: await S.authenticate('login', notebook.name, pin, true, notebook.id), message: OPENED, pin };
+  }
+  // 이 기기에 있는 이름이면 이 기기에서 연다. 그래서 인터넷이 없거나 서버에서 잠겼어도 쓰던 기기는 열린다.
+  async function openByName(name, pin) {
+    const sync = window.DeviceSync;
+    if (!sync || S.hasNotebook(name)) return { choice: await S.authenticate('login', name, pin, true), message: OPENED, pin };
+    return openFromServer(await sync.login(name, pin), pin);
+  }
+  async function openFromServer(server, pin) {
+    const sync = window.DeviceSync;
+    // 같은 수첩이 이 기기에 벌써 있으면(다른 이름으로 보일 수 있다) 하나 더 만들지 않고 그 수첩을 연다.
+    const here = sync.notebookOf(server.account.code);
+    if (here) { sync.drop(server); return openHere(here, pin); }
+    let choice;
+    try { choice = await S.authenticate('register', server.account.name, pin, true); }
+    catch (error) { sync.drop(server); throw error; }
+    const { playLimit, caught } = server.state;
+    if (playLimit) choice.limit = { mode: playLimit.mode, amount: playLimit.amount };
+    return { choice, message: caught.length ? `${caught.length}마리 수첩을 불러왔어요!` : OPENED, pin, server, discard: () => sync.drop(server) };
+  }
+  // 이름을 서버에 먼저 잡고 나서 놀이 한도로 간다. 서버에 닿지 않으면 이 기기에만 만든다(다음에 비밀번호로 열 때 서버에 올린다).
+  async function makeNotebook(name, pin) {
+    const choice = await S.authenticate('register', name, pin, true);
+    const server = await window.DeviceSync?.reserve(name, pin);
+    if (server?.taken) throw Object.assign(new Error('이미 있는 이름이에요.'), { next: server.next });
+    return { choice, message: '새 수첩을 만들었어요!', pin, server, made: true, discard: () => { if (server) window.DeviceSync.drop(server, 'all'); } };
+  }
+  async function openByCode(code, pin, next) {
+    const sync = window.DeviceSync;
+    const enter = change => sync.join(code.code, pin, change).then(server => openFromServer(server, pin));
+    try {
+      const opening = await enter(false);
+      return { go: () => chooseLimit(opening, next, null), cancel: () => opening.discard?.() };
+    } catch (error) {
+      if (!error.different) throw error;
+    }
+    const again = message => authModal({ next, code, error: message });
+    return { go: () => confirmModal({
+      title: '비밀번호를 바꿀까요?', notes: ['전에 쓰던 비밀번호와 달라요.', '모든 기기에서 새 비밀번호로 바뀌어요.'],
+      confirmLabel: '바꾸기', cancelLabel: '다시 누르기', onCancel: () => again(''),
+      onConfirm: () => enter(true).then(opening => chooseLimit(opening, next, null), error => again(error.message))
+    }) };
+  }
+  // 코드 8글자를 넣는 창. run(찾은 수첩)이 다음 창을 연다. 「코드로 시작」과 「코드 합치기」가 함께 쓴다.
+  function codeModal({ title, value = '', submitLabel, onBack, run }) {
+    showModal(`<h2 id="modal-title">${title}</h2>`, `<form class="sync-form" id="code-form" novalidate><label class="form-field">수첩 코드 8글자<input name="code" class="sync-input" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="11" placeholder="예: KX7P-M2QD"></label><p class="form-error" id="code-error" role="alert"></p><button class="button full sync-button" type="submit" disabled>${submitLabel}</button></form>`, 'modal--form');
+    modalBack(onBack);
+    const form = modalRoot.querySelector('#code-form');
+    const input = form.elements.code, submit = form.querySelector('[type=submit]'), errorLine = modalRoot.querySelector('#code-error');
+    const refresh = () => { submit.disabled = input.value.replace(/[\s-]/g, '').length !== 8; };
+    input.value = value && codeText(value);
+    refresh();
+    input.addEventListener('input', () => { errorLine.textContent = ''; refresh(); });
+    if (window.matchMedia?.('(pointer: fine)').matches) input.focus({ preventScroll: true });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (submit.disabled) return;
-      checking = true;
-      submit.disabled = true;
-      submit.textContent = '확인하고 있어요…';
+      submit.disabled = true; input.disabled = true; submit.textContent = '확인하고 있어요…';
       try {
-        const choice = confirmParent ? await S.confirmPlayLimit(pin.value) :
-          notebook ? await S.authenticate('login', notebook.name, pin.value, true, notebook.id) :
-          await S.authenticate(register ? 'register' : 'login', nameInput.value.trim(), pin.value, true);
-        pin.value = '';
-        if (!form.isConnected) return;
-        if (document.hidden) {
-          checking = false;
-          submit.innerHTML = submitLabel;
-          refresh();
-          return;
-        }
-        if (confirmParent) { playLimitModal(choice); return; }
-        // 이름 저장은 이름 칸이 있는 창에서만 바꾼다(비밀번호만 묻는 창에는 체크가 없다).
-        const remember = rememberName ? rememberName.checked : null;
-        const opened = (message, keep = false) => {
-          if (remember === true) removeLocal(REMEMBER_KEY);
-          else if (remember === false) writeLocal(REMEMBER_KEY, 'false');
-          sessionLocked = false;
-          closeModal();
-          toast(message, keep);
-          if (next) next(); else render();
-        };
-        // 고르지 않고 닫았을 때(2026-12-12 세미 님 결정): 새 수첩은 「제한 없음」으로 만들고 그렇게 했다고 알린다. 있던 수첩을 여는 중이면 열지 않고 알리기만 한다.
-        const dismissed = register ? () => {
-          try { choice.start('none', 0); }
-          catch (error) { toast(error.message); return; }
-          opened('제한 없음으로 새 수첩을 만들었어요!', true);
-          window.DeviceSync?.flush();
-        } : () => toast('아직 수첩을 열지 않았어요. 놀이 한도를 고르면 열려요.');
-        playLimitModal(choice, () => opened(register ? '새 수첩을 만들었어요!' : '수첩을 불러왔어요!'), dismissed);
+        const found = await window.DeviceSync.look(input.value);
+        if (form.isConnected) run(found);
       } catch (error) {
         if (!form.isConnected) return;
-        checking = false;
-        modalRoot.querySelector('#auth-error').textContent = error.message;
-        submit.innerHTML = submitLabel;
-        if (!typed) pin.value = '';
+        input.disabled = false; submit.innerHTML = submitLabel; errorLine.textContent = error.message;
         refresh();
       }
     });
+  }
+  const codeText = code => code.length === 8 ? code.slice(0, 4) + '-' + code.slice(4) : code;
+  function codeStart(next, value = '') {
+    codeModal({ title: '코드로 시작', value, submitLabel: uiIcon('play') + '다음', onBack: () => authModal({ next }), run: found => authModal({ next, code: found }) });
+  }
+  // 놀이 한도를 고르면 수첩이 열린다. 서버에서 받은 수첩이면 그 기록을 붙이고, 아직 서버에 없는 수첩이면 등록한 뒤
+  // 「내 수첩 코드」를 수첩마다 한 번 보여 준다. 서버 답이 늦으면 기다리지 않고 시작한다(다음에 비밀번호로 열 때 등록한다).
+  const ENROLL_WAIT_MS = 5000;
+  function chooseLimit(opening, next, remember) {
+    const { choice, message, pin, server, made, discard } = opening;
+    const sync = window.DeviceSync;
+    const opened = (text, keep = false) => {
+      if (remember === true) removeLocal(REMEMBER_KEY);
+      else if (remember === false) writeLocal(REMEMBER_KEY, 'false');
+      sessionLocked = false;
+      if (server) sync.attach(server);
+      // 알림은 코드 창을 닫은 뒤에 띄운다(창 위에 뜨면 「모험 시작」을 덮는다).
+      const start = () => { closeModal(); toast(text, keep); if (next) next(); else render(); };
+      const enter = twin => {
+        if (!S.user) return;
+        closeModal();
+        if (twin) twinModal(twin, () => firstCodeModal(start)); else firstCodeModal(start);
+      };
+      if (!sync?.needsAccount) { enter(); return; }
+      modalRoot.afterDismiss = null;
+      for (const control of modalRoot.querySelectorAll('button, input')) control.disabled = true;
+      const waited = new Promise(resolve => setTimeout(resolve, ENROLL_WAIT_MS));
+      let entered = false;
+      const enrolled = sync.enroll(pin).then(result => {
+        if (entered && result.twin) sync.drop(result.twin);
+        return result.twin;
+      }, () => undefined);
+      void Promise.race([enrolled, waited]).then(twin => { entered = true; enter(twin); });
+    };
+    // 고르지 않고 닫았을 때(2026-12-12 세미 님 결정): 새 수첩은 「제한 없음」으로 만들고 그렇게 했다고 알린다. 있던 수첩을 여는 중이면 열지 않고 알리기만 한다.
+    const dismissed = made ? () => {
+      try { choice.start('none', 0); }
+      catch (error) { discard?.(); toast(error.message); return; }
+      opened('제한 없음으로 새 수첩을 만들었어요!', true);
+      window.DeviceSync?.flush();
+    } : () => { discard?.(); toast('아직 수첩을 열지 않았어요. 놀이 한도를 고르면 열려요.'); };
+    playLimitModal(choice, () => opened(message), dismissed);
+  }
+  const codeCard = ({ name, code }) => `<div class="sync-id"><p class="sync-name">${escape(name)}</p><p class="sync-code" aria-label="수첩 코드 ${[...code].join(' ')}">${codeText(code)}</p></div>`;
+  function firstCodeModal(start) {
+    const account = window.DeviceSync?.account;
+    if (!account || account.shown) { start(); return; }
+    showModal('<h2 id="modal-title">내 수첩 코드</h2>', `<div class="sync-form">${codeCard(account)}<button type="button" class="button full secondary sync-button" data-action="code-copy">${uiIcon('pencil')}복사하기</button><button type="button" class="button full sync-button" data-code-start>${uiIcon('play')}모험 시작</button></div>`, 'modal--form');
+    modalRoot.querySelector('.modal-header .close-button')?.remove();
+    modalRoot.querySelector('.modal-backdrop').dataset.outside = 'keep';
+    const go = modalRoot.querySelector('[data-code-start]');
+    go.addEventListener('click', () => { window.DeviceSync.codeShown(); start(); });
+    go.focus({ preventScroll: true });
+  }
+  async function copyCode() {
+    const account = window.DeviceSync?.account;
+    if (!account) return;
+    try { await window.navigator.clipboard.writeText(codeText(account.code)); toast('코드를 복사했어요.'); }
+    catch { toast('복사하지 못했어요. 코드를 적어 두세요.'); }
+  }
+  const joinNote = (code, caught) => `지금 수첩 ${S.state.caught.length}마리와 ${codeText(code)} 수첩 ${caught}마리가 한 수첩이 돼요.`;
+  // 이 기기 수첩과 이름·비밀번호가 같은 수첩이 서버에 있을 때. 따로 두면 번호 붙은 이름으로 등록한다.
+  function twinModal(twin, done) {
+    const settle = together => window.DeviceSync.settleTwin(twin, together).catch(error => toast(error.message)).then(done);
+    confirmModal({ title: '두 수첩을 합칠까요?', notes: [joinNote(twin.account.code, twin.state.caught.length)], confirmLabel: uiIcon('partner') + '합치기', cancelLabel: '따로 두기', onCancel: () => { closeModal(); void settle(false); }, onConfirm: () => void settle(true) });
+    modalRoot.querySelector('.modal-backdrop').dataset.outside = 'keep';
   }
   const PLAY_LIMIT_OPTIONS = {
     none: { label: '제한 없음', defaultAmount: 0 },
@@ -2555,10 +2723,10 @@
     // 설정 창이 스크롤 없이 들어가도록 새 줄 대신 「과목별로 다르게」 제목 줄 오른쪽 빈자리에 둔다(css/app.css .setting-placement).
     const subjectRows = `<div class="subject-ages">${subjectAges.map(item => ageStepper(item.subject, item.age, 'data-subject-age')).join('')}</div>` +
       (signedIn ? `<div class="setting-placement"><button class="button secondary small" data-action="placement-open" aria-label="문제 풀고 과목 나이 다시 맞추기">${icon('star')}문제로 맞추기</button></div>` : '');
-    // 기록 지키기: 다른 기기와 같이 하기(수첩을 연 부모만)·백업·복원. 서버에 저장이 안 되는 동안에만 경고 한 줄(saveWarning).
+    // 기록 지키기: 수첩 코드(수첩을 연 부모만)·백업·복원. 서버에 저장이 안 되는 동안에만 경고 한 줄(saveWarning).
     // 수첩을 안 열었으면 「로그인」이 여기 맨 앞이다.
     const records = signedIn
-      ? button(icon('partner') + '다른 기기와 같이 하기', 'sync-open', true, true)
+      ? button(icon('partner') + '수첩 코드', 'sync-open', true, true)
       : button(icon('trainer') + '로그인', 'account', false, true);
     // 수첩·안내(접힘): 로그아웃·처음부터 다시 하기(로그인했을 때만, 확인 창 resetModal)·소개 다시 보기(처음 화면 버튼을 가리키므로 처음 화면에서만)·안내.
     // 같은 아이콘이던 두 쌍(처음부터 다시 하기·소개 다시 보기, 이용 안내·출처)은 아이콘을 나눈다.
@@ -2587,59 +2755,56 @@
   function showCredits() {
     showModal('<h2 id="modal-title">그림·소리 출처</h2>', '<div class="asset-credits"><p>포켓몬 이름·타입·공식 그림·스프라이트·울음소리: <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokeAPI</a>.</p><p>숲·마을·사막 배틀 배경: Nidhoggn, <a href="https://opengameart.org/content/backgrounds-3" target="_blank" rel="noopener noreferrer">Backgrounds</a>, CC0.</p><p>바다 배틀 배경: CraftPix.net 2D Game Assets, <a href="https://opengameart.org/content/beach-2d-backgrounds" target="_blank" rel="noopener noreferrer">Beach 2D Backgrounds</a>, <a href="https://static.opengameart.org/OGA-BY-3.0.txt" target="_blank" rel="noopener noreferrer">OGA-BY 3.0</a>.</p><p>문제 그림: <a href="https://arasaac.org" target="_blank" rel="noopener noreferrer">ARASAAC 픽토그램</a> — 저작자 Sergio Palao, 소유 아라곤 자치정부(스페인), <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>.</p><p>필드 도트 타일: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>, pixel-boy, CC0.</p><p>필드 동행 픽셀 포켓몬: <a href="https://github.com/PMDCollab/SpriteCollab" target="_blank" rel="noopener noreferrer">PMDCollab SpriteCollab</a>. <a href="https://github.com/semi0x3b/PokeAdventure/blob/main/docs/field-sprites/CREDITS.md" target="_blank" rel="noopener noreferrer">포켓몬별 작가·출처·사용 조건</a>을 확인해 주세요.</p><p>타이틀 로고·지역 그림·출석 도장·기분 스티커·트레이너: 이 게임을 위해 만든 그림.</p><p>아이콘: <a href="https://kenney.nl/assets/game-icons" target="_blank" rel="noopener noreferrer">Kenney</a>, CC0.</p><p>배경 음악·징글: <a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener noreferrer">Ninja Adventure</a>(Pixel-boy·AAA), CC0.</p><p>글씨: <a href="https://hangeul.naver.com/font/nanum" target="_blank" rel="noopener noreferrer">나눔스퀘어라운드</a>(NAVER)에서 쓰는 글자만 남겨 이름을 바꾼 Adventure Round, <a href="css/fonts/OFL.txt" target="_blank" rel="noopener noreferrer">SIL OFL 1.1</a>. 따라 쓰기 글자는 나눔고딕·Andika 윤곽, OFL.</p><p>효과음은 브라우저에서 합성합니다.</p><p>기존 포켓몬 게임 음악·주제가는 넣지 않았습니다.</p></div>');
   }
-  // 다른 기기와 같이 하기(부모 안내라 존댓말, js/device-sync.js). 안 묶였으면 「처음 쓰던 기기」·「새 기기」 두 덩어리,
-  // 묶였으면 맞춘 상태 한 줄·코드 더 만들기·연결 끊기. 코드는 10분짜리 8글자(4글자씩 끊어 보여 주고, 넣을 때는 하이픈·소문자도 받는다).
-  let syncCode = null;
+  // 수첩 코드(부모 안내라 존댓말, js/device-sync.js): 다른 기기에서 여는 이름과 코드, 맞춘 시각. 아직 서버에 없는 수첩이면 「코드 만들기」만 보인다.
   function syncTime(time) { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' }).format(time); }
   function syncStatusLine() {
     const status = window.DeviceSync.status;
     if (['offline', 'error', 'off', 'unlinked'].includes(status.state)) return escape(status.message);
-    return status.at ? `다른 기기와 같이 하고 있어요 · ${syncTime(status.at)}에 맞췄어요` : '다른 기기와 같이 하고 있어요';
+    if (!window.DeviceSync.account) return '아직 이 기기에만 있어요.';
+    return status.at ? `${syncTime(status.at)}에 맞췄어요` : '맞추고 있어요…';
   }
   function syncModal() {
     if (!S.user || screen === 'rest' || !window.DeviceSync) return;
-    const sync = window.DeviceSync;
-    const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
-    const codeBox = syncCode && syncCode.expiresAt > Date.now()
-      ? `<p class="sync-code" aria-label="연결 코드 ${syncCode.code.split('').join(' ')}">${syncCode.code.slice(0, 4)}-${syncCode.code.slice(4)}</p><p class="sync-help">${syncTime(syncCode.expiresAt)}까지 새 기기에서 넣어 주세요. 한 번 쓰면 사라져요.</p>` : '';
-    // 코드가 떠 있으면 할 일은 끝났으므로 버튼은 보조 모양 「새 코드 만들기」(누르면 앞 코드는 못 쓴다).
-    const makeCode = label => codeBox
-      ? `<button class="button full secondary sync-button" data-action="sync-code">${icon('retry')}새 코드 만들기</button>`
-      : `<button class="button full sync-button" data-action="sync-code">${icon('star')}${label}</button>`;
-    const body = sync.linked
-      ? `<p class="sync-status" id="sync-status" role="status">${syncStatusLine()}</p>
-         <section class="sync-step"><h3>기기 더 연결하기</h3>${makeCode('연결 코드 만들기')}${codeBox}</section>
-         <div class="sync-actions"><button class="button secondary small sync-button" data-action="sync-unlink">${icon('back')}이 기기 연결 끊기</button><button class="button secondary small sync-button" data-action="sync-erase">${icon('close')}서버 기록 지우기</button></div>`
-      : `<p class="sync-note">아이폰·아이패드에서 같은 기록으로 이어서 해요. 두 기기에서 잡은 포켓몬·도장은 합쳐져요.</p>
-         <section class="sync-step"><h3>처음 쓰던 기기라면</h3>${makeCode('연결 코드 만들기')}${codeBox}</section>
-         <form class="sync-step" id="sync-join" novalidate><h3>새 기기라면</h3><label class="form-field">처음 기기에 보이는 코드 8글자<input name="code" class="sync-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="예: KX7P-M2QD"></label><button class="button full secondary sync-button" type="submit" disabled>${icon('partner')}연결하기</button></form>`;
-    showModal('<h2 id="modal-title">다른 기기와 같이 하기</h2>', `<div class="sync-form">${body}<p class="form-error" id="sync-error" role="alert"></p><p class="sync-privacy">게임 기록만 서버에 보관해요. 부모 이름·비밀번호는 보내지 않고 기기마다 따로예요. 12개월 동안 맞추지 않으면 서버 기록은 지워져요.</p></div>`, 'modal--form');
-    const form = modalRoot.querySelector('#sync-join');
-    if (!form) return;
-    const input = form.elements.code, submit = form.querySelector('[type=submit]');
-    input.addEventListener('input', () => { submit.disabled = input.value.replace(/[\s-]/g, '').length !== 8; });
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (submit.disabled) return;
-      submit.disabled = true; input.disabled = true;
-      modalRoot.querySelector('#sync-error').textContent = '';
-      try {
-        await sync.join(input.value);
-        syncCode = null; closeModal(); field = null; battle = null; setScreen('title');
-        toast('다른 기기 기록과 합쳤어요. 이제 두 기기가 같은 기록이에요.');
-      } catch (error) {
-        if (!form.isConnected) return;
-        input.disabled = false; submit.disabled = false;
-        modalRoot.querySelector('#sync-error').textContent = error.message;
-      }
-    });
+    const account = window.DeviceSync.account;
+    const statusLine = `<p class="sync-status" id="sync-status" role="status">${syncStatusLine()}</p>`;
+    const body = account
+      ? `${codeCard(account)}${statusLine}<div class="sync-actions sync-actions--sheet"><button type="button" class="button sync-button" data-action="code-copy">${uiIcon('pencil')}복사하기</button><button type="button" class="button secondary sync-button" data-action="pin-change">비밀번호 바꾸기</button><button type="button" class="button secondary sync-button" data-action="code-merge">코드 합치기</button></div>`
+      : `${statusLine}<button type="button" class="button full sync-button" data-action="code-make">${uiIcon('star')}코드 만들기</button>`;
+    showModal('<h2 id="modal-title">수첩 코드</h2>', `<div class="sync-form">${body}<p class="sync-privacy">이름과 게임 기록을 서버에 보관해요.</p></div>`, 'modal--form');
+  }
+  function makeCodeModal() {
+    authModal({ confirm: { heading: '부모님 확인', run: async pin => {
+      await S.confirmPin(pin);
+      const { twin } = await window.DeviceSync.enroll(pin);
+      window.DeviceSync.codeShown();
+      return () => twin ? twinModal(twin, () => { window.DeviceSync.codeShown(); syncModal(); }) : syncModal();
+    } } });
+  }
+  function changePinModal() {
+    authModal({ confirm: { heading: '부모님 확인', run: async pin => {
+      await S.confirmPin(pin);
+      return () => authModal({ confirm: { heading: '새 비밀번호', run: async newPin => {
+        await window.DeviceSync.changePin(newPin);
+        return () => { syncModal(); toast('모든 기기에서 새 비밀번호로 바뀌어요.'); };
+      } } });
+    } } });
+  }
+  function mergeModal() {
+    codeModal({ title: '코드 합치기', submitLabel: '다음', onBack: syncModal, run: found => {
+      const again = message => { mergeModal(); modalRoot.querySelector('#code-form').elements.code.value = codeText(found.code); modalRoot.querySelector('#code-error').textContent = message; };
+      if (found.code === window.DeviceSync.account?.code) { again('이 수첩의 코드예요.'); return; }
+      confirmModal({
+        title: '두 수첩을 합칠까요?', notes: [joinNote(found.code, found.caught)], confirmLabel: uiIcon('partner') + '합치기', onCancel: syncModal,
+        onConfirm: () => window.DeviceSync.merge(found.code).then(() => { syncModal(); toast(`${S.state.caught.length}마리 수첩이 됐어요!`); }, error => again(error.message))
+      });
+    } });
   }
   // 확인 창(브라우저 기본 확인 창 대신 게임 창 — 같은 글씨·버튼, 부모 안내라 존댓말): 할 일 버튼 하나와 「그만두기」 하나.
   // 머리의 X 는 「그만두기」와 같은 일이라 뺀다(한 화면에 같은 일 버튼 둘 금지). Esc·창 바깥 누르기는 「그만두기」(data-action=close-modal)를 누른다.
   // 「그만두기」는 창을 다 닫지 않고 onCancel(보던 창으로 돌아가기)을 한다. 할 일을 누르면 두 버튼을 잠그고 onConfirm 을 한 번만 부른다.
-  function confirmModal({ title, notes, confirmLabel, cancelLabel = '그만두기', variant = '', onConfirm, onCancel }) {
+  function confirmModal({ title, notes, warning = '', confirmLabel, cancelLabel = '그만두기', variant = '', onConfirm, onCancel }) {
     if (screen === 'rest') return;
-    const paragraphs = notes.map(note => `<p class="reset-note">${escape(note)}</p>`).join('');
+    const paragraphs = notes.map(note => `<p class="reset-note">${escape(note)}</p>`).join('') + (warning ? `<p class="reset-warning">${escape(warning)}</p>` : '');
     showModal(`<h2 id="modal-title">${escape(title)}</h2>`, `<div class="confirm-body">${paragraphs}<div class="reset-actions"><button type="button" class="button" data-confirm-ok>${confirmLabel}</button><button type="button" class="button secondary" data-action="close-modal">${escape(cancelLabel)}</button></div></div>`, ['modal--form modal--confirm', variant].filter(Boolean).join(' '));
     modalRoot.querySelector('.modal-header .close-button')?.remove();
     const ok = modalRoot.querySelector('[data-confirm-ok]');
@@ -2657,40 +2822,6 @@
     });
     ok.focus({ preventScroll: true });
   }
-  const SYNC_CONFIRM = {
-    'sync-unlink': { title: '이 기기만 연결을 끊을까요?', notes: ['이 기기 기록과 다른 기기 기록은 그대로 남아요.'], label: '이 기기 연결 끊기', icon: 'back' },
-    'sync-erase': { title: '서버 기록을 지울까요?', notes: ['서버에 있는 기록을 지우고 모든 기기 연결을 끊어요.', '각 기기에 저장된 기록은 그대로 남아요.'], label: '서버 기록 지우기', icon: 'close' }
-  };
-  async function syncAction(action, control, confirmed = false) {
-    const sync = window.DeviceSync;
-    const error = () => modalRoot.querySelector('#sync-error');
-    const ask = SYNC_CONFIRM[action];
-    if (ask && !confirmed) {
-      confirmModal({
-        title: ask.title, notes: ask.notes,
-        confirmLabel: `<span class="ui-icon icon-${ask.icon}" aria-hidden="true"></span>${ask.label}`,
-        onCancel: syncModal,
-        onConfirm: () => {
-          syncModal();
-          const again = modalRoot.querySelector(`[data-action="${action}"]`);
-          if (again) void syncAction(action, again, true);
-        }
-      });
-      return;
-    }
-    const buttons = [...modalRoot.querySelectorAll('.sync-form button')];
-    for (const item of buttons) item.disabled = true;
-    if (error()) error().textContent = '';
-    try {
-      if (action === 'sync-code') syncCode = await sync.createCode();
-      if (action === 'sync-unlink') { await sync.unlinkDevice(); syncCode = null; toast('이 기기 연결을 끊었어요.'); }
-      if (action === 'sync-erase') { await sync.eraseServer(); syncCode = null; toast('서버 기록을 지웠어요. 기기 기록은 그대로예요.'); }
-      if (control.isConnected) syncModal();
-    } catch (failure) {
-      for (const item of buttons) item.disabled = false;
-      if (error()) error().textContent = failure.message;
-    }
-  }
   window.addEventListener('syncchange', () => {
     const line = modalRoot.querySelector?.('#sync-status');
     if (line) line.innerHTML = syncStatusLine();
@@ -2702,7 +2833,7 @@
     if (!S.user) return;
     const icon = name => `<span class="ui-icon icon-${name}" aria-hidden="true"></span>`;
     const submitLabel = text => icon('retry') + text;
-    showModal('<h2 id="modal-title">처음부터 다시 할까요?</h2>', `<form id="reset-form" class="reset-form" novalidate><p class="reset-note">잡은 포켓몬 ${S.state.caught.length}마리, 출석 도장, 기분 스티커, 글자 쓰기 기록이 지워져요.</p><p class="reset-note">학습 단계와 소리 설정은 그대로 남아요.</p><p class="reset-warning">되돌릴 수 없어요.</p><label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="reset-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${submitLabel('지우고 처음부터')}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
+    showModal('<h2 id="modal-title">처음부터 다시 할까요?</h2>', `<form id="reset-form" class="reset-form" novalidate><p class="reset-note">잡은 포켓몬 ${S.state.caught.length}마리, 출석 도장, 기분 스티커, 글자 쓰기 기록이 지워져요.</p><p class="reset-note">학습 단계와 소리 설정은 그대로 남아요.</p><p class="reset-warning">되돌릴 수 없어요.${window.DeviceSync?.account?.devices > 1 ? ' 이 코드를 쓰는 다른 기기의 기록도 지워져요.' : ''}</p><label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="reset-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${submitLabel('지우고 처음부터')}</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
     const owner = S.user?.name;
     pinConfirmForm(modalRoot.querySelector('#reset-form'), submitLabel('지우고 처음부터'), submitLabel('지우고 있어요…'), async (value, form) => {
       const sync = window.DeviceSync;
@@ -2746,28 +2877,39 @@
       }
     });
   }
-  // 수첩 지우기(1.13.0, 부모 안내라 존댓말): 지금 열린 수첩만 지운다. 비밀번호 4자리를 다시 넣고(이 창) 한 번 더 확인해야(다음 창) 지워진다.
-  // 다른 수첩은 그대로다. 다른 기기와 묶인 수첩이면 다음 창에 「이 기기 기록만」을 적는다.
+  // 수첩 지우기(1.13.0, 부모 안내라 존댓말): 지금 열린 수첩만 지운다. 비밀번호 4자리를 다시 넣고 한 번 더 확인해야 지워진다. 다른 수첩은 그대로다.
+  // 서버에 있는 수첩이면(1.24.0) 「이 기기에서만 빼기」와 「서버에서도 지우기」 가운데 먼저 고른다.
   function removeNotebookModal() {
     if (!S.user) return;
-    const name = S.user.name;
-    const label = '<span class="ui-icon icon-close" aria-hidden="true"></span>';
-    showModal('<h2 id="modal-title">수첩을 지울까요?</h2>', `<form id="remove-form" class="reset-form" novalidate><p class="reset-note">「${escape(name)}」 수첩의 잡은 포켓몬 ${S.state.caught.length}마리와 모든 기록이 이 기기에서 지워져요.</p><p class="reset-warning">되돌릴 수 없어요.</p><label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="remove-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${label}다음</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
+    if (!window.DeviceSync?.account) { removePinModal(false); return; }
+    showModal('<h2 id="modal-title">수첩을 지울까요?</h2>', `<div class="sync-form"><button type="button" class="button full sync-button" data-remove="here">${uiIcon('back')}이 기기에서만 빼기</button><button type="button" class="button full secondary sync-button" data-remove="server">${uiIcon('close')}서버에서도 지우기</button></div>`, 'modal--form');
+    modalRoot.querySelector('[data-remove=here]').addEventListener('click', () => removePinModal(false));
+    modalRoot.querySelector('[data-remove=server]').addEventListener('click', () => removePinModal(true));
+  }
+  function removePinModal(everywhere) {
+    const name = S.user.name, sync = window.DeviceSync, account = sync?.account;
+    const label = uiIcon('close');
+    const place = everywhere ? '이 기기와 서버에서' : '이 기기에서';
+    showModal('<h2 id="modal-title">수첩을 지울까요?</h2>', `<form id="remove-form" class="reset-form" novalidate><p class="reset-note">「${escape(name)}」 수첩의 잡은 포켓몬 ${S.state.caught.length}마리와 모든 기록이 ${place} 지워져요.</p>${everywhere || !account ? '<p class="reset-warning">되돌릴 수 없어요.</p>' : ''}<label class="form-field pin-field">숫자 4자리 비밀번호<input class="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"><span class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></label><div class="form-error" id="remove-error" role="alert"></div><div class="modal-actions reset-actions"><button class="button" type="submit" disabled>${label}다음</button><button type="button" class="button secondary" data-action="close-modal">그만두기</button></div></form>`, 'modal--form');
     pinConfirmForm(modalRoot.querySelector('#remove-form'), label + '다음', label + '확인하고 있어요…', async (value, form) => {
       const remove = await S.confirmRemove(value);
+      // 이 기기에서만 뺄 때는 아직 못 올린 기록부터 올린다. 못 올렸으면 그 기록은 사라진다고 알린다.
+      if (account && !everywhere) await sync.syncNow();
       if (!form.isConnected || S.user?.name !== name) return;
-      const linked = Boolean(window.DeviceSync?.linked);
+      const kept = account && sync.status.state === 'synced';
+      const reopen = everywhere ? `이름으로도 ${codeText(account.code)} 코드로도 다시 열 수 없어요.` : account && !kept ? '아직 서버에 올리지 못한 기록은 사라져요.' : '';
       confirmModal({
         title: '정말 지울까요?',
-        notes: [`「${name}」 수첩이 이 기기에서 지워져요.`, ...(linked ? ['다른 기기와 같이 하던 수첩이에요. 이 기기 기록만 지워지고 다른 기기 기록은 남아요.'] : [])],
-        confirmLabel: label + '수첩 지우기',
+        notes: [`「${name}」 수첩이 ${place} 지워져요.`, ...(kept && !everywhere ? [`${account.name} 이름이나 ${codeText(account.code)} 코드로 다시 열 수 있어요.`] : [])],
+        warning: reopen,
+        confirmLabel: label + (everywhere ? '모두 지우기' : '수첩 지우기'),
         onCancel: closeModal,
-        onConfirm: () => void removeNotebook(remove, name)
+        onConfirm: () => void removeNotebook(remove, name, everywhere)
       });
     });
   }
   const UNLINK_WAIT_MS = 5000;
-  async function removeNotebook(remove, name) {
+  async function removeNotebook(remove, name, everywhere = false) {
     // 이름별 기기 기록(안내를 본 기록·최근 낸 문제·도장판 본 날·글자 쓰기 하루 한도)의 칸 이름은 수첩이 열려 있을 때 모아 둔다.
     const keys = [partyGuideKey(), recentQuestionsKey(), recentPatternsKey(), reviewKey(), resultsKey(), stampBoardKey(name), 'pa.wordbook.day:' + encodeURIComponent(name)];
     // 서버에서 이 기기를 먼저 뺀다(묶음 열쇠가 있어야 뺄 수 있다). 오프라인이거나 5초 안에 답이 없어도 이 기기 기록은 지운다.
@@ -2776,7 +2918,11 @@
       // 답을 기다리는 동안(길면 5초) 눌린 확인 버튼에 진행을 적는다.
       const ok = modalRoot.querySelector?.('[data-confirm-ok]');
       if (ok) ok.textContent = '지우는 중…';
-      await Promise.race([window.DeviceSync.unlinkDevice().catch(() => {}), new Promise(resolve => setTimeout(resolve, UNLINK_WAIT_MS))]);
+      if (everywhere) {
+        // 서버에서 지우지 못했으면 이 기기 기록도 그대로 둔다.
+        try { await window.DeviceSync.eraseServer(); }
+        catch (error) { closeModal(); toast(error.message); return; }
+      } else await Promise.race([window.DeviceSync.unlinkDevice().catch(() => {}), new Promise(resolve => setTimeout(resolve, UNLINK_WAIT_MS))]);
     }
     try { remove(); }
     catch (error) { closeModal(); toast(error.message); return; }
@@ -3828,7 +3974,7 @@
       case 'start': startAdventure(); break;
       case 'nav-back': goBack(); break;
       case 'settings': settingsModal(); break;
-      case 'play-limit-open': authModal(false, null, true); break;
+      case 'play-limit-open': authModal({ confirm: { heading: '부모님 확인', run: async pin => { const choice = await S.confirmPlayLimit(pin); return () => playLimitModal(choice); } } }); break;
       case 'wordbook': openWordbook(); break;
       case 'practice': startDailyPractice(); break;
       case 'dice': openDice(); break;
@@ -3862,22 +4008,24 @@
       case 'account': openNotebooks(); break;
       case 'notebook-open': {
         const notebook = modalRoot.notebooks?.[Number(actionElement.dataset.notebook)];
-        if (notebook?.name) authModal(false, modalRoot.authNext, false, notebook);
+        if (notebook?.name) authModal({ next: modalRoot.authNext, notebook });
         break;
       }
-      case 'notebook-typed': authModal(false, modalRoot.authNext); break;
-      case 'notebook-new': authModal(true, modalRoot.authNext); break;
+      case 'notebook-typed': case 'notebook-new': authModal({ next: modalRoot.authNext }); break;
       case 'stamps': stampsModal(); break;
       case 'stamp-gift-open': openStampGift(); break;
       case 'mood': pickMood(actionElement.dataset.mood); break;
       case 'mood-month': moodMonth = monthShift(moodMonth, Number(actionElement.dataset.step)); redrawMoodBoard(); break;
       case 'gift-close': closeStampGift(); break;
       case 'credits': showCredits(); break;
-      case 'legal': showModal('<h2 id="modal-title">이용 안내</h2>', '<div class="parent-notes"><p>부모님과 함께 사용하는 비공식·비상업 개인 학습 게임입니다.</p><p>게임 기록·수첩 이름·비밀번호 확인값은 이 기기의 브라우저에 저장합니다. 설정의 「다른 기기와 같이 하기」를 켠 경우에만 게임 기록을 서버에 보관해 묶은 기기와 합칩니다. 수첩 이름·비밀번호는 서버로 보내지 않습니다.</p><p>브라우저 데이터를 지우거나 기기를 잃으면 기록을 복구하지 못할 수 있습니다. 설정에서 기록을 백업해 보관해 주세요.</p><p>포켓몬 그림·울음소리 등은 외부 자료원에서 불러오므로 해당 제공자와 호스팅 서비스에는 IP 주소 등 접속 정보가 전달될 수 있습니다.</p><p>부모 비밀번호는 어린이의 우발적 실행을 막는 앱 안 잠금입니다. 기기 자체의 잠금이나 사용 시간 제한을 대신하지 않습니다.</p><p>포켓몬 캐릭터·이름·이미지의 권리는 원 권리자에게 있으며 이 게임은 공식 제품이 아닙니다. 무료·API 사용은 별도의 이용 허가를 뜻하지 않습니다.</p><p><a href="privacy.html" target="_blank" rel="noopener noreferrer">개인정보·보관 안내</a> · <a href="terms.html" target="_blank" rel="noopener noreferrer">이용 조건</a></p></div>', 'modal--form'); break;
-      case 'install-help': showModal('<h2 id="modal-title">홈 화면에 추가</h2>', '<div class="parent-notes"><p>아이폰·아이패드: Safari에서 이 주소를 연 뒤 공유 메뉴 → 홈 화면에 추가를 눌러 주세요.</p><p>안드로이드·PC: 브라우저 메뉴의 앱 설치 또는 홈 화면에 추가를 눌러 주세요.</p><p>처음에는 인터넷이 필요하며 한 번 받은 화면·그림은 기기에 보관합니다. 아직 받지 않은 그림·소리는 연결이 필요합니다.</p><p>설치한 앱에서도 부모 비밀번호로 수첩을 엽니다. 기기에 따라 Safari와 설치한 앱의 저장 공간이 다를 수 있으니 기록 백업을 먼저 받거나 설정의 「다른 기기와 같이 하기」로 묶어 주세요.</p></div>', 'modal--form'); break;
+      case 'legal': showModal('<h2 id="modal-title">이용 안내</h2>', '<div class="parent-notes"><p>부모님과 함께 사용하는 비공식·비상업 개인 학습 게임입니다.</p><p>게임 기록·수첩 이름·비밀번호 확인값은 이 기기의 브라우저와 서버에 보관합니다. 비밀번호 네 자리는 그대로 보내거나 저장하지 않습니다. 이름에는 실명 대신 별명을 써 주세요.</p><p>다른 기기에서는 이름과 비밀번호, 또는 수첩 코드로 같은 수첩을 엽니다. 코드를 아는 사람은 수첩을 열 수 있으니 다른 사람에게 알려 주지 마세요.</p><p>포켓몬 그림·울음소리 등은 외부 자료원에서 불러오므로 해당 제공자와 호스팅 서비스에는 IP 주소 등 접속 정보가 전달될 수 있습니다.</p><p>부모 비밀번호는 어린이의 우발적 실행을 막는 앱 안 잠금입니다. 기기 자체의 잠금이나 사용 시간 제한을 대신하지 않습니다.</p><p>포켓몬 캐릭터·이름·이미지의 권리는 원 권리자에게 있으며 이 게임은 공식 제품이 아닙니다. 무료·API 사용은 별도의 이용 허가를 뜻하지 않습니다.</p><p><a href="privacy.html" target="_blank" rel="noopener noreferrer">개인정보·보관 안내</a> · <a href="terms.html" target="_blank" rel="noopener noreferrer">이용 조건</a></p></div>', 'modal--form'); break;
+      case 'install-help': showModal('<h2 id="modal-title">홈 화면에 추가</h2>', '<div class="parent-notes"><p>아이폰·아이패드: Safari에서 이 주소를 연 뒤 공유 메뉴 → 홈 화면에 추가를 눌러 주세요.</p><p>안드로이드·PC: 브라우저 메뉴의 앱 설치 또는 홈 화면에 추가를 눌러 주세요.</p><p>처음에는 인터넷이 필요하며 한 번 받은 화면·그림은 기기에 보관합니다. 아직 받지 않은 그림·소리는 연결이 필요합니다.</p><p>설치한 앱에서도 부모 비밀번호로 수첩을 엽니다. 기기에 따라 Safari와 설치한 앱의 저장 공간이 다를 수 있습니다. 설치한 앱에 수첩이 없으면 같은 이름과 비밀번호, 또는 수첩 코드로 여세요.</p></div>', 'modal--form'); break;
       case 'feedback': showModal('<h2 id="modal-title">부모님 제안·오류 제보</h2>', '<div class="parent-notes"><p>부모님이 GitHub 계정으로 작성하는 공개 게시판입니다. 글과 첨부는 누구나 볼 수 있어요.</p><p>아이 이름·얼굴·연락처·비밀번호·백업 파일은 올리지 마세요. 게임 기록은 자동으로 보내지 않습니다.</p><p><a class="button secondary small" href="https://github.com/semi0x3b/PokeAdventure/issues/new/choose" target="_blank" rel="noopener noreferrer">기능 제안·오류 제보 열기</a></p><p>잠금 우회·정보 노출 같은 보안 문제는 공개하지 말고 <a href="https://github.com/semi0x3b/PokeAdventure/security/advisories/new" target="_blank" rel="noopener noreferrer">비공개로 신고해 주세요</a>.</p><p><a href="privacy.html" target="_blank" rel="noopener noreferrer">개인정보·보관 안내</a></p></div>', 'modal--form'); break;
       case 'sync-open': syncModal(); break;
-      case 'sync-code': case 'sync-unlink': case 'sync-erase': void syncAction(action, actionElement); break;
+      case 'code-copy': void copyCode(); break;
+      case 'code-make': makeCodeModal(); break;
+      case 'code-merge': mergeModal(); break;
+      case 'pin-change': changePinModal(); break;
       case 'backup-export': {
         try { const raw=await S.exportBackup();const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='PokeAdventure-backup-'+todayKey()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('기록 백업을 저장했어요. 다른 사람에게 보내지 말아 주세요.'); } catch(error){toast(error.message);} break;
       }
@@ -3927,7 +4075,7 @@
         break;
       case 'logout':
         if (screen === 'battle' && !['caught','fled'].includes(battle.phase)) { toast('친구와의 만남을 끝낸 뒤 로그아웃해 주세요.'); break; }
-        try { await S.logout(); titleHeldFor = null; closeModal(); field = null; battle = null; setScreen('title'); }
+        try { await window.DeviceSync?.settle(LOGOUT_SYNC_MS); await S.logout(); titleHeldFor = null; closeModal(); field = null; battle = null; setScreen('title'); }
         catch(error) { toast(error.message); }
         break;
       case 'reset-open':

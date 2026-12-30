@@ -43,9 +43,9 @@ test('글꼴 파일은 처음 설치 때 미리 받아 두는 목록(빌드)에 
 test('설정의 확인은 브라우저 기본 창이 아니라 게임 창(할 일 하나·그만두기 하나, X 없음)', () => {
   const game = read('js/game.js');
   assert.doesNotMatch(game, /window\.confirm\(|[^.\w]confirm\(/);
-  const body = game.slice(game.indexOf('function confirmModal'), game.indexOf('const SYNC_CONFIRM'));
+  const body = game.slice(game.indexOf('function confirmModal'), game.indexOf("window.addEventListener('syncchange'"));
   assert.match(body, /\.modal-header \.close-button'\)\?\.remove\(\)/);
   assert.equal((body.match(/data-action="close-modal"/g) || []).length, 1);
-  for (const action of ['sync-unlink', 'sync-erase']) assert.ok(game.includes(`'${action}': { title:`), action);
+  for (const title of ['정말 지울까요?', '두 수첩을 합칠까요?', '비밀번호를 바꿀까요?']) assert.ok(game.includes(`title: '${title}'`), title);
   assert.match(game, /title: '백업 기록을 합칠까요\?'/);
 });

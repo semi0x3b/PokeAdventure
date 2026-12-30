@@ -67,8 +67,8 @@ function gameHarness(storage,values=new Map(),clock={now:0}) {
  return {storage,values,document,window,game:window.__login,
   form:()=>document.querySelector('#modal-root').querySelector('#auth-form'),
   choose:()=>document.querySelector('#modal-root').querySelector('#play-limit-none').fire('submit',{preventDefault(){}}),
-  open:()=>window.__login.authModal(false,()=>{},false,storage.notebooks.find(item=>item.name)),
-  openTyped:()=>window.__login.authModal(false,()=>{}),openNew:()=>window.__login.authModal(true,()=>{}),
+  open:()=>window.__login.authModal({next(){},notebook:storage.notebooks.find(item=>item.name)}),
+  openTyped:()=>window.__login.authModal({next(){}}),
   setTime:value=>{clock.now=value;},tick:async()=>{for(const callback of intervals)await callback();await Promise.resolve();},
   documentEvent:(type,event)=>fire(documentListeners,type,event),windowEvent:(type,event)=>fire(listeners,type,event)};
 }
@@ -99,7 +99,7 @@ test('4자리가 찼으면 이름 칸·비밀번호 칸 어디서 Enter를 눌�
   form.elements.pin.value='2468';await form.fire('input');
   assert.equal(key(h,'Enter',form.elements[where]),true,where);
   key(h,'Enter',form.elements[where]);
-  await settled();
+  await settled();await new Promise(resolve=>setImmediate(resolve));
   assert.equal(calls(),1,where+' 두 번 Enter');assert.equal(data.storage.user,null,where);
   assert.match(h.document.querySelector('#modal-root').innerHTML,/이번 놀이 한도/);
   await h.choose();assert.equal(data.storage.user?.name,'별수첩',where);
@@ -211,8 +211,8 @@ test('자정을 넘겨 뒤로 가기로 복원된 페이지도 1시간 기준, �
 
 // 새 수첩 만들기(2026-12-12 「가입이 잘 안되네 새로운 계정」): 한도를 고르기 전에는 수첩을 저장하지 않으므로, 그 창이 말없이 닫히면 가입이 안 된 줄 모른다.
 async function registeringHarness(){
- const data=await realStorage(),h=gameHarness(data.storage,data.values);h.openNew();const form=h.form();
- form.elements.name.value='새수첩';form.elements.pin.value='2468';await form.fire('input');await submit(form);
+ const data=await realStorage(),h=gameHarness(data.storage,data.values);h.openTyped();const form=h.form();
+ form.elements.name.value='새수첩';form.elements.pin.value='2468';await form.fire('input');await form.querySelector('[data-auth-make]').fire('click');
  const root=h.document.querySelector('#modal-root');
  assert.match(root.innerHTML,/이번 놀이 한도/);
  return {data,h,root};
@@ -248,7 +248,7 @@ test('수첩을 여는 중 한도 창을 닫으면 열지 않았다고 알리고
  h.open();const again=h.form();again.elements.pin.value='2468';await again.fire('input');await submit(again);await h.choose();
  assert.equal(data.storage.user?.name,'별수첩');
  h.document.querySelector('#toast').textContent='';
- h.game.authModal(false,null,true);const confirm=h.form();confirm.elements.pin.value='2468';await confirm.fire('input');await submit(confirm);
+ await h.documentEvent('click',actionClick('play-limit-open'));const confirm=h.form();confirm.elements.pin.value='2468';await confirm.fire('input');await submit(confirm);
  const root=h.document.querySelector('#modal-root');
  assert.match(root.innerHTML,/이번 놀이 한도/);
  assert.equal(root.querySelector('.modal-backdrop').dataset.outside,undefined);
@@ -262,7 +262,7 @@ test('이름을 직접 적어 열 때 없는 이름은 틀린 비밀번호와 �
  assert.equal(h.document.querySelector('#modal-root').querySelector('#auth-error').textContent,'이름 또는 비밀번호가 맞지 않아요.');
 });
 
-// 여러 수첩(1.13.0): 「모험 시작」을 누르면 수첩이 없으면 바로 새 수첩 만들기, 있으면 「누구 수첩을 열까요?」(이름 버튼 + 새 수첩 만들기, 네 개면 감춤).
+// 여러 수첩(1.13.0): 「모험 시작」을 누르면 수첩이 없으면 바로 새 수첩 만들기, 있으면 「누구 수첩을 열까요?」(이름 버튼 + 다른 수첩, 네 개면 감춤).
 const actionClick=(action,dataset={})=>({target:{closest:selector=>selector==='[data-action]'?{dataset:{action,...dataset},closest:()=>null}:null},preventDefault(){},stopImmediatePropagation(){}});
 async function notebooksHarness(names){
  const data=await realStorage();
@@ -271,20 +271,20 @@ async function notebooksHarness(names){
  return {data,h,root};
 }
 
-test('수첩이 없는 기기에서 「모험 시작」은 바로 새 수첩 만들기 창을 연다',async()=>{
+test('수첩이 없는 기기에서 「모험 시작」은 바로 로그인 창을 열고, 만들기·열기·코드로 시작이 한 창에 있다',async()=>{
  const {h,root}=await notebooksHarness([]);
  await h.documentEvent('click',actionClick('start'));
- assert.match(root.innerHTML,/id="auth-name"/);assert.match(root.innerHTML,/내 수첩 만들기/);assert.doesNotMatch(root.innerHTML,/누구 수첩을 열까요/);
+ assert.match(root.innerHTML,/id="auth-name"/);for(const label of ['새로 만들기','수첩 열기','코드로 시작','이름과 게임 기록을 서버에 보관해요. 실명은 쓰지 마세요.'])assert.equal(root.innerHTML.split(label).length,2,label);assert.doesNotMatch(root.innerHTML,/누구 수첩을 열까요/);
 });
 
 test('수첩이 있으면 「모험 시작」·메뉴 카드는 「누구 수첩을 열까요?」를 띄우고, 이름을 누르면 비밀번호만 묻는다',async()=>{
  for(const action of ['start','dex','wordbook','yard']){
-  const {h,root}=await notebooksHarness(['연우']);
+  const {h,root}=await notebooksHarness(['별이']);
   await h.documentEvent('click',actionClick(action));
   assert.match(root.innerHTML,/<h2 id="modal-title">누구 수첩을 열까요\?<\/h2>/,action);
-  assert.match(root.innerHTML,/<button class="button" data-action="notebook-open" data-notebook="0">연우<\/button><button class="button secondary notebook-new" data-action="notebook-new">\+ 새 수첩 만들기<\/button>/,action);
+  assert.match(root.innerHTML,/<button class="button" data-action="notebook-open" data-notebook="0">별이<\/button><button class="button secondary notebook-new" data-action="notebook-new">\+ 다른 수첩<\/button>/,action);
  }
- const {data,h,root}=await notebooksHarness(['연우','서아']);
+ const {data,h,root}=await notebooksHarness(['별이','서아']);
  await h.documentEvent('click',actionClick('start'));
  await h.documentEvent('click',actionClick('notebook-open',{notebook:'1'}));
  assert.match(root.innerHTML,/<h2 id="modal-title">서아의 모험 수첩<\/h2>/);assert.doesNotMatch(root.innerHTML,/auth-name|rememberName/);
@@ -295,13 +295,13 @@ test('수첩이 있으면 「모험 시작」·메뉴 카드는 「누구 수첩
  assert.equal(data.values.has(REMEMBER_KEY),false,'비밀번호만 묻는 창은 이름 저장 설정을 건드리지 않음');
 });
 
-test('수첩이 네 개면 「+ 새 수첩 만들기」를 감추고, 이름 저장을 끈 기기는 이름 대신 「수첩 열기」만 보인다',async()=>{
- const {data,h,root}=await notebooksHarness(['연우','서아','하준','지호']);
+test('수첩이 네 개면 「+ 다른 수첩」을 감추고, 이름 저장을 끈 기기는 이름 대신 「수첩 열기」만 보인다',async()=>{
+ const {data,h,root}=await notebooksHarness(['별이','서아','하준','지호']);
  await h.documentEvent('click',actionClick('start'));
  assert.equal(root.innerHTML.match(/data-action="notebook-open"/g).length,4);assert.doesNotMatch(root.innerHTML,/notebook-new/);
  data.values.set(REMEMBER_KEY,'false');
  await h.documentEvent('click',actionClick('start'));
- assert.doesNotMatch(root.innerHTML,/연우|서아|하준|지호|notebook-open/);assert.match(root.innerHTML,/data-action="notebook-typed">수첩 열기</);
+ assert.doesNotMatch(root.innerHTML,/별이|서아|하준|지호|notebook-open/);assert.match(root.innerHTML,/data-action="notebook-typed">수첩 열기</);
  await h.documentEvent('click',actionClick('notebook-typed'));
  assert.match(root.innerHTML,/id="auth-name"/);assert.equal(h.form().elements.name.value,'');
 });
@@ -315,7 +315,7 @@ test('이름에 든 꺾쇠·따옴표는 고르기 창과 비밀번호 창에 �
 });
 
 test('수첩을 열기 전에는 설정·출석·수첩 지우기 같은 동작을 받지 않는다',async()=>{
- const {h,root}=await notebooksHarness(['연우']);
+ const {h,root}=await notebooksHarness(['별이']);
  for(const action of ['settings','stamps','practice','notebook-remove-open','logout','reset-open','sync-open','backup-export']){
   await h.documentEvent('click',actionClick(action));assert.equal(root.innerHTML,'',action);
  }
@@ -323,10 +323,10 @@ test('수첩을 열기 전에는 설정·출석·수첩 지우기 같은 동작�
 
 // 수첩 지우기(1.13.0): 설정에서 지금 열린 수첩만. 비밀번호를 다시 넣고(창 1) 한 번 더 확인해야(창 2) 지워진다.
 test('수첩 지우기는 비밀번호 확인과 한 번 더 확인을 거쳐 그 수첩과 이름별 기기 기록만 지운다',async()=>{
- const {data,h,root}=await notebooksHarness(['연우','서아']);
+ const {data,h,root}=await notebooksHarness(['별이','서아']);
  await data.storage.authenticate('login','서아','2468');h.game.unlock();
  const mine=['party-guide','recent-questions','recent-patterns','review-questions','subject-results','stamp-board'].map(kind=>'pokemon-adventure:'+kind+':서아');
- const others=mine.map(key=>key.replace('서아','연우'));
+ const others=mine.map(key=>key.replace('서아','별이'));
  for(const key of [...mine,...others,'pa.wordbook.day:'+encodeURIComponent('서아')])data.values.set(key,'1');
  h.game.removeNotebookModal();
  assert.match(root.innerHTML,/<h2 id="modal-title">수첩을 지울까요\?<\/h2>/);assert.match(root.innerHTML,/「서아」 수첩의 잡은 포켓몬 0마리와 모든 기록이 이 기기에서 지워져요\./);
@@ -338,7 +338,7 @@ test('수첩 지우기는 비밀번호 확인과 한 번 더 확인을 거쳐 �
  assert.doesNotMatch(root.innerHTML,/다른 기기/,'묶이지 않은 수첩에는 다른 기기 안내가 없음');
  assert.equal(data.storage.notebooks.length,2,'한 번 더 확인하기 전에는 지우지 않음');
  await root.querySelector('[data-confirm-ok]').fire('click');await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(JSON.parse(JSON.stringify(data.storage.notebooks)),[{id:'',name:'연우'}]);assert.equal(data.storage.user,null);
+ assert.deepEqual(JSON.parse(JSON.stringify(data.storage.notebooks)),[{id:'',name:'별이'}]);assert.equal(data.storage.user,null);
  assert.equal(h.document.querySelector('#toast').textContent,'수첩을 지웠어요.');
  assert.deepEqual([...data.values.keys()].filter(key=>key.includes('서아')||key.includes(encodeURIComponent('서아'))),[]);
  for(const key of others)assert.equal(data.values.get(key),'1','다른 수첩의 기기 기록은 그대로');

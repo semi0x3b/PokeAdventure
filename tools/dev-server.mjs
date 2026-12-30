@@ -13,7 +13,7 @@ const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript
 const allowedExtensions = new Set(Object.keys(mimeTypes).filter(ext=>ext!=='.mjs'));
 // 로컬 기기 맞추기는 메모리 저장소(서버를 끄면 사라짐). 시험 기록이 Neon 에 가지 않는다. SYNC_ENABLED=0 이면 410.
 const syncStore = memoryStore();
-const syncApi = createHandler(() => syncStore, () => process.env.SYNC_ENABLED !== '0');
+const syncApi = createHandler(() => syncStore, () => process.env.SYNC_ENABLED !== '0', () => 'local-only');
 const policy = JSON.parse(await fs.readFile(path.join(projectRoot,'vercel.json'),'utf8')).headers?.[0]?.headers || [];
 const server = http.createServer(async (req, res) => {
   for(const {key,value} of policy)res.setHeader(key,value);

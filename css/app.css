@@ -469,7 +469,6 @@ body:is([data-screen="title"], [data-screen="locked"]) #toast {
 .pin-pad button:active { transform: translateY(3px); box-shadow: var(--press-down); }
 .pin-pad .pin-zero { grid-column: span 2; }
 .pin-pad .pin-erase { background: var(--c-paper); }
-.form-help { font-size: var(--fs-s); color: var(--c-ink-soft); }
 .form-error { font-size: var(--fs-m); font-weight: var(--fw-bold); color: var(--c-bad); }
 .form-error:empty { display: none; }
 .modal--play-limit { width: min(100%, 520px); }
@@ -504,13 +503,11 @@ body:is([data-screen="title"], [data-screen="locked"]) #toast {
 .reset-form .pin-field { cursor: pointer; }
 /* 다른 기기와 같이 하기(game.js syncModal): 「처음 쓰던 기기」·「새 기기」 두 덩어리를 각각 테두리 칸에. 버튼은 네모에 가깝게. */
 .sync-form { display: grid; gap: var(--gap-m); }
-.sync-note, .sync-status { font-size: var(--fs-m); font-weight: var(--fw-bold); line-height: 1.45; }
-.sync-step { display: grid; gap: var(--gap-s); padding: var(--gap-m); border: var(--border); border-radius: var(--r-m); background: var(--c-paper); }
-.sync-step h3 { font-size: var(--fs-m); font-weight: var(--fw-heavy); }
+.sync-status { font-size: var(--fs-m); font-weight: var(--fw-bold); line-height: 1.45; }
 .sync-form .sync-button { border-radius: var(--r-s); }
 .sync-code { padding: var(--gap-s); border: var(--border-strong); border-radius: var(--r-s); background: var(--c-surface); font-size: 34px; font-weight: var(--fw-heavy); letter-spacing: .12em; text-align: center; font-variant-numeric: tabular-nums; }
 .sync-input { text-transform: uppercase; letter-spacing: .08em; }
-.sync-help, .sync-privacy { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--c-ink-soft); line-height: 1.45; }
+.sync-privacy { font-size: var(--fs-s); font-weight: var(--fw-bold); color: var(--c-ink-soft); line-height: 1.45; }
 .sync-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-s); }
 .reset-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-s); margin-top: var(--gap-s); }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
@@ -946,7 +943,6 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .stamp-card-badges img, .stamp-card-gift img { width: 34px; height: 34px; }
   /* 로그인 창이 한 화면에 들어오도록 부모 안내 한 줄을 뺀다. */
   .modal-header { margin-bottom: var(--gap-s); }
-  .modal--form .form-help { display: none; }
 }
 @media (orientation: portrait) and (max-width: 480px), (max-width: 499px) and (max-width: 480px) {
   .screen-title { font-size: var(--fs-l); }
@@ -999,7 +995,6 @@ img.badge-dim { filter: grayscale(1); opacity: .3; }
   .auth-form > :not(.pin-pad) { grid-column: 1; }
   .auth-form > .pin-pad { grid-column: 2; grid-row: 1 / span 5; align-self: start; }
   .modal--form { width: min(100%, 640px); }
-  .modal--form .form-help { display: none; }
   .stamp-badges { grid-template-columns: repeat(var(--cells, 6), minmax(0, 1fr)); }
   .stamp-badge img { max-width: 64px; }
   .stamp-badge.today::before, .stamp-badge.gift.ready::before { width: min(100%, 64px); }
