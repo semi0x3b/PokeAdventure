@@ -14,7 +14,7 @@ const UNLOCK_KEY = 'poke-adventure:unlocked:v1';
 const at = time => Date.parse(time + '+09:00');
 const MORNING = at('2026-12-20T10:00:00');
 const MINUTE = 60 * 1000, HOUR = 60 * MINUTE;
-const NAME = '연우', PIN = '2468';
+const NAME = '별이', PIN = '2468';
 
 // 기기 하나: 저장소와 시계를 같이 쓰는 탭 여러 개. 한 탭이 저장하면 다른 탭에 storage 알림이 간다(브라우저와 같다).
 function device(start = MORNING, values = new Map()) {

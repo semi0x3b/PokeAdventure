@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 SIZES = ((390, 664), (390, 844), (844, 390), (667, 331), (768, 1024), (768, 964), (1024, 768), (1024, 708), (1180, 820))
 PIN = '2468'
-NAME = '연우'
+NAME = '별이'
 MORNING = '2026-12-20T10:00:00+09:00'
 UNLOCK = 'poke-adventure:unlocked:v1'
 FAILED = []
