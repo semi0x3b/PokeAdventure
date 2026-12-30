@@ -1,7 +1,7 @@
 // 개인 기기 수첩. 게임 기록과 부모 잠금은 수첩마다 localStorage 한 레코드에 남기고 이 기록이 정본이다.
 // 여러 수첩(1.13.0, lat.md/multi-notebook-1.13.0-2026-12-13.md): 첫 수첩은 옛 칸(KEY) 그대로 두고 옮기지 않는다 — 이전 버전으로
 // 되돌려도 첫 수첩이 그대로 열린다. 둘째부터는 `KEY:<칸 id>` 에 둔다. 색인 칸 없이 키를 훑어 목록을 만든다.
-// 부모가 다른 기기와 묶으면(js/device-sync.js) 게임 기록만 서버를 거쳐 합친다. 이름·비밀번호 확인값은 이 기기에만 둔다.
+// 게임 기록은 js/device-sync.js 가 서버를 거쳐 다른 기기 기록과 합친다. 이 기기의 비밀번호 확인값은 서버로 보내지 않는다.
 // 서버 인증이 아니므로 개발자 도구·기기 소유자를 막는 보안 경계로 쓰지 않는다.
 (function (root) {
   'use strict';
@@ -18,6 +18,9 @@
   const DEVICE_KEY = 'poke-adventure:device-id:v1';
   // 기기 묶음 열쇠 칸(js/device-sync.js 가 읽고 쓴다). 수첩마다 따로 묶으므로 칸 이름을 여기서 정하고 수첩을 지울 때 같이 지운다.
   const LINK_KEY = 'poke-adventure:sync-link:v1';
+  // 서버에서 비밀번호를 확인할 때 보내는 값의 소금값. 한 수첩에 이름이 여럿일 수 있어(합친 수첩) 이름과 상관없이 하나를 쓴다.
+  // 서버가 수첩마다 다른 소금값과 서버만 아는 비밀값으로 한 번 더 바꿔 보관한다(api/sync.mjs pinRow).
+  const PROOF_SALT = '706f6b652d616476656e747572652d31';
   // 칸 id: 만든 시각(36진수 9자) + 무작위 7자. 정렬하면 만든 순서이고 첫 수첩('')이 맨 앞이다.
   const SLOT_ID = /^[a-z0-9]{16}$/;
   const MAX_NOTEBOOKS = 4;
@@ -191,7 +194,7 @@
     if (result.wordsByDevice === undefined) delete result.wordsByDevice;
     else {
       const entries = object(result.wordsByDevice) ? Object.entries(result.wordsByDevice) : null;
-      check(entries && entries.length <= 16 && entries.every(([device, count]) => DEVICE_ID.test(device) && integer(count, 100000)), '글자 쓰기 기록이 올바르지 않아요.');
+      check(entries && entries.length <= 64 && entries.every(([device, count]) => DEVICE_ID.test(device) && integer(count, 100000)), '글자 쓰기 기록이 올바르지 않아요.');
       result.wordsByDevice = Object.fromEntries(entries.sort(([a], [b]) => a < b ? -1 : 1));
       result.wordsWritten = Math.min(100000, root.GameRules.wordsTotal(result));
     }
@@ -412,13 +415,38 @@
     await new Promise(resolve => setTimeout(resolve, WRONG_PIN_DELAY_MS));
     throw new Error(mismatch);
   }
+  function withPin(latest, salt, hash) {
+    return nextRecord(latest, { credential: { algorithm: 'PBKDF2-SHA256', iterations: ITERATIONS, salt, hash } });
+  }
+  // 다른 기기에서 비밀번호를 바꿨으면 이 기기의 확인값이 옛것이다. 여기서 틀렸거나 바뀐 것을 알고 있을 때만 서버에 묻고(DeviceSync.checkPin),
+  // 서버 것과 같으면 이 기기 확인값도 새 비밀번호로 바꾼다. 서버에 물을 수 없으면(null) 이 기기 확인값만 따른다.
   async function verified(pin, name, epoch, mismatch = '이름 또는 비밀번호가 맞지 않아요.', at = slot) {
     const base = freshRecord(at);
     const computed = await pinHash(pin, base.credential.salt);
     check(epoch === accountEpoch, '수첩 상태가 바뀌었어요. 다시 로그인해 주세요.');
-    const latest = freshRecord(at);
-    if (!sameName(name, latest.user.name) || !sameHash(computed, latest.credential.hash)) await wrongAnswer(mismatch);
+    let latest = freshRecord(at);
+    check(sameName(name, latest.user.name), mismatch);
+    const matches = sameHash(computed, latest.credential.hash);
+    const onServer = await root.DeviceSync?.checkPin?.(at, pin, matches) ?? null;
+    if (onServer === null ? !matches : !onServer) await wrongAnswer(matches ? '비밀번호가 바뀌었어요. 새 비밀번호를 눌러 주세요.' : mismatch);
+    if (!matches) {
+      check(epoch === accountEpoch, '수첩 상태가 바뀌었어요. 다시 로그인해 주세요.');
+      latest = freshRecord(at);
+      latest = withPin(latest, latest.credential.salt, computed);
+      const previousSlot = slot, previousRecord = record;
+      slot = at;
+      try { save(latest); } finally { if (previousSlot !== at) { slot = previousSlot; record = previousRecord; } }
+    }
     return latest;
+  }
+  // 지금 연 수첩의 비밀번호만 확인한다.
+  async function confirmPin(pin) { needLogin(); await verified(pin, user.name, accountEpoch, '비밀번호가 맞지 않아요.'); }
+  // 서버가 새 비밀번호를 받은 뒤 이 기기 확인값을 바꾼다(js/device-sync.js changePin).
+  async function setPin(pin) {
+    needLogin();
+    const at = slot, salt = hex(root.crypto.getRandomValues(new Uint8Array(16))), hash = await pinHash(pin, salt);
+    check(user && at === slot, '수첩이 바뀌었어요. 다시 해 주세요.');
+    save(withPin(freshRecord(), salt, hash));
   }
   function legacyState(name) {
     try {
@@ -785,6 +813,7 @@
   // 기기 맞추기(js/device-sync.js): 서버가 준 기록을 이 기기 기록과 합쳐 저장한다. 늦게 「처음부터 다시」한 쪽이 통째로 이긴다.
   // joining(코드를 넣어 처음 묶을 때): 묶기 전 이 기기의 「처음부터 다시」가 다른 기기 기록을 통째로 지우지 않게(1.10.4 전 사고 경로)
   // 이 기기의 초기화 경계를 서버 기록에 맞춰 두 쪽을 다 합친다. 묶은 뒤의 초기화는 지금처럼 통째로 이긴다.
+  // 놀이 한도는 여는 기기에서 방금 고른 것이 가장 나중이라 그대로 이어진다(GameRules.mergePlayLimit).
   // 설정·같이 다닐 친구·마당 배치는 코드를 만든 「처음 쓰던 기기」 것을 따른다(새 기기에서 막 만든 설정이 나중 것이라 이기던 것을 막음).
   // 바뀌었으면 true. 저장 공간이 막히면 합친 기록은 메모리에 두고(pending) 기존 저장 실패 안내를 따른다.
   function applyRemote(remote, joining = false) {
@@ -797,7 +826,6 @@
       local.resetAt = incoming.resetAt;
       local.preferencesUpdatedAt = 0;
     }
-    if (joining && incoming.playLimit) local.playLimit = incoming.playLimit;
     const resetting = incoming.resetAt > local.resetAt;
     state = mergeState(incoming, local);
     const changed = JSON.stringify(state) !== before;
@@ -844,12 +872,16 @@
   root.addEventListener('pagehide', () => { if (user && pending) void sync().catch(() => {}); });
   root.GameStorage = { init, authenticate, update, updateYards, sync, refresh, logout, reset, confirmRemove, exportBackup, importBackup, touch, idle, IDLE_LOCK_MS, confirmPlayLimit, restartPlayLimit, completeCapture, addPlayTime, openYard, recordFurnitureWord, completeDailyPractice, buyFurniture, placeFurniture,
     // 서버(lib/save-rules.mjs)가 기기와 같은 검사로 받은 기록을 거른다. 모르는 필드(이름·비밀번호 포함)는 거절한다.
-    validState: value => validatedState(value, true), applyRemote, syncState, adoptDevice,
+    validState: value => validatedState(value, true), confirmPin, setPin, applyRemote,
+    // 새 수첩을 서버에 먼저 만들 때 보내는 빈 기록과, 비밀번호 원문 대신 보내는 값.
+    blankState: () => validatedState(emptyState()), pinProof: pin => pinHash(pin, PROOF_SALT),
+    hasNotebook: name => { try { return Boolean(findSlot(nameOf(name))); } catch { return false; } }, syncState, adoptDevice,
     // 잠금 해제 없이 고르기 화면에 쓸 칸 id·별명만 읽는다. 인증 정보와 진행 기록은 노출하지 않는다.
     get notebooks() { try { return notebooks(); } catch { return []; } },
     get canAddNotebook() { try { return !damaged && slotIds().length < MAX_NOTEBOOKS; } catch { return false; } },
     // 지금 수첩의 기기 묶음 열쇠 칸 이름(js/device-sync.js).
     get linkKey() { return slotKey(LINK_KEY); },
+    linkKeyOf: id => slotKey(LINK_KEY, id),
     get user() { return user; }, get state() { return state; }, get status() { return status; }, get pending() { return pending; }, get needsLogin() { return !user; },
     get hasAccount() { try { return damaged || slotIds().length > 0; } catch { return true; } } };
 })(window);
